@@ -25,6 +25,15 @@ if [ ! -f "$ICNS" ]; then
   done
   iconutil -c icns "$SET" -o "$ICNS"
 fi
+# macOS 26 and later show tools/icon/AppIcon.icon (an Icon Composer document) instead, with its dark, clear and tinted
+# looks: actool, which comes with Xcode, compiles it into Assets.car. Without Xcode the app has the .icns alone.
+CAR="out/icon/Assets.car"
+if [ ! -f "$CAR" ] && xcrun --find actool >/dev/null 2>&1; then
+  xcrun actool tools/icon/AppIcon.icon --compile out/icon --platform macosx --minimum-deployment-target 12.0 \
+    --app-icon AppIcon --output-partial-info-plist out/icon/actool.plist >/dev/null
+fi
+ICON_NAME=""
+if [ -f "$CAR" ]; then ICON_NAME="<key>CFBundleIconName</key><string>AppIcon</string>"; else echo "   (actool not found: no Assets.car, so no dark icon)"; fi
 
 for RID in $RIDS; do
   echo "== $RID"
@@ -36,6 +45,7 @@ for RID in $RIDS; do
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp -R "$PUB/." "$APP/Contents/MacOS/"
   cp "$ICNS" "$APP/Contents/Resources/SDE.icns"
+  if [ -f "$CAR" ]; then cp "$CAR" "$APP/Contents/Resources/Assets.car"; fi
   # FEMA's SDE User Manual (FEMA P-784, a federal document): bundled when a copy of the PDF is supplied, so Help can open it
   # at a field's page. Without it, Help says the manual is missing and links to FEMA's page.
   if [ -n "${SDE_MANUAL_PDF:-}" ]; then
@@ -54,6 +64,7 @@ for RID in $RIDS; do
   <key>CFBundleIdentifier</key><string>io.github.actuallynotaperson.sde</string>
   <key>CFBundleExecutable</key><string>SDE</string>
   <key>CFBundleIconFile</key><string>SDE</string>
+  $ICON_NAME
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>

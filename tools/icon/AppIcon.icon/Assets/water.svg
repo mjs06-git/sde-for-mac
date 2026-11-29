@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Floodwater in two bands, as in the BrandMark; see-through so the house shows beneath -->
+  <path fill="#6AB0F2" fill-opacity=".78" d="M0,676 Q64,644 128,676 T256,676 T384,676 T512,676 T640,676 T768,676 T896,676 T1024,676 V1024 H0 Z" />
+  <path fill="#0B3F7A" fill-opacity=".55" d="M0,820 Q64,788 128,820 T256,820 T384,820 T512,820 T640,820 T768,820 T896,820 T1024,820 V1024 H0 Z" />
+</svg>

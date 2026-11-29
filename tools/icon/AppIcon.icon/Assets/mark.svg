@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The high-water mark: a red dashed line at the level the flood reached -->
+  <path d="M170,612 H854" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="36" stroke-dasharray="60 34" stroke-linecap="round" />
+  <path d="M170,612 H854" stroke="#E0233D" stroke-width="24" stroke-dasharray="60 34" stroke-linecap="round" />
+</svg>
