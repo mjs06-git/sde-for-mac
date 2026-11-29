@@ -24,20 +24,23 @@ internal static class PhotoPrep
 	public static (byte[] Jpeg, int Width, int Height)? Prepare(string path, PhotoMarkup markup = null, int maxEdge = MaxEdge)
 	{
 		using SKCodec codec = SKCodec.Create(path);
-		if (codec == null)
+		if (codec == null || codec.Info.Width == 0 || codec.Info.Height == 0)
 		{
 			return null;
 		}
-		using SKBitmap decoded = SKBitmap.Decode(codec);
+		SKSizeI full = codec.Info.Size;
+		double scale = Math.Min(1.0, (double)maxEdge / Math.Max(full.Width, full.Height));
+		// JPEG decodes straight to 1/8, 2/8 … of its size: take the smallest that still covers the output, so a 12 MP photo
+		// becomes about 1,500 pixels wide in memory instead of 4,000 (7 MB, not 48), and libjpeg does less work.
+		using SKBitmap decoded = SKBitmap.Decode(codec, codec.Info.WithSize(DecodeSize(codec, scale, maxEdge)));
 		if (decoded == null || decoded.Width == 0 || decoded.Height == 0)
 		{
 			return null;
 		}
 
 		SKEncodedOrigin origin = codec.EncodedOrigin;
-		double scale = Math.Min(1.0, (double)maxEdge / Math.Max(decoded.Width, decoded.Height));
-		int w = Math.Max(1, (int)Math.Round(decoded.Width * scale));
-		int h = Math.Max(1, (int)Math.Round(decoded.Height * scale));
+		int w = Math.Max(1, (int)Math.Round(full.Width * scale));
+		int h = Math.Max(1, (int)Math.Round(full.Height * scale));
 		bool quarterTurn = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
 		int outW = quarterTurn ? h : w;
 		int outH = quarterTurn ? w : h;
@@ -55,6 +58,28 @@ internal static class PhotoPrep
 		}
 		using SKData data = output.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
 		return data == null ? null : (data.ToArray(), outW, outH);
+	}
+
+	/// <summary>
+	/// The smallest size the codec can decode to whose long edge is still at least <paramref name="maxEdge"/> (or the
+	/// full size): formats that can't decode smaller (PNG, GIF) always answer their full size.
+	/// </summary>
+	internal static SKSizeI DecodeSize(SKCodec codec, double scale, int maxEdge)
+	{
+		SKSizeI full = codec.Info.Size;
+		if (scale >= 1.0)
+		{
+			return full;
+		}
+		for (float s = (float)scale; s < 1f; s += 0.125f)
+		{
+			SKSizeI size = codec.GetScaledDimensions(s);
+			if (Math.Max(size.Width, size.Height) >= maxEdge)
+			{
+				return size;
+			}
+		}
+		return full;
 	}
 
 	/// <summary>Maps the stored image (drawn at 0,0) onto the upright output, for each EXIF orientation (1–8).</summary>
