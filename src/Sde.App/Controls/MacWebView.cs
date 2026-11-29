@@ -123,6 +123,13 @@ public sealed class MacWebView : NativeControlHost
 			IntPtr config = SendPtr(SendPtr(Cls("WKWebViewConfiguration"), Sel("alloc")), Sel("init"));
 			IntPtr ucc = SendPtr(config, Sel("userContentController"));
 
+			// Nothing the page keeps (HTTP cache, storage) outlives the view: it only ever shows this launch's map.
+			IntPtr dataStore = SendPtr(Cls("WKWebsiteDataStore"), Sel("nonPersistentDataStore"));
+			if (dataStore != IntPtr.Zero)
+			{
+				SendVoid(config, Sel("setWebsiteDataStore:"), dataStore);
+			}
+
 			// Register window.webkit.messageHandlers.sde
 			IntPtr handler = SendPtr(SendPtr(_handlerClass, Sel("alloc")), Sel("init"));
 			Handlers[handler] = new WeakReference<MacWebView>(this);
