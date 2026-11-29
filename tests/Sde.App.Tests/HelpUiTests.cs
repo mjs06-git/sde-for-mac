@@ -372,8 +372,35 @@ public class HelpUiTests
 		await ui.Services.OpeningBackup;
 		Assert.True(ui.Services.IsSample);
 		string log = File.Exists(AppLog.TodayFile) ? File.ReadAllText(AppLog.TodayFile) : "";
-		Assert.DoesNotContain("Couldn't make the automatic backup", log);
-		Assert.DoesNotContain("Exception", log);
+		// The whole log in the message, so a failure says what was logged.
+		Assert.False(log.Contains("Couldn't make the automatic backup", StringComparison.Ordinal), log);
+		Assert.False(log.Contains("Exception", StringComparison.Ordinal), log);
+	}
+
+	[AvaloniaFact]
+	public async Task AppLog_AWriteFromAnEndedSessionsWork_NeverLandsInTheNextSessionsLog()
+	{
+		using SemaphoreSlim go = new SemaphoreSlim(0);
+		Task late;
+		string firstFolder;
+		using (UiSession first = new UiSession())
+		{
+			firstFolder = first.Folder;
+			// Background work that outlives its test, like a list loading from a database the test then deletes.
+			late = Task.Run(async () =>
+			{
+				await go.WaitAsync();
+				AppLog.Write("Late line from the first session", new InvalidOperationException("late"));
+			});
+		}
+		using UiSession second = new UiSession();
+		go.Release();
+		await late;
+
+		string log = File.Exists(AppLog.TodayFile) ? File.ReadAllText(AppLog.TodayFile) : "";
+		Assert.StartsWith(second.Folder, AppLog.TodayFile);
+		Assert.DoesNotContain("Late line from the first session", log);
+		Assert.False(Directory.Exists(firstFolder));   // and the ended session's folder isn't made again for it
 	}
 
 	[AvaloniaFact]

@@ -100,6 +100,8 @@ public sealed class UiSession : IDisposable
 	{
 		_db = new TempDatabase();
 		Environment.SetEnvironmentVariable("SDE_DATABASE", _db.Database.FilePath);
+		// The variable above is shared by every test in the process; this is the test's own, and goes with its work.
+		AppLog.FolderOverride.Value = Path.Combine(_db.Folder, "Logs");
 		Application.Current!.RequestedThemeVariant = theme ?? ThemeVariant.Light;
 		Dialogs = new TestDialogs();
 		Services = new AppServices(Dialogs);
@@ -153,6 +155,7 @@ public sealed class UiSession : IDisposable
 		Window.Close();
 		Services.Close();
 		Environment.SetEnvironmentVariable("SDE_DATABASE", null);
+		AppLog.FolderOverride.Value = null;
 		_db.Dispose();
 	}
 }
