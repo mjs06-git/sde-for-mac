@@ -197,7 +197,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	}
 
 	/// <summary>
-	/// Every page, in the View menu's order (⌘1 to ⌘8; Settings is ⌘,, and Agenda has no number). The sidebar's source list shows the office pages
+	/// Every page, in the View menu's order (⌘1 to ⌘9; Settings is ⌘,). The sidebar's source list shows the office pages
 	/// (Workflow), Import &amp; Export and Recently Deleted (Data), and Settings at its foot; Structures is Library's All
 	/// Structures, and the map and summary are reached from the toolbar's view switch.
 	/// </summary>
@@ -262,10 +262,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			Item(Page.Dashboard, "Summary", "Dashboard"),
 			Item(Page.Review, "Review", "Review"),
 			Item(Page.Compliance, "Compliance", "Compliance"),
-			Item(Page.Agenda, "Agenda", "Agenda", numbered: false),
 			Item(Page.Assignments, "Assignments", "Assignments"),
 			Item(Page.Trash, "Recently Deleted", "Trash"),
 			Item(Page.ImportExport, "Import & Export", "ImportExport"),
+			// Last, so it takes ⌘9 without renumbering the pages people already know by number.
+			Item(Page.Agenda, "Agenda", "Agenda"),
 			Item(Page.Settings, "Settings", "Settings", numbered: false),
 		};
 	}

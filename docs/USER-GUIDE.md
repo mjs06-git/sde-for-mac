@@ -1237,7 +1237,7 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 | ⌘E | Export everything to an SDE folder |
 | ⌘F | Find (search the list) |
 | ⌘Z / ⇧⌘Z | Undo / redo |
-| ⌘1 to ⌘8 | Structures, Map, Summary, Review, Compliance, Assignments, Recently Deleted, Import & Export |
+| ⌘1 to ⌘9 | Structures, Map, Summary, Review, Compliance, Assignments, Recently Deleted, Import & Export, Agenda |
 | ⌘, | Settings |
 | ⌃⌘S | Hide or show the sidebar |
 | ⌥⌘I | Hide or show the inspector (Structures) |

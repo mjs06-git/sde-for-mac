@@ -18,7 +18,7 @@ public sealed class ShortcutsSheetViewModel() : SheetViewModel("Keyboard shortcu
 		new Shortcut("⌘O", "Open a database"),
 		new Shortcut("⌘S", "Save the assessment now (it also saves by itself)"),
 		new Shortcut("⌘F", "Search the structures"),
-		new Shortcut("⌘1 to ⌘8", "Structures, Map, Summary, Review, Compliance, Assignments, Recently Deleted, Import & Export"),
+		new Shortcut("⌘1 to ⌘9", "Structures, Map, Summary, Review, Compliance, Assignments, Recently Deleted, Import & Export, Agenda"),
 		new Shortcut("⌘,", "Settings"),
 		new Shortcut("⌃⌘S", "Hide or show the sidebar"),
 		new Shortcut("⌥⌘I", "Hide or show the inspector"),

@@ -62,10 +62,8 @@
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="View">
-        <!-- The pages, ⌘1 to ⌘8 in BuildPages' order, are put first by MainWindow.axaml.cs. -->
+        <!-- The pages, ⌘1 to ⌘9 in BuildPages' order, are put first by MainWindow.axaml.cs. -->
         <NativeMenu>
-          <NativeMenuItem Header="Agenda" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Agenda}" />
-          <NativeMenuItemSeparator />
           <NativeMenuItem Header="Hide or Show Sidebar" Gesture="Ctrl+Cmd+S" Command="{Binding ToggleSidebarCommand}" />
           <NativeMenuItem Header="Hide or Show Inspector" Gesture="Alt+Cmd+I" Command="{Binding Structures.ToggleInspectorCommand}" />
           <NativeMenuItem Header="Search and Commands…" Gesture="Cmd+K" Command="{Binding Palette.OpenCommand}" />

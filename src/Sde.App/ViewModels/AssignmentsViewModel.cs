@@ -102,6 +102,9 @@ public sealed partial class AssignmentRowViewModel : ObservableObject
 
 	public string Due => Stop.Assignment.DueDate is DateTime d ? d.ToString("MMM d", CultureInfo.InvariantCulture) : "";
 
+	/// <summary>What the Due column sorts by (its text, "Nov 3", wouldn't sort by date).</summary>
+	public DateTime? DueDate => Stop.Assignment.DueDate;
+
 	/// <summary>Directions in Apple Maps (null when the structure has neither coordinates nor an address).</summary>
 	public string MapsLink { get; }
 
