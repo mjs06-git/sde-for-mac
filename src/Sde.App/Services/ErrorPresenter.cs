@@ -12,6 +12,9 @@ public static class AppLog
 {
 	private static readonly object Gate = new object();
 
+	// Old logs are removed with the first line written each launch, not on every line (that listed the folder each time).
+	private static bool _pruned;
+
 	public static string Folder
 	{
 		get
@@ -46,9 +49,13 @@ public static class AppLog
 					text.AppendLine(ex.ToString());
 				}
 				File.AppendAllText(TodayFile, text.ToString());
-				foreach (string old in Directory.GetFiles(Folder, "sde-*.log").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)))
+				if (!_pruned)
 				{
-					File.Delete(old);
+					_pruned = true;
+					foreach (string old in Directory.GetFiles(Folder, "sde-*.log").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)))
+					{
+						File.Delete(old);
+					}
 				}
 			}
 		}

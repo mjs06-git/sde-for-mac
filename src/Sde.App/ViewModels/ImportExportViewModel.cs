@@ -212,8 +212,9 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 
 	private void ShowPending(string source, SdeDataset data)
 	{
-		HashSet<Guid> existingAssessments = _app.Store.ListStructures().Where(s => s.AssessmentID != null).Select(s => s.AssessmentID!.Value).ToHashSet();
-		HashSet<Guid> existingProperties = _app.Store.ListStructures().Select(s => s.PropertyID).ToHashSet();
+		List<StructureSummary> structures = _app.Store.ListStructures();
+		HashSet<Guid> existingAssessments = structures.Where(s => s.AssessmentID != null).Select(s => s.AssessmentID!.Value).ToHashSet();
+		HashSet<Guid> existingProperties = structures.Select(s => s.PropertyID).ToHashSet();
 		PendingRows.Clear();
 		foreach (PropertyRecord p in data.Properties)
 		{
