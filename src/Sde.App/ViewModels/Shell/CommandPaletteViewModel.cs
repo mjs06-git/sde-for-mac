@@ -158,7 +158,18 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		List<PaletteItem> list = new();
 		if (words.Count > 0)
 		{
-			list.AddRange(_structures.Where(s => s.Matches(words)).Take(MaxStructures));
+			List<PaletteItem> matches = _structures.Where(s => s.Matches(words)).Take(MaxStructures + 1).ToList();
+			list.AddRange(matches.Take(MaxStructures));
+			if (matches.Count > MaxStructures)
+			{
+				// More than fit here: the list searches for the same words (it matches a little differently, so no count is promised).
+				string query = Query.Trim();
+				list.Add(new PaletteItem("Structures", "See All in Structures", $"Search the list for “{query}”", "Search", null, () =>
+				{
+					_main.ShowCommand.Execute(ViewModels.Page.Structures);
+					_main.Structures.Search = query;
+				}));
+			}
 		}
 		else
 		{

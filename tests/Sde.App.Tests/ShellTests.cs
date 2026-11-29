@@ -332,6 +332,33 @@ public class ShellTests
 		Assert.Equal(2, ui.Window.Toasts.Items.Count);
 	}
 
+	[AvaloniaFact]
+	public void Palette_WithMoreMatchesThanFit_OffersTheSearchInStructures()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddEventSpread(ui.Store);   // forty structures, every owner "Sample Owner n"
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Dashboard);
+
+		ui.Main.Palette.Open();
+		ui.Main.Palette.Query = "sample owner";
+		List<PaletteItem> structures = ui.Main.Palette.Results.Where(r => r.Group == "Structures").ToList();
+		Assert.Equal(CommandPaletteViewModel.MaxStructures + 1, structures.Count);
+		PaletteItem seeAll = structures[^1];
+		Assert.Equal("See All in Structures", seeAll.Title);
+
+		ui.Main.Palette.Run(seeAll);
+		ui.Pump();
+		Assert.Equal(ViewModels.Page.Structures, ui.Main.ActivePage);
+		Assert.Equal("sample owner", ui.Main.Structures.Search);
+
+		// A search with few matches lists them all, with no extra row.
+		ui.Main.Palette.Open();
+		ui.Main.Palette.Query = "sample owner 40";
+		Assert.DoesNotContain(ui.Main.Palette.Results, r => r.Title == "See All in Structures");
+	}
+
 	/// <summary>The new shell's screenshots, in light and dark.</summary>
 	[AvaloniaTheory]
 	[InlineData("light")]
