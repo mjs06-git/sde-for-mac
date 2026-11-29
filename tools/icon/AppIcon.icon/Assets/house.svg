@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- The house, shaped like the sidebar's BrandMark: a roof chevron over a house with a four-pane window -->
+  <!-- The house, shaped like the sidebar's BrandMark: a roof chevron over a house with a window (one pane, so it stays a clean dot when small) -->
   <path fill="#FFFFFF" fill-rule="evenodd" d="M191.1,500 L512,214.4 L832.9,500 V557.1 L512,271.5 L191.1,557.1 Z
     M512,315.2 L706.9,488.7 V819.2 H317.1 V488.7 Z
-    M461.6,474.8 h43.7 v42 h-43.7 Z M518.7,474.8 h43.7 v42 h-43.7 Z M461.6,530.2 h43.7 v42 h-43.7 Z M518.7,530.2 h43.7 v42 h-43.7 Z" />
+    M466,480 h92 v84 h-92 Z" />
 </svg>
