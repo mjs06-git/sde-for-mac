@@ -231,7 +231,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		{
 			_main.ShowCommand.Execute(ViewModels.Page.Settings);
 			_main.Settings.Show(c.Category);
-		}, "settings preferences"));
+		}, "settings preferences " + c.Keywords));
 
 	/// <summary>Each event, to choose it in the sidebar ("september flood"); only once something is typed.</summary>
 	private IEnumerable<PaletteItem> EventPages() =>

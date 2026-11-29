@@ -19,36 +19,95 @@ public enum SettingsCategory
 }
 
 /// <summary>One entry in the Settings page's list: its name, icon (an icon kind from Styles/Icons.axaml) and what it covers.</summary>
-public sealed record SettingsCategoryItem(SettingsCategory Category, string Title, string Icon, string Subtitle);
+/// <param name="Keywords">Other words someone might search Settings for (lower case), beside the title and subtitle.</param>
+public sealed record SettingsCategoryItem(SettingsCategory Category, string Title, string Icon, string Subtitle, string Keywords = "")
+{
+	/// <summary>True when every word appears in the title, subtitle or keywords.</summary>
+	public bool Matches(IReadOnlyList<string> words)
+	{
+		string text = (Title + " " + Subtitle + " " + Keywords).ToLowerInvariant();
+		return words.All(text.Contains);
+	}
+}
 
 /// <summary>The Settings page's categories, in the style of the Mac's System Settings: a list on the left, one group shown.</summary>
 public sealed partial class SettingsViewModel
 {
 	public IReadOnlyList<SettingsCategoryItem> Categories { get; } = new[]
 	{
-		new SettingsCategoryItem(SettingsCategory.General, "General", "Settings", "Your name, location checks, your own fields and note snippets."),
-		new SettingsCategoryItem(SettingsCategory.Appearance, "Appearance", "Appearance", "Light or dark, the accent colour, and how roomy the controls are."),
-		new SettingsCategoryItem(SettingsCategory.Defaults, "Defaults", "Edit", "Values filled into new structures and assessments, so you type them once per event."),
-		new SettingsCategoryItem(SettingsCategory.ReportsAndLetters, "Reports & letters", "Report", "Substantial improvement, owner letter templates and cumulative damage."),
-		new SettingsCategoryItem(SettingsCategory.OnlineServices, "Online services", "Globe", "The public services SDE asks when you look up a structure online."),
-		new SettingsCategoryItem(SettingsCategory.PhoneForm, "Phone form", "Phone", "Let inspectors work in a phone's web browser over this Mac's Wi-Fi network."),
-		new SettingsCategoryItem(SettingsCategory.AiAssistants, "AI assistants", "Assistant", "Whether AI assistants may change this database, and what they changed."),
-		new SettingsCategoryItem(SettingsCategory.MapAndGis, "Map & GIS", "Map", "The map's background and layers, and files for GIS."),
-		new SettingsCategoryItem(SettingsCategory.DepthTables, "Depth tables", "Flood", "Your community's depth-damage tables, for suggested damage values."),
-		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases."),
-		new SettingsCategoryItem(SettingsCategory.About, "About", "Info", "The version, what's new, and where to find help."),
+		new SettingsCategoryItem(SettingsCategory.General, "General", "Settings", "Your name, location checks, your own fields and note snippets.", "user name inspector custom fields snippets notes"),
+		new SettingsCategoryItem(SettingsCategory.Appearance, "Appearance", "Appearance", "Light or dark, the accent colour, and how roomy the controls are.", "theme dark light mode accent colour color contrast density compact"),
+		new SettingsCategoryItem(SettingsCategory.Defaults, "Defaults", "Edit", "Values filled into new structures and assessments, so you type them once per event.", "default values new structure assessment"),
+		new SettingsCategoryItem(SettingsCategory.ReportsAndLetters, "Reports & letters", "Report", "Substantial improvement, owner letter templates and cumulative damage.", "report letter template docx cumulative improvement si"),
+		new SettingsCategoryItem(SettingsCategory.OnlineServices, "Online services", "Globe", "The public services SDE asks when you look up a structure online.", "geocode census nfhl fema flood zone usgs high water marks stn internet"),
+		new SettingsCategoryItem(SettingsCategory.PhoneForm, "Phone form", "Phone", "Let inspectors work in a phone's web browser over this Mac's Wi-Fi network.", "phone qr code pin pairing wifi wi-fi field inspectors network"),
+		new SettingsCategoryItem(SettingsCategory.AiAssistants, "AI assistants", "Assistant", "Whether AI assistants may change this database, and what they changed.", "ai mcp claude assistant edits"),
+		new SettingsCategoryItem(SettingsCategory.MapAndGis, "Map & GIS", "Map", "The map's background and layers, and files for GIS.", "map basemap background tiles offline cache gis geopackage shapefile layers"),
+		new SettingsCategoryItem(SettingsCategory.DepthTables, "Depth tables", "Flood", "Your community's depth-damage tables, for suggested damage values.", "depth damage table flood"),
+		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases.", "backup restore database move copy folder file"),
+		new SettingsCategoryItem(SettingsCategory.About, "About", "Info", "The version, what's new, and where to find help.", "version update help manual"),
 	};
 
 	/// <summary>The category showing. General when the page opens.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsAppearance), nameof(IsAbout), nameof(IsDefaults), nameof(IsReportsAndLetters), nameof(IsOnlineServices), nameof(IsPhoneForm),
-		nameof(IsAiAssistants), nameof(IsMapAndGis), nameof(IsDepthTables), nameof(IsBackups))]
+		nameof(IsAiAssistants), nameof(IsMapAndGis), nameof(IsDepthTables), nameof(IsBackups), nameof(ShownCategory))]
 	public partial SettingsCategoryItem SelectedCategory { get; set; }
+
+	/// <summary>What's typed in the search field above the categories; the list shows only the categories it matches.</summary>
+	[ObservableProperty]
+	public partial string CategorySearch { get; set; }
+
+	/// <summary>
+	/// The categories the list shows: all of them, or those matching <see cref="CategorySearch"/>. Changed in place
+	/// (never replaced), so the list keeps its selection while the chosen category still matches.
+	/// </summary>
+	public System.Collections.ObjectModel.ObservableCollection<SettingsCategoryItem> VisibleCategories =>
+		_visible ??= new System.Collections.ObjectModel.ObservableCollection<SettingsCategoryItem>(Categories);
+
+	private System.Collections.ObjectModel.ObservableCollection<SettingsCategoryItem> _visible;
+
+	public bool HasNoCategoryMatches => VisibleCategories.Count == 0;
+
+	// Removes what no longer matches and puts back what does, in the list's order. If the category showing was removed,
+	// the first match shows; with no match the list is empty and the last category stays on screen (see ShownCategory).
+	partial void OnCategorySearchChanged(string value)
+	{
+		string[] words = (value ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		List<SettingsCategoryItem> wanted = Categories.Where(c => c.Matches(words)).ToList();
+		for (int i = VisibleCategories.Count - 1; i >= 0; i--)
+		{
+			if (!wanted.Contains(VisibleCategories[i]))
+			{
+				VisibleCategories.RemoveAt(i);
+			}
+		}
+		for (int i = 0; i < wanted.Count; i++)
+		{
+			if (i >= VisibleCategories.Count || VisibleCategories[i] != wanted[i])
+			{
+				VisibleCategories.Insert(i, wanted[i]);
+			}
+		}
+		OnPropertyChanged(nameof(HasNoCategoryMatches));
+		if (VisibleCategories.Count > 0 && (SelectedCategory == null || !VisibleCategories.Contains(SelectedCategory)))
+		{
+			SelectedCategory = VisibleCategories[0];
+		}
+	}
+
+	private SettingsCategoryItem _shown;
+
+	/// <summary>
+	/// The category on screen: the one chosen in the list, or, while a search matches nothing (so the list has no
+	/// selection), the last one shown.
+	/// </summary>
+	public SettingsCategoryItem ShownCategory => SelectedCategory ?? _shown ?? Categories[0];
 
 	/// <summary>Shows a category (for the command palette and for tests).</summary>
 	public void Show(SettingsCategory category) => SelectedCategory = Categories.First(c => c.Category == category);
 
-	private bool Showing(SettingsCategory category) => (SelectedCategory?.Category ?? SettingsCategory.General) == category;
+	private bool Showing(SettingsCategory category) => ShownCategory.Category == category;
 
 	public bool IsGeneral => Showing(SettingsCategory.General);
 
@@ -77,9 +136,15 @@ public sealed partial class SettingsViewModel
 	{
 		if (value == null)
 		{
-			SelectedCategory = Categories[0];
+			// The list lost its selection: the first match takes it, or with no match the last category stays shown.
+			if (VisibleCategories.Count > 0)
+			{
+				SelectedCategory = VisibleCategories[0];
+			}
+			return;
 		}
-		else if (value.Category == SettingsCategory.AiAssistants)
+		_shown = value;
+		if (value.Category == SettingsCategory.AiAssistants)
 		{
 			AiAssistants.Refresh(); // an assistant may have changed something since the panel was last shown
 		}

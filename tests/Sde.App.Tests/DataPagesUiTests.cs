@@ -288,6 +288,37 @@ public class DataPagesUiTests
 	}
 
 	[AvaloniaFact]
+	public void SettingsSearch_ListsOnlyMatchingCategories_AndShowsTheFirst()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowCommand.Execute(Page.Settings);
+		SettingsViewModel settings = ui.Main.Settings;
+		settings.Show(SettingsCategory.General);
+		ui.Pump();
+		ListBox list = ui.Window.GetVisualDescendants().OfType<ListBox>().Single(l => Avalonia.Automation.AutomationProperties.GetName(l) == "Settings categories");
+
+		settings.CategorySearch = "pin";                       // a keyword, not in any title
+		ui.Pump();
+		Assert.Equal(new[] { "Phone form" }, settings.VisibleCategories.Select(c => c.Title));
+		Assert.Equal(SettingsCategory.PhoneForm, settings.SelectedCategory.Category);
+		Assert.Same(settings.SelectedCategory, list.SelectedItem);
+
+		settings.CategorySearch = "dark mode";                 // every word must match
+		ui.Pump();
+		Assert.Equal(SettingsCategory.Appearance, settings.SelectedCategory.Category);
+
+		settings.CategorySearch = "nothing like this";
+		ui.Pump();
+		Assert.True(settings.HasNoCategoryMatches);
+		Assert.Equal(SettingsCategory.Appearance, settings.ShownCategory.Category);   // the last match stays shown
+
+		settings.CategorySearch = "";
+		ui.Pump();
+		Assert.Equal(settings.Categories.Count, settings.VisibleCategories.Count);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+	}
+
+	[AvaloniaFact]
 	public void Appearance_TheAccentChoiceGoesThroughAppearanceApply_AndDensityWaitsForTheNextStart()
 	{
 		using UiSession ui = new UiSession();
