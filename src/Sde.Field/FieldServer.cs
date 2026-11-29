@@ -66,6 +66,8 @@ public sealed class FieldServer : IAsyncDisposable
 		["index.html"] = "text/html; charset=utf-8",
 		["app.js"] = "text/javascript; charset=utf-8",
 		["app.css"] = "text/css; charset=utf-8",
+		["favicon.svg"] = "image/svg+xml",
+		["apple-touch-icon.png"] = "image/png",
 		["fonts/PublicSans-Regular.ttf"] = "font/ttf",
 		["fonts/PublicSans-SemiBold.ttf"] = "font/ttf",
 	};

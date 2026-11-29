@@ -73,6 +73,8 @@ public class SecurityTests
 		await using PhoneSession s = new PhoneSession();
 		Assert.Equal(HttpStatusCode.OK, (await s.Client.GetAsync("/", Ct)).StatusCode);
 		Assert.Equal(HttpStatusCode.OK, (await s.Client.GetAsync("/app.js", Ct)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await s.Client.GetAsync("/favicon.svg", Ct)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await s.Client.GetAsync("/apple-touch-icon.png", Ct)).StatusCode);
 		Assert.Equal(HttpStatusCode.OK, (await s.PairAsync()).StatusCode);
 		Assert.Equal(HttpStatusCode.OK, (await s.Client.GetAsync("/API/structures?q=", Ct)).StatusCode);
 	}
@@ -82,7 +84,7 @@ public class SecurityTests
 	[Fact]
 	public void PageFiles_AreExactlyThese()
 	{
-		string[] expected = { "app.css", "app.js", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf", "index.html" };
+		string[] expected = { "app.css", "app.js", "apple-touch-icon.png", "favicon.svg", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf", "index.html" };
 		Assert.Equal(expected, FieldServer.AssetFiles.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
 	}
 

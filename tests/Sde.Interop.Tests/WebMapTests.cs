@@ -49,8 +49,9 @@ public class WebMapTests
 		Assert.DoesNotContain("<script>alert", html);
 		Assert.Contains("L.map(", html);
 		Assert.Contains("From Sep 14, 2026", html);
-		// No stylesheet or script is fetched from elsewhere: only the background tiles need the internet.
-		Assert.Empty(Regex.Matches(html, "<(script|link)[^>]+(src|href)=", RegexOptions.IgnoreCase));
+		// No stylesheet, script or icon is fetched from elsewhere: only the background tiles need the internet.
+		Assert.Empty(Regex.Matches(html, "<(script|link)[^>]+(src|href)=\"(?!data:)", RegexOptions.IgnoreCase));
+		Assert.Contains("<link rel=\"icon\" type=\"image/svg+xml\" href=\"data:image/svg+xml,%3C", html);   // SDE's icon, inlined
 		Assert.True(File.Exists(Path.Combine(folder, "LICENSE-Leaflet.txt")));
 	}
 
