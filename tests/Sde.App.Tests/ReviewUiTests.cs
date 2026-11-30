@@ -36,6 +36,7 @@ public class ReviewUiTests
 	private static ReviewViewModel ShowReview(UiSession ui)
 	{
 		ui.Main.ShowCommand.Execute(Page.Review);
+		ui.Main.Review.Reload(); // the page reads in the background; this reads now
 		ui.Pump();
 		return ui.Main.Review;
 	}

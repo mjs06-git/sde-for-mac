@@ -211,6 +211,7 @@ public class AccessibilityTests
 		ui.Store.Apply(ranch, f => f.Assessment.DateofInspection = new DateTime(2026, 9, 1));
 
 		ui.Main.ShowCommand.Execute(ViewModels.Page.Review);
+		ui.Main.Review.Reload(); // the page reads in the background; this reads now
 		ReviewViewModel review = ui.Main.Review;
 		review.Selected = review.Rows.Single(r => r.AssessmentID == ranch);
 		review.SelectedComments.Threads[0].StartReplyCommand.Execute(null);
@@ -559,6 +560,7 @@ public class AccessibilityTests
 	{
 		using UiSession ui = FilledSession();
 		ui.Main.ShowCommand.Execute(ViewModels.Page.Review);
+		ui.Main.Review.Reload(); // the page reads in the background; this reads now
 		ui.Pump();
 		ListBox tabs = ui.Window.GetVisualDescendants().OfType<ListBox>().Single(l => l.IsEffectivelyVisible && NameOf(l) == "Queue or quality checks");
 		((ListBoxItem)tabs.ContainerFromIndex(tabs.SelectedIndex)!).Focus(NavigationMethod.Tab);

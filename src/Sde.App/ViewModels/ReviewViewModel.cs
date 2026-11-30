@@ -481,8 +481,78 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	public static int CountWaiting(AppServices app) =>
 		app.Store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed && app.Scope.Includes(s.Key));
 
+	/// <summary>What <see cref="Read"/> found: the assessments in scope, the check results, the comment counts and the statuses.</summary>
+	private sealed record ReviewData(List<StructureSummary> List, List<QaFinding> Findings, List<QaNotChecked> NotChecked, Dictionary<Guid, int> Comments, Dictionary<Guid, AssessmentStatus> Statuses);
+
+	/// <summary>True while <see cref="ReloadAsync"/> is reading (the page shows "Loading…").</summary>
+	[ObservableProperty]
+	public partial bool IsLoading { get; private set; }
+
+	private int _loadId;
+
+	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
+	private ReviewData Read()
+	{
+		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
+		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
+		List<QaFinding> findings;
+		List<QaNotChecked> notChecked;
+		try
+		{
+			// One read for both: what the checks found and which checks could not run (QualityChecks.Run and NotChecked
+			// would each read every assessment again).
+			QaResult result = ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
+			findings = result.Findings.ToList();
+			notChecked = result.NotChecked.ToList();
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AppLog.Write("Couldn't run the quality checks", ex);
+			findings = new List<QaFinding>();
+			notChecked = new List<QaNotChecked>();
+		}
+		return new ReviewData(list, findings, notChecked, _app.Store.OpenCommentCounts(), _app.Store.ActiveAssessmentStatuses());
+	}
+
 	/// <summary>Reads the assessments in scope, runs the quality checks and counts the comments again.</summary>
 	public void Reload()
+	{
+		_loadId++;
+		IsLoading = false;
+		Apply(Read());
+	}
+
+	/// <summary>
+	/// <see cref="Reload"/> for when the page is first shown: the slow reading and checking runs in the background while the
+	/// page says "Loading…", then the rows are filled on the UI thread. A newer load (or a plain Reload) makes this one stand down.
+	/// </summary>
+	public async Task ReloadAsync()
+	{
+		int id = ++_loadId;
+		IsLoading = true;
+		ReviewData data;
+		try
+		{
+			data = await Task.Run(Read);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AppLog.Write("Couldn't read the review queue", ex);
+			if (id == _loadId)
+			{
+				IsLoading = false;
+			}
+			return;
+		}
+		if (id == _loadId)
+		{
+			IsLoading = false;
+			Apply(data);
+		}
+	}
+
+	/// <summary>Shows what <see cref="Read"/> found, keeping the checked and selected assessments.</summary>
+	private void Apply(ReviewData data)
 	{
 		HashSet<Guid> checkedIds = new HashSet<Guid>();
 		foreach (ReviewRowViewModel old in _all)
@@ -495,23 +565,9 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		}
 		Guid? selected = Selected?.AssessmentID;
 		ReferenceData reference = _app.Store.Reference;
-		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
-		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
-		List<QaNotChecked> notChecked;
-		try
-		{
-			// One read for both: what the checks found and which checks could not run (QualityChecks.Run and NotChecked
-			// would each read every assessment again).
-			QaResult result = ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
-			_findings = result.Findings.ToList();
-			notChecked = result.NotChecked.ToList();
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			AppLog.Write("Couldn't run the quality checks", ex);
-			_findings = new List<QaFinding>();
-			notChecked = new List<QaNotChecked>();
-		}
+		List<StructureSummary> list = data.List;
+		_findings = data.Findings;
+		List<QaNotChecked> notChecked = data.NotChecked;
 		NotChecked.Clear();
 		foreach (QaNotChecked n in notChecked)
 		{
@@ -519,9 +575,9 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		}
 		OnPropertyChanged(nameof(HasNotChecked));
 		_addresses = list.GroupBy(s => s.PropertyID).ToDictionary(g => g.Key, g => new StructureRowViewModel(g.First()).Address);
-		Dictionary<Guid, int> comments = _app.Store.OpenCommentCounts();
+		Dictionary<Guid, int> comments = data.Comments;
 		ILookup<Guid, QaFinding> open = _findings.Where(f => !f.IsDismissed && f.AssessmentId != null).ToLookup(f => f.AssessmentId!.Value);
-		Dictionary<Guid, AssessmentStatus> statuses = _app.Store.ActiveAssessmentStatuses();
+		Dictionary<Guid, AssessmentStatus> statuses = data.Statuses;
 		_all = list.Select(s =>
 		{
 			Guid id = s.AssessmentID!.Value;

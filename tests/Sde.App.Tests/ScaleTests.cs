@@ -70,6 +70,18 @@ public class ScaleTests
 	}
 
 	[AvaloniaFact]
+	public async Task ReviewPage_ShowsLoadingWhileItReads_ThenFillsTheQueue()
+	{
+		using UiSession ui = new UiSession();
+		Populate(ui.Store, 50);
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Review);
+		Assert.True(ui.Main.Review.IsLoading);
+		await ui.Main.Review.ReloadAsync(); // a newer load: the first stands down, this one fills the page
+		Assert.False(ui.Main.Review.IsLoading);
+		Assert.Equal(50, ui.Main.Review.Rows.Count);
+	}
+
+	[AvaloniaFact]
 	public void Editing_RecalculatesInstantly()
 	{
 		using UiSession ui = new UiSession();
