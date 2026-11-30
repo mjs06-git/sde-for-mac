@@ -282,6 +282,16 @@ html, body {
   padding: 0 9px;
 }
 
+.show-as {
+  display: flex;
+  margin-top: 8px;
+}
+
+.show-as .hud-btn {
+  flex: 1;
+  padding: 0 4px;
+}
+
 .legend-card {
   position: absolute;
   left: 12px;

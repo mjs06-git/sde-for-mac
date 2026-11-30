@@ -91,6 +91,9 @@ their shortcuts. **View > Search and Commands…** (⌘K) finds structures, page
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
 **Event > Event Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
+Each database opens where you left it: on the same page, with the same structure chosen in the list. An assessment or
+case file that was open comes back as its page with that structure chosen.
+
 Import & Export has three tabs, switched in the toolbar: **Import** (SDE data, inspections, parcels and settings
 files), **Export** (SDE data, spreadsheets, maps and your setup) and **Field Work** (photos, work packages and
 coordinates). It remembers the tab you used last until you quit.
@@ -756,6 +759,8 @@ Click **Layers** beside the map. The list shows the top layer first; click **+**
 - Each layer's **⋯** menu has **Style…** (one colour, by category or by number range, labels, and the scales it shows
   at), **Attribute Table**, **Zoom to Layer**, **Move Up**, **Move Down** and **Remove…**. **Opacity** fades it.
 - **Style…** under **Structures** colours the dots by result (the default), status, team, event or any field.
+- **Markers**, **Clusters** and **Heat map** on the legend card (bottom left of the map) switch how the structures are
+  drawn, like **Show as** in the side panel. They stay on the card when the legend is folded.
 
 In the attribute table under the map, you can sort by a column, filter by text or show only selected shapes. Selecting
 rows also selects them on the map.
