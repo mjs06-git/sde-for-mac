@@ -4,15 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SDE Map</title>
-  <script>
-    // First, so it hears every script's errors (MapLibre's included): they go to SDE's log, and one before the map is
-    // ready makes SDE show the Classic map instead of a blank one.
-    window.addEventListener("error", function (e) {
-      try {
-        window.webkit.messageHandlers.sde.postMessage(JSON.stringify({ type: "jsError", message: String(e.message || "error"), source: e.filename || "", line: e.lineno || 0 }));
-      } catch (_) {}
-    });
-  </script>
+  <script src="errors.js"></script>
   <link rel="stylesheet" href="maplibre-gl.css" />
   <link rel="stylesheet" href="map.css" />
 </head>

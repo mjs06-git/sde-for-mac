@@ -33,12 +33,17 @@ public class MapWebServerTests
 		Assert.Equal(HttpStatusCode.OK, html.StatusCode);
 		string body = await html.Content.ReadAsStringAsync(ct);
 		Assert.Contains("maplibre-gl.js", body);
+		// The content policy forbids inline scripts, so the page must have none.
+		Assert.DoesNotMatch(@"<script(?![^>]*\bsrc=)[^>]*>", body);
+		Assert.Equal(MapWebServer.ContentSecurityPolicy, string.Join(";", html.Headers.GetValues("Content-Security-Policy")));
+		Assert.Equal("nosniff", Assert.Single(html.Headers.GetValues("X-Content-Type-Options")));
 
 		// Valid token prefix serves bundled MapLibre, HUD, map script, styles and Public Sans fonts
-		foreach (string path in new[] { "maplibre-gl.js", "maplibre-gl.css", "hud.js", "map.js", "map.css", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf" })
+		foreach (string path in new[] { "maplibre-gl.js", "maplibre-gl.css", "errors.js", "hud.js", "map.js", "map.css", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf" })
 		{
 			using HttpResponseMessage res = await client.GetAsync($"{server.EntryUrl}{path}", ct);
 			Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+			Assert.Equal("nosniff", Assert.Single(res.Headers.GetValues("X-Content-Type-Options")));
 			byte[] bytes = await res.Content.ReadAsByteArrayAsync(ct);
 			Assert.True(bytes.Length > 100, $"{path} should be non-empty");
 		}

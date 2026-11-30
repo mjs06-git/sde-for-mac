@@ -24,11 +24,18 @@ public sealed class MapWebServer : IAsyncDisposable
 {
 	private static readonly JsonSerializerOptions GeoJsonOptions = CreateGeoJsonOptions();
 
+	/// <summary>Sent with every response (see the request gate in <see cref="StartAsync"/>).</summary>
+	public const string ContentSecurityPolicy =
+		"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+		"font-src 'self'; connect-src 'self'; worker-src blob:; child-src blob:; object-src 'none'; base-uri 'none'; " +
+		"form-action 'none'; frame-ancestors 'none'";
+
 	private static readonly Dictionary<string, (string Resource, string ContentType)> StaticFiles = new(StringComparer.Ordinal)
 	{
 		["/"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
 		["/index.html"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
 		["/map.css"] = ("Sde.App.Maps.Web.map.css", "text/css; charset=utf-8"),
+		["/errors.js"] = ("Sde.App.Maps.Web.errors.js", "application/javascript; charset=utf-8"),
 		["/hud.js"] = ("Sde.App.Maps.Web.hud.js", "application/javascript; charset=utf-8"),
 		["/map.js"] = ("Sde.App.Maps.Web.map.js", "application/javascript; charset=utf-8"),
 		["/maplibre-gl.css"] = ("Sde.App.Maps.Web.maplibre-gl.css", "text/css; charset=utf-8"),
@@ -155,6 +162,10 @@ public sealed class MapWebServer : IAsyncDisposable
 				ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
 				return;
 			}
+			// The page may only run its own files and talk to this server; nothing is guessed from content, and no
+			// other page may frame it. MapLibre needs blob: workers and data:/blob: images.
+			ctx.Response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
+			ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
 			await next();
 		});
 
