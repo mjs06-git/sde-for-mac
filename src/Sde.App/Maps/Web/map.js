@@ -529,6 +529,39 @@
     }
   };
 
+  // ───────────── Scale ranges ─────────────
+  // A layer (or its labels) shows only inside its scale range, as in Classic: the same 1:N scale at the map's centre,
+  // at 96 pixels an inch. MapLibre's zoom 0 is a 512-pixel world.
+  const currentScale = () => {
+    const lat = Math.max(-85.0511, Math.min(85.0511, map.getCenter().lat));
+    const metresPerPixel = 40075016.685578488 / (512 * Math.pow(2, map.getZoom()));
+    return (metresPerPixel * Math.cos((lat * Math.PI) / 180)) / (0.0254 / 96);
+  };
+  const withinScale = (scale, min, max) => !(min > 0 && scale > min) && !(max > 0 && scale < max);
+  const scaleVisibility = new Map();
+  const showLayer = (id, on) => {
+    if (!map.getLayer(id) || scaleVisibility.get(id) === on) return;
+    map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    scaleVisibility.set(id, on);
+  };
+  const applyScaleRanges = () => {
+    if (!mapReady) return;
+    const scale = currentScale();
+    for (const id of [...scaleVisibility.keys()]) if (!map.getLayer(id)) scaleVisibility.delete(id);
+    for (const ov of state.tileOverlays || []) {
+      if (ov.visible) showLayer(`tile-ov-${ov.key}`, withinScale(scale, ov.minScale, ov.maxScale));
+    }
+    for (const l of state.featureLayers || []) {
+      if (!l.visible) continue;
+      const on = withinScale(scale, l.minScale, l.maxScale);
+      for (const suffix of ["-fill", "-line", "-pts"]) showLayer(`fl-${l.key}${suffix}`, on);
+      const labels = on && withinScale(scale, l.labelMinScale, l.labelMaxScale);
+      showLayer(`fl-${l.key}-labels`, labels);
+      showLayer(`fl-${l.key}-line-labels`, labels);
+    }
+    showLayer("sde-marker-labels", state.display === "Markers" && withinScale(scale, state.markerLabelMinScale, state.markerLabelMaxScale));
+  };
+
   const syncStructures = (structuresOnly = false) => {
     const fc = buildStructureFc();
     map.getSource("sde-structures")?.setData(fc);
@@ -539,7 +572,7 @@
     const isHeatmap = state.display === "Heatmap";
 
     map.setLayoutProperty("sde-markers", "visibility", isMarkers ? "visible" : "none");
-    map.setLayoutProperty("sde-marker-labels", "visibility", isMarkers ? "visible" : "none");
+    applyScaleRanges();   // the structures' labels: with Markers, inside their scale range
     map.setLayoutProperty("sde-selected-rings", "visibility", isMarkers ? "visible" : "none");
     map.setLayoutProperty("sde-highlight-ring", "visibility", isMarkers ? "visible" : "none");
     map.setLayoutProperty("sde-cluster-circles", "visibility", isClusters ? "visible" : "none");
@@ -855,11 +888,26 @@
     }
   });
 
+  // The app hears of a new view once things settle (a fit or a run of key presses ends in several moveends).
+  let reportTimer = 0;
   map.on("moveend", () => {
-    reportView();
+    clearTimeout(reportTimer);
+    reportTimer = setTimeout(reportView, 150);
     syncClusterLabels();
   });
-  map.on("render", syncClusterLabels);
+  map.on("zoom", applyScaleRanges);
+  map.on("moveend", applyScaleRanges);
+  // Cluster counts follow the clusters while the map moves, at most every 100 ms: finding them on every frame was slow.
+  let clusterSyncAt = 0;
+  let clusterSyncTimer = 0;
+  map.on("render", () => {
+    if (clusterSyncTimer) return;
+    clusterSyncTimer = setTimeout(() => {
+      clusterSyncTimer = 0;
+      clusterSyncAt = performance.now();
+      syncClusterLabels();
+    }, Math.max(0, 100 - (performance.now() - clusterSyncAt)));
+  });
   map.on("rotate", () => {
     document.getElementById("reset-north").hidden = Math.abs(map.getBearing()) < 0.5;
   });
@@ -937,6 +985,7 @@
       syncFeatureLayers();
       syncRasters();
       syncStructures();
+      applyScaleRanges();
       renderSketch();
       renderHud();
     },
@@ -979,6 +1028,7 @@
       }
       activeTileOverlayKeys = [];
       syncTileOverlays();
+      applyScaleRanges();
     },
 
     captureSnapshot() {
@@ -1009,6 +1059,7 @@
     syncFeatureLayers();
     syncRasters();
     syncStructures();
+    applyScaleRanges();
     renderHud();
     post({ type: "ready" });
   });
