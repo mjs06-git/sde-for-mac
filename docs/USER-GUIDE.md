@@ -91,6 +91,9 @@ their shortcuts. **View > Search and Commands…** (⌘K) finds structures, page
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
 **Event > Event Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
+Each database opens where you left it: on the same page, with the same structure chosen in the list. An assessment or
+case file that was open comes back as its page with that structure chosen.
+
 Import & Export has three tabs, switched in the toolbar: **Import** (SDE data, inspections, parcels and settings
 files), **Export** (SDE data, spreadsheets, maps and your setup) and **Field Work** (photos, work packages and
 coordinates). It remembers the tab you used last until you quit.

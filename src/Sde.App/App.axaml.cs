@@ -57,6 +57,7 @@ public partial class App : Application
 					return;
 				}
 				main.Editor?.Save();
+				main.RememberPlace();
 				services.Settings.Window = window.Placement();
 				services.Settings.Layout = main.CaptureLayout();
 				services.Settings.Save();
@@ -67,6 +68,7 @@ public partial class App : Application
 			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
 			window.Opened += (_, _) =>
 			{
+				main.RestorePlace();
 				_ = main.ShowWhatsNewIfUpdated();
 				_ = main.ShowWalkthroughIfFirstRun();
 			};
