@@ -109,14 +109,19 @@ public sealed partial class TrashViewModel(AppServices app) : ViewModelBase
 		DeleteNowCommand.NotifyCanExecuteChanged();
 	}
 
-	public string Intro => $"Deleted structures, assessments and photos stay here for {SdeStore.KeepDays} days, then they are removed for good. They aren't in lists, reports or exports while they're here.";
+	/// <summary>How many days this database keeps deleted items (Settings, This database), read on each reload.</summary>
+	private int _keepDays = SdeStore.DefaultKeepDays;
+
+	private string KeepDaysText => _keepDays == 1 ? "1 day" : $"{_keepDays:N0} days";
+
+	public string Intro => $"Deleted structures, assessments and photos stay here for {KeepDaysText}, then they are removed for good. They aren't in lists, reports or exports while they're here.";
 
 	/// <summary>The status bar: "2 items · Items are kept for 30 days", and how many are selected when several are.</summary>
 	public string StatusText
 	{
 		get
 		{
-			string keep = $"Items are kept for {SdeStore.KeepDays} days";
+			string keep = $"Items are kept for {KeepDaysText}";
 			string count = Items.Count switch
 			{
 				0 => keep,
@@ -130,6 +135,8 @@ public sealed partial class TrashViewModel(AppServices app) : ViewModelBase
 	public void Reload()
 	{
 		HashSet<string> keep = _selection.Select(s => s.Item.ItemKey).ToHashSet();
+		_keepDays = app.Store.GetTrashKeepDays();
+		OnPropertyChanged(nameof(Intro));
 		Items.ReplaceAll(app.Store.GetDeletedItems().Select(r => new DeletedItemViewModel(r)));
 		_selection.Clear();
 		_selection.AddRange(Items.Where(i => keep.Contains(i.Item.ItemKey)));
