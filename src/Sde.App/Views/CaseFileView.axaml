@@ -79,6 +79,16 @@
         </Grid>
       </Border>
 
+      <!-- Cumulative damage over the events: bars for each event, the running total against the threshold -->
+      <Border Classes="sheetBlock" Name="CumulativeChartCard" IsVisible="{Binding ShowChart}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="sheetTitle" Text="Cumulative damage by event" Margin="0" />
+          <c:CumulativeChart Name="CumulativeChart" Height="90" Points="{Binding ChartPoints}" Threshold="{Binding ChartThreshold}"
+                             AutomationProperties.Name="{Binding ChartSpokenName}" />
+          <TextBlock Classes="secondary" Text="Bars: each event, oldest first. Line: running total. Dashed line: the threshold." TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
       <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20">
         <!-- The timeline, newest first, under month headings -->
         <Border Classes="sheetBlock" Name="TimelineCard" VerticalAlignment="Top">

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
@@ -266,6 +267,51 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	}
 
 	public bool CumulativeMeetsThreshold => HasCumulative && File.Cumulative.MeetsThreshold;
+
+	/// <summary>
+	/// The counted events, oldest first, for the chart: each one's percent damaged and the running total after it.
+	/// The running total adds the same way <see cref="CumulativeDamage.Evaluate"/> does (percents, or repair cost over
+	/// the current value cut to one decimal), so its last point is the total shown above.
+	/// </summary>
+	public IReadOnlyList<CumulativePoint> ChartPoints
+	{
+		get
+		{
+			if (!HasCumulative)
+			{
+				return Array.Empty<CumulativePoint>();
+			}
+			CumulativeResult c = File.Cumulative;
+			decimal sum = 0m;
+			List<CumulativePoint> points = new();
+			foreach (CumulativeEvent e in c.Events.Where(e => e.Counted).Reverse())
+			{
+				decimal? running = null;
+				if (c.Method == CumulativeMethod.SumOfPercents)
+				{
+					sum += e.PercentDamage ?? 0m;
+					running = sum;
+				}
+				else if (c.CurrentValue is decimal v && v > 0m)
+				{
+					sum += e.RepairCost ?? 0m;
+					running = Math.Floor(sum * 1000m / v) / 10m;
+				}
+				points.Add(new CumulativePoint((double)(e.PercentDamage ?? 0m), (double)(running ?? 0m)));
+			}
+			return points;
+		}
+	}
+
+	/// <summary>The chart needs a cumulative rule that is on, with at least two counted events to show over time.</summary>
+	public bool ShowChart => ChartPoints.Count >= 2 && File.Cumulative.TotalPercent != null;
+
+	public double ChartThreshold => HasCumulative ? (double)File.Cumulative.ThresholdPercent : 50;
+
+	/// <summary>"Cumulative damage: 38% after 2 events, threshold 50%", for VoiceOver.</summary>
+	public string ChartSpokenName => ShowChart
+		? $"Cumulative damage: {ChartPoints[^1].Running.ToString("0.#", Us)}% after {ChartPoints.Count} events, threshold {ChartThreshold.ToString("0.#", Us)}%"
+		: "";
 
 	// ───────────── The timeline ─────────────
 

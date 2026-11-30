@@ -1080,6 +1080,10 @@ change.
    **threshold** your ordinance uses.
 3. An assessment's result panel now also shows the cumulative total over the look-back period. Each event is counted
    once, by the date the damage occurred.
+4. A structure's **Case File** also shows a small **Cumulative damage by event** chart when two or more events are
+   counted: a bar for each event's percent damaged (oldest first), a line for the running total, and a dashed line at
+   your threshold. The line turns red from the event where the total reaches it. The chart is hidden when this feature
+   is off or fewer than two events are counted.
 
 ![Cumulative damage](screenshots/68-cumulative.png)
 
