@@ -102,6 +102,8 @@ public static class QaRuleIds
 	public const string InspectedBeforeDamage = "InspectedBeforeDamage";
 	public const string ZoneDiffersFromNfhl = "ZoneDiffersFromNfhl";
 	public const string SeveralDamageDates = "SeveralDamageDates";
+	public const string MissingOwner = "MissingOwner";
+	public const string UnlikelyYearBuilt = "UnlikelyYearBuilt";
 }
 
 /// <summary>Why a check could not run.</summary>

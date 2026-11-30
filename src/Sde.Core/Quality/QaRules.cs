@@ -32,6 +32,8 @@ public static class QaRules
 			"The assessment has no photos."),
 		new QaRuleInfo(QaRuleIds.MissingDamageDate, "No damage date", QaSeverity.Warning, true,
 			"The date the damage occurred is blank."),
+		new QaRuleInfo(QaRuleIds.UnlikelyYearBuilt, "Unlikely year built", QaSeverity.Warning, true,
+			"The year built is before 1600, or after the year of the damage (or this year, with no damage date)."),
 		new QaRuleInfo(QaRuleIds.ValuePerSqFt, "Unusual value per sq ft", QaSeverity.Warning, true,
 			"The building value per square foot is far from the other assessments' (more than 3 median absolute deviations from the median)."),
 		new QaRuleInfo(QaRuleIds.DepthVsNeighbours, "Flood elevation unlike neighbours'", QaSeverity.Warning, true,
@@ -46,6 +48,8 @@ public static class QaRules
 			"The percent damaged is between 45% and 55%: close to the threshold, so check it twice."),
 		new QaRuleInfo(QaRuleIds.MissingMailingAddress, "No mailing address", QaSeverity.Info, true,
 			"The structure has no mailing address, so letters go to the structure's own address."),
+		new QaRuleInfo(QaRuleIds.MissingOwner, "No owner name", QaSeverity.Info, true,
+			"The structure has no owner's name and no mailing name, so letters can't be addressed to anyone."),
 	};
 
 	private static readonly Dictionary<string, QaRuleInfo> ById = Catalog.ToDictionary(r => r.Id, StringComparer.Ordinal);
@@ -78,6 +82,7 @@ public static class QaRules
 		found.AddRange(MissingCoordinates(ctx));
 		found.AddRange(MissingPhotos(ctx));
 		found.AddRange(MissingDamageDates(ctx));
+		found.AddRange(UnlikelyYearsBuilt(ctx));
 		found.AddRange(ValuePerSqFt(ctx));
 		found.AddRange(DepthVsNeighbours(ctx));
 		found.AddRange(DepthVsHighWaterMarks(ctx));
@@ -85,6 +90,7 @@ public static class QaRules
 		found.AddRange(SeveralDamageDates(ctx));
 		found.AddRange(NearThreshold(ctx));
 		found.AddRange(MissingMailingAddresses(ctx));
+		found.AddRange(MissingOwners(ctx));
 		return ApplyDismissals(found, ctx.Input.Dismissals);
 	}
 
@@ -488,6 +494,39 @@ public static class QaRules
 			{
 				yield return ForStructure(ctx, QaRuleIds.MissingMailingAddress, p, "", "There's no mailing address, so letters will go to the structure's own address.",
 					nameof(PropertyRecord.MailingStreetName));
+			}
+		}
+	}
+
+	private static IEnumerable<QaFinding> MissingOwners(Context ctx)
+	{
+		foreach (PropertyRecord p in ctx.Structures)
+		{
+			if (new[] { p.OwnerFirstName, p.OwnerLastName, p.MailingOwnerFirstName, p.MailingOwnerLastName }.All(string.IsNullOrWhiteSpace))
+			{
+				yield return ForStructure(ctx, QaRuleIds.MissingOwner, p, "", "There's no owner's name, so letters can't be addressed to anyone.",
+					nameof(PropertyRecord.OwnerLastName));
+			}
+		}
+	}
+
+	/// <summary>A year built before 1600 or after the damage is almost always a typing slip (197, 19750, 2062). 0 is read as "not known".</summary>
+	private static IEnumerable<QaFinding> UnlikelyYearsBuilt(Context ctx)
+	{
+		foreach (PropertyRecord p in ctx.Structures)
+		{
+			if (p.YearOfConstruction is not int year || year == 0)
+			{
+				continue;
+			}
+			DateTime? damaged = ctx.Newest[p.PropertyID].Assessment.DateDamageOccurred;
+			int latest = damaged?.Year ?? DateTime.Today.Year;
+			string message = year < 1600 ? $"The year built is {year}, before 1600."
+				: year > latest ? (damaged == null ? $"The year built is {year}, which hasn't come yet." : $"The year built is {year}, after the damage in {latest}.")
+				: null;
+			if (message != null)
+			{
+				yield return ForStructure(ctx, QaRuleIds.UnlikelyYearBuilt, p, year.ToString(CultureInfo.InvariantCulture), message, nameof(PropertyRecord.YearOfConstruction));
 			}
 		}
 	}
