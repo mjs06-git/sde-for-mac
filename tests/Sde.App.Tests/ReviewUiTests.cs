@@ -71,7 +71,7 @@ public class ReviewUiTests
 		Assert.Equal(Tone.Warning, riverRow.FindingTone);
 		Assert.Equal(2, r.WaitingCount);
 		Assert.Equal(1, r.OpenCommentCount);
-		Assert.Equal(11, r.OpenFindingCount);
+		Assert.Equal(12, r.OpenFindingCount);
 		Assert.Equal(0, r.ErrorCount);
 		Assert.Equal(2, Sidebar(ui, Page.Review).Count);
 		Assert.Equal(Tone.Accent, Sidebar(ui, Page.Review).CountTone);
@@ -126,7 +126,7 @@ public class ReviewUiTests
 		Assert.True(r.IsChecksTab);
 
 		// In the catalog's order, each with its check's title, severity and description.
-		Assert.Equal(new[] { "No location", "No photos", "No damage date", "No mailing address" }, r.Groups.Select(g => g.Title));
+		Assert.Equal(new[] { "No location", "No photos", "No damage date", "No mailing address", "No owner name" }, r.Groups.Select(g => g.Title));
 		QaGroupViewModel photos = r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingPhotos);
 		Assert.Equal(QaRules.Rule(QaRuleIds.MissingPhotos).Description, photos.Description);
 		Assert.Equal("Warning", photos.SeverityText);
@@ -151,7 +151,7 @@ public class ReviewUiTests
 		await dismissing;
 		ui.Pump();
 
-		Assert.Equal(10, r.OpenFindingCount);
+		Assert.Equal(11, r.OpenFindingCount);
 		photos = r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingPhotos);
 		Assert.Equal(2, photos.Findings.Count);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Check set aside", StringComparison.Ordinal));
@@ -168,7 +168,7 @@ public class ReviewUiTests
 		Assert.False(aside.CanDismiss);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		aside.BringBack.Execute(aside);
-		Assert.Equal(11, r.OpenFindingCount);
+		Assert.Equal(12, r.OpenFindingCount);
 		Assert.Contains(ui.Store.GetHistory(mill), h => h.Label == "Quality check brought back: No photos");
 
 		// The severity filter.

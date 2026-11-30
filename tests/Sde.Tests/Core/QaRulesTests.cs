@@ -30,7 +30,7 @@ public class QaRulesTests
 			ParcelNumber = "P-" + n, StructureTypeID = 1, SquareFootage = 1000m,
 			// Each structure about 500 m from the last, so none are near each other unless a test says so.
 			Latitude = 39.0m + n * 0.0045m, Longitude = -84.0m,
-			MailingStreetNumber = "1", MailingStreetName = "Post Office Box",
+			MailingStreetNumber = "1", MailingStreetName = "Post Office Box", OwnerLastName = "Owner",
 			FIRMZone = 30,
 		};
 		AssessmentRecord a = new AssessmentRecord
@@ -165,6 +165,34 @@ public class QaRulesTests
 		QaFinding mail = Assert.Single(Of(found, QaRuleIds.MissingMailingAddress));
 		Assert.Equal(noMail.Property.PropertyID, mail.ObjectId);
 		Assert.Equal(QaSeverity.Info, mail.Severity);
+	}
+
+	[Fact]
+	public void MissingOwner_AcceptsAnyOwnerOrMailingName()
+	{
+		AssessmentFile none = Clean(p => { p.OwnerLastName = " "; });
+		AssessmentFile mailingOnly = Clean(p => { p.OwnerLastName = null; p.MailingOwnerFirstName = "Pat"; });
+		QaFinding f = Assert.Single(Of(Check(new[] { none, mailingOnly }), QaRuleIds.MissingOwner));
+		Assert.Equal(none.Property.PropertyID, f.ObjectId);
+		Assert.Equal(QaSeverity.Info, f.Severity);
+		Assert.Equal("Property.OwnerLastName", f.FieldKey);
+	}
+
+	[Fact]
+	public void UnlikelyYearBuilt_FlagsSlipsButNotUnknownOrPlausibleYears()
+	{
+		AssessmentFile typo = Clean(p => p.YearOfConstruction = 197);
+		AssessmentFile afterDamage = Clean(p => p.YearOfConstruction = 2027);
+		AssessmentFile noDateFuture = Clean(p => p.YearOfConstruction = DateTime.Today.Year + 1, a => a.DateDamageOccurred = null);
+		AssessmentFile unknown = Clean(p => p.YearOfConstruction = 0);
+		AssessmentFile sameYear = Clean(p => p.YearOfConstruction = 2026);
+		AssessmentFile old = Clean(p => p.YearOfConstruction = 1650);
+		List<QaFinding> found = Of(Check(new[] { typo, afterDamage, noDateFuture, unknown, sameYear, old }), QaRuleIds.UnlikelyYearBuilt);
+		Assert.Equal(new[] { typo.Property.PropertyID, afterDamage.Property.PropertyID, noDateFuture.Property.PropertyID }, found.Select(f => f.ObjectId));
+		Assert.Equal("The year built is 197, before 1600.", found[0].Message);
+		Assert.Equal("The year built is 2027, after the damage in 2026.", found[1].Message);
+		Assert.Equal("197", found[0].Detail);
+		Assert.Equal(QaSeverity.Warning, found[0].Severity);
 	}
 
 	[Fact]
