@@ -720,7 +720,7 @@ Options for the selected mode appear in a bar above the map:
   drag to select structures.
 - **Select**: click a dot or drag a box to select structures (hold ⌘ to add to the selection). **Select in** picks a
   layer to select its shapes instead. **Draw an Area** selects what is inside the corners you click (double-click or
-  press Return to finish). **By Attribute…** selects by the values of fields, for example *flood_zone = AE* and
+  press Return to finish). **Lasso** does the same by dragging a freehand outline (let go to finish, Esc to cancel). **By Attribute…** selects by the values of fields, for example *flood_zone = AE* and
   *land_value > 30000*.
 - **Set Location**: pick the structure under **Structure to place**, then click where it is on the map.
 - **Measure**: click points to measure a distance, or choose **Area** for an area and its perimeter. Double-click or
