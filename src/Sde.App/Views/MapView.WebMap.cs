@@ -437,6 +437,9 @@ public partial class MapView
 			highContrast = Services.HighContrast.IsOn,
 			reduceMotion = !Services.Motion.Enabled,
 			accent = CssColor(ThemeBrushFor("AccentBg", ActualThemeVariant)),
+			// The structures' labels show only within their scale range, as in Classic (0 is no limit).
+			markerLabelMinScale = _vm.StructuresLayer.Labels?.MinScale ?? 0,
+			markerLabelMaxScale = _vm.StructuresLayer.Labels?.MaxScale ?? 0,
 			basemap = new
 			{
 				id = _vm.Basemap.Id,
@@ -481,12 +484,18 @@ public partial class MapView
 				retina = tl.Source.HasRetinaTiles,
 				visible = tl.Visible,
 				opacity = tl.Display?.Opacity ?? 0.75,
+				minScale = tl.Display?.MinScale ?? 0,
+				maxScale = tl.Display?.MaxScale ?? 0,
 			}).ToArray(),
 			featureLayers = featureLayers.Select(fl => new
 			{
 				key = fl.Key,
 				visible = fl.Visible,
 				opacity = fl.Display?.Opacity ?? 1.0,
+				minScale = fl.Display?.MinScale ?? 0,
+				maxScale = fl.Display?.MaxScale ?? 0,
+				labelMinScale = fl.Labels?.MinScale ?? 0,
+				labelMaxScale = fl.Labels?.MaxScale ?? 0,
 				revision = fl.Revision + (fl.Edits?.Revision ?? 0) * 100003,
 				selectionRevision = fl.SelectionRevision,
 			}).ToArray(),
