@@ -250,7 +250,7 @@
                 <Border Classes="settingsRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
-                      <TextBlock Classes="medium" Text="Density" ToolTip.Tip="Compact fits more rows and fields on the screen" />
+                      <TextBlock Classes="medium" Text="Density" />
                       <TextBlock Classes="rowDetail" Text="{x:Static vm:SettingsViewModel.DensityNote}" Name="DensityNote" />
                     </StackPanel>
                     <ListBox Grid.Column="1" Classes="segmented" Name="DensityChoice" SelectedIndex="{Binding DensityIndex}" VerticalAlignment="Center"

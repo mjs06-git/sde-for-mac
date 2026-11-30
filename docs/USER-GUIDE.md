@@ -164,8 +164,7 @@ These are in **Settings > General**.
 - **Check coordinates are in the structure's state**: FEMA's *Lat/Long Validation*. Turn it on to catch coordinates
   entered with the wrong sign or in the wrong order.
 - **Appearance** (in **Settings > Appearance**): **Match System**, **Light** or **Dark**; the accent colour, SDE blue
-  or the Mac's own; and **Comfortable** or **Compact** spacing. The theme and the accent change at once; the spacing
-  takes effect the next time SDE opens.
+  or the Mac's own; and **Comfortable** or **Compact** spacing. All three change at once.
 - **Your fields**: three extra fields on every assessment. Name them for what your office tracks, such as *Permit
   number* or *Inspection team*.
 - **Note snippets**: text you type often (for example a standard note about water lines). Click **Add Snippet**,

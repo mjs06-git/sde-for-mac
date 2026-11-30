@@ -319,7 +319,7 @@ public class DataPagesUiTests
 	}
 
 	[AvaloniaFact]
-	public void Appearance_TheAccentChoiceGoesThroughAppearanceApply_AndDensityWaitsForTheNextStart()
+	public void Appearance_TheAccentChoiceGoesThroughAppearanceApply()
 	{
 		using UiSession ui = new UiSession();
 		ui.Main.ShowCommand.Execute(Page.Settings);
@@ -352,22 +352,45 @@ public class DataPagesUiTests
 				settings.AccentIndex = 0;
 			}
 
-			// Density is saved now and used the next time SDE opens; the note says so.
-			TextBlock note = Named<TextBlock>(ui, "DensityNote");
-			Assert.True(note.IsEffectivelyVisible);
-			Assert.Equal("Takes effect the next time SDE opens.", note.Text);
-			Assert.False(settings.IsDensityChangePending);
-			settings.DensityIndex = 1;
-			Assert.True(ui.Services.Settings.CompactDensity);
-			Assert.True(AppSettings.Load(Path.Combine(ui.Folder, "app-settings.json")).CompactDensity);
-			Assert.Equal(!Appearance.IsCompact, settings.IsDensityChangePending);
-			settings.DensityIndex = 0;
-			Assert.False(ui.Services.Settings.CompactDensity);
 		}
 		finally
 		{
 			Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
 			SystemAccent.UseBrand(Application.Current);
+		}
+	}
+
+	[AvaloniaFact]
+	public void Density_ChangesAtOnce_OpenListsIncluded_AndIsSaved()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Pump();
+		DataGrid grid = ui.Window.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "Grid" && g.IsEffectivelyVisible);
+		SettingsViewModel settings = ui.Main.Settings;
+		try
+		{
+			settings.DensityIndex = 1;
+			ui.Pump();
+			Assert.True(Appearance.IsCompact);
+			Assert.Equal(24, grid.RowHeight);
+			// A row is its height plus the 1 px grid line.
+			Assert.Equal(25, grid.GetVisualDescendants().OfType<DataGridRow>().First().Bounds.Height, 1);
+			Assert.True(AppSettings.Load(Path.Combine(ui.Folder, "app-settings.json")).CompactDensity);
+
+			settings.DensityIndex = 0;
+			ui.Pump();
+			Assert.False(Appearance.IsCompact);
+			Assert.Equal(36, grid.RowHeight);
+			Assert.Equal(37, grid.GetVisualDescendants().OfType<DataGridRow>().First().Bounds.Height, 1);
+			Assert.False(ui.Services.Settings.CompactDensity);
+		}
+		finally
+		{
+			// The test session owns the density: put back the one the tests started with.
+			Appearance.SetDensity(Application.Current!, Appearance.StartCompact);
 		}
 	}
 
