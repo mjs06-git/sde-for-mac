@@ -90,6 +90,9 @@ public sealed class AppSettings
 	/// <summary>The folder chosen for automatic backups (Settings, Backups), such as another disk; null keeps them beside each database.</summary>
 	public string BackupFolder { get; set; }
 
+	/// <summary>Settings, This Mac: how many automatic backups of each database are kept (the oldest go after each new one).</summary>
+	public int BackupsToKeep { get; set; } = BackupService.DefaultKeep;
+
 	/// <summary>The window's layout: the sidebar's and inspector's widths and whether they show, and tables' column widths (null = the defaults).</summary>
 	public LayoutState Layout { get; set; }
 
@@ -150,6 +153,27 @@ public sealed class AppSettings
 			string drop = RecentStructures.Keys.Where(k => k != databasePath)
 				.OrderBy(k => RecentDatabases?.Contains(k) == true ? 1 : 0).First();
 			RecentStructures.Remove(drop);
+		}
+	}
+
+	/// <summary>
+	/// Where each database was left (keyed by its path): the page and the structure chosen in the list, shown again when
+	/// it next opens. At most <see cref="MaxRecentStructureDatabases"/>, as for recent structures.
+	/// </summary>
+	public Dictionary<string, PlaceState> Places { get; set; } = new();
+
+	/// <summary>Remembers where a database was left, dropping the places of databases no longer in Open Recent when there are too many.</summary>
+	public void SetPlace(string databasePath, PlaceState place)
+	{
+		if (string.IsNullOrEmpty(databasePath) || place == null)
+		{
+			return;
+		}
+		Places ??= new Dictionary<string, PlaceState>();
+		Places[databasePath] = place;
+		while (Places.Count > MaxRecentStructureDatabases)
+		{
+			Places.Remove(Places.Keys.Where(k => k != databasePath).OrderBy(k => RecentDatabases?.Contains(k) == true ? 1 : 0).First());
 		}
 	}
 
@@ -250,6 +274,14 @@ public sealed class LayoutState
 	public double InspectorWidth { get; set; }
 
 	public Dictionary<string, Dictionary<string, string>> ColumnWidths { get; set; } = new();
+}
+
+/// <summary>Where a database was left: a sidebar page ("Review") and the structure chosen in the list.</summary>
+public sealed class PlaceState
+{
+	public string Page { get; set; }
+
+	public Guid? PropertyId { get; set; }
 }
 
 /// <summary>Where the main window was.</summary>
@@ -408,6 +440,9 @@ public sealed class AppServices
 	/// <summary>Raised after a different database was opened.</summary>
 	public event Action DatabaseChanged;
 
+	/// <summary>Raised just before another database replaces the open one (which is still <see cref="Store"/>).</summary>
+	public event Action DatabaseClosing;
+
 	/// <summary>Raised when structures were added, changed or removed (e.g. by an import), so lists can reload.</summary>
 	public event Action DataChanged;
 
@@ -419,6 +454,10 @@ public sealed class AppServices
 		store.UserName = UserName;
 		string previous = Store?.Database.FilePath;
 		bool previousWasSample = IsSample;
+		if (Store != null)
+		{
+			DatabaseClosing?.Invoke();
+		}
 		Store = store;
 		Scope.Restore(store);
 		StartWatching(store);
@@ -428,7 +467,7 @@ public sealed class AppServices
 			SampleReturnPath = previous;
 		}
 		// The sample is practice: no backups of it, and it isn't what SDE opens next time.
-		Backups = IsSample ? null : new BackupService(store.Database, folder: AvailableBackupFolder());
+		Backups = IsSample ? null : new BackupService(store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
 		BackupService backups = Backups;
 		OpeningBackup = backups == null ? Task.CompletedTask : Task.Run(() =>
 		{
@@ -526,7 +565,18 @@ public sealed class AppServices
 		Settings.Save();
 		if (Backups != null)
 		{
-			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder());
+			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+		}
+	}
+
+	/// <summary>Keeps <paramref name="count"/> automatic backups of each database from the next backup on.</summary>
+	public void SetBackupsToKeep(int count)
+	{
+		Settings.BackupsToKeep = Math.Max(1, count);
+		Settings.Save();
+		if (Backups != null)
+		{
+			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
 		}
 	}
 
@@ -574,7 +624,7 @@ public sealed class AppServices
 		Watcher = null;
 		try
 		{
-			new BackupService(Store.Database, folder: AvailableBackupFolder()).Restore(backup, Lease);
+			new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).Restore(backup, Lease);
 		}
 		catch
 		{
@@ -651,7 +701,7 @@ public sealed class AppServices
 		Lease = null;
 	}
 
-	/// <summary>On opening a database: removes what has been in Recently deleted for more than 30 days.</summary>
+	/// <summary>On opening a database: removes what has been in Recently deleted past its time.</summary>
 	private static void Tidy(SdeStore store)
 	{
 		try

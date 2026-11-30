@@ -44,7 +44,7 @@ public sealed partial class SettingsViewModel
 		new SettingsCategoryItem(SettingsCategory.AiAssistants, "AI assistants", "Assistant", "Whether AI assistants may change this database, and what they changed.", "ai mcp claude assistant edits"),
 		new SettingsCategoryItem(SettingsCategory.MapAndGis, "Map & GIS", "Map", "The map's background and layers, and files for GIS.", "map basemap background tiles offline cache gis geopackage shapefile layers"),
 		new SettingsCategoryItem(SettingsCategory.DepthTables, "Depth tables", "Flood", "Your community's depth-damage tables, for suggested damage values.", "depth damage table flood"),
-		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases.", "backup restore database move copy folder file"),
+		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases.", "backup restore database move copy folder file keep recently deleted trash days"),
 		new SettingsCategoryItem(SettingsCategory.About, "About", "Info", "The version, what's new, and where to find help.", "version update help manual"),
 	};
 

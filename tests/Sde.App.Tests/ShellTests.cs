@@ -406,7 +406,7 @@ public class ShellTests
 			ui.Main.Palette.Close();
 
 			StructureRowViewModel row = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("700"));
-			ui.Window.Toasts.Show("Moved to Recently deleted", $"{row.Address} can be restored from Recently deleted for {SdeStore.KeepDays} days.", Tone.Success, "Undo", () => { }, TimeSpan.Zero);
+			ui.Window.Toasts.Show("Moved to Recently deleted", $"{row.Address} can be restored from Recently deleted for {SdeStore.DefaultKeepDays} days.", Tone.Success, "Undo", () => { }, TimeSpan.Zero);
 			ui.Pump();
 			ui.Snapshot("82-toast" + suffix);
 			ui.Window.Toasts.Items.Clear();

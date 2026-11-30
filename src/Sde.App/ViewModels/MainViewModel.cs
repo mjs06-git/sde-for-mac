@@ -81,6 +81,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			{
 				LayoutChanged();
 			}
+			else if (e.PropertyName == nameof(StructuresViewModel.Selected))
+			{
+				TrackChosenStructure();
+			}
 		};
 		Structures.Reloaded += RebuildPinnedRows;
 		Structures.Reloaded += RebuildTagRows;
@@ -115,7 +119,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			OnPropertyChanged(nameof(IsWorkPackage));
 			OnPropertyChanged(nameof(WorkPackageText));
 			Show(Page.Structures);
+			_chosenStructure = Structures.Selected?.Summary.PropertyID;
+			RestorePlace();
 		};
+		app.DatabaseClosing += RememberPlace;
 		CurrentPage = Structures;
 		RefreshEvents();
 		RefreshStatus();

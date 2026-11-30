@@ -135,7 +135,12 @@
     // Empty state
     document.getElementById("empty-state").hidden = (state.onMapCount || 0) > 0;
 
-    // Legend card
+    // Legend card: the Show as switch stays visible while the legend is folded
+    document.querySelectorAll("#show-as .hud-btn").forEach((btn) => {
+      const on = btn.dataset.display === state.display;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
     document.getElementById("legend-title").textContent = state.legendTitle || "Structures";
     document.getElementById("legend-count").textContent = state.countText || "";
     const toggleBtn = document.getElementById("legend-toggle");
@@ -306,6 +311,9 @@
       btn.addEventListener("click", () => post({ type: "setMode", mode: btn.dataset.mode }));
     });
     document.getElementById("legend-toggle").addEventListener("click", () => post({ type: "toggleLegend" }));
+    document.querySelectorAll("#show-as .hud-btn").forEach((btn) => {
+      btn.addEventListener("click", () => post({ type: "setDisplay", display: btn.dataset.display }));
+    });
     document.getElementById("zoom-in").addEventListener("click", zoomIn);
     document.getElementById("zoom-out").addEventListener("click", zoomOut);
     document.getElementById("zoom-fit").addEventListener("click", () => post({ type: "fitAll" }));

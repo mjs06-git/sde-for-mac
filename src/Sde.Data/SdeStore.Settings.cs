@@ -15,10 +15,10 @@ public sealed partial class SdeStore
 		return Database.Read(c => GetSetting(c, key, fallback));
 	}
 
-	/// <summary><see cref="GetSetting{T}(string, T)"/> over a connection the caller holds.</summary>
-	internal static T GetSetting<T>(System.Data.IDbConnection c, string key, T fallback = default)
+	/// <summary><see cref="GetSetting{T}(string, T)"/> over a connection (and transaction) the caller holds.</summary>
+	internal static T GetSetting<T>(System.Data.IDbConnection c, string key, T fallback = default, System.Data.IDbTransaction tx = null)
 	{
-		string json = TableMap<MacSettingRecord>.Get(c, new { Key = key })?.Value;
+		string json = TableMap<MacSettingRecord>.Get(c, new { Key = key }, tx)?.Value;
 		if (json == null)
 		{
 			return fallback;

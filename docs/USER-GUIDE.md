@@ -93,6 +93,9 @@ Case File, and Pin or Unpin.
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
 **Event > Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
+Each database opens where you left it: on the same page, with the same structure chosen in the list. An assessment or
+case file that was open comes back as its page with that structure chosen.
+
 Import & Export has three tabs, switched in the toolbar: **Import** (SDE data, inspections, parcels and settings
 files), **Export** (SDE data, spreadsheets, maps and your setup) and **Field Work** (photos, work packages and
 coordinates). It remembers the tab you used last until you quit.
@@ -540,7 +543,8 @@ a phone. A change can be reversed from the history with **Undo this change**.
 ![Edit history](screenshots/54-editor-history.png)
 
 ### Undo and redo
-In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes.
+In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
+square-footage shapes included.
 
 ### Recently Deleted
 - To delete a structure or assessment, use **⋯ > Move to Recently Deleted** in the editor, or right-click its row on
@@ -548,6 +552,9 @@ In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back an
 - Deleted items stay in **Recently Deleted** (at the bottom of the sidebar, ⌘7) for 30 days. Click **Restore** beside
   one to bring it back, or **Delete Now…** to remove it for good. **Empty Recently Deleted…** in the toolbar removes
   everything there.
+- To keep them longer or shorter, choose **Settings > Backups > Keep deleted items for**. The choice belongs to the
+  database, so it applies on every Mac that opens it, and to what's in Recently Deleted now, counted from when each item
+  was deleted. A shorter time removes older items the next time the database is opened.
 
 ---
 
@@ -766,6 +773,8 @@ Click **Layers** beside the map. The list shows the top layer first; click **+**
 - Each layer's **⋯** menu has **Style…** (one colour, by category or by number range, labels, and the scales it shows
   at), **Attribute Table**, **Zoom to Layer**, **Move Up**, **Move Down** and **Remove…**. **Opacity** fades it.
 - **Style…** under **Structures** colours the dots by result (the default), status, team, event or any field.
+- **Markers**, **Clusters** and **Heat map** on the legend card (bottom left of the map) switch how the structures are
+  drawn, like **Show as** in the side panel. They stay on the card when the legend is folded.
 
 In the attribute table under the map, you can sort by a column, filter by text or show only selected shapes. Selecting
 rows also selects them on the map.
@@ -1158,7 +1167,9 @@ since is left as it is.
 
 ### Automatic backups
 SDE backs up the database, photos, documents and map layers to a `Backups` folder next to the database. It creates a
-backup on the first opening each day and when you quit if anything changed. It keeps the 14 newest. Where the file
+backup on the first opening each day and when you quit if anything changed. It keeps the 14 newest; choose another
+number in **Settings > Backups > Backups to keep** (it applies to every database on this Mac, and the oldest beyond it
+go after the next backup). Where the file
 system allows it, photos and documents use hard links instead of extra copies; otherwise SDE copies them.
 
 To keep backups on another disk, so a failed disk doesn't take them too, choose **Settings > Backups > Backups folder >

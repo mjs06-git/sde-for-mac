@@ -143,7 +143,8 @@ public sealed class SdeMcpContext : IDisposable
 			}
 			try
 			{
-				_backup = new BackupService(Writer.Database).BackUp("before AI edits");
+				// Keeps every backup: the app removes the oldest past its own setting at its next backup.
+				_backup = new BackupService(Writer.Database, keep: int.MaxValue).BackUp("before AI edits");
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
 			{

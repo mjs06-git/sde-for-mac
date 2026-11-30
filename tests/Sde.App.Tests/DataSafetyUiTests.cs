@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Sde.App.Services;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Fields;
@@ -48,6 +49,42 @@ public class DataSafetyUiTests
 		Assert.Single(ui.Main.Structures.Rows);
 	}
 
+	/// <summary>Settings, Backups chooses how many backups this Mac keeps and how long this database keeps deleted items.</summary>
+	[AvaloniaFact]
+	public void SettingsBackups_ChoosesBackupsToKeep_AndHowLongDeletedItemsStay()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		ui.Store.TrashProperty(f.Property.PropertyID);
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.Backups);
+		ui.Pump();
+		ComboBox backups = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "BackupsToKeepChoice");
+		ComboBox trash = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "TrashDaysChoice");
+		Assert.True(backups.IsEffectivelyVisible);
+		Assert.Equal("14 backups", backups.SelectedItem?.ToString());
+		Assert.Equal("30 days", trash.SelectedItem?.ToString());
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		try
+		{
+			backups.SelectedItem = ui.Main.Settings.BackupCountChoices.Single(c => c.Id == 30);
+			ui.Pump();
+			Assert.Equal(30, AppSettings.Load().BackupsToKeep);
+
+			trash.SelectedItem = ui.Main.Settings.TrashDaysChoices.Single(c => c.Id == 90);
+			ui.Pump();
+			Assert.Equal(90, ui.Store.GetTrashKeepDays());
+			ui.Main.ShowCommand.Execute(ViewModels.Page.Trash);
+			ui.Pump();
+			Assert.Contains("90 days", ui.Main.Trash.Intro);
+			Assert.Equal("Removed for good in 90 days", Assert.Single(ui.Main.Trash.Items).DaysLeft);
+		}
+		finally
+		{
+			ui.Services.SetBackupsToKeep(Sde.Data.BackupService.DefaultKeep);
+		}
+	}
+
 	[AvaloniaFact]
 	public void Undo_PutsBackTheLastBurstOfEdits_AndRedoReappliesIt()
 	{
@@ -72,6 +109,55 @@ public class DataSafetyUiTests
 		ui.Pump();
 		Assert.Equal("Lee", ui.Store.LoadAssessment(id).Assessment.InspectorName);
 		Assert.Equal("Lee", ui.Main.Editor.Assessment.InspectorName);
+	}
+
+	[AvaloniaFact]
+	public void Undo_PutsBackTheSquareFootageShapes_AndRedoReappliesThem()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Guid id = e.Assessment.AssessmentID;
+		Guid property = e.Property.PropertyID;
+		decimal? before = e.SquareFootage;
+		Assert.NotNull(before);
+
+		foreach (ShapeViewModel s in e.Shapes.ToList())
+		{
+			s.RemoveCommand.Execute(null);
+		}
+		e.AddShapeCommand.Execute("c");
+		e.Shapes.Single().Total = 900;
+		e.Save();
+		Assert.Equal(900m, ui.Store.GetProperty(property).SquareFootage);
+
+		ui.Main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(before, ui.Store.GetProperty(property).SquareFootage);
+		Assert.Equal(before, ui.Store.GetShapes(property).Sum(s => s.TotalSqFt));   // the typed-in total the editor showed
+		Assert.Equal(before, ui.Main.Editor.SquareFootage);
+		Assert.Contains(ui.Store.GetHistory(id), h => h.Via == SaveVia.Undo);
+
+		ui.Main.RedoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(900m, ui.Store.GetProperty(property).SquareFootage);
+		Assert.Equal(900m, Assert.Single(ui.Store.GetShapes(property)).TotalSqFt);
+		Assert.Equal(900m, ui.Main.Editor.SquareFootage);
+	}
+
+	[AvaloniaFact]
+	public void Undo_OfAnotherEdit_LeavesTheShapesAlone()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Guid property = e.Property.PropertyID;
+		Text(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
+		e.Save();
+		List<int?> ids = ui.Store.GetShapes(property).Select(s => s.ShapeID).ToList();
+
+		ui.Main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal("Inspector A", ui.Store.LoadAssessment(e.Assessment.AssessmentID).Assessment.InspectorName);
+		Assert.Equal(ids, ui.Store.GetShapes(property).Select(s => s.ShapeID).ToList());   // not rewritten
 	}
 
 	[AvaloniaFact]

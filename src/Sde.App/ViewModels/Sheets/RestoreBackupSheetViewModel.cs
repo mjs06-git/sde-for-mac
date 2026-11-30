@@ -48,7 +48,7 @@ public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 
 	public string Intro => _app.Backups == null
 		? "Automatic backups are off for this database (it was opened with SDE_DATABASE)."
-		: $"SDE backs up this database when you first open it each day and when you quit, and keeps the newest {BackupService.Keep}. Restoring replaces everything with the backup; what's there now is backed up first, so you can go back.";
+		: $"SDE backs up this database when you first open it each day and when you quit, and keeps the newest {_app.Backups.Keep}. Restoring replaces everything with the backup; what's there now is backed up first, so you can go back.";
 
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(RestoreCommand))]

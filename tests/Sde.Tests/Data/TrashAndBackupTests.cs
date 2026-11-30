@@ -41,7 +41,7 @@ public class TrashAndBackupTests
 		DeletedItemRecord item = Assert.Single(t.Store.GetDeletedItems());
 		Assert.Equal(DeletedKind.Structure, item.Value);
 		Assert.Equal("123 River Street", item.Label);
-		Assert.Equal(item.DeletedOn.AddDays(SdeStore.KeepDays), item.PurgeAfter);
+		Assert.Equal(item.DeletedOn.AddDays(SdeStore.DefaultKeepDays), item.PurgeAfter);
 
 		t.Store.Restore(item.ItemKey);
 		Assert.Equal((1, 2), t.Store.Counts());
@@ -122,12 +122,38 @@ public class TrashAndBackupTests
 		AssessmentFile recent = SampleCases.RanchFlood(t.Store);
 		t.Store.TrashProperty(recent.Property.PropertyID);
 
-		clock.Now = clock.Now.AddDays(SdeStore.KeepDays - 5);
+		clock.Now = clock.Now.AddDays(SdeStore.DefaultKeepDays - 5);
 		Assert.Equal(1, t.Store.PurgeExpired());
 		Assert.False(File.Exists(oldPhoto));
 		Assert.Null(t.Store.GetProperty(old.Property.PropertyID));
 		Assert.NotNull(t.Store.GetProperty(recent.Property.PropertyID));
 		Assert.Single(t.Store.GetDeletedItems());
+	}
+
+	[Fact]
+	public void TrashKeepDays_AppliesToNewItems_AndMovesWhatIsThereNow()
+	{
+		using TempDatabase t = new TempDatabase();
+		TestClock clock = new TestClock();
+		t.Store.Clock = () => clock.Now;
+		Assert.Equal(SdeStore.DefaultKeepDays, t.Store.GetTrashKeepDays());
+		AssessmentFile old = SampleCases.RanchFlood(t.Store);
+		t.Store.TrashProperty(old.Property.PropertyID);
+
+		t.Store.SetTrashKeepDays(90);
+		Assert.Equal(90, t.Store.GetTrashKeepDays());
+		DeletedItemRecord moved = Assert.Single(t.Store.GetDeletedItems());
+		Assert.Equal(moved.DeletedOn.AddDays(90), moved.PurgeAfter);
+		AssessmentFile recent = SampleCases.RanchFlood(t.Store);
+		t.Store.TrashProperty(recent.Property.PropertyID);
+		Assert.All(t.Store.GetDeletedItems(), i => Assert.Equal(i.DeletedOn.AddDays(90), i.PurgeAfter));
+
+		clock.Now = clock.Now.AddDays(45);
+		Assert.Equal(0, t.Store.PurgeExpired());   // the old default would have removed both by now
+
+		t.Store.SetTrashKeepDays(7);
+		Assert.Equal(2, t.Store.PurgeExpired());
+		Assert.Empty(t.Store.GetDeletedItems());
 	}
 
 	[Fact]
@@ -193,9 +219,29 @@ public class TrashAndBackupTests
 			b.BackUp(null);
 		}
 		List<BackupInfo> kept = b.List();
-		Assert.Equal(BackupService.Keep, kept.Count);
+		Assert.Equal(BackupService.DefaultKeep, kept.Count);
 		Assert.Equal(now, kept[0].TakenOn);
 		Assert.DoesNotContain(kept, k => k.Reason == "test");
+	}
+
+	[Fact]
+	public void BackUp_KeepsTheNumberAskedFor()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		for (int i = 0; i < 6; i++)
+		{
+			now = now.AddHours(1);
+			new BackupService(t.Database, () => now, keep: 10).BackUp(null);
+		}
+		Assert.Equal(6, new BackupService(t.Database).List().Count);
+
+		now = now.AddHours(1);
+		new BackupService(t.Database, () => now, keep: 3).BackUp(null);
+		List<BackupInfo> kept = new BackupService(t.Database).List();
+		Assert.Equal(3, kept.Count);
+		Assert.Equal(now, kept[0].TakenOn);
 	}
 
 	[Fact]
@@ -258,7 +304,7 @@ public class TrashAndBackupTests
 		SampleCases.RanchFlood(t.Store);
 		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
 		BackupService b = new BackupService(t.Database, () => now);
-		for (int i = 0; i < BackupService.Keep; i++)
+		for (int i = 0; i < BackupService.DefaultKeep; i++)
 		{
 			now = now.AddHours(1);
 			Assert.Null(b.BackUp(null).Problem);
@@ -269,7 +315,7 @@ public class TrashAndBackupTests
 		BackupInfo made = b.BackUp(null);
 
 		Assert.NotNull(made.Problem);
-		Assert.Equal(BackupService.Keep + 1, b.List().Count);   // the oldest good one is kept
+		Assert.Equal(BackupService.DefaultKeep + 1, b.List().Count);   // the oldest good one is kept
 		Assert.Equal("ok", BackupService.Check(Path.Combine(made.Folder, "sde.sqlite")));   // VACUUM INTO rebuilt the index
 	}
 

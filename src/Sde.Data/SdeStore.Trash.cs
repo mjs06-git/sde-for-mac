@@ -49,12 +49,40 @@ public sealed class DeletedItemRecord
 /// <summary>
 /// Recently deleted. Deleting moves a structure, an assessment or a photo here instead of removing it: the rows stay
 /// in FEMA's tables with Active = 0, which is how FEMA's own SDE deleted, so every list, report and export (and older
-/// versions of this app) already leave them out. They can be restored for <see cref="KeepDays"/> days, then they are
-/// removed for good (with their photo files) the next time the database is opened.
+/// versions of this app) already leave them out. They can be restored for <see cref="GetTrashKeepDays"/> days (30
+/// unless Settings says otherwise), then they are removed for good (with their photo files) the next time the database
+/// is opened.
 /// </summary>
 public sealed partial class SdeStore
 {
-	public const int KeepDays = 30;
+	public const int DefaultKeepDays = 30;
+
+	/// <summary>The MacSetting key of how many days Recently deleted keeps items.</summary>
+	public const string TrashKeepDaysKey = "Trash.KeepDays";
+
+	/// <summary>How many days Recently deleted keeps items in this database.</summary>
+	public int GetTrashKeepDays() => Database.Read(c => TrashKeepDays(c, null));
+
+	private static int TrashKeepDays(IDbConnection c, IDbTransaction tx) => Math.Max(1, GetSetting(c, TrashKeepDaysKey, DefaultKeepDays, tx));
+
+	/// <summary>
+	/// Sets how many days Recently deleted keeps items, and moves what's there now to the same rule (counted from when
+	/// each was deleted), so a longer time also saves items that would have gone sooner. A shorter time removes items
+	/// past it the next time the database is opened.
+	/// </summary>
+	public void SetTrashKeepDays(int days)
+	{
+		days = Math.Max(1, days);
+		Database.InTransaction((c, tx) =>
+		{
+			TableMap<MacSettingRecord>.Upsert(c, new MacSettingRecord { Key = TrashKeepDaysKey, Value = JsonConvert.SerializeObject(days) }, tx);
+			foreach (DeletedItemRecord item in TableMap<DeletedItemRecord>.Select(c, tx: tx).ToList())
+			{
+				item.PurgeAfter = item.DeletedOn.AddDays(days);
+				TableMap<DeletedItemRecord>.Upsert(c, item, tx);
+			}
+		});
+	}
 
 	private static string StructureKey(Guid id) => "S:" + id.ToString("D");
 
@@ -103,7 +131,7 @@ public sealed partial class SdeStore
 			Detail = JsonConvert.SerializeObject(assessments),
 			DeletedOn = now,
 			DeletedBy = ctx.User ?? UserName,
-			PurgeAfter = now.AddDays(KeepDays),
+			PurgeAfter = now.AddDays(TrashKeepDays(c, tx)),
 		}, tx);
 		WriteEvent(c, tx, propertyId, null, "Moved to Recently deleted", ctx);
 	}
@@ -133,7 +161,7 @@ public sealed partial class SdeStore
 				Label = AddressLabel(p) + (a.DateofInspection is DateTime d ? ", inspected " + d.ToString("MMM d, yyyy") : ""),
 				DeletedOn = now,
 				DeletedBy = ctx.User ?? UserName,
-				PurgeAfter = now.AddDays(KeepDays),
+				PurgeAfter = now.AddDays(TrashKeepDays(c, tx)),
 			}, tx);
 			WriteEvent(c, tx, a.PropertyID, assessmentId, "Moved to Recently deleted", ctx);
 		});
@@ -145,6 +173,7 @@ public sealed partial class SdeStore
 	/// </summary>
 	internal void TrashRemovedPhotos(IDbConnection c, IDbTransaction tx, AssessmentFile file, SaveContext ctx)
 	{
+		int keepDays = TrashKeepDays(c, tx);
 		foreach (AttachmentRecord a in file.Attachments.Where(a => !a.Active && !string.IsNullOrEmpty(a.FileName)))
 		{
 			string key = PhotoKey(a.FileName);
@@ -163,7 +192,7 @@ public sealed partial class SdeStore
 				Label = (string.IsNullOrWhiteSpace(a.Description) ? "Photo" : a.Description) + " (" + AddressLabel(file.Property) + ")",
 				DeletedOn = now,
 				DeletedBy = ctx.User ?? UserName,
-				PurgeAfter = now.AddDays(KeepDays),
+				PurgeAfter = now.AddDays(keepDays),
 			}, tx);
 		}
 	}
@@ -246,7 +275,7 @@ public sealed partial class SdeStore
 	public void EmptyTrash() => PurgeWhere(null, null);
 
 	/// <summary>
-	/// Removes items older than <see cref="KeepDays"/> for good, and drops Recently deleted, photo markup and dismissed
+	/// Removes items past their time (<see cref="GetTrashKeepDays"/>) for good, and drops Recently deleted, photo markup and dismissed
 	/// check rows whose target is gone (an older version of this app may have deleted it), and what's kept for undoing a
 	/// merge once the merged structure is gone for good. Called when the database is opened.
 	/// </summary>

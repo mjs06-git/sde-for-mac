@@ -17,7 +17,7 @@ public sealed record BackupInfo(string Folder, DateTime TakenOn, string Reason, 
 
 /// <summary>
 /// Automatic backups, kept in a Backups folder beside the database (or a folder chosen in Settings): one when a
-/// database is first opened each day and one on quitting when something changed, keeping the newest <see cref="Keep"/>.
+/// database is first opened each day and one on quitting when something changed, keeping the newest <see cref="Keep"/> (14 unless Settings says otherwise).
 /// Each backup is a consistent copy of the database (SQLite VACUUM INTO) plus the photos and documents, which are hard
 /// links to the originals, or to the previous backup's copies on another disk (they never change once added, so a link
 /// costs no space and survives the original being deleted). The map layers GeoPackage is copied the same way when it
@@ -27,7 +27,10 @@ public sealed record BackupInfo(string Folder, DateTime TakenOn, string Reason, 
 /// </summary>
 public sealed class BackupService
 {
-	public const int Keep = 14;
+	public const int DefaultKeep = 14;
+
+	/// <summary>How many backups are kept; older ones are removed after each new backup.</summary>
+	public int Keep { get; }
 
 	public const string FolderName = "Backups";
 
@@ -38,8 +41,10 @@ public sealed class BackupService
 	private readonly string _folder;
 
 	/// <param name="folder">A folder chosen for backups (another disk, say); null keeps them beside the database.</param>
-	public BackupService(SdeDatabase database, Func<DateTime> clock = null, string folder = null)
+	/// <param name="keep">How many backups to keep (at least 1).</param>
+	public BackupService(SdeDatabase database, Func<DateTime> clock = null, string folder = null, int keep = DefaultKeep)
 	{
+		Keep = Math.Max(1, keep);
 		_database = database;
 		Clock = clock ?? (() => DateTime.Now);
 		_folder = string.IsNullOrWhiteSpace(folder) ? null : folder;

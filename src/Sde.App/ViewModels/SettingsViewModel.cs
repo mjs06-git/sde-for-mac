@@ -202,7 +202,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
 	public string BackupsText => _app.Backups == null
 		? "Automatic backups are off for this database."
-		: $"Backed up automatically once a day when it's opened and when you quit (the newest {Sde.Data.BackupService.Keep} are kept).";
+		: $"Backed up automatically once a day when it's opened and when you quit (the newest {_app.Backups.Keep} are kept).";
 
 	/// <summary>Where this database's automatic backups go now (Settings, Backups).</summary>
 	public string BackupsFolderText => _app.Backups?.BackupsFolder ?? "None: this database isn't backed up automatically.";
@@ -231,6 +231,56 @@ public sealed partial class SettingsViewModel : ViewModelBase
 		OnPropertyChanged(nameof(BackupsFolderText));
 		OnPropertyChanged(nameof(HasChosenBackupFolder));
 	}
+
+	/// <summary>How many automatic backups can be kept: the Backups to keep menu (with the current number if it's another).</summary>
+	public IReadOnlyList<ChoiceOption> BackupCountChoices => WithCurrent(new[] { 7, 14, 30, 60 }, _app.Settings.BackupsToKeep, n => $"{n} backups");
+
+	/// <summary>Settings, Backups: how many automatic backups of each database this Mac keeps.</summary>
+	public ChoiceOption BackupsToKeep
+	{
+		get => BackupCountChoices.First(c => c.Id == _app.Settings.BackupsToKeep);
+		set
+		{
+			if (value?.Id is int n && n != _app.Settings.BackupsToKeep)
+			{
+				_app.SetBackupsToKeep(n);
+				OnPropertyChanged();
+				OnPropertyChanged(nameof(BackupsText));
+			}
+		}
+	}
+
+	/// <summary>How long Recently Deleted can keep items: the Keep deleted items menu (with the current time if it's another).</summary>
+	public IReadOnlyList<ChoiceOption> TrashDaysChoices => WithCurrent(new[] { 7, 30, 90, 365 }, _app.Store.GetTrashKeepDays(), n => n == 365 ? "1 year" : $"{n} days");
+
+	/// <summary>Settings, Backups: how long this database keeps deleted structures, assessments and photos.</summary>
+	public ChoiceOption TrashKeepDays
+	{
+		get
+		{
+			int days = _app.Store.GetTrashKeepDays();
+			return TrashDaysChoices.First(c => c.Id == days);
+		}
+		set
+		{
+			if (value?.Id is int n && n != _app.Store.GetTrashKeepDays())
+			{
+				try
+				{
+					_app.Store.SetTrashKeepDays(n);
+				}
+				catch (Exception ex) when (ex is not OutOfMemoryException)
+				{
+					_app.Errors.Show("Couldn't change how long deleted items are kept", ex);
+				}
+				OnPropertyChanged();
+				_app.RaiseDataChanged();
+			}
+		}
+	}
+
+	private static IReadOnlyList<ChoiceOption> WithCurrent(int[] choices, int current, Func<int, string> label) =>
+		choices.Append(current).Distinct().Order().Select(n => new ChoiceOption(n, label(n))).ToList();
 
 	/// <summary>"On" or "Off", beside Automatic backups (<see cref="BackupsText"/> is its tooltip).</summary>
 	public string BackupsState => _app.Backups == null ? "Off" : "On";
