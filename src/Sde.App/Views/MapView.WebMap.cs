@@ -615,7 +615,7 @@ public partial class MapView
 
 	// ───────────── JS → C# Message Handling ─────────────
 
-	private void OnWebMessage(string json)
+	internal void OnWebMessage(string json)
 	{
 		if (string.IsNullOrWhiteSpace(json))
 		{
@@ -802,6 +802,13 @@ public partial class MapView
 
 				case "toggleLegend":
 					_vm?.ToggleLegendCommand.Execute(null);
+					break;
+
+				case "setDisplay":
+					if (_vm != null && Enum.TryParse(root.GetProperty("display").GetString(), out StructureDisplay display) && Enum.IsDefined(display))
+					{
+						_vm.Display = display;
+					}
 					break;
 
 				case "showChecked":

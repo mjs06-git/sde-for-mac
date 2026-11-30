@@ -49,6 +49,18 @@ public class MapWebServerTests
 		}
 	}
 
+	/// <summary>The legend card's Show as switch has a button for each way of drawing the structures, named as the app parses them.</summary>
+	[Fact]
+	public async Task ThePageHasAShowAsButtonForEachStructureDisplay()
+	{
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		await using MapWebServer server = await MapWebServer.StartAsync();
+		using HttpClient client = new();
+		string body = await client.GetStringAsync(server.EntryUrl, ct);
+		string[] buttons = System.Text.RegularExpressions.Regex.Matches(body, "data-display=\"(\\w+)\"").Select(m => m.Groups[1].Value).ToArray();
+		Assert.Equal(Enum.GetNames<StructureDisplay>(), buttons);
+	}
+
 	[Fact]
 	public async Task ProxiesTilesThroughTileCache_AndStreamsStyledFeatureGeoJson()
 	{
