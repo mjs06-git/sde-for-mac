@@ -21,7 +21,7 @@ public sealed class PaletteItem
 		Keywords = keywords;
 	}
 
-	/// <summary>"Recent", "Structures", "Pages" or "Commands": shown as a heading above the first item of each group.</summary>
+	/// <summary>"Recent", "Actions on" an address, "Structures", "Pages" or "Commands": shown as a heading above the first item of each group.</summary>
 	public string Group { get; }
 
 	public string Title { get; }
@@ -41,6 +41,9 @@ public sealed class PaletteItem
 
 	/// <summary>Set for the first item of a group, so the list shows the group's heading above it.</summary>
 	public bool IsFirstInGroup { get; set; }
+
+	/// <summary>The same line under another heading (a recent command, shown in Recent as well as in Commands).</summary>
+	public PaletteItem InGroup(string group) => new PaletteItem(group, Title, Detail, Icon, Shortcut, Run, Keywords);
 
 	public bool HasDetail => !string.IsNullOrEmpty(Detail);
 
@@ -83,6 +86,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 	private readonly MainViewModel _main;
 	private List<PaletteItem> _structures = new();
 	private List<PaletteItem> _recent = new();
+	private List<PaletteItem> _actions = new();
 
 	public CommandPaletteViewModel(AppServices app, MainViewModel main)
 	{
@@ -174,7 +178,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		else
 		{
 			list.AddRange(_recent);
+			List<PaletteItem> commands = Commands().ToList();
+			list.AddRange(_app.Settings.RecentCommands.Select(t => commands.FirstOrDefault(c => c.Title == t)).Where(c => c != null).Select(c => c.InGroup("Recent")));
 		}
+		list.AddRange(_actions.Where(a => a.Matches(words)));
 		list.AddRange(Pages().Where(p => p.Matches(words)));
 		if (words.Count > 0)
 		{
@@ -207,13 +214,28 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 				latest.TryAdd(s.PropertyID, s);
 			}
 			_recent = _main.RecentStructureIds.Where(latest.ContainsKey).Select(id => Item("Recent", latest[id])).ToList();
+			_actions = _main.CurrentStructureId is Guid current && latest.TryGetValue(current, out StructureSummary chosen) ? Actions(chosen) : new List<PaletteItem>();
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			AppLog.Write("Couldn't list structures for the command palette", ex);
 			_structures = new List<PaletteItem>();
 			_recent = new List<PaletteItem>();
+			_actions = new List<PaletteItem>();
 		}
+	}
+
+	/// <summary>What the row menus offer for a structure (Open, Case File, Pin or Unpin), under its address.</summary>
+	private List<PaletteItem> Actions(StructureSummary s)
+	{
+		string group = "Actions on " + (string.IsNullOrWhiteSpace(s.Address) ? "(No address)" : s.Address.Trim());
+		bool pinned = _main.IsPinned(s.PropertyID);
+		return new List<PaletteItem>
+		{
+			new PaletteItem(group, "Open", null, "Structures", null, () => _main.OpenStructure(s), "edit assessment"),
+			new PaletteItem(group, "Show Case File", null, "Clipboard", null, () => _main.ShowCaseFile(s.PropertyID), "history timeline record letters appeals documents"),
+			new PaletteItem(group, pinned ? "Unpin" : "Pin", null, "Pin", null, () => _main.SetPinned(s.PropertyID, !pinned), "sidebar"),
+		};
 	}
 
 	private PaletteItem Item(string group, StructureSummary s) =>
@@ -248,15 +270,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 			{
 				if (command.CanExecute(parameter))
 				{
+					_app.Settings.AddRecentCommand(title);
+					_app.Settings.Save();
 					command.Execute(parameter);
 				}
 			}, keywords);
 
 		SettingsViewModel settings = _main.Settings;
-		if (_main.CurrentStructureId is Guid structure)
-		{
-			yield return Command("Case file of this structure", "Clipboard", null, _main.ShowCaseFileCommand, structure, "history timeline record everything letters appeals documents");
-		}
 		yield return Command("New residential structure", "Plus", "⌘N", _main.Structures.NewStructureCommand, "1", "add assessment house");
 		yield return Command("New non-residential structure", "Plus", "⇧⌘N", _main.Structures.NewStructureCommand, "2", "add assessment business commercial");
 		yield return Command("Import inspections or parcels…", "Import", "⇧⌘I", _main.OpenSourceImportCommand, keywords: "csv excel accela");

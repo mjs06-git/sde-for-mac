@@ -293,7 +293,7 @@ public class CaseFileUiTests
 		ui.Main.Structures.Selected = ui.Main.Structures.Rows.First(r => r.Summary.PropertyID == sample.PropertyId);
 		ui.Main.Palette.Open();
 		ui.Main.Palette.Query = "case file";
-		PaletteItem command = ui.Main.Palette.Results.Single(r => r.Title == "Case file of this structure");
+		PaletteItem command = ui.Main.Palette.Results.Single(r => r.Title == "Show Case File");
 		ui.Main.Palette.Run(command);
 		ui.Pump();
 		Assert.Equal(Page.CaseFile, ui.Main.ActivePage);

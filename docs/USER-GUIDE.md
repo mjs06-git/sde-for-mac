@@ -73,7 +73,9 @@ with **Report** and **Open** buttons. Hide or show it with the toolbar's inspect
 Inspector** (⌥⌘I).
 
 Use **File** to open, create and back up databases; **Event** to add and manage events; and **View** to find pages and
-their shortcuts. **View > Search and Commands…** (⌘K) finds structures, pages and commands by name.
+their shortcuts. **View > Search and Commands…** (⌘K) finds structures, pages and commands by name. With nothing typed it lists the structures you opened recently and the
+last five commands you ran. When a structure is selected (or open), it also lists that address's actions: Open, Show
+Case File, and Pin or Unpin.
 
 | Page | What it's for | Shortcut |
 |---|---|---|
