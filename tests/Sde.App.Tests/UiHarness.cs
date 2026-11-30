@@ -131,6 +131,14 @@ public sealed class UiSession : IDisposable
 			Dispatcher.UIThread.RunJobs();
 			AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 		}
+		// Showing Review reads its queue in the background; wait for it, so a test sees the rows whatever the machine's speed.
+		System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+		while (Main.Review.IsLoading && waited.Elapsed < TimeSpan.FromSeconds(30))
+		{
+			Thread.Sleep(5);
+			Dispatcher.UIThread.RunJobs();
+		}
+		AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 	}
 
 	/// <summary>
