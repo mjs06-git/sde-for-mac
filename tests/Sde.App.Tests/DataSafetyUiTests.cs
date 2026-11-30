@@ -112,6 +112,55 @@ public class DataSafetyUiTests
 	}
 
 	[AvaloniaFact]
+	public void Undo_PutsBackTheSquareFootageShapes_AndRedoReappliesThem()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Guid id = e.Assessment.AssessmentID;
+		Guid property = e.Property.PropertyID;
+		decimal? before = e.SquareFootage;
+		Assert.NotNull(before);
+
+		foreach (ShapeViewModel s in e.Shapes.ToList())
+		{
+			s.RemoveCommand.Execute(null);
+		}
+		e.AddShapeCommand.Execute("c");
+		e.Shapes.Single().Total = 900;
+		e.Save();
+		Assert.Equal(900m, ui.Store.GetProperty(property).SquareFootage);
+
+		ui.Main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(before, ui.Store.GetProperty(property).SquareFootage);
+		Assert.Equal(before, ui.Store.GetShapes(property).Sum(s => s.TotalSqFt));   // the typed-in total the editor showed
+		Assert.Equal(before, ui.Main.Editor.SquareFootage);
+		Assert.Contains(ui.Store.GetHistory(id), h => h.Via == SaveVia.Undo);
+
+		ui.Main.RedoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(900m, ui.Store.GetProperty(property).SquareFootage);
+		Assert.Equal(900m, Assert.Single(ui.Store.GetShapes(property)).TotalSqFt);
+		Assert.Equal(900m, ui.Main.Editor.SquareFootage);
+	}
+
+	[AvaloniaFact]
+	public void Undo_OfAnotherEdit_LeavesTheShapesAlone()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Guid property = e.Property.PropertyID;
+		Text(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
+		e.Save();
+		List<int?> ids = ui.Store.GetShapes(property).Select(s => s.ShapeID).ToList();
+
+		ui.Main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal("Inspector A", ui.Store.LoadAssessment(e.Assessment.AssessmentID).Assessment.InspectorName);
+		Assert.Equal(ids, ui.Store.GetShapes(property).Select(s => s.ShapeID).ToList());   // not rewritten
+	}
+
+	[AvaloniaFact]
 	public async Task Final_LocksTheEditor_ReopeningNeedsAReason_AndHistoryShowsIt()
 	{
 		using UiSession ui = new UiSession();
