@@ -497,6 +497,28 @@ public class WorkflowPagesTests
 	}
 
 	[AvaloniaFact]
+	public async Task Agenda_RowMenu_OpensTheCaseFile_AndCopiesTheAddress()
+	{
+		using UiSession ui = WithSamples();
+		AgendaCases(ui);
+		AgendaViewModel agenda = ShowAgenda(ui);
+		AgendaEntryViewModel deadline = agenda.Groups[0].Entries[0];
+		Assert.True(deadline.HasStructure && deadline.HasAddress);
+
+		await agenda.CopyAddressCommand.ExecuteAsync(deadline);
+		Assert.Equal(deadline.Entry.Address, Assert.Single(ui.Dialogs.Copied));
+
+		agenda.ShowCaseFileCommand.Execute(deadline);
+		ui.Pump();
+		Assert.Equal(Page.CaseFile, ui.Main.ActivePage);
+		Assert.Equal(deadline.Entry.PropertyId, ui.Main.CaseFilePage.PropertyId);
+
+		// A date with no structure (an event's) offers neither.
+		AgendaEntryViewModel eventDate = new AgendaEntryViewModel(new AgendaEntry { Kind = AgendaEntryKind.EventStart, Date = Today, Title = "Flood" });
+		Assert.False(eventDate.HasStructure || eventDate.HasAddress);
+	}
+
+	[AvaloniaFact]
 	public async Task Agenda_AddToCalendar_WritesTheShownDates()
 	{
 		using UiSession ui = WithSamples();

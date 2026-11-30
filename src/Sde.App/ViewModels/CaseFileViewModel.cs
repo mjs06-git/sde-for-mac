@@ -431,6 +431,10 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 		}
 	}
 
+	/// <summary>Copy on a line of the timeline or a card: the line as it reads.</summary>
+	[RelayCommand]
+	private Task CopyLine(string text) => string.IsNullOrWhiteSpace(text) ? Task.CompletedTask : _app.Dialogs.CopyTextAsync(text);
+
 	private bool CanOpenLatest => Latest != null && !Latest.IsTrashed;
 
 	/// <summary>The title band's Open Latest Assessment: the assessment whose result is the structure's current result.</summary>

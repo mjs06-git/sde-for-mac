@@ -82,7 +82,7 @@ their shortcuts. **View > Search and Commands…** (⌘K) finds structures, page
 | **Summary** | Totals for the event, and files to share. | ⌘3 |
 | **Review** | Assessments waiting for review, and the checks that flag problems. | ⌘4 |
 | **Compliance** | Follow-up on substantially damaged structures: permits, deadlines, ICC claims. | ⌘5 |
-| **Agenda** | What is overdue and coming up, by week: compliance deadlines, final inspections, appeal dates, letters sent and event dates. **Add to Calendar…** saves them as a calendar file. | **View > Agenda** |
+| **Agenda** | What is overdue and coming up, by week: compliance deadlines, final inspections, appeal dates, letters sent and event dates. **Add to Calendar…** saves them as a calendar file. | ⌘9 |
 | **Assignments** | Teams and the structures assigned to them. | ⌘6 |
 | **Recently Deleted** | What you deleted in the last 30 days. | ⌘7 |
 | **Import & Export** | Exchanging data with FEMA's SDE, spreadsheets, photos and GIS. | ⌘8 |
@@ -875,6 +875,8 @@ and can clear them.
 **Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Event Summary**) shows figures for the database or
 the event selected in the sidebar: structure and substantially damaged counts, total building value and repair cost,
 and bars by result, street (top ten), community and inspector.
+Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a
+street, community or inspector opens the list of exactly the assessments the bar counts.
 
 The **Export** menu in the toolbar has:
 - **Event Summary PDF…**: the same numbers as a report. With no event chosen, type an **Event name** under **Event

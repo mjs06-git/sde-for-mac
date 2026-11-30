@@ -73,6 +73,16 @@
                         <DataTemplate x:DataType="vm:AgendaEntryViewModel">
                           <Button Classes="cardRow" Command="{Binding Open}" CommandParameter="{Binding}" IsEnabled="{Binding CanOpen}"
                                   AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding Entry.Title}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Open" Command="{Binding Open}" CommandParameter="{Binding}" />
+                                <MenuItem Header="Case File" CommandParameter="{Binding}" IsEnabled="{Binding HasStructure}"
+                                          Command="{ReflectionBinding DataContext.ShowCaseFileCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+                                <Separator />
+                                <MenuItem Header="Copy Address" CommandParameter="{Binding}" IsEnabled="{Binding HasAddress}"
+                                          Command="{ReflectionBinding DataContext.CopyAddressCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="14">
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="secondary" Classes.danger="{Binding IsOverdue}" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="1" Classes="rowDate" Text="{Binding DateText}" />

@@ -14,6 +14,12 @@
     <!-- A line of a card (a letter, a case, a document): the title over its detail, a date or figure on the right -->
     <DataTemplate x:Key="CaseLine" x:DataType="vm:CaseFileLine">
       <Border Classes="caseRow" AutomationProperties.Name="{Binding AccessibleName}">
+        <Border.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Copy" CommandParameter="{Binding AccessibleName}"
+                      Command="{ReflectionBinding DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+          </ContextMenu>
+        </Border.ContextMenu>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel Spacing="1">
             <TextBlock Classes="medium" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -88,7 +94,14 @@
                   <TextBlock Classes="timelineMonth" Text="{Binding Title}" />
                 </DataTemplate>
                 <DataTemplate DataType="vm:CaseFileEntryViewModel">
-                  <Grid ColumnDefinitions="60,44,*" Classes="timelineEntry" AutomationProperties.Name="{Binding AccessibleName}">
+                  <Grid ColumnDefinitions="60,44,*" Classes="timelineEntry" AutomationProperties.Name="{Binding AccessibleName}" Background="Transparent">
+                    <Grid.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="Open Assessment" Command="{Binding Open}" CommandParameter="{Binding}" IsVisible="{Binding CanOpen}" />
+                        <MenuItem Header="Copy" CommandParameter="{Binding AccessibleName}"
+                                  Command="{ReflectionBinding DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+                      </ContextMenu>
+                    </Grid.ContextMenu>
                     <StackPanel Spacing="1" Margin="0,7,0,0">
                       <TextBlock Classes="timelineDate" Text="{Binding DateText}" />
                       <TextBlock Classes="timelineTime" Text="{Binding TimeText}" IsVisible="{Binding HasTime}" />
@@ -131,6 +144,16 @@
                     <Button Classes="subtle caseRow" Classes.trashed="{Binding IsTrashed}" Command="{Binding Open}" CommandParameter="{Binding}"
                             IsEnabled="{Binding CanOpen}" AutomationProperties.Name="{Binding AccessibleName}"
                             ToolTip.Tip="{Binding Result}">
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Open" Command="{Binding Open}" CommandParameter="{Binding}" />
+                          <MenuItem Header="Compare…"
+                                    Command="{ReflectionBinding DataContext.CompareCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+                          <Separator />
+                          <MenuItem Header="Copy" CommandParameter="{Binding AccessibleName}"
+                                    Command="{ReflectionBinding DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
+                        </ContextMenu>
+                      </Button.ContextMenu>
                       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="2" ColumnSpacing="12">
                         <TextBlock Classes="semibold" Text="{Binding EventText}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Row="1" Classes="secondary sm" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
