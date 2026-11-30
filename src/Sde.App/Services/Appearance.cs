@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
@@ -6,29 +7,38 @@ namespace Sde.App.Services;
 
 /// <summary>
 /// Settings, Appearance: light or dark, SDE's accent or the Mac's, Increase Contrast, and the Comfortable or Compact
-/// sizes. The theme, the accent and the contrast change at once. The sizes are read when the app starts, because the
-/// styles take them as they load.
+/// sizes. All of them change at once: the sizes are looked up as DynamicResource, so open pages resize too.
 /// </summary>
 public static class Appearance
 {
 	public const string Light = "Light";
 	public const string Dark = "Dark";
 
+	private static readonly Uri CompactSource = new Uri("avares://SDE/Styles/Density.Compact.axaml");
+
 	/// <summary>Start with the Compact sizes. Set before the app's styles load (Program, and the tests that look at Compact).</summary>
 	public static bool StartCompact { get; set; }
 
-	/// <summary>True once the Compact sizes were merged in for this run.</summary>
+	/// <summary>True while the Compact sizes are merged in.</summary>
 	public static bool IsCompact { get; private set; }
 
-	/// <summary>Merges the Compact sizes over the tokens. Called once, straight after the app's XAML loads.</summary>
-	public static void ApplyDensity(Application app)
+	/// <summary>The density SDE starts with. Called once, straight after the app's XAML loads.</summary>
+	public static void ApplyDensity(Application app) => SetDensity(app, StartCompact);
+
+	/// <summary>Merges the Compact sizes over the tokens, or takes them out again for Comfortable.</summary>
+	public static void SetDensity(Application app, bool compact)
 	{
-		if (!StartCompact || IsCompact)
+		IList<IResourceProvider> merged = app.Resources.MergedDictionaries;
+		IResourceProvider current = merged.FirstOrDefault(d => d is ResourceInclude r && r.Source == CompactSource);
+		if (compact && current == null)
 		{
-			return;
+			merged.Add(new ResourceInclude(new Uri("avares://SDE/")) { Source = CompactSource });
 		}
-		app.Resources.MergedDictionaries.Add(new ResourceInclude(new Uri("avares://SDE/")) { Source = new Uri("avares://SDE/Styles/Density.Compact.axaml") });
-		IsCompact = true;
+		else if (!compact && current != null)
+		{
+			merged.Remove(current);
+		}
+		IsCompact = compact;
 	}
 
 	/// <summary>The theme a setting stands for: "Light", "Dark", anything else matches the Mac.</summary>

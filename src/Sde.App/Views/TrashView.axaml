@@ -30,7 +30,7 @@
         <Border Classes="tableClip">
           <DataGrid Name="Deleted" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
                     IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Extended"
-                    GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{StaticResource TableRowHeight}"
+                    GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
                     AutomationProperties.Name="Recently deleted items" ToolTip.Tip="Select one or more. Delete removes them for good."
                     SelectionChanged="OnSelectionChanged" KeyDown="OnListKeyDown">
             <DataGrid.ContextMenu>

@@ -164,8 +164,7 @@ These are in **Settings > General**.
 - **Check coordinates are in the structure's state**: FEMA's *Lat/Long Validation*. Turn it on to catch coordinates
   entered with the wrong sign or in the wrong order.
 - **Appearance** (in **Settings > Appearance**): **Match System**, **Light** or **Dark**; the accent colour, SDE blue
-  or the Mac's own; and **Comfortable** or **Compact** spacing. The theme and the accent change at once; the spacing
-  takes effect the next time SDE opens.
+  or the Mac's own; and **Comfortable** or **Compact** spacing. All three change at once.
 - **Your fields**: three extra fields on every assessment. Name them for what your office tracks, such as *Permit
   number* or *Inspection team*.
 - **Note snippets**: text you type often (for example a standard note about water lines). Click **Add Snippet**,
@@ -1219,7 +1218,7 @@ adds one.
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |
 | I can't find a page that used to be in the sidebar | Map and Summary are in the toolbar's switch (**List**, **Map**, **Summary**). Review, Compliance, Agenda and Assignments are in the sidebar's Workflow section; Import & Export (⌘8) and Recently Deleted (⌘7) in its Data section; Settings at its foot (or **SDE > Settings…**, ⌘,). Events are under **Events** in the sidebar and in the **Event** menu; databases are in the **File** menu. |
 | A result differs from FEMA's SDE on Windows | Compare the inputs first (cost data, square footage, depreciation, adjustments, value and repair bases). If they match, please [report it](../README.md#getting-help) with the values, not the owner's details. |
-| SDE shows "Something went wrong" | Click **Show details** for the technical message. **Help > Show Log Folder** opens the log files. If you report the problem, read the log first and remove anything personal. |
+| SDE shows "Something went wrong" | Click **Show details** for the technical message. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report; it holds no assessments. Read the logs first and remove anything personal. |
 
 ---
 

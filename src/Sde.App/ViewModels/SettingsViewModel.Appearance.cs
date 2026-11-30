@@ -6,8 +6,7 @@ namespace Sde.App.ViewModels;
 
 /// <summary>
 /// Settings, Appearance: match the Mac, light or dark; SDE's blue or the Mac's accent colour; Increase contrast;
-/// Comfortable or Compact. The theme, the accent and the contrast change at once and are saved; the density is saved and
-/// used the next time SDE opens.
+/// Comfortable or Compact. Each changes at once and is saved.
 /// </summary>
 public sealed partial class SettingsViewModel
 {
@@ -15,7 +14,7 @@ public sealed partial class SettingsViewModel
 	public static IReadOnlyList<string> ThemeChoices { get; } = new[] { "Match System", "Light", "Dark" };
 
 	/// <summary>The one line under Density.</summary>
-	public const string DensityNote = "Takes effect the next time SDE opens.";
+	public const string DensityNote = "Compact fits more rows and fields on the screen.";
 
 	/// <summary>Applies the theme and the accent. The real one is <see cref="Appearance.Apply"/>; tests can watch the calls.</summary>
 	internal Action<AppSettings> ApplyAppearance { get; set; } = settings =>
@@ -76,7 +75,7 @@ public sealed partial class SettingsViewModel
 		}
 	}
 
-	/// <summary>0 = Comfortable, 1 = Compact. Saved now, used the next time SDE opens.</summary>
+	/// <summary>0 = Comfortable, 1 = Compact. Saved and applied at once.</summary>
 	public int DensityIndex
 	{
 		get => _app.Settings.CompactDensity ? 1 : 0;
@@ -89,8 +88,11 @@ public sealed partial class SettingsViewModel
 			}
 			_app.Settings.CompactDensity = compact;
 			_app.Settings.Save();
+			if (Application.Current is Application app)
+			{
+				Appearance.SetDensity(app, compact);
+			}
 			OnPropertyChanged();
-			OnPropertyChanged(nameof(IsDensityChangePending));
 		}
 	}
 
@@ -109,9 +111,6 @@ public sealed partial class SettingsViewModel
 			OnPropertyChanged();
 		}
 	}
-
-	/// <summary>The density chosen is not the one SDE opened with this time.</summary>
-	public bool IsDensityChangePending => _app.Settings.CompactDensity != Appearance.IsCompact;
 
 	private void SaveAndApplyAppearance()
 	{

@@ -128,7 +128,7 @@
 
   <Style Selector="Border.sheetTableHead">
     <Setter Property="Background" Value="{DynamicResource BgTableHeader}" />
-    <Setter Property="MinHeight" Value="{StaticResource TableHeaderHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource TableHeaderHeight}" />
     <Setter Property="Padding" Value="14,0" />
   </Style>
 
@@ -139,7 +139,7 @@
   <Style Selector="Border.sheetTableRow">
     <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="MinHeight" Value="{StaticResource TableRowHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource TableRowHeight}" />
     <Setter Property="Padding" Value="14,4" />
   </Style>
 

@@ -108,7 +108,7 @@
             <Border Classes="tableClip">
               <DataGrid Name="Route" ItemsSource="{Binding Stops}" SelectedItem="{Binding SelectedStop}"
                         IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
-                        GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{StaticResource TableRowHeight}"
+                        GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
                         AutomationProperties.Name="Route" ToolTip.Tip="In route order. Click a column to sort; click # to go back to route order. Double-click to open."
                         DoubleTapped="OnRouteDoubleTapped" KeyDown="OnRouteKeyDown">
                 <DataGrid.ContextMenu>
