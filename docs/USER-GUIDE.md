@@ -532,7 +532,8 @@ a phone. A change can be reversed from the history with **Undo this change**.
 ![Edit history](screenshots/54-editor-history.png)
 
 ### Undo and redo
-In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes.
+In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
+square-footage shapes included.
 
 ### Recently Deleted
 - To delete a structure or assessment, use **⋯ > Move to Recently Deleted** in the editor, or right-click its row on
