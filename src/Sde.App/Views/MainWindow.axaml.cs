@@ -288,8 +288,28 @@ public partial class MainWindow : Window, IDialogs
 		}
 	}
 
+	/// <summary>The recent databases as menu items, for File, then Open Recent and for the Dock icon's menu.</summary>
+	internal static List<NativeMenuItem> RecentItems(MainViewModel main)
+	{
+		List<NativeMenuItem> items = main.RecentDatabases
+			.Select(path => new NativeMenuItem(Path.GetFileName(path)) { Command = main.Settings.OpenRecentCommand, CommandParameter = path, ToolTip = path })
+			.ToList();
+		if (items.Count == 0)
+		{
+			items.Add(new NativeMenuItem("No Recent Databases") { IsEnabled = false });
+		}
+		return items;
+	}
+
 	private void RebuildRecent(MainViewModel main)
 	{
+		// The Dock icon's menu (macOS) lists the same databases, and is kept in step with them.
+		if (Application.Current != null)
+		{
+			NativeMenu dock = new NativeMenu();
+			RecentItems(main).ForEach(dock.Items.Add);
+			NativeDock.SetMenu(Application.Current, dock);
+		}
 		NativeMenu menu = NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "File")?.Menu?
 			.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "Open Recent")?.Menu;
 		if (menu == null)
@@ -297,14 +317,7 @@ public partial class MainWindow : Window, IDialogs
 			return;
 		}
 		menu.Items.Clear();
-		foreach (string path in main.RecentDatabases)
-		{
-			menu.Items.Add(new NativeMenuItem(Path.GetFileName(path)) { Command = main.Settings.OpenRecentCommand, CommandParameter = path, ToolTip = path });
-		}
-		if (menu.Items.Count == 0)
-		{
-			menu.Items.Add(new NativeMenuItem("No Recent Databases") { IsEnabled = false });
-		}
+		RecentItems(main).ForEach(menu.Items.Add);
 	}
 
 	// ───────────── Remembering where the window was ─────────────

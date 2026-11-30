@@ -77,7 +77,7 @@
           <NativeMenuItem Header="New Event…" Command="{Binding NewEventCommand}" />
           <NativeMenuItem Header="Manage Events…" Command="{Binding ManageEventsCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Event Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
+          <NativeMenuItem Header="Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Window">
@@ -89,6 +89,7 @@
       <NativeMenuItem Header="Help">
         <NativeMenu>
           <NativeMenuItem Header="SDE Help" Command="{Binding ShowHelpCommand}" />
+          <NativeMenuItem Header="SDE User Guide" Command="{Binding ShowUserGuideCommand}" />
           <NativeMenuItem Header="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Show the Walkthrough" Command="{Binding ShowWalkthroughCommand}" />
@@ -99,6 +100,7 @@
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Keyboard Shortcuts" Command="{Binding ShowShortcutsCommand}" />
           <NativeMenuItem Header="Show Log Folder" Command="{Binding ShowLogsCommand}" />
+          <NativeMenuItem Header="Install Command Line Tool…" Command="{Binding InstallCommandLineToolCommand}" />
           <NativeMenuItem Header="Export Diagnostics…" Command="{Binding ExportDiagnosticsCommand}" />
         </NativeMenu>
       </NativeMenuItem>
@@ -144,6 +146,7 @@
     <DataTemplate DataType="sh:OwnerLettersSheetViewModel"><v:OwnerLettersSheetView /></DataTemplate>
     <DataTemplate DataType="sh:FieldHelpSheetViewModel"><v:FieldHelpSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HelpIndexSheetViewModel"><v:HelpIndexSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:UserGuideSheetViewModel"><v:UserGuideSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WalkthroughSheetViewModel"><v:WalkthroughSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WhatsNewSheetViewModel"><v:WhatsNewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UpdateSheetViewModel"><v:UpdateSheetView /></DataTemplate>

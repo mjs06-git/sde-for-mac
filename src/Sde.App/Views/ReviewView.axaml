@@ -296,5 +296,6 @@
         <c:EmptyState IsVisible="{Binding ShowsChecksEmptyState}" Title="{Binding ChecksEmptyTitle}" />
       </Grid>
     </DockPanel>
+    <TextBlock Text="Loading…" Classes="muted" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
   </Panel>
 </UserControl>

@@ -701,7 +701,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 		if (page == Page.Review)
 		{
-			Review.Reload();
+			_ = Review.ReloadAsync();
 		}
 		if (page == Page.Compliance)
 		{

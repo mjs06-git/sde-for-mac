@@ -2,7 +2,7 @@
   "use strict";
 
   const render = (state, opts) => {
-    const { post, onClearSketch, canvas, draggingMarkerId } = opts;
+    const { post, onClearSketch, canvas, draggingMarkerId, lasso, setLasso } = opts;
 
     // Active tool button
     document.querySelectorAll(".tool-palette .tool-btn").forEach((btn) => {
@@ -41,10 +41,24 @@
       }
       const polyBtn = document.createElement("button");
       polyBtn.type = "button";
-      polyBtn.className = "hud-btn" + (state.sketch === "Polygon" ? " active" : "");
-      polyBtn.setAttribute("aria-pressed", String(state.sketch === "Polygon"));
+      polyBtn.className = "hud-btn" + (state.sketch === "Polygon" && !lasso ? " active" : "");
+      polyBtn.setAttribute("aria-pressed", String(state.sketch === "Polygon" && !lasso));
       polyBtn.textContent = "Draw an Area";
-      polyBtn.onclick = () => post({ type: "togglePolygonSelect" });
+      polyBtn.onclick = () => {
+        // From Lasso, switch to corner clicks; the C# side stays in polygon select.
+        if (lasso) { setLasso(false); render(state, { ...opts, lasso: false }); } else post({ type: "togglePolygonSelect" });
+      };
+      const lassoBtn = document.createElement("button");
+      lassoBtn.type = "button";
+      lassoBtn.className = "hud-btn" + (lasso ? " active" : "");
+      lassoBtn.setAttribute("aria-pressed", String(!!lasso));
+      lassoBtn.textContent = "Lasso";
+      lassoBtn.onclick = () => {
+        const on = !lasso;
+        setLasso(on);
+        if (!on || state.sketch !== "Polygon") post({ type: "togglePolygonSelect" });
+        render(state, { ...opts, lasso: on });
+      };
       const attrBtn = document.createElement("button");
       attrBtn.type = "button";
       attrBtn.className = "hud-btn";
@@ -55,7 +69,7 @@
       locBtn.className = "hud-btn";
       locBtn.textContent = "By Location…";
       locBtn.onclick = () => post({ type: "selectByLocation" });
-      modeBar.append(polyBtn, attrBtn, locBtn);
+      modeBar.append(polyBtn, lassoBtn, attrBtn, locBtn);
     } else if (state.mode === "SetLocation") {
       modeBar.hidden = false;
       const lbl = document.createElement("span");

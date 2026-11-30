@@ -7,6 +7,8 @@ using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.ViewModels.Shell;
+using Sde.Core;
+using Sde.Core.Assessments;
 using Sde.Data;
 using Sde.Reports;
 using Sde.TestSupport;
@@ -35,6 +37,42 @@ public class CaseFileUiTests
 		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
 	private static TextBlock Text(UiSession ui, string name) => Named<TextBlock>(ui, name);
+
+	[AvaloniaFact]
+	public void CumulativeChart_HiddenWhenOff_ShownWithTwoEvents_AndNamesTheTotal()
+	{
+		(UiSession ui, CaseFileSample sample) = WithSample();
+		using UiSession session = ui;
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		Assert.False(Named<Border>(ui, "CumulativeChartCard").IsEffectivelyVisible);   // the rule is off in Settings
+
+		ui.Store.SetCumulativeSettings(new Sde.Core.Assessments.CumulativeSettings { Enabled = true, LookbackYears = 0, ThresholdPercent = 90m });
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		CaseFileViewModel page = Assert.IsType<CaseFileViewModel>(ui.Main.CurrentPage);
+		Assert.Equal(page.ChartPoints.Count >= 2, Named<Border>(ui, "CumulativeChartCard").IsEffectivelyVisible);
+
+		// An earlier event of 20% makes two counted events.
+		AssessmentFile earlier = ui.Store.CreateAssessment(sample.PropertyId, false);
+		earlier.Assessment.DateDamageOccurred = new DateTime(2001, 5, 1);
+		earlier.Assessment.DateofInspection = new DateTime(2001, 5, 8);
+		earlier.Assessment.ValueOfBuildingID = LookupIds.ValueMarketAppraisal;
+		earlier.Assessment.MarketAppraisal = 100000m;
+		earlier.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
+		earlier.Assessment.ContractorEstimate = 20000m;
+		ui.Store.SaveAssessment(earlier);
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		page = Assert.IsType<CaseFileViewModel>(ui.Main.CurrentPage);
+		Assert.True(page.ChartPoints.Count >= 2);
+		Assert.Equal(20.0, page.ChartPoints[0].Percent);
+		Assert.Equal((double)page.File.Cumulative.TotalPercent, page.ChartPoints[^1].Running);   // the same total the hero shows
+		CumulativeChart chart = Named<CumulativeChart>(ui, "CumulativeChart");
+		Assert.True(chart.IsEffectivelyVisible);
+		Assert.Equal(page.ChartSpokenName, Avalonia.Automation.AutomationProperties.GetName(chart));
+		Assert.Contains("threshold 90%", page.ChartSpokenName);
+	}
 
 	[AvaloniaFact]
 	public void ThePage_ShowsTheStructure_ItsResult_AndEveryCard()
@@ -255,7 +293,7 @@ public class CaseFileUiTests
 		ui.Main.Structures.Selected = ui.Main.Structures.Rows.First(r => r.Summary.PropertyID == sample.PropertyId);
 		ui.Main.Palette.Open();
 		ui.Main.Palette.Query = "case file";
-		PaletteItem command = ui.Main.Palette.Results.Single(r => r.Title == "Case file of this structure");
+		PaletteItem command = ui.Main.Palette.Results.Single(r => r.Title == "Show Case File");
 		ui.Main.Palette.Run(command);
 		ui.Pump();
 		Assert.Equal(Page.CaseFile, ui.Main.ActivePage);

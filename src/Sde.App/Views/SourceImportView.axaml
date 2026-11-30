@@ -114,7 +114,7 @@
               <ComboBox Grid.Row="4" Grid.Column="4" ItemsSource="{Binding RawColumns}" SelectedItem="{Binding ValueColumn}" HorizontalAlignment="Stretch" IsVisible="{Binding IsChecklistLayout}" AutomationProperties.Name="Checklist value column" />
             </Grid>
             <StackPanel Spacing="6" IsVisible="{Binding HasFilter}">
-              <TextBlock Classes="fieldLabel" Text="Values to import" ToolTip.Tip="None ticked imports every row" />
+              <TextBlock Classes="fieldLabel" Text="Values to import" ToolTip.Tip="None checked imports every row" />
               <ItemsControl ItemsSource="{Binding FilterValues}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>

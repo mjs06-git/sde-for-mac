@@ -73,7 +73,9 @@ with **Report** and **Open** buttons. Hide or show it with the toolbar's inspect
 Inspector** (⌥⌘I).
 
 Use **File** to open, create and back up databases; **Event** to add and manage events; and **View** to find pages and
-their shortcuts. **View > Search and Commands…** (⌘K) finds structures, pages and commands by name.
+their shortcuts. **View > Search and Commands…** (⌘K) finds structures, pages and commands by name. With nothing typed it lists the structures you opened recently and the
+last five commands you ran. When a structure is selected (or open), it also lists that address's actions: Open, Show
+Case File, and Pin or Unpin.
 
 | Page | What it's for | Shortcut |
 |---|---|---|
@@ -89,7 +91,7 @@ their shortcuts. **View > Search and Commands…** (⌘K) finds structures, page
 | **Settings** | Your name, default values, letters, the phone form, backups and other options. | ⌘, |
 
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
-**Event > Event Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
+**Event > Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
 Each database opens where you left it: on the same page, with the same structure chosen in the list. An assessment or
 case file that was open comes back as its page with that structure chosen.
@@ -130,6 +132,8 @@ Import & Export, Import Inspections or Parcels and the Photos step still work as
 ### What's new and updates
 After an update, SDE shows **What's New** once. **Help > What's New in SDE** and **Settings > About** show it again.
 
+**Help > SDE User Guide** (also on **Settings > About**) shows this guide inside SDE: pick a section on the left, or type words in the search box to list only the sections that contain all of them.
+
 **Help > Check for Updates…** asks GitHub whether a newer version is published. It runs only when you choose it, never
 by itself. It sends a request for the latest release with the app's name and version, and nothing about you or your
 data. If there is a newer version, **Open the Download Page** opens its page in your browser. SDE downloads and installs
@@ -147,6 +151,8 @@ Set up the event once at the start. This takes about ten minutes and saves typin
    inside it. Its photos and backups will go into the same folder, so the whole event stays together.
 3. SDE switches to the new, empty database. To go back to another one, use **File > Open Recent** or **File > Open
    Database…** (⌘O).
+
+Right-click SDE's Dock icon to see the same recent databases and open one from there.
 
 ### 2.2 Tell SDE who you are
 1. Choose **SDE > Settings…** (⌘,) and click **General** on the left.
@@ -456,7 +462,7 @@ When field teams bring back a folder of photos:
    by its GPS position (within 40 metres).
 3. Check the list (**Photo**, **Structure**, **Why**, **Distance**). Photos that match no structure, or two structures
    equally, are left out.
-4. Click **Attach Ticked Photos**.
+4. Click **Attach Checked Photos**.
 
 ---
 
@@ -516,6 +522,11 @@ stored flood lookup" or "Not checked for 3 of 40 structures", so a quiet Review 
 one. **Check Online** on that line looks the data up, a step you choose. From a terminal, `sde qa` uses the same kept
 data, `sde qa --marks FILE` uses a marks file instead, and `sde qa` ends with a "Not checked" line (this never changes
 its exit code).
+
+The `sde` command is part of the packaged SDE app. To use it from Terminal, choose **Help > Install Command Line
+Tool…** and click **Copy Command**, then paste the line into Terminal and press Return. It asks for your password,
+because it links `sde` into `/usr/local/bin`; SDE never does this for you. A copy of SDE that is not the packaged app
+says so instead. Run `sde` with no arguments to see all its commands.
 
 ![The Review page](screenshots/110-review.png)
 
@@ -654,14 +665,14 @@ leaves your Mac. SDE doesn't change any values until you confirm them.
 1. Open the assessment and go to **Location & owner** or **Flood zone**.
 2. Click **Look up online…**.
 3. SDE shows each **Field** with its value **Now**, the value **Found Online**, and where it came **From**.
-4. Tick the values you want and click **Apply Ticked Values**. The history notes where they came from.
+4. Tick the values you want and click **Apply Checked Values**. The history notes where they came from.
 
 ![Online look-up](screenshots/63-auto-fill.png)
 
 ### For many structures
 1. On Structures, check the structures (or filter the list).
 2. Choose **Change ▾ > Look Up Flood Data Online…**. SDE looks them up a few at a time.
-3. Review the results, tick the ones you want and click **Apply Ticked Values**.
+3. Review the results, tick the ones you want and click **Apply Checked Values**.
 
 **Check before you rely on it.** The NFHL is FEMA's online flood map. It can differ from the effective FIRM your
 community has adopted (for example while a map revision is pending), so confirm against the effective FIRM.
@@ -699,7 +710,7 @@ SDE can estimate flood depth at each structure from the water-surface elevation.
    **Worst quality** of mark to trust.
 4. SDE proposes the flood elevation and the depth above the lowest floor for each structure, with a **Confidence** and
    **How** it got there. Structures with no lowest floor elevation, or too far from any mark, say why.
-5. Tick the depths to use and click **Save the Ticked Depths**. The history lists them as the depth tool's.
+5. Tick the depths to use and click **Save Checked Depths**. The history lists them as the depth tool's.
 
 Marks loaded from a file or from USGS are kept with the event while **Keep these marks with the event** is ticked (it
 is at first). When the structures aren't all in one event, the choice reads **Keep these marks for every event**, and
@@ -727,7 +738,7 @@ Options for the selected mode appear in a bar above the map:
   drag to select structures.
 - **Select**: click a dot or drag a box to select structures (hold ⌘ to add to the selection). **Select in** picks a
   layer to select its shapes instead. **Draw an Area** selects what is inside the corners you click (double-click or
-  press Return to finish). **By Attribute…** selects by the values of fields, for example *flood_zone = AE* and
+  press Return to finish). **Lasso** does the same by dragging a freehand outline (let go to finish, Esc to cancel). **By Attribute…** selects by the values of fields, for example *flood_zone = AE* and
   *land_value > 30000*.
 - **Set Location**: pick the structure under **Structure to place**, then click where it is on the map.
 - **Measure**: click points to measure a distance, or choose **Area** for an area and its perimeter. Double-click or
@@ -881,7 +892,7 @@ and can clear them.
 ![Map and GIS settings](screenshots/31g-settings-map-gis.png)
 
 ### The summary
-**Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Event Summary**) shows figures for the database or
+**Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Summary**) shows figures for the database or
 the event selected in the sidebar: structure and substantially damaged counts, total building value and repair cost,
 and bars by result, street (top ten), community and inspector.
 Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a
@@ -1082,6 +1093,10 @@ change.
    **threshold** your ordinance uses.
 3. An assessment's result panel now also shows the cumulative total over the look-back period. Each event is counted
    once, by the date the damage occurred.
+4. A structure's **Case File** also shows a small **Cumulative damage by event** chart when two or more events are
+   counted: a bar for each event's percent damaged (oldest first), a line for the running total, and a dashed line at
+   your threshold. The line turns red from the event where the total reaches it. The chart is hidden when this feature
+   is off or fewer than two events are counted.
 
 ![Cumulative damage](screenshots/68-cumulative.png)
 

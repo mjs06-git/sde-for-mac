@@ -104,6 +104,7 @@ public static class QaRuleIds
 	public const string SeveralDamageDates = "SeveralDamageDates";
 	public const string MissingOwner = "MissingOwner";
 	public const string UnlikelyYearBuilt = "UnlikelyYearBuilt";
+	public const string DuplicatePhoto = "DuplicatePhoto";
 }
 
 /// <summary>Why a check could not run.</summary>
@@ -221,6 +222,12 @@ public sealed record QaInput
 	/// estimate, and <see cref="QaRules.NotChecked"/> counts them.
 	/// </summary>
 	public IReadOnlyCollection<Guid> AssessmentsWithoutMarks { get; init; }
+
+	/// <summary>
+	/// The SHA-256 of photo files, by AttachmentID, so identical photos can be found. Photos missing from it are not
+	/// compared. Null: the duplicate photo check does not run.
+	/// </summary>
+	public IReadOnlyDictionary<int, string> PhotoHashes { get; init; }
 
 	/// <summary>Findings set aside earlier; matching findings come back with <see cref="QaFinding.Dismissal"/> set.</summary>
 	public IReadOnlyList<QaDismissalRecord> Dismissals { get; init; }

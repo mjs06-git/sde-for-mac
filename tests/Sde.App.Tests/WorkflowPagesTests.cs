@@ -70,6 +70,8 @@ public class WorkflowPagesTests
 	private static ReviewViewModel ShowReview(UiSession ui)
 	{
 		ui.Main.ShowCommand.Execute(Page.Review);
+		// Showing the page reads the queue in the background; read it now so the rows are there.
+		ui.Main.Review.Reload();
 		ui.Pump();
 		return ui.Main.Review;
 	}

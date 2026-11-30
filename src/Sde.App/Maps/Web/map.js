@@ -66,6 +66,8 @@
 
   const sketchPoints = [];
   let sketchFinished = false;
+  let lasso = false; // the Lasso button is on (the C# side is in polygon select)
+  let lassoDrag = false;
   let draggingMarkerId = null;
   let dragRafPending = false;
   let boxStart = null;
@@ -619,7 +621,7 @@
       return;
     }
     const pts = previewLngLat && !sketchFinished ? [...sketchPoints, previewLngLat] : sketchPoints;
-    const features = sketchPoints.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} }));
+    const features = lassoDrag ? [] : sketchPoints.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} }));
     if (state.sketch === "Polygon" && pts.length >= 3) {
       features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [[...pts, pts[0]]] }, properties: {} });
     } else if (pts.length >= 2) {
@@ -633,6 +635,8 @@
       post,
       canvas: map.getCanvas(),
       draggingMarkerId,
+      lasso,
+      setLasso: (on) => { lasso = on; },
       onClearSketch: () => {
         sketchPoints.length = 0;
         sketchFinished = false;
@@ -732,6 +736,17 @@
       }
     }
 
+    if (lasso && state.mode === "Select" && state.sketch === "Polygon") {
+      sketchPoints.length = 0;
+      sketchFinished = false;
+      lassoDrag = true;
+      lassoLast = pt;
+      sketchPoints.push([map.unproject([pt.x, pt.y]).lng, map.unproject([pt.x, pt.y]).lat]);
+      map.dragPan.disable();
+      ev.preventDefault();
+      return;
+    }
+
     const shouldBox = (state.mode === "Select" && state.sketch === "None") || (ev.metaKey && state.mode === "Browse");
     if (shouldBox) {
       boxStart = pt;
@@ -747,7 +762,25 @@
     }
   }, true);
 
+  let lassoLast = null;
+  const lassoEnd = () => {
+    lassoDrag = false;
+    map.dragPan.enable();
+  };
+
   window.addEventListener("mousemove", (ev) => {
+    if (lassoDrag) {
+      const rect = mapEl.getBoundingClientRect();
+      const pt = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+      // Sampling every 6px is the simplification: long drags stay short for the C# side.
+      if (Math.hypot(pt.x - lassoLast.x, pt.y - lassoLast.y) >= 6) {
+        lassoLast = pt;
+        const ll = map.unproject([pt.x, pt.y]);
+        sketchPoints.push([ll.lng, ll.lat]);
+        renderSketch();
+      }
+      return;
+    }
     if (!boxStart) return;
     const rect = mapEl.getBoundingClientRect();
     const x = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
@@ -759,6 +792,20 @@
   });
 
   window.addEventListener("mouseup", (ev) => {
+    if (lassoDrag) {
+      lassoEnd();
+      suppressNextClick = true;
+      setTimeout(() => { suppressNextClick = false; }, 0);
+      if (sketchPoints.length >= 3) {
+        sketchFinished = true;
+        renderSketch();
+        postSketch(true);
+      } else {
+        sketchPoints.length = 0;
+        renderSketch();
+      }
+      return;
+    }
     if (draggingMarkerId) {
       const id = draggingMarkerId;
       draggingMarkerId = null;
@@ -935,6 +982,7 @@
       return;
     }
     if (e.key === "Escape") {
+      if (lassoDrag) lassoEnd();
       if (sketchPoints.length > 0) {
         sketchPoints.length = 0;
         sketchFinished = false;
@@ -974,6 +1022,7 @@
           target.lon = draggedPos.lon;
         }
       }
+      if (state.sketch !== "Polygon") lasso = false;
       if (prevSketch !== state.sketch) {
         sketchPoints.length = 0;
         sketchFinished = false;

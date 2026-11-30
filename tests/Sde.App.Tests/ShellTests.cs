@@ -359,6 +359,34 @@ public class ShellTests
 		Assert.DoesNotContain(ui.Main.Palette.Results, r => r.Title == "See All in Structures");
 	}
 
+	[AvaloniaFact]
+	public void Palette_RemembersRecentCommands_AndOffersActionsOnTheSelectedStructure()
+	{
+		using UiSession ui = WithSamples();
+		CommandPaletteViewModel palette = ui.Main.Palette;
+
+		// Run a command, and it heads Recent the next time the palette opens empty.
+		palette.Open();
+		palette.Run(palette.Results.First(r => r.Group == "Commands" && r.Title == "Keyboard shortcuts"));
+		Assert.Equal("Keyboard shortcuts", ui.Services.Settings.RecentCommands[0]);
+		palette.Open();
+		Assert.Contains(palette.Results, r => r.Group == "Recent" && r.Title == "Keyboard shortcuts");
+		for (int i = 0; i < 7; i++)
+		{
+			ui.Services.Settings.AddRecentCommand("Command " + i);
+		}
+		Assert.Equal(AppSettings.MaxRecentCommands, ui.Services.Settings.RecentCommands.Count);
+
+		// With a structure selected, its actions come in their own group labelled with the address.
+		ui.Main.Structures.Selected = ui.Main.Structures.Rows.First();
+		string address = ui.Main.Structures.Selected.Summary.Address.Trim();
+		palette.Open();
+		List<PaletteItem> actions = palette.Results.Where(r => r.Group == "Actions on " + address).ToList();
+		Assert.Equal(new[] { "Open", "Show Case File", "Pin" }, actions.Select(a => a.Title));
+		palette.Run(actions.Single(a => a.Title == "Show Case File"));
+		Assert.Equal(Page.CaseFile, ui.Main.ActivePage);
+	}
+
 	/// <summary>The new shell's screenshots, in light and dark.</summary>
 	[AvaloniaTheory]
 	[InlineData("light")]

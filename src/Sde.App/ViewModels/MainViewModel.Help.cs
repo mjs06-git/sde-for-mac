@@ -14,6 +14,29 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private void ShowHelp() => _ = Sheets.ShowAsync(new HelpIndexSheetViewModel(_app));
 
+	/// <summary>Help, then SDE User Guide: the guide in a searchable list of sections.</summary>
+	[RelayCommand]
+	private void ShowUserGuide() => _ = Sheets.ShowAsync(new UserGuideSheetViewModel());
+
+	/// <summary>
+	/// Help, then Install Command Line Tool: shows the one Terminal line that links <c>sde</c> into /usr/local/bin and
+	/// offers to copy it. SDE never runs it itself, because /usr/local/bin usually needs an administrator.
+	/// </summary>
+	[RelayCommand]
+	private async Task InstallCommandLineTool()
+	{
+		string line = CommandLineTool.InstallCommand(_app.ProgramPath);
+		if (line == null)
+		{
+			_app.Dialogs.Notify("Command line tool", "The sde command is only in the packaged SDE app. This copy of SDE is not running from one.");
+			return;
+		}
+		if (await _app.Dialogs.ConfirmAsync("Install the sde command", "Paste this into Terminal and press Return. It asks for your password.\n\n" + line, "Copy Command"))
+		{
+			await _app.Dialogs.CopyTextAsync(line);
+		}
+	}
+
 	/// <summary>Help, then FEMA SDE User Manual: the whole manual, or where to read it when the PDF is not here.</summary>
 	[RelayCommand]
 	private void OpenManual()

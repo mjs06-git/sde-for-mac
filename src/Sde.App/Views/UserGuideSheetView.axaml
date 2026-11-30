@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:help="using:Sde.App.Help"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.UserGuideSheetView"
+             x:DataType="sh:UserGuideSheetViewModel">
+  <!-- Help, SDE User Guide: the guide's sections, searchable. Done (Return) closes. -->
+  <StackPanel Spacing="16">
+    <Grid ColumnDefinitions="260,*" ColumnSpacing="20">
+      <StackPanel Spacing="8">
+        <TextBox Text="{Binding Search}" PlaceholderText="Search the guide" AutomationProperties.Name="Search the guide">
+          <TextBox.InnerLeftContent>
+            <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <ListBox Classes="sheetList" ItemsSource="{Binding Sections}" SelectedItem="{Binding Selected}" Height="300" AutomationProperties.Name="Sections">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="help:GuideSection">
+              <TextBlock Classes="medium" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Classes="muted" Text="{Binding CountText}" />
+      </StackPanel>
+      <ScrollViewer Grid.Column="1" Height="360" IsVisible="{Binding HasSelection}">
+        <StackPanel Spacing="8" DataContext="{Binding Selected}" x:DataType="help:GuideSection">
+          <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Blocks}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,6" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+    <c:SheetFooter IsDone="True" />
+  </StackPanel>
+</UserControl>

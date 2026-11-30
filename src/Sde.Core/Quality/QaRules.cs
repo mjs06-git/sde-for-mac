@@ -30,6 +30,8 @@ public static class QaRules
 			"The structure has no latitude and longitude, so it isn't on the map."),
 		new QaRuleInfo(QaRuleIds.MissingPhotos, "No photos", QaSeverity.Warning, true,
 			"The assessment has no photos."),
+		new QaRuleInfo(QaRuleIds.DuplicatePhoto, "Same photo twice", QaSeverity.Warning, true,
+			"The same photo file is attached more than once, to this assessment or to another structure's (often a photo attached to the wrong structure)."),
 		new QaRuleInfo(QaRuleIds.MissingDamageDate, "No damage date", QaSeverity.Warning, true,
 			"The date the damage occurred is blank."),
 		new QaRuleInfo(QaRuleIds.UnlikelyYearBuilt, "Unlikely year built", QaSeverity.Warning, true,
@@ -81,6 +83,7 @@ public static class QaRules
 		found.AddRange(DuplicateLocations(ctx));
 		found.AddRange(MissingCoordinates(ctx));
 		found.AddRange(MissingPhotos(ctx));
+		found.AddRange(DuplicatePhotos(ctx));
 		found.AddRange(MissingDamageDates(ctx));
 		found.AddRange(UnlikelyYearsBuilt(ctx));
 		found.AddRange(ValuePerSqFt(ctx));
@@ -267,6 +270,47 @@ public static class QaRules
 			if (f.Attachments == null || !f.Attachments.Any(x => x.Active))
 			{
 				yield return ForAssessment(QaRuleIds.MissingPhotos, f, "", "There are no photos.");
+			}
+		}
+	}
+
+	/// <summary>
+	/// Photos whose file content is identical. Each assessment holding one gets a finding naming where else it is
+	/// attached. The detail is the photo's hash, so setting a finding aside only covers that photo.
+	/// </summary>
+	private static IEnumerable<QaFinding> DuplicatePhotos(Context ctx)
+	{
+		if (ctx.Input.PhotoHashes == null)
+		{
+			yield break;
+		}
+		List<(AssessmentFile File, AttachmentRecord Photo, string Hash)> photos = new();
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			foreach (AttachmentRecord a in f.Attachments ?? new List<AttachmentRecord>())
+			{
+				if (a.Active && ctx.Input.PhotoHashes.TryGetValue(a.AttachmentID, out string hash) && hash != null)
+				{
+					photos.Add((f, a, hash));
+				}
+			}
+		}
+		// Rows sharing one stored file are the same photo, not a copy of it.
+		foreach (var group in photos.GroupBy(x => x.Hash).Where(g => g.Select(x => x.Photo.FileName).Distinct().Count() > 1))
+		{
+			foreach (var mine in group.GroupBy(x => x.File.Assessment.AssessmentID))
+			{
+				AssessmentFile f = mine.First().File;
+				List<string> where = new List<string>();
+				if (mine.Count() > 1)
+				{
+					where.Add("this assessment again");
+				}
+				where.AddRange(group.Where(x => x.File.Assessment.AssessmentID != f.Assessment.AssessmentID)
+					.Select(x => x.File).DistinctBy(x => x.Assessment.AssessmentID)
+					.Select(x => x.Property.PropertyID == f.Property.PropertyID ? "another assessment of this structure" : Address(x.Property, ctx.Input.Reference)));
+				yield return ForAssessment(QaRuleIds.DuplicatePhoto, f, group.Key,
+					$"The photo {Path.GetFileName(mine.First().Photo.FileName)} is also attached to {string.Join(", ", where)}.");
 			}
 		}
 	}

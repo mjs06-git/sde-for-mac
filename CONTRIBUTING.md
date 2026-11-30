@@ -57,6 +57,11 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
 - C#: tabs, braces on their own lines, explicit types (no `var`), nullable reference types off.
 - XML doc comments in plain English, saying what something is for.
 - User-facing text: plain English, short sentences, no em dashes.
+- Buttons and menus: title case. A label ends in "…" only when it opens something that asks for more before acting
+  (a sheet, a file dialog). **Save** closes a sheet and keeps its changes; **Apply** keeps them while the sheet stays
+  open (its other button is then **Done**). Rows with boxes are "checked", not "ticked".
+- Names: the pages are Structures, Map, Summary, Review, Compliance, Assignments, Recently Deleted, Import & Export,
+  Agenda and Settings; menus and help use the same words. A quality check is "set aside", not dismissed.
 
 ## Reporting problems and ideas
 - Use the issue forms (**Issues > New issue**): *Something isn't working*, *Result differs from FEMA's SDE*, or *Idea
@@ -73,5 +78,7 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
    changes through reviewed pull requests.
 4. Pull requests are squash-merged, so the pull request's title becomes the commit message: write it as a plain
    sentence saying what the change does.
+5. Add a line for a change people will notice under **Unreleased** in [CHANGELOG.md](CHANGELOG.md), with a link to the
+   pull request.
 
 By contributing, you agree that your contribution is licensed under the project's [MIT license](LICENSE).

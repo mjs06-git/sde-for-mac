@@ -102,6 +102,23 @@ public sealed class AppSettings
 	/// </summary>
 	public Dictionary<string, List<Guid>> RecentStructures { get; set; } = new();
 
+	/// <summary>The commands run most recently from the ⌘K palette (by title), newest first: its Recent group when nothing is typed.</summary>
+	public List<string> RecentCommands { get; set; } = new();
+
+	public const int MaxRecentCommands = 5;
+
+	/// <summary>Puts a palette command first in <see cref="RecentCommands"/>, keeping at most <see cref="MaxRecentCommands"/>.</summary>
+	public void AddRecentCommand(string title)
+	{
+		RecentCommands ??= new List<string>();
+		RecentCommands.Remove(title);
+		RecentCommands.Insert(0, title);
+		if (RecentCommands.Count > MaxRecentCommands)
+		{
+			RecentCommands.RemoveRange(MaxRecentCommands, RecentCommands.Count - MaxRecentCommands);
+		}
+	}
+
 	public const int MaxRecent = 8;
 
 	public const int MaxRecentStructures = 10;

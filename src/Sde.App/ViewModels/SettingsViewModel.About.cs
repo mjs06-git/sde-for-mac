@@ -41,6 +41,10 @@ public sealed partial class SettingsViewModel
 	[RelayCommand]
 	private void ShowHelp() => _ = _app.Sheets.ShowAsync(new HelpIndexSheetViewModel(_app));
 
+	/// <summary>SDE User Guide: the guide in a searchable list of sections (as Help, then SDE User Guide).</summary>
+	[RelayCommand]
+	private void ShowUserGuide() => _ = _app.Sheets.ShowAsync(new UserGuideSheetViewModel());
+
 	/// <summary>FEMA's SDE user manual, or where to read it when the PDF is not here (as Help, then FEMA SDE User Manual).</summary>
 	[RelayCommand]
 	private void OpenManual()
