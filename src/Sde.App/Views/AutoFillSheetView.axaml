@@ -55,6 +55,6 @@
     </StackPanel>
 
     <c:SheetFooter LeadingText="Try Again" LeadingCommand="{Binding RetryCommand}" IsLeadingVisible="{Binding HasError}"
-                   PrimaryText="Apply Ticked Values" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
+                   PrimaryText="Apply Checked Values" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
   </StackPanel>
 </UserControl>

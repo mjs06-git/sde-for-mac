@@ -37,6 +37,6 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <c:SheetFooter PrimaryText="Attach Ticked Photos" PrimaryCommand="{Binding AttachCommand}" IsPrimaryDefault="False" />
+    <c:SheetFooter PrimaryText="Attach Checked Photos" PrimaryCommand="{Binding AttachCommand}" IsPrimaryDefault="False" />
   </StackPanel>
 </UserControl>

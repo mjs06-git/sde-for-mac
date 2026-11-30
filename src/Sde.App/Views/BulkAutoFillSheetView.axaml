@@ -6,7 +6,7 @@
              x:DataType="sh:BulkAutoFillSheetViewModel">
   <!-- What the online look-up found for each checked structure: one small table per structure -->
   <StackPanel Spacing="16">
-    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" ToolTip.Tip="Values that would replace existing ones aren't ticked." />
+    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" ToolTip.Tip="Values that would replace existing ones aren't checked." />
     <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Structures}">
         <ItemsControl.ItemTemplate>
@@ -43,6 +43,6 @@
     </ScrollViewer>
     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding Caution}" />
     <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-    <c:SheetFooter CancelText="Done" PrimaryText="Apply Ticked Values" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
+    <c:SheetFooter CancelText="Done" PrimaryText="Apply Checked Values" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
   </StackPanel>
 </UserControl>

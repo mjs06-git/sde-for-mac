@@ -77,7 +77,7 @@
           <NativeMenuItem Header="New Event…" Command="{Binding NewEventCommand}" />
           <NativeMenuItem Header="Manage Events…" Command="{Binding ManageEventsCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Event Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
+          <NativeMenuItem Header="Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Window">

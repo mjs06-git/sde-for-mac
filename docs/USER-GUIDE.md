@@ -91,7 +91,7 @@ Case File, and Pin or Unpin.
 | **Settings** | Your name, default values, letters, the phone form, backups and other options. | ⌘, |
 
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
-**Event > Event Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
+**Event > Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
 Import & Export has three tabs, switched in the toolbar: **Import** (SDE data, inspections, parcels and settings
 files), **Export** (SDE data, spreadsheets, maps and your setup) and **Field Work** (photos, work packages and
@@ -459,7 +459,7 @@ When field teams bring back a folder of photos:
    by its GPS position (within 40 metres).
 3. Check the list (**Photo**, **Structure**, **Why**, **Distance**). Photos that match no structure, or two structures
    equally, are left out.
-4. Click **Attach Ticked Photos**.
+4. Click **Attach Checked Photos**.
 
 ---
 
@@ -658,14 +658,14 @@ leaves your Mac. SDE doesn't change any values until you confirm them.
 1. Open the assessment and go to **Location & owner** or **Flood zone**.
 2. Click **Look up online…**.
 3. SDE shows each **Field** with its value **Now**, the value **Found Online**, and where it came **From**.
-4. Tick the values you want and click **Apply Ticked Values**. The history notes where they came from.
+4. Tick the values you want and click **Apply Checked Values**. The history notes where they came from.
 
 ![Online look-up](screenshots/63-auto-fill.png)
 
 ### For many structures
 1. On Structures, check the structures (or filter the list).
 2. Choose **Change ▾ > Look Up Flood Data Online…**. SDE looks them up a few at a time.
-3. Review the results, tick the ones you want and click **Apply Ticked Values**.
+3. Review the results, tick the ones you want and click **Apply Checked Values**.
 
 **Check before you rely on it.** The NFHL is FEMA's online flood map. It can differ from the effective FIRM your
 community has adopted (for example while a map revision is pending), so confirm against the effective FIRM.
@@ -703,7 +703,7 @@ SDE can estimate flood depth at each structure from the water-surface elevation.
    **Worst quality** of mark to trust.
 4. SDE proposes the flood elevation and the depth above the lowest floor for each structure, with a **Confidence** and
    **How** it got there. Structures with no lowest floor elevation, or too far from any mark, say why.
-5. Tick the depths to use and click **Save the Ticked Depths**. The history lists them as the depth tool's.
+5. Tick the depths to use and click **Save Checked Depths**. The history lists them as the depth tool's.
 
 Marks loaded from a file or from USGS are kept with the event while **Keep these marks with the event** is ticked (it
 is at first). When the structures aren't all in one event, the choice reads **Keep these marks for every event**, and
@@ -883,7 +883,7 @@ and can clear them.
 ![Map and GIS settings](screenshots/31g-settings-map-gis.png)
 
 ### The summary
-**Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Event Summary**) shows figures for the database or
+**Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Summary**) shows figures for the database or
 the event selected in the sidebar: structure and substantially damaged counts, total building value and repair cost,
 and bars by result, street (top ten), community and inspector.
 Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a

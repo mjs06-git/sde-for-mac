@@ -270,7 +270,7 @@ public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 			int failed = Structures.Count(s => s.IsError);
 			int ticked = Structures.Sum(s => s.Rows.Count(r => r.IsChecked && r.CanCheck));
 			string problems = failed == 0 ? "" : $" {failed} couldn't be looked up.";
-			return $"Values found for {found} of {Structures.Count} structure{(Structures.Count == 1 ? "" : "s")}.{problems} {ticked} ticked to apply.";
+			return $"Values found for {found} of {Structures.Count} structure{(Structures.Count == 1 ? "" : "s")}.{problems} {ticked} checked to apply.";
 		}
 	}
 
@@ -403,7 +403,7 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 			int matched = Rows.Count(r => r.CanInclude);
 			int ticked = Rows.Count(r => r.Include && r.CanInclude);
 			return $"{Rows.Count} photo{(Rows.Count == 1 ? "" : "s")} in {FolderName}: {matched} matched to a structure, {Rows.Count - matched} not. "
-				+ $"{ticked} ticked to attach to each structure's latest assessment.";
+				+ $"{ticked} checked to attach to each structure's latest assessment.";
 		}
 	}
 

@@ -115,6 +115,6 @@
     <TextBlock Classes="secondary" Text="{Binding Summary}" IsVisible="{Binding HasRows}" />
 
     <TextBlock Classes="danger" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
-    <c:SheetFooter PrimaryText="Save the Ticked Depths" PrimaryCommand="{Binding SaveCommand}" IsPrimaryEnabled="{Binding HasRows}" />
+    <c:SheetFooter PrimaryText="Save Checked Depths" PrimaryCommand="{Binding SaveCommand}" IsPrimaryEnabled="{Binding HasRows}" />
   </StackPanel>
 </UserControl>

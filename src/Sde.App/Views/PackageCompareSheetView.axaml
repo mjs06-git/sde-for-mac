@@ -34,6 +34,6 @@
       </DockPanel>
     </Border>
     <TextBlock Classes="danger" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
-    <c:SheetFooter PrimaryText="Copy the Ticked Values" PrimaryCommand="{Binding CopyCommand}" IsPrimaryVisible="{Binding HasRows}" />
+    <c:SheetFooter PrimaryText="Copy Checked Values" PrimaryCommand="{Binding CopyCommand}" IsPrimaryVisible="{Binding HasRows}" />
   </StackPanel>
 </UserControl>
