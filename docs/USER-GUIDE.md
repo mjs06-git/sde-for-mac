@@ -755,6 +755,8 @@ Click **Layers** beside the map. The list shows the top layer first; click **+**
 - Each layer's **⋯** menu has **Style…** (one colour, by category or by number range, labels, and the scales it shows
   at), **Attribute Table**, **Zoom to Layer**, **Move Up**, **Move Down** and **Remove…**. **Opacity** fades it.
 - **Style…** under **Structures** colours the dots by result (the default), status, team, event or any field.
+- **Markers**, **Clusters** and **Heat map** on the legend card (bottom left of the map) switch how the structures are
+  drawn, like **Show as** in the side panel. They stay on the card when the legend is folded.
 
 In the attribute table under the map, you can sort by a column, filter by text or show only selected shapes. Selecting
 rows also selects them on the map.

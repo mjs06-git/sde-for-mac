@@ -83,6 +83,26 @@ public class MapDashboardUiTests
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}
 
+	/// <summary>The web map's Show as switch changes how the structures are drawn, as the side panel's does; anything else is ignored.</summary>
+	[AvaloniaFact]
+	public void Map_WebShowAsSwitch_ChangesTheDisplay()
+	{
+		using UiSession ui = new UiSession();
+		SetUpPlaces(ui);
+		MapView view = ShowMap(ui);
+		Assert.Equal(StructureDisplay.Markers, ui.Main.Map.Display);
+
+		view.OnWebMessage("""{"type":"setDisplay","display":"Heatmap"}""");
+		Assert.Equal(StructureDisplay.Heatmap, ui.Main.Map.Display);
+		Assert.Equal(2, ui.Main.Map.ShowAsIndex);
+		view.OnWebMessage("""{"type":"setDisplay","display":"Clusters"}""");
+		Assert.Equal(StructureDisplay.Clusters, ui.Main.Map.Display);
+
+		view.OnWebMessage("""{"type":"setDisplay","display":"7"}""");
+		view.OnWebMessage("""{"type":"setDisplay","display":"Pie"}""");
+		Assert.Equal(StructureDisplay.Clusters, ui.Main.Map.Display);
+	}
+
 	[AvaloniaFact]
 	public void Map_Filter_HidesAClass()
 	{
