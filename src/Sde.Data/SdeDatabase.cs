@@ -163,10 +163,11 @@ public sealed class SdeDatabase
 	}
 
 	/// <summary>
-	/// Adds tables introduced after a database was created. Every statement in Schema.sql is CREATE … IF NOT EXISTS,
-	/// so re-running it only adds what's missing; FEMA's tables are never altered. Runs only when the database's
-	/// MacSchemaVersion is older than this version's, or the same but made from a different Schema.sql (a new index),
-	/// so opening an up-to-date database doesn't write to it. A database made by a newer version is left alone.
+	/// Adds tables and columns introduced after a database was created: <see cref="AddMissingColumns"/> adds the columns a
+	/// table gained since, then Schema.sql runs again. Every statement in it is CREATE … IF NOT EXISTS, so it only adds the
+	/// tables and indexes that are missing. FEMA's tables never gain columns. Runs only when the database's MacSchemaVersion is older than this
+	/// version's, or the same but made from a different Schema.sql (a new index or column), so opening an up-to-date
+	/// database doesn't write to it. A database made by a newer version is left alone.
 	/// </summary>
 	private static void EnsureSchema(SqliteConnection c)
 	{
@@ -175,10 +176,68 @@ public sealed class SdeDatabase
 			return;
 		}
 		using SqliteTransaction tx = c.BeginTransaction(deferred: false);
+		// Columns first: Schema.sql's indexes may name a column an older table doesn't have yet.
+		AddMissingColumns(c, tx);
 		c.Execute(SchemaSql, transaction: tx);
 		WriteMacSchemaVersion(c, tx);
 		tx.Commit();
 	}
+
+	/// <summary>A column as Schema.sql makes it, with the foreign key it has there (null when none).</summary>
+	private sealed record SchemaColumn(string Name, string Type, bool NotNull, string Default, bool IsKey, string References);
+
+	/// <summary>Every table and its columns as a fresh run of Schema.sql makes them (read once, from a database in memory).</summary>
+	private static readonly Lazy<Dictionary<string, List<SchemaColumn>>> FreshSchema = new(() =>
+	{
+		using SqliteConnection memory = new SqliteConnection("Data Source=:memory:");
+		memory.Open();
+		memory.Execute(SchemaSql);
+		Dictionary<string, List<SchemaColumn>> tables = new(StringComparer.OrdinalIgnoreCase);
+		foreach (string table in memory.Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
+		{
+			// A single-column foreign key is kept with its column; ADD COLUMN can't add one over several columns.
+			Dictionary<string, string> references = memory.Query<(long Id, long Seq, string Table, string From, string To, string OnDelete)>(
+					"SELECT id, seq, \"table\", \"from\", \"to\", on_delete FROM pragma_foreign_key_list(@table)", new { table })
+				.GroupBy(f => f.Id).Where(g => g.Count() == 1).Select(g => g.Single())
+				.ToDictionary(f => f.From, f => $"REFERENCES {Quote(f.Table)}({Quote(f.To)})" + (f.OnDelete is null or "NO ACTION" ? "" : " ON DELETE " + f.OnDelete), StringComparer.OrdinalIgnoreCase);
+			tables[table] = memory.Query<(string Name, string Type, long NotNull, string Default, long Pk)>(
+					"SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(@table)", new { table })
+				.Select(col => new SchemaColumn(col.Name, col.Type, col.NotNull != 0, col.Default, col.Pk != 0, references.GetValueOrDefault(col.Name)))
+				.ToList();
+		}
+		return tables;
+	});
+
+	/// <summary>
+	/// Adds to each table the columns Schema.sql gives it that the database's copy lacks: a column added to a Mac table
+	/// in a later version reaches databases made before it. A new column must be one SQLite can add to a table with rows
+	/// in it: not a key, and NOT NULL only with a default.
+	/// </summary>
+	private static void AddMissingColumns(SqliteConnection c, IDbTransaction tx)
+	{
+		foreach ((string table, List<SchemaColumn> columns) in FreshSchema.Value)
+		{
+			HashSet<string> present = c.Query<string>("SELECT name FROM pragma_table_info(@table)", new { table }, tx).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			if (present.Count == 0)
+			{
+				continue;
+			}
+			foreach (SchemaColumn col in columns.Where(x => !present.Contains(x.Name)))
+			{
+				if (col.IsKey || (col.NotNull && col.Default == null))
+				{
+					throw new InvalidOperationException($"{table}.{col.Name} can't be added to an existing table: a new column can't be a key, and needs a default to be NOT NULL.");
+				}
+				string definition = string.Join(" ", new[]
+				{
+					Quote(col.Name), col.Type, col.NotNull ? "NOT NULL" : null, col.Default == null ? null : "DEFAULT " + col.Default, col.References,
+				}.Where(x => !string.IsNullOrEmpty(x)));
+				c.Execute($"ALTER TABLE {Quote(table)} ADD COLUMN {definition}", transaction: tx);
+			}
+		}
+	}
+
+	private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
 	/// <summary>True when <see cref="EnsureSchema"/> would change the database (the AI assistant server refuses to).</summary>
 	private static bool NeedsSchemaUpdate(SqliteConnection c)

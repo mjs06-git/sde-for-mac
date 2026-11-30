@@ -72,10 +72,14 @@ public class ComplianceReportTests : IDisposable
 	public void LoggingAComplianceLetter_GoesInTheLetterLogAndTheTimeline()
 	{
 		ComplianceCaseRecord c = OverdueCase(out AssessmentFile file);
-		ComplianceEntryRecord entry = _db.Store.LogComplianceLetter(c.CaseID, LetterKinds.DeadlineReminder, "/letters/reminder.docx");
+		string written = Path.Combine(_db.Folder, "reminder.docx");
+		File.WriteAllText(written, "synthetic reminder");
+		ComplianceEntryRecord entry = _db.Store.LogComplianceLetter(c.CaseID, LetterKinds.DeadlineReminder, written);
 
 		LetterLogRecord letter = Assert.Single(_db.Store.GetLetters(file.Assessment.AssessmentID));
 		Assert.Equal(LetterKinds.DeadlineReminder, letter.Kind);
+		Assert.Equal(SdeStore.LetterHash(written), letter.FileHash);
+		Assert.NotNull(letter.FileHash);
 		Assert.Equal(letter.LetterID.ToString("D"), entry.LetterID);
 		Assert.Contains(_db.Store.GetComplianceEntries(c.CaseID), e => e.Kind == "Letter" && e.Text.Contains("Deadline reminder"));
 	}

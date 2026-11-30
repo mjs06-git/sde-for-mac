@@ -547,7 +547,8 @@ CREATE TABLE IF NOT EXISTS LetterLog (
 	Template     TEXT,
 	GeneratedOn  TEXT,
 	SentOn       TEXT,
-	FileName     TEXT
+	FileName     TEXT,
+	FileHash     TEXT
 );
 CREATE INDEX IF NOT EXISTS IX_LetterLog_Assessment ON LetterLog(AssessmentID);
 CREATE INDEX IF NOT EXISTS IX_LetterLog_SentOn ON LetterLog(SentOn, AssessmentID) WHERE SentOn IS NOT NULL;

@@ -354,6 +354,37 @@ public class VersionTests
 	}
 
 	[Fact]
+	public void AColumnAddedToTheSchema_ReachesAnOlderDatabase_WithItsForeignKey()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		using (SqliteConnection c = t.Database.Connect())
+		{
+			// An older database: LetterLog without FileHash (with a row in it), EditHistory without AssessmentID.
+			c.Execute("INSERT INTO LetterLog (LetterID, AssessmentID, Kind) VALUES ('l1', @id, 'Notice')", new { id = f.Assessment.AssessmentID.ToString("D") });
+			c.Execute("ALTER TABLE LetterLog DROP COLUMN FileHash");
+			string history = c.ExecuteScalar<string>("SELECT sql FROM sqlite_master WHERE name = 'EditHistory'");
+			string older = string.Join("\n", history.Split('\n').Where(line => !line.TrimStart().StartsWith("AssessmentID", StringComparison.Ordinal)));
+			Assert.NotEqual(history, older);
+			c.Execute("PRAGMA foreign_keys = OFF");
+			c.Execute("DROP TABLE EditHistory");
+			c.Execute(older);
+			c.Execute("UPDATE SchemaInfo SET Value = 'old' WHERE Key = 'MacSchemaHash'");
+		}
+		SqliteConnection.ClearAllPools();
+
+		SdeDatabase reopened = SdeDatabase.Open(t.Database.FilePath);
+		using SqliteConnection again = reopened.Connect();
+		Assert.Contains("FileHash", again.Query<string>("SELECT name FROM pragma_table_info('LetterLog')"));
+		Assert.Equal("Notice", again.ExecuteScalar<string>("SELECT Kind FROM LetterLog WHERE LetterID = 'l1' AND FileHash IS NULL"));
+		(string Table, string OnDelete) key = again.QuerySingle<(string, string)>("SELECT \"table\", on_delete FROM pragma_foreign_key_list('EditHistory') WHERE \"from\" = 'AssessmentID'");
+		Assert.Equal(("Assessment", "CASCADE"), key);
+		Assert.False(SdeDatabase.NeedsUpgrade(t.Database.FilePath));
+		new SdeStore(reopened).Apply(f.Assessment.AssessmentID, a => a.Assessment.InspectorName = "After");
+		Assert.Contains(new SdeStore(reopened).GetHistory(f.Assessment.AssessmentID), h => h.Field == "Assessment.InspectorName");
+	}
+
+	[Fact]
 	public void ASchemaChange_RerunsTheSchema_OnOpening()
 	{
 		using TempDatabase t = new TempDatabase();

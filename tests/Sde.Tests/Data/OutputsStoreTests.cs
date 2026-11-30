@@ -171,6 +171,7 @@ public class OutputsStoreTests
 		});
 		LetterLogRecord letter = Assert.Single(t.Store.GetLetters(id));
 		Assert.Equal(new DateTime(2026, 10, 20, 9, 0, 0), letter.GeneratedOn);
+		Assert.Null(letter.FileHash);   // no such file to hash
 		Assert.Null(letter.SentOn);
 		Assert.Contains(t.Store.GetHistory(id), h => h.Label == "Letter written: Substantial damage (123 River Street (Substantial damage).docx)");
 
