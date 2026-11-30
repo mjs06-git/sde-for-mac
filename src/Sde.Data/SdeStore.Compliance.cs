@@ -283,6 +283,7 @@ public sealed partial class SdeStore
 					Template = null,
 					GeneratedOn = Clock(),
 					FileName = fileName,
+					FileHash = LetterHash(fileName),
 				};
 				TableMap<LetterLogRecord>.Insert(c, l, tx);
 				WriteEvent(c, tx, cc.PropertyID, assessmentId, $"Letter written: {kind ?? "letter"} ({Path.GetFileName(fileName ?? "")})", ctx);

@@ -288,10 +288,15 @@ public static class SubmissionFolder
 				string kind = string.IsNullOrWhiteSpace(l.Kind) ? "Letter" : l.Kind.Trim();
 				string what = $"The {kind.ToLowerInvariant()} letter for {report}";
 				string source = string.IsNullOrWhiteSpace(l.FileName) || !Path.IsPathRooted(l.FileName) ? null : l.FileName;
-				// shortcut: any .docx the stored path names is still copied; record a hash of each written letter to tie the file to it.
 				if (source != null && !string.Equals(Path.GetExtension(source), ".docx", StringComparison.OrdinalIgnoreCase))
 				{
 					warnings.Add($"{what} wasn't copied: its file isn't a Word letter.");
+					continue;
+				}
+				// Only the file SDE wrote goes in. shortcut: a letter logged before hashes were kept is copied unchecked; drop that once those are rare.
+				if (source != null && l.FileHash != null && File.Exists(source) && !string.Equals(SdeStore.LetterHash(source), l.FileHash, StringComparison.OrdinalIgnoreCase))
+				{
+					warnings.Add($"{what} wasn't copied: the file has changed since SDE wrote it. Write the letter again to include it.");
 					continue;
 				}
 				CopySafely(source, folder, ref folderCreated, $"{report} – {kind}", used, what, warnings);

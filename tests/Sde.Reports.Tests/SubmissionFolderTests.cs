@@ -269,6 +269,21 @@ public class SubmissionFolderTests : IDisposable
 	}
 
 	[Fact]
+	public void ALetterChangedSinceSdeWroteIt_IsNotCopied()
+	{
+		var s = Sample();
+		(string letter, _) = AddExtras(s.Ranch, s.Office);
+		Assert.Equal(SdeStore.LetterHash(letter), Assert.Single(Store.GetLetters(s.Ranch.Assessment.AssessmentID)).FileHash);
+		File.WriteAllText(letter, "a different file in its place");
+		SubmissionResult result = SubmissionFolder.Write(Store, Ids(s.Ranch, s.Office), Out, new SubmissionOptions { GeneratedOn = At, IncludeLetters = true });
+
+		string warning = Assert.Single(result.Warnings);
+		Assert.Contains("123 River Street", warning);
+		Assert.Contains("changed since SDE wrote it", warning);
+		Assert.False(Directory.Exists(Path.Combine(result.Folder, "Letters")));
+	}
+
+	[Fact]
 	public void AStoredLetterPathToAnotherKindOfFile_IsNeverCopied()
 	{
 		var s = Sample();

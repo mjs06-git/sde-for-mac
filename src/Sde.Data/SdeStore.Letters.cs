@@ -24,11 +24,38 @@ public sealed class LetterLogRecord
 
 	/// <summary>Where the letter was written (full path).</summary>
 	public string FileName { get; set; }
+
+	/// <summary>The SHA-256 of the file as it was written (see <see cref="SdeStore.LetterHash"/>); null for letters logged before it was kept.</summary>
+	public string FileHash { get; set; }
 }
 
 public sealed partial class SdeStore
 {
-	/// <summary>Records letters just written (one row each, LetterID and GeneratedOn filled in when missing), with a history event per letter.</summary>
+	/// <summary>
+	/// The SHA-256 of a letter file, in lowercase hex, that ties the logged letter to the file SDE wrote; null when the
+	/// file can't be read.
+	/// </summary>
+	public static string LetterHash(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path))
+		{
+			return null;
+		}
+		try
+		{
+			using FileStream stream = File.OpenRead(path);
+			return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Records letters just written (one row each, LetterID, GeneratedOn and FileHash filled in when missing), with a
+	/// history event per letter.
+	/// </summary>
 	public void AddLetters(IEnumerable<LetterLogRecord> letters, SaveContext context = null)
 	{
 		ArgumentNullException.ThrowIfNull(letters);
@@ -43,6 +70,7 @@ public sealed partial class SdeStore
 					l.LetterID = Guid.NewGuid();
 				}
 				l.GeneratedOn ??= Clock();
+				l.FileHash ??= LetterHash(l.FileName);
 				TableMap<LetterLogRecord>.Insert(c, l, tx);
 				WriteEvent(c, tx, propertyId, l.AssessmentID, $"Letter written: {l.Kind ?? "letter"} ({Path.GetFileName(l.FileName ?? "")})", ctx);
 			}
