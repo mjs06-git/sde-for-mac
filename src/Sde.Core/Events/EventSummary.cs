@@ -12,6 +12,9 @@ public sealed class EventGroup
 	/// <summary>Assessments in the group.</summary>
 	public int Count { get; init; }
 
+	/// <summary>Those assessments, so a row can show exactly what it counts.</summary>
+	public IReadOnlyList<Guid> AssessmentIds { get; init; } = Array.Empty<Guid>();
+
 	public int Substantial { get; init; }
 	public int Close { get; init; }
 	public int NotSubstantial { get; init; }
@@ -136,7 +139,7 @@ public sealed class EventSummary
 			value += v;
 			cost += r;
 			assessedProperties.Add(a.PropertyID != Guid.Empty ? a.PropertyID : p.PropertyID);
-			rows.Add(new Row(c, v, r, Street(p, reference), Community(p), Clean(a.InspectorName)));
+			rows.Add(new Row(a.AssessmentID, c, v, r, Street(p, reference), Community(p), Clean(a.InspectorName)));
 			if (p.Latitude is decimal lat && p.Longitude is decimal lon && !(lat == 0m && lon == 0m))
 			{
 				points.Add(new EventPoint(lat, lon, c));
@@ -201,7 +204,7 @@ public sealed class EventSummary
 		};
 	}
 
-	private sealed record Row(DeterminationClass Class, decimal Value, decimal Cost, string Street, string Community, string Inspector);
+	private sealed record Row(Guid AssessmentId, DeterminationClass Class, decimal Value, decimal Cost, string Street, string Community, string Inspector);
 
 	private static IReadOnlyList<EventGroup> Group(List<Row> rows, Func<Row, string> key)
 	{
@@ -216,6 +219,7 @@ public sealed class EventSummary
 				acc[label] = g;
 			}
 			g.Count++;
+			g.AssessmentIds.Add(r.AssessmentId);
 			switch (r.Class)
 			{
 				case DeterminationClass.Substantial:
@@ -241,6 +245,7 @@ public sealed class EventSummary
 			{
 				Label = g.Label,
 				Count = g.Count,
+				AssessmentIds = g.AssessmentIds,
 				Substantial = g.Substantial,
 				Close = g.Close,
 				NotSubstantial = g.NotSubstantial,
@@ -265,6 +270,7 @@ public sealed class EventSummary
 	private sealed class GroupAccumulator(string label)
 	{
 		public string Label { get; } = label;
+		public readonly List<Guid> AssessmentIds = new();
 		public int Count;
 		public int Substantial;
 		public int Close;

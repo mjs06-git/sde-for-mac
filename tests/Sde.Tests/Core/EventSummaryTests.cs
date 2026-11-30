@@ -63,6 +63,8 @@ public class EventSummaryTests
 		// Street grouping ignores case; Elm (3) before Oak (2).
 		Assert.Equal(new[] { "Elm", "Oak" }, s.ByStreet.Select(g => g.Label).ToArray());
 		Assert.Equal(2, s.ByStreet[1].Count);
+		Assert.Equal(files.Take(2).Select(f => f.Assessment.AssessmentID), s.ByStreet[1].AssessmentIds);
+		Assert.All(s.ByInspector, g => Assert.Equal(g.Count, g.AssessmentIds.Count));
 		Assert.Equal(1, s.ByStreet[1].Substantial);
 		Assert.Equal(1, s.ByStreet[1].Close);
 		Assert.Equal(2, s.ByStreet[0].Other);

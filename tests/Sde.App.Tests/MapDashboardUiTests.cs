@@ -366,6 +366,41 @@ public class MapDashboardUiTests
 	}
 
 	[AvaloniaFact]
+	public void Dashboard_Bars_ShowWhatTheyCount_InStructures()
+	{
+		using UiSession ui = new UiSession();
+		SetUpPlaces(ui);
+		ui.Main.ShowCommand.Execute(Page.Dashboard);
+		ui.Pump();
+		DashboardViewModel d = ui.Main.Dashboard;
+		StructuresViewModel list = ui.Main.Structures;
+		list.Search = "office";
+
+		// A result bar opens the list on that result, the search cleared.
+		BarRowViewModel substantial = d.ByResult.Single(r => r.Label == "Substantially damaged");
+		substantial.Open.Execute(null);
+		ui.Pump();
+		Assert.Equal(Page.Structures, ui.Main.ActivePage);
+		Assert.Equal(StructureFilter.Substantial, list.Filter);
+		Assert.Null(list.Search);
+		Assert.Equal(substantial.Count, list.Rows.Count);
+
+		// A street bar lists exactly that street's assessments: River, not Riverside.
+		BarRowViewModel river = d.ByStreet.Single(r => r.Label.StartsWith("River ", StringComparison.Ordinal));
+		river.Open.Execute(null);
+		ui.Pump();
+		Assert.Equal(StructureFilter.All, list.Filter);
+		Assert.StartsWith(river.Label, list.OnlyLabel);
+		Assert.Equal(river.Count, list.Rows.Count);
+		Assert.All(list.Rows, r => Assert.Equal("River", r.Summary.StreetName));
+
+		// Across all events, assessed and not yet assessed can't be listed, so those bars don't click.
+		Assert.All(d.Progress, r => Assert.False(r.CanOpen));
+		Assert.All(d.ByInspector.Concat(d.ByCommunity), r => Assert.True(r.CanOpen));
+		list.ShowEverythingCommand.Execute(null);
+	}
+
+	[AvaloniaFact]
 	public async Task Dashboard_SummaryPdf_WritesAFileAndOpensIt()
 	{
 		using UiSession ui = new UiSession();

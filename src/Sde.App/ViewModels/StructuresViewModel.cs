@@ -833,6 +833,26 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		ClearFilters();
 	}
 
+	/// <summary>
+	/// A bar on the Summary: the structures it counts. The search and every filter are cleared, then
+	/// <paramref name="filter"/> sets the ones to apply and <paramref name="only"/> (with its label) limits the list to
+	/// those assessments, or shows all when null. The sort and the columns stay.
+	/// </summary>
+	public void ShowMatching(Action<ListViewState> filter, IEnumerable<Guid> only = null, string onlyLabel = null)
+	{
+		ListViewState state = new ListViewState
+		{
+			SortKey = SortKey,
+			SortDescending = SortDescending,
+			Columns = Columns.Where(c => c.IsVisible).Select(c => c.Key).ToList(),
+		};
+		filter?.Invoke(state);
+		RestoreState(state);
+		AppliedView = null;
+		ShowOnly(only, onlyLabel);
+		Remember();
+	}
+
 	// ───────────── Remembered state and saved views ─────────────
 
 	public ListViewState CurrentState() => new ListViewState

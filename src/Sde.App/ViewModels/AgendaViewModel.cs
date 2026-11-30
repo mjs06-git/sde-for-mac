@@ -56,6 +56,11 @@ public sealed class AgendaEntryViewModel(AgendaEntry entry)
 	/// <summary>Whether clicking the row leads somewhere (a case, an assessment or an event).</summary>
 	public bool CanOpen => Entry.CaseId != null || Entry.AssessmentId != null || Entry.EventId != null;
 
+	/// <summary>Whether the date belongs to a structure (for the row's Case File).</summary>
+	public bool HasStructure => Entry.PropertyId is Guid id && id != Guid.Empty;
+
+	public bool HasAddress => !string.IsNullOrWhiteSpace(Entry.Address);
+
 	public string AccessibleName => $"{Heading}, {Entry.Date.ToString("MMMM d, yyyy", Us)}" + (Entry.Address == null ? "" : ", " + Entry.Address)
 		+ (IsOverdue ? ", " + LateText : "");
 
@@ -288,6 +293,20 @@ public sealed partial class AgendaViewModel : ViewModelBase
 			_main.ShowCommand.Execute(Page.Dashboard);
 		}
 	}
+
+	/// <summary>A row's Case File: the structure's case file.</summary>
+	[RelayCommand]
+	private void ShowCaseFile(AgendaEntryViewModel row)
+	{
+		if (row?.HasStructure == true)
+		{
+			_main.ShowCaseFile(row.Entry.PropertyId!.Value);
+		}
+	}
+
+	/// <summary>A row's Copy Address.</summary>
+	[RelayCommand]
+	private Task CopyAddress(AgendaEntryViewModel row) => row?.HasAddress == true ? _app.Dialogs.CopyTextAsync(row.Entry.Address) : Task.CompletedTask;
 
 	/// <summary>Writes the dates shown to a calendar file (.ics) that Calendar can add, and shows it in the Finder.</summary>
 	[RelayCommand]

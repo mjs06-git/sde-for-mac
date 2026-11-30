@@ -875,6 +875,8 @@ and can clear them.
 **Summary** (⌘3, **Summary** in the toolbar switch, or **Event > Event Summary**) shows figures for the database or
 the event selected in the sidebar: structure and substantially damaged counts, total building value and repair cost,
 and bars by result, street (top ten), community and inspector.
+Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a
+street, community or inspector opens the list of exactly the assessments the bar counts.
 
 The **Export** menu in the toolbar has:
 - **Event Summary PDF…**: the same numbers as a report. With no event chosen, type an **Event name** under **Event

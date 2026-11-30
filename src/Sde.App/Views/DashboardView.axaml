@@ -8,7 +8,7 @@
   <UserControl.Resources>
     <!-- One bar: the label, the bar and the numbers in words. The bar is decoration for people who can see it. The label
          and number columns are shared by the rows of one chart, so its bars start and end together. -->
-    <DataTemplate x:Key="BarRow" x:DataType="vm:BarRowViewModel">
+    <DataTemplate x:Key="BarContent" x:DataType="vm:BarRowViewModel">
       <Grid Margin="0,3" AutomationProperties.Name="{Binding SpokenName}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" SharedSizeGroup="BarLabel" />
@@ -20,11 +20,33 @@
         <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
+    <!-- A bar: clicking one the structure list can filter to shows those structures there -->
+    <DataTemplate x:Key="BarRow" x:DataType="vm:BarRowViewModel">
+      <Panel>
+        <Button Classes="subtle barRow" IsVisible="{Binding CanOpen}" Command="{Binding Open}" Content="{Binding}" ContentTemplate="{StaticResource BarContent}"
+                AutomationProperties.Name="{Binding SpokenName}" ToolTip.Tip="Show these structures">
+          <Button.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Show in Structures" Command="{Binding Open}" />
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
+        <ContentControl IsVisible="{Binding !CanOpen}" Content="{Binding}" ContentTemplate="{StaticResource BarContent}" />
+      </Panel>
+    </DataTemplate>
   </UserControl.Resources>
 
   <UserControl.Styles>
     <StyleInclude Source="avares://SDE/Styles/Scope.Records.axaml" />
     <!-- The label of a row in the page's lists (Event summary, Compliance); the list shares the label column -->
+    <!-- A bar that opens its structures: the whole row is the button, its text where a plain bar's would be -->
+    <Style Selector="Button.barRow">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="-6,0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
     <Style Selector="TextBlock.summaryLabel">
       <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
       <Setter Property="Margin" Value="0,0,24,0" />

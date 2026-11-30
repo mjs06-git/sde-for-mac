@@ -178,6 +178,22 @@ public class CaseFileUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task RowMenus_CopyALine_AsItReads()
+	{
+		(UiSession ui, CaseFileSample sample) = WithSample();
+		using UiSession session = ui;
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		CaseFileViewModel page = ui.Main.CaseFilePage;
+		CaseFileEntryViewModel entry = page.Timeline.OfType<CaseFileEntryViewModel>().First();
+
+		await page.CopyLineCommand.ExecuteAsync(entry.AccessibleName);
+		await page.CopyLineCommand.ExecuteAsync(page.Assessments[0].AccessibleName);
+		await page.CopyLineCommand.ExecuteAsync(" ");
+		Assert.Equal(new[] { entry.AccessibleName, page.Assessments[0].AccessibleName }, ui.Dialogs.Copied);
+	}
+
+	[AvaloniaFact]
 	public void FromTheEditor_BackReturnsToTheSameAssessment()
 	{
 		(UiSession ui, CaseFileSample sample) = WithSample();

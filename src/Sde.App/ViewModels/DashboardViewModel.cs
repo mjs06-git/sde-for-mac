@@ -27,6 +27,11 @@ public sealed class BarRowViewModel(string label, int count, string detail, IRea
 	public IReadOnlyList<BarSegment> Segments { get; } = segments;
 
 	public string SpokenName => $"{Label}: {Detail}";
+
+	/// <summary>Shows the structures the bar counts in Structures; null for a bar the list can't filter to.</summary>
+	public IRelayCommand Open { get; init; }
+
+	public bool CanOpen => Open != null;
 }
 
 /// <summary>
@@ -215,8 +220,9 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		{
 			counts[Enum.TryParse(r.Status, out AssessmentStatus st) ? st : AssessmentStatus.Draft]++;
 		}
-		Fill(Progress, new[] { AssessmentStatus.Draft, AssessmentStatus.Reviewed, AssessmentStatus.Final, AssessmentStatus.LetterSent, AssessmentStatus.Appeal }
-			.Select(v => (AssessmentStatuses.Label(v), counts[v], $"{counts[v]:N0}", new[] { (counts[v], v is AssessmentStatus.Final or AssessmentStatus.LetterSent ? "Accent" : "StatusIncompleteDot") })));
+		AssessmentStatus[] order = { AssessmentStatus.Draft, AssessmentStatus.Reviewed, AssessmentStatus.Final, AssessmentStatus.LetterSent, AssessmentStatus.Appeal };
+		Fill(Progress, order.Select(v => (AssessmentStatuses.Label(v), counts[v], $"{counts[v]:N0}", new[] { (counts[v], v is AssessmentStatus.Final or AssessmentStatus.LetterSent ? "Accent" : "StatusIncompleteDot") })),
+			order.Select(v => Filtered(f => f.Status = v.ToString())).ToList());
 	}
 
 	private void Show(EventSummary s)
@@ -237,18 +243,27 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		DamageDates = Range(s.DamageStart, s.DamageEnd);
 		InspectionDates = Range(s.InspectionStart, s.InspectionEnd);
 
-		Fill(ByResult, new[]
+		DeterminationClass[] classes =
 		{
 			DeterminationClass.Substantial, DeterminationClass.Close, DeterminationClass.NotSubstantial, DeterminationClass.Undetermined, DeterminationClass.Incomplete,
-		}.Select(c => (Label(c), s.Count(c), $"{s.Count(c):N0}", new[] { (s.Count(c), "Status" + c + "Dot") })));
+		};
+		// The list's Incomplete tile holds the undetermined too, so both of those bars open it.
+		Fill(ByResult, classes.Select(c => (Label(c), s.Count(c), $"{s.Count(c):N0}", new[] { (s.Count(c), "Status" + c + "Dot") })),
+			classes.Select(c => Filtered(f => f.Filter = c switch
+			{
+				DeterminationClass.Substantial => StructureFilter.Substantial,
+				DeterminationClass.Close => StructureFilter.Close,
+				DeterminationClass.NotSubstantial => StructureFilter.Below,
+				_ => StructureFilter.Incomplete,
+			})).ToList());
 		Fill(Progress, new[]
 		{
 			("Assessed", s.AssessedStructures, $"{s.AssessedStructures:N0} structures", new[] { (s.AssessedStructures, "Accent") }),
 			("Not yet assessed", s.NotYetAssessed, $"{s.NotYetAssessed:N0} structures", new[] { (s.NotYetAssessed, "StatusIncompleteDot") }),
 		});
-		Fill(ByStreet, s.ByStreet.Take(TopCount).Select(Group));
-		Fill(ByCommunity, s.ByCommunity.Take(TopCount).Select(Group));
-		Fill(ByInspector, s.ByInspector.Take(TopCount).Select(Group));
+		FillGroups(ByStreet, s.ByStreet);
+		FillGroups(ByCommunity, s.ByCommunity);
+		FillGroups(ByInspector, s.ByInspector);
 		ShowCharts(s);
 	}
 
@@ -261,22 +276,48 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		_ => "Incomplete",
 	};
 
+	/// <summary>A breakdown's top rows; each shows exactly the assessments it counts.</summary>
+	private void FillGroups(RangeObservableCollection<BarRowViewModel> rows, IReadOnlyList<EventGroup> groups)
+	{
+		List<EventGroup> top = groups.Take(TopCount).ToList();
+		Fill(rows, top.Select(Group), top.Select(g => (Action<StructuresViewModel>)(list => list.ShowMatching(null, g.AssessmentIds, $"{g.Label} · {g.Count:N0}"))).ToList());
+	}
+
+	/// <summary>A bar the structure list shows with its own filters.</summary>
+	private static Action<StructuresViewModel> Filtered(Action<ListViewState> filter) => list => list.ShowMatching(filter);
+
 	private static (string Label, int Count, string Detail, (int Part, string Colour)[] Parts) Group(EventGroup g) => (
 		g.Label, g.Count,
 		$"{g.Count:N0} assessment{(g.Count == 1 ? "" : "s")}" + (g.Substantial > 0 ? $", {g.Substantial:N0} substantial" : ""),
 		new[] { (g.Substantial, "StatusSubstantialDot"), (g.Close, "StatusCloseDot"), (g.NotSubstantial, "StatusNotSubstantialDot"), (g.Other, "StatusIncompleteDot") });
 
-	/// <summary>Replaces the rows of one chart. Every bar is drawn against the longest in its own chart.</summary>
-	private static void Fill(RangeObservableCollection<BarRowViewModel> rows, IEnumerable<(string Label, int Count, string Detail, (int Part, string Colour)[] Parts)> items)
+	/// <summary>
+	/// Replaces the rows of one chart. Every bar is drawn against the longest in its own chart. <paramref name="shows"/>,
+	/// one per item, set up the structure list to show what a bar counts; without them the bars can't be clicked.
+	/// </summary>
+	private void Fill(RangeObservableCollection<BarRowViewModel> rows, IEnumerable<(string Label, int Count, string Detail, (int Part, string Colour)[] Parts)> items,
+		IReadOnlyList<Action<StructuresViewModel>> shows = null)
 	{
 		List<(string Label, int Count, string Detail, (int Part, string Colour)[] Parts)> list = items.ToList();
 		double max = Math.Max(1, list.Count == 0 ? 1 : list.Max(i => i.Count));
 		List<BarRowViewModel> built = new List<BarRowViewModel>(list.Count);
-		foreach ((string label, int count, string detail, (int Part, string Colour)[] parts) in list)
+		for (int i = 0; i < list.Count; i++)
 		{
-			built.Add(new BarRowViewModel(label, count, detail, parts.Where(p => p.Part > 0).Select(p => new BarSegment(p.Part / max, p.Colour)).ToList()));
+			(string label, int count, string detail, (int Part, string Colour)[] parts) = list[i];
+			Action<StructuresViewModel> show = _main == null ? null : shows?[i];
+			built.Add(new BarRowViewModel(label, count, detail, parts.Where(p => p.Part > 0).Select(p => new BarSegment(p.Part / max, p.Colour)).ToList())
+			{
+				Open = show == null ? null : new RelayCommand(() => ShowInStructures(show)),
+			});
 		}
 		rows.ReplaceAll(built);
+	}
+
+	/// <summary>A bar: Structures, showing what it counts.</summary>
+	private void ShowInStructures(Action<StructuresViewModel> show)
+	{
+		show(_main.Structures);
+		_main.ShowCommand.Execute(Page.Structures);
 	}
 
 	private static string DateText(EventSummary s)
