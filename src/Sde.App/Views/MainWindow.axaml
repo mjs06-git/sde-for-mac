@@ -99,6 +99,7 @@
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Keyboard Shortcuts" Command="{Binding ShowShortcutsCommand}" />
           <NativeMenuItem Header="Show Log Folder" Command="{Binding ShowLogsCommand}" />
+          <NativeMenuItem Header="Install Command Line Tool…" Command="{Binding InstallCommandLineToolCommand}" />
           <NativeMenuItem Header="Export Diagnostics…" Command="{Binding ExportDiagnosticsCommand}" />
         </NativeMenu>
       </NativeMenuItem>

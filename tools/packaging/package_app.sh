@@ -44,6 +44,12 @@ for RID in $RIDS; do
   rm -rf "$APP"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
   cp -R "$PUB/." "$APP/Contents/MacOS/"
+  # The `sde` command line, self-contained in Resources/bin (not MacOS: macOS file names are case-insensitive, so `sde`
+  # would overwrite the app's own `SDE`). Help > Install Command Line Tool links /usr/local/bin/sde to it.
+  CLI="$APP/Contents/Resources/bin"
+  dotnet publish src/Sde.Cli -c Release -r "$RID" --self-contained -o "$CLI" -p:DebugType=None -p:DebugSymbols=false >/dev/null
+  # Resources are sealed as plain files, so each program and library in there is signed on its own first.
+  find "$CLI" -type f \( -name sde -o -name '*.dylib' \) -exec codesign --force --sign - {} + >/dev/null 2>&1
   cp "$ICNS" "$APP/Contents/Resources/SDE.icns"
   if [ -f "$CAR" ]; then cp "$CAR" "$APP/Contents/Resources/Assets.car"; fi
   # FEMA's SDE User Manual (FEMA P-784, a federal document): bundled when a copy of the PDF is supplied, so Help can open it

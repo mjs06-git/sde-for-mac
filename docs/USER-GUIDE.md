@@ -145,6 +145,8 @@ Set up the event once at the start. This takes about ten minutes and saves typin
 3. SDE switches to the new, empty database. To go back to another one, use **File > Open Recent** or **File > Open
    Database…** (⌘O).
 
+Right-click SDE's Dock icon to see the same recent databases and open one from there.
+
 ### 2.2 Tell SDE who you are
 1. Choose **SDE > Settings…** (⌘,) and click **General** on the left.
 2. Check **Your name**. It starts as your Mac account's name and is shown in each assessment's
@@ -513,6 +515,11 @@ stored flood lookup" or "Not checked for 3 of 40 structures", so a quiet Review 
 one. **Check Online** on that line looks the data up, a step you choose. From a terminal, `sde qa` uses the same kept
 data, `sde qa --marks FILE` uses a marks file instead, and `sde qa` ends with a "Not checked" line (this never changes
 its exit code).
+
+The `sde` command is part of the packaged SDE app. To use it from Terminal, choose **Help > Install Command Line
+Tool…** and click **Copy Command**, then paste the line into Terminal and press Return. It asks for your password,
+because it links `sde` into `/usr/local/bin`; SDE never does this for you. A copy of SDE that is not the packaged app
+says so instead. Run `sde` with no arguments to see all its commands.
 
 ![The Review page](screenshots/110-review.png)
 
