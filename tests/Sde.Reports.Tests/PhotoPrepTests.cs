@@ -90,6 +90,27 @@ public class PhotoPrepTests : IDisposable
 	}
 
 	[Fact]
+	public void BigJpeg_IsDecodedSmaller_ButNeverBelowTheOutputSize()
+	{
+		string jpegPath = SidewaysJpeg(1);   // 3000×2000
+		using (SKCodec jpeg = SKCodec.Create(jpegPath))
+		{
+			SKSizeI size = PhotoPrep.DecodeSize(jpeg, 1600.0 / 3000, PhotoPrep.MaxEdge);
+			Assert.InRange(size.Width, PhotoPrep.MaxEdge, 2999);   // smaller than the file, still covers 1600
+			Assert.Equal(size, PhotoPrep.DecodeSize(jpeg, 1600.0 / 3000, PhotoPrep.MaxEdge));
+		}
+
+		string pngPath = Path.Combine(_folder, "big.png");
+		using (SKBitmap bmp = new SKBitmap(3000, 2000))
+		using (SKData png = bmp.Encode(SKEncodedImageFormat.Png, 100))
+		{
+			File.WriteAllBytes(pngPath, png.ToArray());
+		}
+		using SKCodec pngCodec = SKCodec.Create(pngPath);
+		Assert.Equal(new SKSizeI(3000, 2000), PhotoPrep.DecodeSize(pngCodec, 1600.0 / 3000, PhotoPrep.MaxEdge));   // PNG can't decode smaller
+	}
+
+	[Fact]
 	public void NotAnImage_IsNull()
 	{
 		string path = Path.Combine(_folder, "notes.jpg");

@@ -64,7 +64,11 @@
        tooltip. -->
   <Grid ColumnDefinitions="Auto,*">
     <Border Classes="settingsRail" Name="SettingsRail">
-      <ListBox Classes="steps" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" AutomationProperties.Name="Settings categories">
+      <DockPanel>
+      <TextBox DockPanel.Dock="Top" Text="{Binding CategorySearch}" PlaceholderText="Search Settings" Margin="0,0,0,8"
+               AutomationProperties.Name="Search settings" ToolTip.Tip="Shows the categories that have it, such as dark, PIN or backup" />
+      <TextBlock DockPanel.Dock="Top" Classes="sm secondary" Text="No settings match." Margin="8,4" IsVisible="{Binding HasNoCategoryMatches}" />
+      <ListBox Classes="steps" ItemsSource="{Binding VisibleCategories}" SelectedItem="{Binding SelectedCategory}" AutomationProperties.Name="Settings categories">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsCategoryItem">
             <StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding Subtitle}">
@@ -76,6 +80,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      </DockPanel>
     </Border>
 
     <ScrollViewer Grid.Column="1" Name="SettingsScroller" HorizontalScrollBarVisibility="Disabled">
@@ -83,7 +88,7 @@
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="840" /></Grid.ColumnDefinitions>
         <StackPanel Margin="{StaticResource PagePadding}" Spacing="20">
-          <TextBlock Classes="pageHeading" Text="{Binding SelectedCategory.Title}" ToolTip.Tip="{Binding SelectedCategory.Subtitle}" Name="CategoryHeading" />
+          <TextBlock Classes="pageHeading" Text="{Binding ShownCategory.Title}" ToolTip.Tip="{Binding ShownCategory.Subtitle}" Name="CategoryHeading" />
 
           <!-- General -->
           <StackPanel Spacing="20" IsVisible="{Binding IsGeneral}">
