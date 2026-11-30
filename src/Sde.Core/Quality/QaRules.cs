@@ -295,7 +295,8 @@ public static class QaRules
 				}
 			}
 		}
-		foreach (var group in photos.GroupBy(x => x.Hash).Where(g => g.Count() > 1))
+		// Rows sharing one stored file are the same photo, not a copy of it.
+		foreach (var group in photos.GroupBy(x => x.Hash).Where(g => g.Select(x => x.Photo.FileName).Distinct().Count() > 1))
 		{
 			foreach (var mine in group.GroupBy(x => x.File.Assessment.AssessmentID))
 			{

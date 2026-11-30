@@ -174,6 +174,8 @@ public class QaRulesTests
 		a.Attachments[0].AttachmentID = 1;
 		b.Attachments[0].AttachmentID = 2;
 		c.Attachments[0].AttachmentID = 3;
+		b.Attachments[0].FileName = "b.jpg";
+		c.Attachments[0].FileName = "c.jpg";
 		// A second copy on a, and a deleted copy on c that must be ignored.
 		a.Attachments.Add(new AttachmentRecord { AttachmentID = 4, FileName = "again.jpg", Active = true, AssessmentID = a.Assessment.AssessmentID });
 		c.Attachments.Add(new AttachmentRecord { AttachmentID = 5, FileName = "gone.jpg", Active = false, AssessmentID = c.Assessment.AssessmentID });
@@ -187,6 +189,11 @@ public class QaRulesTests
 		Assert.Equal(QaSeverity.Warning, found[0].Severity);
 		// Without hashes the check does not run.
 		Assert.Empty(Of(Check(new[] { a, b }), QaRuleIds.DuplicatePhoto));
+		// Two rows pointing at one stored file are the same photo, not a copy.
+		AssessmentFile d = Clean(), e = Clean();
+		d.Attachments[0].AttachmentID = 6;
+		e.Attachments[0].AttachmentID = 7;
+		Assert.Empty(Of(Check(new[] { d, e }, i => i with { PhotoHashes = new Dictionary<int, string> { [6] = "cc", [7] = "cc" } }), QaRuleIds.DuplicatePhoto));
 	}
 
 	[Fact]
