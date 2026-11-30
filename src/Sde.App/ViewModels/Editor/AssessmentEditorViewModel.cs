@@ -142,7 +142,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		Recalculate();
 		SelectedSection = Sections[0];
 		SaveState = "Saved";
-		_lastSaved = UndoService.Snapshot(File);
+		_lastSaved = Snapshot();
 		LoadStatus();
 		InitFieldData();
 		RefreshEvent();
@@ -162,7 +162,10 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	/// dirty once it has been edited at all.) Leaving the editor saves only then, so viewing an assessment never
 	/// changes it.
 	/// </summary>
-	public bool IsDirty => IsDraft ? _dirty : _shapesChanged || UndoService.Snapshot(File) != _lastSaved;
+	public bool IsDirty => IsDraft ? _dirty : _shapesChanged || Snapshot() != _lastSaved;
+
+	/// <summary>The assessment and the structure's shapes as they are now: one undo step.</summary>
+	private string Snapshot() => UndoService.Snapshot(File, Shapes.Select(s => s.Shape));
 
 	/// <summary>False once the window has replaced this editor with a newer copy of the assessment.</summary>
 	private bool IsCurrent => _main.Editor == this;
@@ -1044,7 +1047,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			SaveState = "Saved";
 			_saveErrorShown = false;
 			_inBurst = false;
-			_lastSaved = UndoService.Snapshot(File);
+			_lastSaved = Snapshot();
 			if (IsDraft)
 			{
 				IsDraft = false;
@@ -1363,13 +1366,16 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			return;
 		}
-		string current = UndoService.Snapshot(File);
+		string current = Snapshot();
 		string target = back ? _app.Undo.Undo(id, current) : _app.Undo.Redo(id, current);
 		try
 		{
 			// Saved like any other change (history shows "Undo"), then the editor reloads from the database. The save
-			// expects this editor's versions: undo never puts back over someone else's later change.
-			_app.Store.SaveAssessment(UndoService.Read(target), new SaveContext { Via = SaveVia.Undo }.Expecting(Stamp));
+			// expects this editor's versions: undo never puts back over someone else's later change. The shapes are
+			// saved only when the step changes them.
+			UndoStep step = UndoService.ReadStep(target);
+			List<ShapeRecord> shapes = step.Shapes != null && !UndoService.SameShapes(step.Shapes, Shapes.Select(s => s.Shape)) ? step.Shapes : null;
+			_app.Store.SaveAssessment(step.Assessment, new SaveContext { Via = SaveVia.Undo }.Expecting(Stamp), shapes);
 			(AssessmentFile file, VersionStamp stamp) = _app.Store.LoadAssessmentWithStamp(id);
 			_main.ReplaceEditor(file, stamp);
 			_app.RaiseDataChanged();
