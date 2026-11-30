@@ -107,9 +107,9 @@
           <Border Classes="tableSheet" IsVisible="{Binding HasStops}">
             <Border Classes="tableClip">
               <DataGrid Name="Route" ItemsSource="{Binding Stops}" SelectedItem="{Binding SelectedStop}"
-                        IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
+                        IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
                         GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{StaticResource TableRowHeight}"
-                        AutomationProperties.Name="Route" ToolTip.Tip="In route order. Double-click to open."
+                        AutomationProperties.Name="Route" ToolTip.Tip="In route order. Click a column to sort; click # to go back to route order. Double-click to open."
                         DoubleTapped="OnRouteDoubleTapped" KeyDown="OnRouteKeyDown">
                 <DataGrid.ContextMenu>
                   <ContextMenu>
@@ -127,21 +127,21 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="#" Width="40" MinWidth="40" CanUserResize="False">
+                  <DataGridTemplateColumn Header="#" SortMemberPath="Number" Width="40" MinWidth="40" CanUserResize="False">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <TextBlock Classes="cell num secondary" Text="{Binding Number}" />
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Structure" Width="1.4*" MinWidth="110">
+                  <DataGridTemplateColumn Header="Structure" SortMemberPath="Address" Width="1.4*" MinWidth="110">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <TextBlock Classes="cell" Text="{Binding Address}" />
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Result" Width="1.2*" MinWidth="100">
+                  <DataGridTemplateColumn Header="Result" SortMemberPath="Result" Width="1.2*" MinWidth="100">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <Grid Classes="result" ColumnDefinitions="Auto,*" ColumnSpacing="7" Margin="8,0" VerticalAlignment="Center">
@@ -151,21 +151,21 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Code" Width="76" MinWidth="76">
+                  <DataGridTemplateColumn Header="Code" SortMemberPath="Code" Width="76" MinWidth="76">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <TextBlock Classes="cell mono secondary" Text="{Binding Code}" ToolTip.Tip="Worksheet code" />
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Due" Width="60" MinWidth="60">
+                  <DataGridTemplateColumn Header="Due" SortMemberPath="DueDate" Width="60" MinWidth="60">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <TextBlock Classes="cell secondary" Text="{Binding Due}" />
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Status" Width="116" MinWidth="116">
+                  <DataGridTemplateColumn Header="Status" SortMemberPath="StatusIndex" Width="116" MinWidth="116">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate x:DataType="vm:AssignmentRowViewModel">
                         <ComboBox Classes="sm" ItemsSource="{x:Static vm:AssignmentsViewModel.StatusChoices}" SelectedIndex="{Binding StatusIndex}"

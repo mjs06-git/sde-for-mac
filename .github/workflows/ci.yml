@@ -62,6 +62,13 @@ jobs:
       - name: Restore
         run: dotnet restore Sde.sln
 
+      # Fails the build when NuGet knows of a vulnerability in any package, direct or transitive (once, on Linux).
+      - name: Check for vulnerable packages
+        if: runner.os == 'Linux'
+        run: |
+          dotnet list Sde.sln package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q 'has the following vulnerable packages' vulnerable.txt; then exit 1; fi
+
       - name: Build
         run: dotnet build Sde.sln --configuration Release --no-restore
 

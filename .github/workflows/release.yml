@@ -62,6 +62,15 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      # What's New shows once after an update: a release that forgot it would greet people with the last release's notes.
+      - name: Check What's New is for this version
+        run: |
+          NOTES=$(sed -n 's/.*public const string Version = "\(.*\)";.*/\1/p' src/Sde.App/Services/WhatsNew.cs)
+          if [ "$NOTES" != "$(echo "$VERSION" | cut -d. -f1,2)" ]; then
+            echo "What's New is for $NOTES, but this release is $VERSION: update src/Sde.App/Services/WhatsNew.cs (docs/RELEASING.md)." >&2
+            exit 1
+          fi
+
       # The runner has no Developer ID certificate; import the .p12 into a keychain that exists only for this job.
       - name: Import the signing certificate
         if: env.HAVE_SIGNING == 'true'

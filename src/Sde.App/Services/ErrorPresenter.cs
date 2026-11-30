@@ -12,10 +12,23 @@ public static class AppLog
 {
 	private static readonly object Gate = new object();
 
+	// Old logs are removed with the first line written each launch, not on every line (that listed the folder each time).
+	private static bool _pruned;
+
+	/// <summary>
+	/// The UI tests' sessions each set this for their own async flow (it travels into the work they start), so a write
+	/// from background work that outlives its test lands in that test's folder, not in whichever test runs next.
+	/// </summary>
+	internal static readonly AsyncLocal<string> FolderOverride = new AsyncLocal<string>();
+
 	public static string Folder
 	{
 		get
 		{
+			if (FolderOverride.Value is string chosen)
+			{
+				return chosen;
+			}
 			string forced = Environment.GetEnvironmentVariable("SDE_DATABASE");
 			if (!string.IsNullOrEmpty(forced))
 			{
@@ -38,6 +51,11 @@ public static class AppLog
 		{
 			lock (Gate)
 			{
+				// A test session that has ended has deleted its folder: drop its late lines rather than recreate it.
+				if (FolderOverride.Value is string chosen && !Directory.Exists(Path.GetDirectoryName(chosen)))
+				{
+					return;
+				}
 				Directory.CreateDirectory(Folder);
 				StringBuilder text = new StringBuilder();
 				text.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")).Append("  ").AppendLine(message);
@@ -46,9 +64,13 @@ public static class AppLog
 					text.AppendLine(ex.ToString());
 				}
 				File.AppendAllText(TodayFile, text.ToString());
-				foreach (string old in Directory.GetFiles(Folder, "sde-*.log").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)))
+				if (!_pruned)
 				{
-					File.Delete(old);
+					_pruned = true;
+					foreach (string old in Directory.GetFiles(Folder, "sde-*.log").Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-30)))
+					{
+						File.Delete(old);
+					}
 				}
 			}
 		}
