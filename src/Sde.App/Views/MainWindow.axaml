@@ -89,6 +89,7 @@
       <NativeMenuItem Header="Help">
         <NativeMenu>
           <NativeMenuItem Header="SDE Help" Command="{Binding ShowHelpCommand}" />
+          <NativeMenuItem Header="SDE User Guide" Command="{Binding ShowUserGuideCommand}" />
           <NativeMenuItem Header="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Show the Walkthrough" Command="{Binding ShowWalkthroughCommand}" />
@@ -145,6 +146,7 @@
     <DataTemplate DataType="sh:OwnerLettersSheetViewModel"><v:OwnerLettersSheetView /></DataTemplate>
     <DataTemplate DataType="sh:FieldHelpSheetViewModel"><v:FieldHelpSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HelpIndexSheetViewModel"><v:HelpIndexSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:UserGuideSheetViewModel"><v:UserGuideSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WalkthroughSheetViewModel"><v:WalkthroughSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WhatsNewSheetViewModel"><v:WhatsNewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UpdateSheetViewModel"><v:UpdateSheetView /></DataTemplate>

@@ -122,6 +122,47 @@ public sealed partial class HelpIndexSheetViewModel : ManualSheetViewModel
 	}
 }
 
+/// <summary>Help, then SDE User Guide: the guide's sections in a list, with a search, and the chosen one's text.</summary>
+public sealed partial class UserGuideSheetViewModel : SheetViewModel
+{
+	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
+	public override SheetSize Size => SheetSize.Large;
+
+	public UserGuideSheetViewModel()
+		: base("SDE User Guide")
+	{
+		Sections = UserGuide.Sections;
+		Selected = Sections.FirstOrDefault();
+	}
+
+	/// <summary>The sections whose heading or text has every word of the search.</summary>
+	[ObservableProperty]
+	public partial IReadOnlyList<GuideSection> Sections { get; private set; }
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelection))]
+	public partial GuideSection Selected { get; set; }
+
+	[ObservableProperty]
+	public partial string Search { get; set; }
+
+	public bool HasSelection => Selected != null;
+
+	/// <summary>"12 sections" or "No sections match".</summary>
+	public string CountText => Sections.Count == 0 ? "No sections match." : Sections.Count == 1 ? "1 section" : $"{Sections.Count} sections";
+
+	partial void OnSearchChanged(string value)
+	{
+		string[] words = (value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+		Sections = UserGuide.Sections.Where(s => s.Matches(words)).ToList();
+		if (Selected == null || !Sections.Contains(Selected))
+		{
+			Selected = Sections.FirstOrDefault();
+		}
+		OnPropertyChanged(nameof(CountText));
+	}
+}
+
 /// <summary>
 /// One page of the walkthrough: one or two short sentences. The sheet's title is the only heading on screen, so a
 /// page shows only its body; <see cref="Heading"/> names the page.

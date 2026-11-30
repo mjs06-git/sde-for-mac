@@ -129,6 +129,8 @@ Import & Export, Import Inspections or Parcels and the Photos step still work as
 ### What's new and updates
 After an update, SDE shows **What's New** once. **Help > What's New in SDE** and **Settings > About** show it again.
 
+**Help > SDE User Guide** (also on **Settings > About**) shows this guide inside SDE: pick a section on the left, or type words in the search box to list only the sections that contain all of them.
+
 **Help > Check for Updates…** asks GitHub whether a newer version is published. It runs only when you choose it, never
 by itself. It sends a request for the latest release with the app's name and version, and nothing about you or your
 data. If there is a newer version, **Open the Download Page** opens its page in your browser. SDE downloads and installs

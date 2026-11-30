@@ -30,6 +30,7 @@
     <!-- Public Sans, the app's typeface: one copy of the files, shared with the PDF reports (SIL OFL 1.1) -->
     <AvaloniaResource Include="../Sde.Reports/Fonts/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Help/field-help.json" LogicalName="field-help.json" />
+    <EmbeddedResource Include="../../docs/USER-GUIDE.md" LogicalName="USER-GUIDE.md" />
     <!-- Embedded MapLibre GL JS assets for the native macOS WKWebView map (BSD-3-Clause, offline-ready) -->
     <EmbeddedResource Include="Maps/Web/*" LogicalName="Sde.App.Maps.Web.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Sde.Reports/Fonts/PublicSans-Regular.ttf;../Sde.Reports/Fonts/PublicSans-SemiBold.ttf"

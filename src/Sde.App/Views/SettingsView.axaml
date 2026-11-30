@@ -401,6 +401,7 @@
                   <WrapPanel Margin="0,10,0,0">
                     <Button Margin="0,0,8,8" Classes="primary" Content="What's New" Command="{Binding OpenWhatsNewCommand}" IsVisible="{Binding HasWhatsNew}" />
                     <Button Margin="0,0,8,8" Content="SDE Help" Command="{Binding ShowHelpCommand}" ToolTip.Tip="Every field's help, in a list you can search" />
+                    <Button Margin="0,0,8,8" Content="SDE User Guide" Command="{Binding ShowUserGuideCommand}" ToolTip.Tip="The user guide, in sections you can search" />
                     <Button Margin="0,0,8,8" Content="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
                   </WrapPanel>
                 </StackPanel>

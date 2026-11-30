@@ -246,6 +246,39 @@ public class HelpUiTests
 		}
 	}
 
+	[Fact]
+	public void UserGuide_Parse_SplitsOnHeadings_AndDropsMarks()
+	{
+		IReadOnlyList<GuideSection> s = UserGuide.Parse(
+			"intro ignored\n# One\nSome **bold** text,\ncontinued [link](x.md) ![alt](a.png)\n\n- item **b**\n| A | B |\n|---|---|\n| 1 | 2 |\n## Two\n```\ncode\n```\n");
+		Assert.Equal(new[] { "One", "Two" }, s.Select(x => x.Title));
+		Assert.Equal(new[] { "Some bold text, continued link alt", "• item b", "A  |  B", "1  |  2" }, s[0].Blocks);
+		Assert.Equal(new[] { "code" }, s[1].Blocks);
+	}
+
+	[AvaloniaFact]
+	public void UserGuideSheet_ListsSections_AndSearches()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowUserGuideCommand.Execute(null);
+		ui.Pump();
+		UserGuideSheetViewModel guide = Assert.IsType<UserGuideSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.True(guide.Sections.Count > 50);
+		Assert.Contains(guide.Sections, x => x.Title.Contains("Troubleshooting"));
+		Assert.NotNull(guide.Selected);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		int all = guide.Sections.Count;
+		guide.Search = "recently deleted";
+		Assert.InRange(guide.Sections.Count, 1, all - 1);
+		Assert.Contains(guide.Sections, x => x == guide.Selected);
+
+		guide.Search = "zzzzqqq";
+		Assert.Empty(guide.Sections);
+		Assert.Null(guide.Selected);
+		Assert.Equal("No sections match.", guide.CountText);
+	}
+
 	// ───────────── Sample database ─────────────
 
 	[Fact]
