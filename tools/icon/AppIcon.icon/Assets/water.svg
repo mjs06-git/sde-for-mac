@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Floodwater in one band, as in the BrandMark; see-through so the house shows beneath. One band and broad waves
+       so it stays a clean edge at 16 and 32 px, which macOS 26 and later draw from these layers. -->
+  <path fill="#6AB0F2" fill-opacity=".8" d="M0,672 Q128,624 256,672 T512,672 T768,672 T1024,672 V1024 H0 Z" />
+</svg>

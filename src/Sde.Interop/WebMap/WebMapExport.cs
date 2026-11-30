@@ -312,6 +312,7 @@ public static class WebMapExport
 			<meta charset="utf-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1">
 			<title>{{Html(o.Title)}}</title>
+			<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{{Uri.EscapeDataString(Asset("favicon.svg"))}}">
 			<style>
 			{{Asset("leaflet.css")}}
 			html, body { margin: 0; height: 100%; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #1F2328; background: #FFFFFF; }
