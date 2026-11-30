@@ -1219,7 +1219,7 @@ adds one.
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |
 | I can't find a page that used to be in the sidebar | Map and Summary are in the toolbar's switch (**List**, **Map**, **Summary**). Review, Compliance, Agenda and Assignments are in the sidebar's Workflow section; Import & Export (⌘8) and Recently Deleted (⌘7) in its Data section; Settings at its foot (or **SDE > Settings…**, ⌘,). Events are under **Events** in the sidebar and in the **Event** menu; databases are in the **File** menu. |
 | A result differs from FEMA's SDE on Windows | Compare the inputs first (cost data, square footage, depreciation, adjustments, value and repair bases). If they match, please [report it](../README.md#getting-help) with the values, not the owner's details. |
-| SDE shows "Something went wrong" | Click **Show details** for the technical message. **Help > Show Log Folder** opens the log files. If you report the problem, read the log first and remove anything personal. |
+| SDE shows "Something went wrong" | Click **Show details** for the technical message. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report; it holds no assessments. Read the logs first and remove anything personal. |
 
 ---
 

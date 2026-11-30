@@ -844,6 +844,26 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_app.Dialogs.Reveal(AppLog.Folder);
 	}
 
+	/// <summary>Help, then Export Diagnostics: the logs, settings and versions in one zip, shown in Finder.</summary>
+	[RelayCommand]
+	private async Task ExportDiagnostics()
+	{
+		string path = await _app.Dialogs.SaveFileAsync("Save the diagnostics", "SDE diagnostics " + DateTime.Today.ToString("yyyy-MM-dd") + ".zip", "Zip archive", "zip");
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+		JobOutcome<bool> result = await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
+		{
+			Diagnostics.Write(path, _app.Settings, _app.Store);
+			return true;
+		}, "Couldn't write the diagnostics");
+		if (result.Completed)
+		{
+			_app.Dialogs.Reveal(path);
+		}
+	}
+
 	/// <summary>Recent databases for File, then Open Recent.</summary>
 	public IReadOnlyList<string> RecentDatabases => _app.RecentDatabases();
 
