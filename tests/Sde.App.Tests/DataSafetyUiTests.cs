@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Sde.App.Services;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Fields;
@@ -46,6 +47,42 @@ public class DataSafetyUiTests
 		Assert.Empty(ui.Main.Trash.Items);
 		ui.Main.ShowCommand.Execute(ViewModels.Page.Structures);
 		Assert.Single(ui.Main.Structures.Rows);
+	}
+
+	/// <summary>Settings, Backups chooses how many backups this Mac keeps and how long this database keeps deleted items.</summary>
+	[AvaloniaFact]
+	public void SettingsBackups_ChoosesBackupsToKeep_AndHowLongDeletedItemsStay()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		ui.Store.TrashProperty(f.Property.PropertyID);
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.Backups);
+		ui.Pump();
+		ComboBox backups = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "BackupsToKeepChoice");
+		ComboBox trash = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "TrashDaysChoice");
+		Assert.True(backups.IsEffectivelyVisible);
+		Assert.Equal("14 backups", backups.SelectedItem?.ToString());
+		Assert.Equal("30 days", trash.SelectedItem?.ToString());
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		try
+		{
+			backups.SelectedItem = ui.Main.Settings.BackupCountChoices.Single(c => c.Id == 30);
+			ui.Pump();
+			Assert.Equal(30, AppSettings.Load().BackupsToKeep);
+
+			trash.SelectedItem = ui.Main.Settings.TrashDaysChoices.Single(c => c.Id == 90);
+			ui.Pump();
+			Assert.Equal(90, ui.Store.GetTrashKeepDays());
+			ui.Main.ShowCommand.Execute(ViewModels.Page.Trash);
+			ui.Pump();
+			Assert.Contains("90 days", ui.Main.Trash.Intro);
+			Assert.Equal("Removed for good in 90 days", Assert.Single(ui.Main.Trash.Items).DaysLeft);
+		}
+		finally
+		{
+			ui.Services.SetBackupsToKeep(Sde.Data.BackupService.DefaultKeep);
+		}
 	}
 
 	[AvaloniaFact]

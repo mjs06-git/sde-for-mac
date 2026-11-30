@@ -372,6 +372,22 @@
                     </StackPanel>
                   </Grid>
                 </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="For every database on this Mac. After each new backup, the oldest beyond this number are removed.">
+                    <TextBlock Classes="medium" Text="Backups to keep" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" Name="BackupsToKeepChoice" ItemsSource="{Binding BackupCountChoices}" SelectedItem="{Binding BackupsToKeep}"
+                              MinWidth="140" AutomationProperties.Name="Backups to keep" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="For this database, on every Mac that opens it. Counted from when each item was deleted, including what's in Recently Deleted now.">
+                    <TextBlock Classes="medium" Text="Keep deleted items for" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" Name="TrashDaysChoice" ItemsSource="{Binding TrashDaysChoices}" SelectedItem="{Binding TrashKeepDays}"
+                              MinWidth="140" AutomationProperties.Name="Keep deleted items in Recently Deleted for" />
+                  </Grid>
+                </Border>
               </StackPanel>
             </Border>
 

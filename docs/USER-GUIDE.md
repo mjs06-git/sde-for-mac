@@ -541,6 +541,9 @@ square-footage shapes included.
 - Deleted items stay in **Recently Deleted** (at the bottom of the sidebar, ⌘7) for 30 days. Click **Restore** beside
   one to bring it back, or **Delete Now…** to remove it for good. **Empty Recently Deleted…** in the toolbar removes
   everything there.
+- To keep them longer or shorter, choose **Settings > Backups > Keep deleted items for**. The choice belongs to the
+  database, so it applies on every Mac that opens it, and to what's in Recently Deleted now, counted from when each item
+  was deleted. A shorter time removes older items the next time the database is opened.
 
 ---
 
@@ -1149,7 +1152,9 @@ since is left as it is.
 
 ### Automatic backups
 SDE backs up the database, photos, documents and map layers to a `Backups` folder next to the database. It creates a
-backup on the first opening each day and when you quit if anything changed. It keeps the 14 newest. Where the file
+backup on the first opening each day and when you quit if anything changed. It keeps the 14 newest; choose another
+number in **Settings > Backups > Backups to keep** (it applies to every database on this Mac, and the oldest beyond it
+go after the next backup). Where the file
 system allows it, photos and documents use hard links instead of extra copies; otherwise SDE copies them.
 
 To keep backups on another disk, so a failed disk doesn't take them too, choose **Settings > Backups > Backups folder >
