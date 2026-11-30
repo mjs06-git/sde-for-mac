@@ -73,5 +73,7 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
    changes through reviewed pull requests.
 4. Pull requests are squash-merged, so the pull request's title becomes the commit message: write it as a plain
    sentence saying what the change does.
+5. Add a line for a change people will notice under **Unreleased** in [CHANGELOG.md](CHANGELOG.md), with a link to the
+   pull request.
 
 By contributing, you agree that your contribution is licensed under the project's [MIT license](LICENSE).

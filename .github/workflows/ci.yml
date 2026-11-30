@@ -69,16 +69,33 @@ jobs:
           dotnet list Sde.sln package --vulnerable --include-transitive | tee vulnerable.txt
           if grep -q 'has the following vulnerable packages' vulnerable.txt; then exit 1; fi
 
+      # What's New shows once after an update, so it must stay on the version being built; the release workflow checks
+      # it too, but only once the tag is pushed.
+      - name: Check What's New is for this version
+        if: runner.os == 'Linux'
+        run: |
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Sde.App/Sde.App.csproj)
+          NOTES=$(sed -n 's/.*public const string Version = "\(.*\)";.*/\1/p' src/Sde.App/Services/WhatsNew.cs)
+          if [ "$NOTES" != "$(echo "$VERSION" | cut -d. -f1,2)" ]; then
+            echo "What's New is for $NOTES, but Sde.App.csproj is $VERSION: update src/Sde.App/Services/WhatsNew.cs (docs/RELEASING.md)." >&2
+            exit 1
+          fi
+
       - name: Build
         run: dotnet build Sde.sln --configuration Release --no-restore
 
+      # Line coverage is collected once, on Linux, and kept with the test results (Cobertura XML).
       - name: Test
-        run: dotnet test Sde.sln --configuration Release --no-build --logger "trx" --results-directory TestResults
+        run: >-
+          dotnet test Sde.sln --configuration Release --no-build --logger "trx" --results-directory TestResults
+          ${{ runner.os == 'Linux' && '--collect:"XPlat Code Coverage"' || '' }}
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ matrix.os }}
-          path: TestResults/**/*.trx
+          path: |
+            TestResults/**/*.trx
+            TestResults/**/coverage.cobertura.xml
           if-no-files-found: warn

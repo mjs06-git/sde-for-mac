@@ -2,5 +2,7 @@
   <!-- Every test project gets IsolateHome.cs, so no test can reach the person's own SDE folders (see TestHome). -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sde.TestSupport'">
     <Compile Include="$(MSBuildThisFileDirectory)IsolateHome.cs" Link="IsolateHome.cs" />
+    <!-- Lets CI collect line coverage from every test project (the XPlat Code Coverage collector in ci.yml). -->
+    <PackageReference Include="coverlet.collector" />
   </ItemGroup>
 </Project>
