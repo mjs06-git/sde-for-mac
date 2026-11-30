@@ -82,7 +82,7 @@ their shortcuts. **View > Search and Commands…** (⌘K) finds structures, page
 | **Summary** | Totals for the event, and files to share. | ⌘3 |
 | **Review** | Assessments waiting for review, and the checks that flag problems. | ⌘4 |
 | **Compliance** | Follow-up on substantially damaged structures: permits, deadlines, ICC claims. | ⌘5 |
-| **Agenda** | What is overdue and coming up, by week: compliance deadlines, final inspections, appeal dates, letters sent and event dates. **Add to Calendar…** saves them as a calendar file. | **View > Agenda** |
+| **Agenda** | What is overdue and coming up, by week: compliance deadlines, final inspections, appeal dates, letters sent and event dates. **Add to Calendar…** saves them as a calendar file. | ⌘9 |
 | **Assignments** | Teams and the structures assigned to them. | ⌘6 |
 | **Recently Deleted** | What you deleted in the last 30 days. | ⌘7 |
 | **Import & Export** | Exchanging data with FEMA's SDE, spreadsheets, photos and GIS. | ⌘8 |
