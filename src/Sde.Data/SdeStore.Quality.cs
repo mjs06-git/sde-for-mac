@@ -23,7 +23,35 @@ public sealed partial class SdeStore
 	{
 		QaInput input = LoadQaRecords(assessmentIds, options ?? new QaOptions());
 		Dictionary<Guid, decimal> estimates = StoredMarkEstimates(input, out List<Guid> without);
-		return input with { HighWaterMarkEstimates = estimates, AssessmentsWithoutMarks = estimates == null ? null : without };
+		return input with { HighWaterMarkEstimates = estimates, AssessmentsWithoutMarks = estimates == null ? null : without, PhotoHashes = PhotoHashes(input.Assessments) };
+	}
+
+	/// <summary>
+	/// The SHA-256 of each active photo whose size matches another photo's (a photo with a size of its own can't have a
+	/// duplicate, so it is never read). Cost left: every photo's size is looked up on each check, and photos of equal size
+	/// are read in full, which is slow only with very many same-sized photos.
+	/// </summary>
+	private Dictionary<int, string> PhotoHashes(IReadOnlyList<AssessmentFile> files)
+	{
+		Dictionary<int, string> hashes = new Dictionary<int, string>();
+		List<(int Id, string Path, long Size)> photos = new List<(int, string, long)>();
+		foreach (AttachmentRecord a in files.SelectMany(f => f.Attachments ?? new List<AttachmentRecord>()).Where(a => a.Active))
+		{
+			string path = PhotoPath(a);
+			FileInfo info = new FileInfo(path);
+			if (info.Exists)
+			{
+				photos.Add((a.AttachmentID, path, info.Length));
+			}
+		}
+		foreach (var same in photos.GroupBy(p => p.Size).Where(g => g.Count() > 1))
+		{
+			foreach (var p in same)
+			{
+				hashes[p.Id] = LetterHash(p.Path);
+			}
+		}
+		return hashes;
 	}
 
 	private QaInput LoadQaRecords(IReadOnlyCollection<Guid> assessmentIds, QaOptions options)

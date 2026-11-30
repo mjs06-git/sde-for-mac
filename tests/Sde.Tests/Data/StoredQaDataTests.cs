@@ -321,6 +321,33 @@ public class StoredQaDataTests
 	}
 
 	[Fact]
+	public void TheDuplicatePhotoCheck_HashesOnlyPhotosOfTheSameSize_AndFindsTheSameFileOnTwoStructures()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile one = SampleCases.RanchFlood(t.Store);
+		AssessmentFile two = SampleCases.RanchFlood(t.Store);
+		Directory.CreateDirectory(t.Store.AttachmentsFolder);
+		File.WriteAllText(Path.Combine(t.Store.AttachmentsFolder, "a.jpg"), "same bytes");
+		File.WriteAllText(Path.Combine(t.Store.AttachmentsFolder, "b.jpg"), "same bytes");
+		File.WriteAllText(Path.Combine(t.Store.AttachmentsFolder, "c.jpg"), "other byte");
+		File.WriteAllText(Path.Combine(t.Store.AttachmentsFolder, "d.jpg"), "different size");
+		foreach ((AssessmentFile f, string[] names) in new[] { (one, new[] { "a.jpg", "d.jpg" }), (two, new[] { "b.jpg", "c.jpg" }) })
+		{
+			AssessmentFile loaded = t.Store.LoadAssessment(f.Assessment.AssessmentID);
+			loaded.Attachments.Clear();
+			loaded.Attachments.AddRange(names.Select(n => new AttachmentRecord { FileName = n, Active = true, AttachmentType = "Photo" }));
+			t.Store.SaveAssessment(loaded);
+		}
+
+		QaInput input = t.Store.LoadQaInput();
+		// d.jpg's size is its own, so it is never read.
+		Assert.Equal(3, input.PhotoHashes.Count);
+		List<QaFinding> found = QaRules.Check(input).Where(x => x.RuleId == QaRuleIds.DuplicatePhoto).ToList();
+		Assert.Equal(2, found.Count);
+		Assert.Equal(new[] { one.Assessment.AssessmentID, two.Assessment.AssessmentID }.Order(), found.Select(x => x.ObjectId).Order());
+	}
+
+	[Fact]
 	public void ALookupMadeWhereTheStructureNoLongerIs_IsStale_AndSaysSo()
 	{
 		using TempDatabase t = new TempDatabase();

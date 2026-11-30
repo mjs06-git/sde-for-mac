@@ -168,6 +168,28 @@ public class QaRulesTests
 	}
 
 	[Fact]
+	public void DuplicatePhoto_NamesWhereElseTheSameFileIsAttached()
+	{
+		AssessmentFile a = Clean(), b = Clean(), c = Clean();
+		a.Attachments[0].AttachmentID = 1;
+		b.Attachments[0].AttachmentID = 2;
+		c.Attachments[0].AttachmentID = 3;
+		// A second copy on a, and a deleted copy on c that must be ignored.
+		a.Attachments.Add(new AttachmentRecord { AttachmentID = 4, FileName = "again.jpg", Active = true, AssessmentID = a.Assessment.AssessmentID });
+		c.Attachments.Add(new AttachmentRecord { AttachmentID = 5, FileName = "gone.jpg", Active = false, AssessmentID = c.Assessment.AssessmentID });
+		Dictionary<int, string> hashes = new() { [1] = "aa", [2] = "aa", [3] = "bb", [4] = "aa", [5] = "bb" };
+		List<QaFinding> found = Of(Check(new[] { a, b, c }, i => i with { PhotoHashes = hashes }), QaRuleIds.DuplicatePhoto);
+		Assert.Equal(new[] { a.Assessment.AssessmentID, b.Assessment.AssessmentID }, found.Select(f => f.ObjectId));
+		Assert.Contains("this assessment again", found[0].Message);
+		Assert.Contains(QaRules.Address(b.Property, Reference.Value), found[0].Message);
+		Assert.Contains(QaRules.Address(a.Property, Reference.Value), found[1].Message);
+		Assert.Equal("aa", found[0].Detail);
+		Assert.Equal(QaSeverity.Warning, found[0].Severity);
+		// Without hashes the check does not run.
+		Assert.Empty(Of(Check(new[] { a, b }), QaRuleIds.DuplicatePhoto));
+	}
+
+	[Fact]
 	public void MissingOwner_AcceptsAnyOwnerOrMailingName()
 	{
 		AssessmentFile none = Clean(p => { p.OwnerLastName = " "; });
