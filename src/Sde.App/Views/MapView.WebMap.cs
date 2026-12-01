@@ -434,6 +434,7 @@ public partial class MapView
 		object payload = new
 		{
 			theme = ActualThemeVariant == ThemeVariant.Dark ? "dark" : "light",
+			layerLegends = LayerLegends(),
 			highContrast = Services.HighContrast.IsOn,
 			reduceMotion = !Services.Motion.Enabled,
 			accent = CssColor(ThemeBrushFor("AccentBg", ActualThemeVariant)),
@@ -800,6 +801,14 @@ public partial class MapView
 					_vm?.ClearMeasurementCommand.Execute(null);
 					break;
 
+				case "menuAction":
+					if (_vm != null)
+					{
+						Guid? target = root.TryGetProperty("id", out JsonElement idEl) && Guid.TryParse(idEl.GetString(), out Guid tid) ? tid : null;
+						_ = _vm.MenuAction(root.GetProperty("action").GetString(), target, root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
+					}
+					break;
+
 				case "toggleLegend":
 					_vm?.ToggleLegendCommand.Execute(null);
 					break;
@@ -947,6 +956,55 @@ public partial class MapView
 		DeterminationClass.Undetermined => 1,
 		_ => 0,
 	};
+
+	/// <summary>Most rows a layer shows in the legend card; the rest are counted in one line (the side panel lists them all).</summary>
+	internal const int MaxLegendRowsPerLayer = 8;
+
+	/// <summary>
+	/// The legend card's layer sections, top layer first: each visible layer's symbols as the side panel and the printed
+	/// legend show them (a category or class each, or the one symbol), with the shape its geometry draws.
+	/// </summary>
+	internal List<object> LayerLegends()
+	{
+		List<object> legends = new();
+		foreach (MapLayerViewModel layer in _vm.Layers.Where(l => !l.IsStructures && l.IsVisible))
+		{
+			if (layer.IsTiles)
+			{
+				legends.Add(new
+				{
+					title = layer.Name,
+					rows = new[] { new { label = "Flood hazard zones", fill = CssRgba(ThemeBrushFor("MapFloodZoneFill", ActualThemeVariant)), stroke = CssColor(ThemeBrushFor("MapFloodZoneStroke", ActualThemeVariant)), shape = "area" } },
+					more = 0,
+				});
+			}
+			else if (layer.Data != null && layer.Legend.Count > 0)
+			{
+				string shape = layer.GeometryKind switch
+				{
+					Sde.Gis.Features.GeometryKind.Point => "dot",
+					Sde.Gis.Features.GeometryKind.Line => "line",
+					_ => "area",
+				};
+				legends.Add(new
+				{
+					// One symbol: its row already reads as the layer's name, so no heading above it.
+					title = layer.Legend.Count == 1 ? null : layer.Name,
+					rows = layer.Legend.Take(MaxLegendRowsPerLayer).Select(l => new { label = l.Label, fill = CssRgba(l.Fill), stroke = CssColor(l.Stroke), shape }).ToArray(),
+					more = Math.Max(0, layer.Legend.Count - MaxLegendRowsPerLayer),
+				});
+			}
+		}
+		return legends;
+	}
+
+	/// <summary>"rgba(r, g, b, a)" for a solid brush, keeping its transparency (area fills are often see-through).</summary>
+	private static string CssRgba(IBrush brush)
+	{
+		Color c = brush is ISolidColorBrush s ? s.Color : Colors.Gray;
+		double a = c.A / 255.0 * (brush?.Opacity ?? 1);
+		return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rgba({c.R}, {c.G}, {c.B}, {a:0.###})");
+	}
 
 	private static string CssColor(IBrush brush)
 	{
