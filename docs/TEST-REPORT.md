@@ -1,5 +1,12 @@
 # Step 4 test report: does the Mac SDE work?
 
+On 2026-12-01 (v3.5 plus PRs 49-70), 1,857 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the
+answer key installed: Core 451, App (UI) 505, Interop 336, Gis 211, Field 162, Reports 109 and Mcp 83. One was
+skipped: the GeoPackage check needs GDAL's validator. Every answer-key test ran and passed. Releases now also run
+`tools/packaging/smoke_app.sh` on the built apps: the signature verifies, the bundled `sde` calculates RanchFlood at
+75.0 %, the bundled mdbtools read FEMA's empty database, and the app starts on a scratch database and stays up for
+20 seconds with no unhandled exception.
+
 On 2026-11-11 (v3.5), 1,744 automated tests passed on Linux (a cloud container, .NET 10.0.404). 36 were skipped: 34
 compare against FEMA's SDE 3.0 and need its installer, one GeoPackage check needs QGIS, and one photo test needs
 macOS (HEIC conversion). Three failed for reasons that
@@ -248,8 +255,8 @@ subtype.
 closely, but a refresh on a Mac is the final reference.
 
 ## Not covered
-- **3.5 on a Mac.** The packaged app, the native menus, Increase Contrast and Reduce Motion read from System Settings,
-  and the Mac's accent colour option need a check by hand on a Mac, along with the answer-key tests.
+- **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the
+  Mac's accent colour option. The answer-key tests and the packaged app's start-up are covered above.
 - **Real exports.** The column guesses, header names and the example profiles need real (anonymised) files; see `docs/IMPORTING.md`.
 - **File → Import Inspections or Parcels…** in the menu bar (like the other menus, check by hand).
 - **FEMA's SDE on Windows**: importing our files, entering the same cases, and exporting back. Use
