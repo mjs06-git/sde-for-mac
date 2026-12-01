@@ -346,6 +346,9 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  /* Several styled layers can make the legend tall: it scrolls rather than covering the map. */
+  max-height: 45vh;
+  overflow-y: auto;
 }
 
 .legend-body[hidden] {
@@ -370,6 +373,18 @@ html, body {
 .legend-swatch {
   width: 12px;
   height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.legend-swatch.outlined {
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+}
+
+.legend-line {
+  width: 14px;
+  height: 3px;
   border-radius: 2px;
   flex: none;
 }

@@ -200,6 +200,43 @@
       }
     }
 
+    // Each visible layer's symbols, top layer first (the side panel lists every category; long ones are counted here).
+    for (const layer of state.layerLegends || []) {
+      const div = document.createElement("div");
+      div.className = "legend-divider";
+      body.appendChild(div);
+      if (layer.title) {
+        const title = document.createElement("div");
+        title.className = "legend-title";
+        title.textContent = layer.title;
+        body.appendChild(title);
+      }
+      for (const row of layer.rows || []) {
+        const el = document.createElement("div");
+        el.className = "legend-row";
+        const sw = document.createElement("span");
+        sw.className = row.shape === "dot" ? "legend-dot" : row.shape === "line" ? "legend-line" : "legend-swatch outlined";
+        if (row.shape === "line") {
+          sw.style.background = row.stroke;
+        } else {
+          sw.style.background = row.fill;
+          sw.style.borderColor = row.stroke;
+        }
+        const lbl = document.createElement("span");
+        lbl.className = "legend-label";
+        lbl.textContent = row.label;
+        lbl.title = row.label;
+        el.append(sw, lbl);
+        body.appendChild(el);
+      }
+      if (layer.more > 0) {
+        const more = document.createElement("div");
+        more.className = "hud-text";
+        more.textContent = layer.more === 1 ? "and 1 more" : `and ${layer.more} more`;
+        body.appendChild(more);
+      }
+    }
+
     // Selection / Status bar
     const selBar = document.getElementById("selection-bar");
     selBar.innerHTML = "";
