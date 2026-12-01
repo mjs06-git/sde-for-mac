@@ -60,6 +60,36 @@ public class MapAnalysisTests
 
 	private static MapPointViewModel Structure(MapViewModel map, string street) => map.Visible.Single(p => p.Address.Contains(street, StringComparison.Ordinal));
 
+	/// <summary>The web map's legend card lists each visible layer's symbols, as the side panel does.</summary>
+	[AvaloniaFact]
+	public async Task WebLegend_ListsEachVisibleLayersSymbols()
+	{
+		using UiSession ui = new UiSession();
+		MapLayerViewModel zones = await AddZones(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		System.Text.Json.JsonElement Legends() => System.Text.Json.JsonSerializer.SerializeToElement(view.LayerLegends());
+
+		// One symbol: a single row named after the layer, with no heading.
+		System.Text.Json.JsonElement single = Assert.Single(Legends().EnumerateArray());
+		Assert.Equal(System.Text.Json.JsonValueKind.Null, single.GetProperty("title").ValueKind);
+		System.Text.Json.JsonElement row = Assert.Single(single.GetProperty("rows").EnumerateArray());
+		Assert.Equal("area", row.GetProperty("shape").GetString());
+		Assert.Equal(zones.Name, row.GetProperty("label").GetString());
+		Assert.StartsWith("rgba(", row.GetProperty("fill").GetString());
+
+		// By category: the layer's name over a row for each zone.
+		zones.SetStyle(Sde.Gis.Styles.LayerStyle.Categorized(zones.Data, "FLD_ZONE"), zones.Labels);
+		System.Text.Json.JsonElement byZone = Assert.Single(Legends().EnumerateArray());
+		Assert.Equal(zones.Name, byZone.GetProperty("title").GetString());
+		string[] labels = byZone.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("label").GetString()).ToArray();
+		Assert.Equal(zones.Legend.Select(l => l.Label).Take(MapView.MaxLegendRowsPerLayer), labels);
+		Assert.Contains("AE", labels);
+
+		// Hidden layers aren't listed.
+		zones.IsVisible = false;
+		Assert.Empty(Legends().EnumerateArray());
+	}
+
 	[AvaloniaFact]
 	public async Task SelectByLocation_FindsStructuresInsideOrNearTheSelectedZones()
 	{
