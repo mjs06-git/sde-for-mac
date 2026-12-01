@@ -106,6 +106,10 @@ jobs:
           SDE_NOTARY_PASSWORD: ${{ env.HAVE_SIGNING == 'true' && env.HAVE_NOTARY == 'true' && secrets.SDE_NOTARY_PASSWORD || '' }}
         run: bash tools/packaging/sign_app.sh osx-arm64 osx-x64
 
+      # Checks the bundles that ship: signature, the bundled sde and mdbtools, and that the app starts and stays up.
+      - name: Smoke test the apps
+        run: bash tools/packaging/smoke_app.sh osx-arm64 osx-x64
+
       - name: Write checksums
         run: |
           cd out
