@@ -462,6 +462,7 @@ public sealed class AppServices
 			DatabaseClosing?.Invoke();
 		}
 		Store = store;
+		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
 		Scope.Restore(store);
 		StartWatching(store);
 		IsSample = store.GetSetting<bool>(SampleDatabase.SettingKey);

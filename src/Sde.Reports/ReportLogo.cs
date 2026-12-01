@@ -1,0 +1,21 @@
+namespace Sde.Reports;
+
+/// <summary>
+/// The community's logo, drawn at the left of every PDF report's header (null: none). The app sets it from the open
+/// database (Settings, Reports and letters).
+/// shortcut: one logo for the whole process, which is right while a process has one database open; pass it through the
+/// report options if reports are ever made for several databases at once.
+/// </summary>
+public static class ReportLogo
+{
+	/// <summary>The largest logo accepted: a header image doesn't need more, and it is stored in the database.</summary>
+	public const int MaxBytes = 1024 * 1024;
+
+	/// <summary>A PNG or JPEG image's bytes, or null.</summary>
+	public static byte[] Image { get; set; }
+
+	/// <summary>True for a PNG or JPEG file no bigger than <see cref="MaxBytes"/>, the formats the PDF writer reads.</summary>
+	public static bool IsUsable(byte[] bytes) =>
+		bytes != null && bytes.Length is > 8 and <= MaxBytes
+		&& (bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }) || (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF));
+}
