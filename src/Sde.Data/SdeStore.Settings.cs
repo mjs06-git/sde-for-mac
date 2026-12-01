@@ -44,6 +44,26 @@ public sealed partial class SdeStore
 		TableMap<MacSettingRecord>.Upsert(c, new MacSettingRecord { Key = key, Value = JsonConvert.SerializeObject(value) }, tx);
 	});
 
+	/// <summary>The MacSetting key of the community's logo for PDF reports (a PNG or JPEG, as base64).</summary>
+	public const string ReportLogoKey = "Reports.Logo";
+
+	/// <summary>The community's logo for PDF reports, or null when none is set (or it can't be read).</summary>
+	public byte[] GetReportLogo()
+	{
+		string base64 = GetSetting<string>(ReportLogoKey);
+		try
+		{
+			return string.IsNullOrEmpty(base64) ? null : Convert.FromBase64String(base64);
+		}
+		catch (FormatException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>Keeps the logo in the database, so it travels with it to other Macs and into backups; null removes it.</summary>
+	public void SetReportLogo(byte[] image) => SetSetting(ReportLogoKey, image == null ? null : Convert.ToBase64String(image));
+
 	/// <summary>The Structures list's saved views, by name.</summary>
 	public List<SavedViewRecord> GetSavedViews() => Database.Read(c => TableMap<SavedViewRecord>.Select(c, orderBy: "Name").ToList());
 

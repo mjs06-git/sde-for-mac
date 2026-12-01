@@ -377,4 +377,45 @@ public class OutputsUiTests
 		Assert.Empty(ui.Dialogs.Answers);
 		Assert.Empty(Directory.GetDirectories(parent));
 	}
+
+	/// <summary>Settings, Reports and letters keeps a logo in the database for every PDF report, refuses other files, and removes it.</summary>
+	[AvaloniaFact]
+	public async Task ReportLogo_IsKeptInTheDatabase_AndUsedForReports_UntilRemoved()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.ReportsAndLetters);
+		ui.Pump();
+		OutputSettingsViewModel settings = ui.Main.Settings.Outputs;
+		Assert.False(settings.HasLogo);
+		Assert.NotNull(ui.Window.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => b.Name == "ChooseLogoButton"));
+		try
+		{
+			string png = Path.Combine(TestPaths.Root, "tools", "icon", "icon-32.png");
+			ui.Dialogs.Answers.Enqueue(new[] { png });
+			await settings.ChooseLogoCommand.ExecuteAsync(null);
+			Assert.True(settings.HasLogo);
+			Assert.NotNull(settings.LogoPreview);
+			Assert.Equal(File.ReadAllBytes(png), ui.Store.GetReportLogo());
+			Assert.Equal(File.ReadAllBytes(png), Sde.Reports.ReportLogo.Image);
+			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+			// Anything but a PNG or JPEG is refused, and the logo stays.
+			string text = Path.Combine(ui.Folder, "logo.png");
+			File.WriteAllText(text, "not an image");
+			ui.Dialogs.Answers.Enqueue(new[] { text });
+			await settings.ChooseLogoCommand.ExecuteAsync(null);
+			Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Logo Not Used", StringComparison.Ordinal));
+			Assert.Equal(File.ReadAllBytes(png), ui.Store.GetReportLogo());
+
+			settings.RemoveLogoCommand.Execute(null);
+			Assert.False(settings.HasLogo);
+			Assert.Null(ui.Store.GetReportLogo());
+			Assert.Null(Sde.Reports.ReportLogo.Image);
+		}
+		finally
+		{
+			Sde.Reports.ReportLogo.Image = null;
+		}
+	}
 }
