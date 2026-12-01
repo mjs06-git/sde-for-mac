@@ -28,7 +28,7 @@
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>
   <!-- Hover and press fade (only with motion on) -->
@@ -64,7 +64,7 @@
   <Style Selector="Button.sm, ToggleButton.sm, DropDownButton.sm">
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightSmall}" />
     <Setter Property="Padding" Value="8,2" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
   </Style>
   <Style Selector="Button.lg, ToggleButton.lg, DropDownButton.lg">
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightLarge}" />
@@ -219,7 +219,7 @@
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightSmall}" />
     <Setter Property="Padding" Value="8,1" />
     <Setter Property="MinWidth" Value="34" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>

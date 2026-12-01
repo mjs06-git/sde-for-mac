@@ -52,14 +52,14 @@
     <Setter Property="Padding" Value="24,20,24,24" />
   </Style>
   <Style Selector="TextBlock.sheetTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="Margin" Value="0,0,0,16" />
   </Style>
   <!-- A chart's heading row: the title, and on the right a short figure in words ("40 assessed") -->
   <Style Selector="TextBlock.chartNote">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="VerticalAlignment" Value="Top" />
@@ -78,18 +78,18 @@
     <Setter Property="Padding" Value="28,26,28,24" />
   </Style>
   <Style Selector="TextBlock.heroHeadline">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="-0.4" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHero}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.heroLabel">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHeroSecondary}" />
   </Style>
   <Style Selector="TextBlock.heroFigure">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHero}" />
@@ -141,7 +141,7 @@
   </Style>
   <!-- A card's heading in a side column ("Structure", "Costs") -->
   <Style Selector="TextBlock.cardTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="Margin" Value="0,0,0,4" />
@@ -152,7 +152,7 @@
   </Style>
   <!-- In an inspector: the big figure (the percent damaged) and label/value lists at footnote size -->
   <Style Selector="TextBlock.inspectorFigure">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="LineHeight" Value="34" />
@@ -164,7 +164,7 @@
   </Style>
   <!-- A labelled group in an inspector or the result panel ("Structure", "Costs"): small semibold label, a little open -->
   <Style Selector="TextBlock.groupLabel">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="0.3" />
     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
@@ -184,7 +184,7 @@
     <Setter Property="ColumnSpacing" Value="12" />
   </Style>
   <Style Selector="Grid.facts TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A page's toolbar items (PageChrome.Toolbar): a row of controls beside the window's title -->
@@ -224,7 +224,7 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="Border.pill TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
@@ -249,7 +249,7 @@
   </Style>
   <Style Selector="TextBlock.fieldLabel">
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
   </Style>
@@ -257,13 +257,13 @@
     <Setter Property="MinHeight" Value="64" />
   </Style>
   <Style Selector="TextBlock.help">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <!-- A field's message under its input: a small icon and the words, in the colour of how much it matters -->
   <Style Selector="TextBlock.issue">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />

@@ -1290,4 +1290,5 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 - **Increase Contrast.** When **Increase Contrast** is on in System Settings, Accessibility, Display, SDE draws
   borders, dividers and focus rings more strongly and makes secondary text darker (lighter in dark mode). **Settings >
   Appearance > Increase contrast** does the same while the Mac's setting is off.
+- **Larger text.** **Settings > Appearance > Larger text** makes every text size about 2 points larger, at once.
 - **Reduce Motion.** When **Reduce Motion** is on, sheets and the sidebar appear without sliding or fading.

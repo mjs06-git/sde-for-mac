@@ -22,7 +22,7 @@
   </Style>
 
   <Style Selector="TextBlock.whatsNewHeading">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -99,7 +99,7 @@
   </Style>
 
   <Style Selector="TextBlock.statusHeadline">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -157,7 +157,7 @@
   </Style>
 
   <Style Selector="Border.sheetTableGroup TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
   </Style>
@@ -176,7 +176,7 @@
 
   <!-- The comparison's difference between the two results -->
   <Style Selector="TextBlock.differenceFigure">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -223,7 +223,7 @@
   </Style>
 
   <Style Selector="TextBlock.viewerCaption">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
@@ -308,7 +308,7 @@
   <!-- Inside a sheet -->
   <!-- A group's heading ("From", "Bids") over its fields or rows -->
   <Style Selector="TextBlock.sheetSection">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="Margin" Value="0,0,0,2" />
@@ -332,7 +332,7 @@
   </Style>
 
   <Style Selector="Border.sheetTableHead TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -379,7 +379,7 @@
   </Style>
 
   <Style Selector="TextBlock.welcomeTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="-0.4" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -416,7 +416,7 @@
   </Style>
 
   <Style Selector="Border.welcomeNumber TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />

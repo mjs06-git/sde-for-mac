@@ -66,6 +66,35 @@ public class AccessibilityLookTests
 		Assert.False(HighContrast.IsOn);
 	}
 
+	/// <summary>Settings, Appearance has a Larger Text switch; every text size goes up at once (no restart) and the choice is kept.</summary>
+	[AvaloniaFact]
+	public void TheLargerTextSwitch_RaisesTextSizesAtOnce_AndIsKept()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowCommand.Execute(Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.Appearance);
+		ui.Pump();
+		ToggleSwitch toggle = ui.Window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "LargerTextSwitch");
+		Assert.Equal("Larger text", AccessibilityTests.NameOf(toggle));
+		TextBlock label = toggle.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Larger text");
+		double usual = label.FontSize;
+		try
+		{
+			ui.Main.Settings.LargerText = true;
+			ui.Pump();
+			Assert.True(toggle.IsChecked);
+			Assert.Equal(usual + 2, label.FontSize);
+			Assert.True(AppSettings.Load().LargerText);
+		}
+		finally
+		{
+			ui.Main.Settings.LargerText = false;
+		}
+		ui.Pump();
+		Assert.Equal(usual, label.FontSize);
+		Assert.False(AppSettings.Load().LargerText);
+	}
+
 	/// <summary>Settings, Appearance has an Increase Contrast switch, like the density's row; it changes the look at once and is kept.</summary>
 	[AvaloniaFact]
 	public void TheIncreaseContrastSwitch_ChangesTheLookAtOnce_AndIsKept()

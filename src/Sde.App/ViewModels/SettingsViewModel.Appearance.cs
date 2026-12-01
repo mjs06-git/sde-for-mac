@@ -96,6 +96,26 @@ public sealed partial class SettingsViewModel
 		}
 	}
 
+	/// <summary>Larger text: every text size about 2 points up, at once and saved.</summary>
+	public bool LargerText
+	{
+		get => _app.Settings.LargerText;
+		set
+		{
+			if (value == _app.Settings.LargerText)
+			{
+				return;
+			}
+			_app.Settings.LargerText = value;
+			_app.Settings.Save();
+			if (Application.Current is Application app)
+			{
+				Appearance.SetLargerText(app, value);
+			}
+			OnPropertyChanged();
+		}
+	}
+
 	/// <summary>Increase contrast: stronger borders and text, at once and saved. Also on while the Mac's Increase Contrast is.</summary>
 	public bool IncreaseContrast
 	{

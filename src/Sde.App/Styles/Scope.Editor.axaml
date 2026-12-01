@@ -19,7 +19,7 @@
   </Style>
 
   <Style Selector="Border.formGroup TextBlock.h3">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
@@ -36,7 +36,7 @@
 
   <!-- The step's title above its sheets -->
   <Style Selector="TextBlock.stepHeading">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />

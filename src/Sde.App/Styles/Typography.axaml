@@ -13,32 +13,32 @@
 
   <!-- Roles -->
   <Style Selector="TextBlock.h1">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.h2">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.h3">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector=":is(TextBlock).title">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector=":is(TextBlock).kpi">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
   <Style Selector=":is(TextBlock).display">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeDisplay}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
@@ -47,36 +47,36 @@
   </Style>
   <Style Selector=":is(TextBlock).muted">
     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
   </Style>
   <Style Selector=":is(TextBlock).caption">
     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
   <Style Selector=":is(TextBlock).eyebrow">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- Sizes -->
   <Style Selector=":is(TextBlock).xs">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
   <Style Selector=":is(TextBlock).sm">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
   </Style>
   <Style Selector=":is(TextBlock).md">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
   </Style>
   <Style Selector=":is(TextBlock).lg">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
   </Style>
   <Style Selector=":is(TextBlock).xl">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
   </Style>
   <Style Selector=":is(TextBlock).xxl">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
   </Style>
 
   <!-- Weights (on any element: TextBlock, Button, CheckBox…) -->
@@ -103,11 +103,11 @@
   </Style>
   <Style Selector=":is(TextBlock).mono">
     <Setter Property="FontFamily" Value="Menlo, Consolas, monospace" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
   <Style Selector="TextBox.mono">
     <Setter Property="FontFamily" Value="Menlo, Consolas, monospace" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
 
   <!-- Colours by meaning -->

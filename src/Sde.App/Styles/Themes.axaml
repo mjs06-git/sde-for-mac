@@ -8,7 +8,7 @@
 
   <!-- Badge -->
   <ControlTheme x:Key="{x:Type c:Badge}" TargetType="c:Badge">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Padding" Value="7,1,7,2" />
     <Setter Property="MinWidth" Value="20" />
@@ -254,7 +254,7 @@
   -->
   <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -362,23 +362,23 @@
           <StackPanel>
             <StackPanel Spacing="2" Margin="0,0,0,14" IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <TextBlock Name="HeroTitle" Text="{TemplateBinding Title}" TextWrapping="Wrap"
-                         FontSize="{StaticResource FontSizeSubheadline}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHero}" />
+                         FontSize="{DynamicResource FontSizeSubheadline}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHero}" />
               <TextBlock Text="{TemplateBinding Subtitle}" TextWrapping="Wrap" IsVisible="{TemplateBinding Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                         FontSize="{StaticResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
+                         FontSize="{DynamicResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
             </StackPanel>
             <TextBlock Text="{TemplateBinding Label}" IsVisible="{TemplateBinding Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       FontSize="{StaticResource FontSizeFootnote}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHeroSecondary}" Margin="0,0,0,2" />
+                       FontSize="{DynamicResource FontSizeFootnote}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHeroSecondary}" Margin="0,0,0,2" />
             <TextBlock Name="HeroFigure" Text="{TemplateBinding PercentText}" IsVisible="{TemplateBinding HasPercent}"
-                       FontSize="{StaticResource FontSizeHero}" FontWeight="Bold" FontFeatures="+tnum" LetterSpacing="-1"
+                       FontSize="{DynamicResource FontSizeHero}" FontWeight="Bold" FontFeatures="+tnum" LetterSpacing="-1"
                        LineHeight="50" Foreground="{DynamicResource TextOnHero}" />
             <TextBlock Name="HeroVerdict" Text="{TemplateBinding Verdict}" TextWrapping="Wrap" Margin="0,2,0,0"
-                       FontSize="{StaticResource FontSizeSubheadline}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHero}" />
+                       FontSize="{DynamicResource FontSizeSubheadline}" FontWeight="SemiBold" Foreground="{DynamicResource TextOnHero}" />
             <TextBlock Text="{TemplateBinding LineText}" IsVisible="{TemplateBinding HasPercent}" TextWrapping="Wrap" Margin="0,3,0,0"
-                       FontSize="{StaticResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
+                       FontSize="{DynamicResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
             <c:StaffGauge Name="HeroGauge" OnDark="True" ShowLabels="True" TrackThickness="10" Margin="0,16,0,0"
                           Value="{TemplateBinding Value}" IsEmpty="{TemplateBinding HasPercent, Converter={x:Static BoolConverters.Not}}" />
             <TextBlock Text="{TemplateBinding Hint}" IsVisible="{TemplateBinding ShowHint}" TextWrapping="Wrap" Margin="0,12,0,0"
-                       FontSize="{StaticResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
+                       FontSize="{DynamicResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
           </StackPanel>
         </Border>
       </ControlTemplate>

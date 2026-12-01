@@ -39,7 +39,7 @@
 
   <!-- The source list: section labels small and semibold, a little open; counts as quiet numbers -->
   <Style Selector="TextBlock.sourceHeader">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="0.4" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameTertiary}" />
@@ -55,19 +55,19 @@
     <Setter Property="Margin" Value="0,0,12,0" />
   </Style>
   <Style Selector="TextBlock.brandName">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="LetterSpacing" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrame}" />
   </Style>
   <Style Selector="TextBlock.brandDetail">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="TextBlock.sourceCount">
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameTertiary}" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="6,0,2,0" />
@@ -83,13 +83,13 @@
 
   <!-- The toolbar: a large white title and a quiet subtitle, 32 px items, the view switch, New and the search field -->
   <Style Selector="TextBlock.toolbarTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeLargeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrame}" />
   </Style>
   <Style Selector="TextBlock.toolbarSubtitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />
   </Style>
   <Style Selector="Button.icon.toolbar, DropDownButton.toolbar">
@@ -564,7 +564,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.kbd TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -583,7 +583,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="MinHeight" Value="48" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="Padding" Value="10,0" />
   </Style>
   <Style Selector="TextBox.bare /template/ Border#PART_BorderElement, TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">

@@ -64,7 +64,7 @@
     <Setter Property="Margin" Value="0,2,0,18" />
   </Style>
   <Style Selector="TextBlock.sheetHeading">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -208,7 +208,7 @@
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="Border.jobCard TextBlock.jobTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
