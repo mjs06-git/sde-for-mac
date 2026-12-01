@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 
@@ -75,7 +76,10 @@ public sealed class ReportTests : IDisposable
 		Assert.Contains(a.DamageMessage, text);
 		Assert.Contains("Substantial Damage Estimator", text);
 		Assert.Contains("Wednesday, October 7, 2026", text);
-		Assert.Contains("Page 1 of " + pages, text);
+		// Says what the footer read: this once failed on a CI Mac, and the message cut the text off before the footer.
+		Match footer = Regex.Match(text, @"Page 1 of (\d+)");
+		Assert.True(footer.Success && footer.Groups[1].Value == pages.ToString(CultureInfo.InvariantCulture),
+			$"footer read \"{(footer.Success ? footer.Value : "no Page 1 of N")}\", but the PDF has {pages} pages");
 
 		switch (kind)
 		{
