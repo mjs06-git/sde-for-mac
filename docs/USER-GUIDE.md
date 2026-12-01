@@ -766,7 +766,8 @@ overlap, some are left out until you zoom in.
 
 #### Layers
 Click **Layers** beside the map. The list shows the top layer first; click **+** to add a layer:
-- **Add Layer > From a File…** reads a Shapefile, GeoJSON, GeoPackage, or CSV with latitude and longitude (or WKT).
+- **Add Layer > From a File…** reads a Shapefile (or a .zip holding one, as counties often send them), GeoJSON,
+  GeoPackage, or CSV with latitude and longitude (or WKT).
   SDE copies the shapes into a GeoPackage next to the database (`sde.sqlite.layers.gpkg`), which QGIS and ArcGIS
   open too.
 - **Add Layer > From an ArcGIS Web Address…** downloads a FeatureServer or MapServer layer for the area in view.

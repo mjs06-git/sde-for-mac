@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using NetTopologySuite.Geometries;
 using Sde.Gis.Features;
 using Sde.Gis.Formats;
@@ -18,6 +19,47 @@ public class ShapefileTests
 		// 1e-7 degrees is about 1 cm.
 		Fixtures.AssertSameParcels(layer, 1e-7);
 		Assert.Empty(layer.Warnings);
+	}
+
+	/// <summary>A county's zipped Shapefile: read from inside the zip, ignoring macOS's extra files and entry folders.</summary>
+	[Fact]
+	public void ZippedShapefile_IsReadFromTheZip()
+	{
+		string dir = Path.Combine(Path.GetTempPath(), "sde-zip-test-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(dir);
+		try
+		{
+			string Zip(string name, params (string Entry, string File)[] entries)
+			{
+				string zip = Path.Combine(dir, name);
+				using ZipArchive a = ZipFile.Open(zip, ZipArchiveMode.Create);
+				foreach ((string entry, string file) in entries)
+				{
+					a.CreateEntryFromFile(file, entry);
+				}
+				return zip;
+			}
+			(string, string)[] Parts(string folder) => new[] { ".shp", ".shx", ".dbf", ".prj" }
+				.Select(ext => (folder + "parcels-stateplane" + ext, Fixtures.Town("parcels-stateplane" + ext))).ToArray();
+
+			// Inside a folder, with a "../" entry name and macOS's __MACOSX copies: only the file names count.
+			string good = Zip("parcels.zip", Parts("County Data/").Append(("__MACOSX/County Data/._parcels-stateplane.shp", Fixtures.Town("parcels-stateplane.shp"))).ToArray());
+			FeatureLayer layer = GisFile.Read(good);
+			Assert.Equal("parcels-stateplane", layer.Name);
+			Fixtures.AssertSameParcels(layer, 1e-7);
+			string sneaky = Zip("sneaky.zip", Parts("../../"));
+			Fixtures.AssertSameParcels(GisFile.Read(sneaky), 1e-7);
+			Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "..", "parcels-stateplane.shp")));
+
+			GisException none = Assert.Throws<GisException>(() => GisFile.Read(Zip("none.zip", ("readme.txt", Fixtures.Town("parcels-stateplane.prj")))));
+			Assert.Contains("no Shapefile", none.Message);
+			GisException two = Assert.Throws<GisException>(() => GisFile.Read(Zip("two.zip", Parts("a/").Concat(new[] { ("b/other.shp", Fixtures.Town("parcels-stateplane.shp")) }).ToArray())));
+			Assert.Contains("2 Shapefiles", two.Message);
+		}
+		finally
+		{
+			Directory.Delete(dir, recursive: true);
+		}
 	}
 
 	[Fact]

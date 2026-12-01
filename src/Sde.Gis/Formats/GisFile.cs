@@ -1,12 +1,18 @@
+using System.IO.Compression;
 using Sde.Gis.Features;
 
 namespace Sde.Gis.Formats;
 
-/// <summary>Opens any layer file SDE reads, by its extension: .shp, .geojson or .json, .gpkg, .csv or .txt.</summary>
+/// <summary>Opens any layer file SDE reads, by its extension: .shp (or a .zip holding one), .geojson or .json, .gpkg, .csv or .txt.</summary>
 public static class GisFile
 {
 	/// <summary>The extensions <see cref="Read"/> accepts, for an Open dialog.</summary>
-	public static IReadOnlyList<string> Extensions { get; } = new[] { ".shp", ".geojson", ".json", ".gpkg", ".csv", ".txt" };
+	public static IReadOnlyList<string> Extensions { get; } = new[] { ".shp", ".zip", ".geojson", ".json", ".gpkg", ".csv", ".txt" };
+
+	/// <summary>The most a zipped Shapefile may unpack to, so a hostile zip can't fill the disk.</summary>
+	public const long MaxUnzippedBytes = 2L * 1024 * 1024 * 1024;
+
+	private static readonly string[] ShapefileParts = { ".shp", ".shx", ".dbf", ".prj", ".cpg" };
 
 	/// <summary>
 	/// Reads a layer file in WGS 84. <paramref name="table"/> picks a GeoPackage table (the first when null);
@@ -18,11 +24,60 @@ public static class GisFile
 		return ext switch
 		{
 			".shp" => ShapefileFormat.Read(path),
+			".zip" => ReadZippedShapefile(path),
 			".geojson" or ".json" => GeoJsonFormat.Read(path),
 			".gpkg" => GeoPackageFormat.Read(path, table),
 			".csv" or ".txt" => CsvFormat.Read(path, csv),
 			".dbf" or ".shx" or ".prj" or ".cpg" => ShapefileFormat.Read(Path.ChangeExtension(path, ".shp")),
 			_ => throw new GisException("SDE can open Shapefiles, GeoJSON, GeoPackages and CSV files. Save this file as one of those in QGIS first.", path),
 		};
+	}
+
+	/// <summary>
+	/// A Shapefile sent as a .zip, the way counties usually share them: its parts are unpacked into a new temporary
+	/// folder (by file name only, so no entry can write outside it), read, and the folder removed.
+	/// </summary>
+	private static FeatureLayer ReadZippedShapefile(string path)
+	{
+		string folder = Path.Combine(Path.GetTempPath(), "sde-zip-" + Guid.NewGuid().ToString("N"));
+		Directory.CreateDirectory(folder);
+		try
+		{
+			using ZipArchive zip = ZipFile.OpenRead(path);
+			List<ZipArchiveEntry> parts = zip.Entries.Where(e => ShapefileParts.Contains(Path.GetExtension(e.Name).ToLowerInvariant())
+				&& !e.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal) && !e.Name.StartsWith("._", StringComparison.Ordinal)).ToList();
+			List<string> shapefiles = parts.Where(e => e.Name.EndsWith(".shp", StringComparison.OrdinalIgnoreCase)).Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			if (shapefiles.Count == 0)
+			{
+				throw new GisException("This zip has no Shapefile (.shp) in it.", path);
+			}
+			if (shapefiles.Count > 1)
+			{
+				throw new GisException($"This zip has {shapefiles.Count} Shapefiles in it ({string.Join(", ", shapefiles)}). Unzip it and add the one you want.", path);
+			}
+			if (parts.Sum(e => e.Length) > MaxUnzippedBytes)
+			{
+				throw new GisException("This zip unpacks to more than 2 GB, which is more than a map layer should be.", path);
+			}
+			foreach (ZipArchiveEntry part in parts)
+			{
+				part.ExtractToFile(Path.Combine(folder, part.Name), overwrite: true);
+			}
+			return ShapefileFormat.Read(Path.Combine(folder, shapefiles[0]));
+		}
+		catch (InvalidDataException ex)
+		{
+			throw new GisException("This zip can't be opened: " + ex.Message, path);
+		}
+		finally
+		{
+			try
+			{
+				Directory.Delete(folder, recursive: true);
+			}
+			catch (IOException)
+			{
+			}
+		}
 	}
 }
