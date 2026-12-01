@@ -775,6 +775,10 @@ Click **Layers** beside the map. The list shows the top layer first; click **+**
 - **Style…** under **Structures** colours the dots by result (the default), status, team, event or any field.
 - **Markers**, **Clusters** and **Heat map** on the legend card (bottom left of the map) switch how the structures are
   drawn, like **Show as** in the side panel. They stay on the card when the legend is folded.
+- The legend card also lists each layer shown, with its colours by category or range (up to eight, then how many
+  more; the side panel lists them all).
+- Right-click a structure for **Open**, **Show Case File**, **Set Location…**, **Directions** and **Copy Coordinates**.
+  Right-click elsewhere on the map to copy that spot's coordinates or get directions to it.
 
 In the attribute table under the map, you can sort by a column, filter by text or show only selected shapes. Selecting
 rows also selects them on the map.

@@ -357,5 +357,63 @@
     document.getElementById("reset-north").addEventListener("click", resetNorth);
   };
 
-  window.sdeHud = { render, wire };
+  // The right-click menu: buttons in a floating card at the pointer, kept inside the map. Arrow keys move between items,
+  // Return runs one, and Escape, a click elsewhere or moving the map closes it.
+  let menuEl = null;
+  const hideMenu = () => {
+    if (menuEl) {
+      menuEl.remove();
+      menuEl = null;
+    }
+  };
+  const showMenu = (x, y, items) => {
+    hideMenu();
+    const menu = document.createElement("div");
+    menu.className = "map-float context-menu";
+    menu.setAttribute("role", "menu");
+    const buttons = [];
+    for (const item of items) {
+      if (item.separator) {
+        const rule = document.createElement("div");
+        rule.className = "context-menu-rule";
+        rule.setAttribute("role", "separator");
+        menu.appendChild(rule);
+        continue;
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "context-menu-item";
+      btn.setAttribute("role", "menuitem");
+      btn.textContent = item.label;
+      btn.onclick = () => {
+        hideMenu();
+        item.run();
+      };
+      buttons.push(btn);
+      menu.appendChild(btn);
+    }
+    menu.addEventListener("keydown", (ev) => {
+      const i = buttons.indexOf(document.activeElement);
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const next = (i + (ev.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length;
+        buttons[next].focus();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        hideMenu();
+      }
+    });
+    document.body.appendChild(menu);
+    const r = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 4))}px`;
+    menuEl = menu;
+    if (buttons.length) buttons[0].focus();
+  };
+  document.addEventListener("mousedown", (ev) => {
+    if (menuEl && !menuEl.contains(ev.target)) hideMenu();
+  }, true);
+
+  window.sdeHud = { render, wire, showMenu, hideMenu };
 })();

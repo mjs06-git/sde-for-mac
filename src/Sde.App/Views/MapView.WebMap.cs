@@ -801,6 +801,14 @@ public partial class MapView
 					_vm?.ClearMeasurementCommand.Execute(null);
 					break;
 
+				case "menuAction":
+					if (_vm != null)
+					{
+						Guid? target = root.TryGetProperty("id", out JsonElement idEl) && Guid.TryParse(idEl.GetString(), out Guid tid) ? tid : null;
+						_ = _vm.MenuAction(root.GetProperty("action").GetString(), target, root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
+					}
+					break;
+
 				case "toggleLegend":
 					_vm?.ToggleLegendCommand.Execute(null);
 					break;

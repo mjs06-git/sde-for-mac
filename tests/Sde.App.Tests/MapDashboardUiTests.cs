@@ -83,6 +83,43 @@ public class MapDashboardUiTests
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}
 
+	/// <summary>The web map's right-click menu: open, case file, set location, directions and copy, for a structure or a spot.</summary>
+	[AvaloniaFact]
+	public async Task Map_RightClickMenu_ActsOnTheStructureOrTheSpot()
+	{
+		using UiSession ui = new UiSession();
+		SetUpPlaces(ui);
+		MapView view = ShowMap(ui);
+		MapPointViewModel river = ui.Main.Map.Visible.Single(p => p.Address.Contains("River", StringComparison.Ordinal) && !p.Address.Contains("Riverside", StringComparison.Ordinal));
+		string at(string action, Guid? id) => $$"""{"type":"menuAction","action":"{{action}}",{{(id is Guid g ? $"\"id\":\"{g}\"," : "")}}"lat":39.2,"lon":-84.6}""";
+
+		// A spot: its coordinates, and directions to it.
+		view.OnWebMessage(at("copyCoordinates", null));
+		ui.Pump();
+		Assert.Equal("39.200000, -84.600000", ui.Dialogs.Copied[^1]);
+		view.OnWebMessage(at("directions", null));
+		Assert.Equal("https://maps.apple.com/?daddr=39.2,-84.6", ui.Dialogs.Opened[^1]);
+
+		// A structure: its own coordinates (not the spot's), directions to it, and Set Location picks it.
+		view.OnWebMessage(at("copyCoordinates", river.Id));
+		ui.Pump();
+		Assert.Equal("39.103100, -84.512000", ui.Dialogs.Copied[^1]);
+		view.OnWebMessage(at("directions", river.Id));
+		Assert.StartsWith("https://maps.apple.com/?daddr=39.1031", ui.Dialogs.Opened[^1]);
+		view.OnWebMessage(at("setLocation", river.Id));
+		Assert.Equal(MapMode.SetLocation, ui.Main.Map.Mode);
+		Assert.Equal(river.Id, ui.Main.Map.PlaceTarget.Id);
+
+		view.OnWebMessage(at("caseFile", river.Id));
+		ui.Pump();
+		Assert.Equal(Page.CaseFile, ui.Main.ActivePage);
+		view = ShowMap(ui);
+		view.OnWebMessage(at("open", river.Id));
+		ui.Pump();
+		Assert.NotNull(ui.Main.Editor);
+		Assert.Equal(river.Id, ui.Main.Editor.File.Property.PropertyID);
+	}
+
 	/// <summary>The web map's Show as switch changes how the structures are drawn, as the side panel's does; anything else is ignored.</summary>
 	[AvaloniaFact]
 	public void Map_WebShowAsSwitch_ChangesTheDisplay()
