@@ -854,6 +854,34 @@
     }
   });
 
+  // Right-click: a menu for the structure under the pointer, or for the spot (not while drawing a shape).
+  map.on("contextmenu", (e) => {
+    if (e.originalEvent) e.originalEvent.preventDefault();
+    if (state.sketch !== "None") return;
+    const markerLayers = [];
+    if (state.display === "Markers" && map.getLayer("sde-markers")) markerLayers.push("sde-markers");
+    if (state.display === "Clusters" && map.getLayer("sde-cluster-unclustered")) markerLayers.push("sde-cluster-unclustered");
+    const hits = markerLayers.length ? map.queryRenderedFeatures(markerQueryBox(e.point), { layers: markerLayers }) : [];
+    const id = hits.length > 0 ? hits[0].properties.id : null;
+    const at = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+    const pick = (action) => post({ type: "menuAction", action, id, ...at });
+    const items = id
+      ? [
+          { label: "Open", run: () => pick("open") },
+          { label: "Show Case File", run: () => pick("caseFile") },
+          ...(state.mode !== "Edit" ? [{ label: "Set Location…", run: () => pick("setLocation") }] : []),
+          { separator: true },
+          { label: "Directions", run: () => pick("directions") },
+          { label: "Copy Coordinates", run: () => pick("copyCoordinates") },
+        ]
+      : [
+          { label: "Copy Coordinates", run: () => pick("copyCoordinates") },
+          { label: "Directions to Here", run: () => pick("directions") },
+        ];
+    window.sdeHud.showMenu(e.point.x, e.point.y, items);
+  });
+  map.on("movestart", () => window.sdeHud.hideMenu());
+
   map.on("click", (e) => {
     if (suppressNextClick) {
       suppressNextClick = false;
