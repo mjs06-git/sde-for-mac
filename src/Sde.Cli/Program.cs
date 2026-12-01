@@ -102,7 +102,14 @@ public static class Program
 		{
 			throw new FileNotFoundException($"There is no SDE database at {dbPath}. Check the path, or run 'sde --db \"{dbPath}\" init' to make a new one.", dbPath);
 		}
-		return new SdeStore(SdeDatabase.Open(dbPath));
+		return WithLogo(new SdeStore(SdeDatabase.Open(dbPath)));
+	}
+
+	/// <summary>Reports made by this run carry the database's logo, as the app's do.</summary>
+	private static SdeStore WithLogo(SdeStore store)
+	{
+		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
+		return store;
 	}
 
 	/// <summary>
@@ -115,7 +122,7 @@ public static class Program
 		{
 			return Store(dbPath);
 		}
-		return SdeDatabase.NeedsUpgrade(dbPath) ? Store(dbPath) : new SdeStore(SdeDatabase.OpenReadOnly(dbPath));
+		return SdeDatabase.NeedsUpgrade(dbPath) ? Store(dbPath) : WithLogo(new SdeStore(SdeDatabase.OpenReadOnly(dbPath)));
 	}
 
 	private static string CommandHelp(string command) => command switch

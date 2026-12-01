@@ -59,6 +59,13 @@ internal static class Kit
 		h.Format.Borders.Bottom.Width = 0.6;
 		h.Format.Borders.Bottom.Color = Theme.Accent;
 		h.Format.Borders.DistanceFromBottom = 3;
+		if (ReportLogo.Image is byte[] logo)
+		{
+			Image image = h.AddImage("base64:" + Convert.ToBase64String(logo));
+			image.Height = Unit.FromInch(0.26);
+			image.LockAspectRatio = true;
+			h.AddSpace(2);
+		}
 		FormattedText brand = h.AddFormattedText("Substantial Damage Estimator");
 		brand.Bold = true;
 		brand.Color = Theme.Accent;

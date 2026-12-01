@@ -929,6 +929,10 @@ folder, or put it on a web server. The page works offline; only the background m
 
 ## 10. Reports and sending results to FEMA or your state
 
+To put your community's logo at the top left of every PDF report, open **Settings > Reports & letters** and, under
+**Report logo**, click **Choose…** and pick a PNG or JPEG of 1 MB or less. The logo is kept in the database, so it
+appears on reports from every Mac that opens it. **Remove** takes it off again.
+
 ### Reports for one assessment
 In the editor, use the toolbar's **Reports** pull-down to print a **Summary Report** (one page) or a **Detailed
 Report** as a PDF. Either can include photos.

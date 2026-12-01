@@ -54,6 +54,22 @@
     </Border>
 
     <Border Classes="card">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h3" Text="Report logo" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap"
+                     Text="Shown at the top left of every PDF report from this database, on every Mac that opens it. A PNG or JPEG of 1 MB or less." />
+          <Image Source="{Binding LogoPreview}" IsVisible="{Binding HasLogo}" Height="32" HorizontalAlignment="Left" Margin="0,6,0,0"
+                 AutomationProperties.Name="The report logo" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+          <Button Content="Remove" Command="{Binding RemoveLogoCommand}" IsVisible="{Binding HasLogo}" AutomationProperties.Name="Remove the report logo" />
+          <Button Content="Choose…" Name="ChooseLogoButton" Command="{Binding ChooseLogoCommand}" AutomationProperties.Name="Choose the report logo" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Classes="card">
       <StackPanel Spacing="12">
         <TextBlock Classes="h3" Text="Cumulative damage"
                    ToolTip.Tip="Only if your ordinance adds damage across events. A separate finding: FEMA's result, reports and exports don't change." />

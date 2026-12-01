@@ -54,6 +54,7 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		SiThreshold = si.ThresholdPercent;
 		SiLookbackYears = si.LookbackYears;
 		SiIncludePrior = si.IncludePriorProjects;
+		_logo = app.Store.GetReportLogo();
 		CumulativeSettings cu = app.Store.GetCumulativeSettings();
 		CumulativeEnabled = cu.Enabled;
 		CumulativeMethodIndex = cu.Method == CumulativeMethod.TotalDamageOverCurrentValue ? 1 : 0;
@@ -190,5 +191,62 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 			LookbackYears = CumulativeLookbackYears is decimal y && y > 0m ? (int)y : 0,
 			ThresholdPercent = CumulativeThreshold is decimal t && t > 0m ? t : 50m,
 		});
+	}
+
+	// ───────────── Report logo ─────────────
+
+	private byte[] _logo;
+
+	/// <summary>True when this database has a logo for its reports.</summary>
+	public bool HasLogo => _logo != null;
+
+	/// <summary>The logo, small, beside its buttons (null when there is none or it can't be shown).</summary>
+	public Avalonia.Media.Imaging.Bitmap LogoPreview
+	{
+		get
+		{
+			if (_logo == null)
+			{
+				return null;
+			}
+			try
+			{
+				return Avalonia.Media.Imaging.Bitmap.DecodeToHeight(new MemoryStream(_logo), 64);
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				return null;
+			}
+		}
+	}
+
+	/// <summary>Puts a PNG or JPEG at the left of every PDF report's header, for this database.</summary>
+	[RelayCommand]
+	private async Task ChooseLogo()
+	{
+		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose a logo for reports", false, "PNG or JPEG image", "*.png", "*.jpg", "*.jpeg");
+		if (files == null || files.Count == 0)
+		{
+			return;
+		}
+		byte[] bytes = new FileInfo(files[0]).Length <= Sde.Reports.ReportLogo.MaxBytes ? File.ReadAllBytes(files[0]) : null;
+		if (!Sde.Reports.ReportLogo.IsUsable(bytes))
+		{
+			_app.Dialogs.Notify("Logo Not Used", "Choose a PNG or JPEG image of 1 MB or less.", isError: true);
+			return;
+		}
+		SetLogo(bytes);
+	}
+
+	[RelayCommand]
+	private void RemoveLogo() => SetLogo(null);
+
+	private void SetLogo(byte[] logo)
+	{
+		_app.Store.SetReportLogo(logo);
+		Sde.Reports.ReportLogo.Image = logo;
+		_logo = logo;
+		OnPropertyChanged(nameof(HasLogo));
+		OnPropertyChanged(nameof(LogoPreview));
 	}
 }
