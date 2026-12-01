@@ -749,7 +749,8 @@ Selected structures are also checked in the Structures list. Use the status bar 
 in Structures**, **Set a Field…**, **Assign to Team…**, or **More** for **Reports**, **Add to Web Map…** and **Copy
 Values…**. The status bar also shows the result of the last action.
 
-When the map has focus, use the arrow keys to move it and = and - to zoom. In the toolbar, use the zoom buttons or
+When the map has focus, use the arrow keys to move it and = and - to zoom. On the interactive map, **]** and **[** step
+through the structures in address order (the map says which one, and brings it into view), and Return opens it. In the toolbar, use the zoom buttons or
 **Show All Structures** (the house) to change the view. **Bookmarks** saves a view so you can return to it. Choose
 **More > Background Map** to select USGS topographic map, USGS aerial imagery, OpenStreetMap or no background.
 
@@ -765,7 +766,8 @@ overlap, some are left out until you zoom in.
 
 #### Layers
 Click **Layers** beside the map. The list shows the top layer first; click **+** to add a layer:
-- **Add Layer > From a File…** reads a Shapefile, GeoJSON, GeoPackage, or CSV with latitude and longitude (or WKT).
+- **Add Layer > From a File…** reads a Shapefile (or a .zip holding one, as counties often send them), GeoJSON,
+  GeoPackage, or CSV with latitude and longitude (or WKT).
   SDE copies the shapes into a GeoPackage next to the database (`sde.sqlite.layers.gpkg`), which QGIS and ArcGIS
   open too.
 - **Add Layer > From an ArcGIS Web Address…** downloads a FeatureServer or MapServer layer for the area in view.
@@ -1296,4 +1298,5 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 - **Increase Contrast.** When **Increase Contrast** is on in System Settings, Accessibility, Display, SDE draws
   borders, dividers and focus rings more strongly and makes secondary text darker (lighter in dark mode). **Settings >
   Appearance > Increase contrast** does the same while the Mac's setting is off.
+- **Larger text.** **Settings > Appearance > Larger text** makes every text size about 2 points larger, at once.
 - **Reduce Motion.** When **Reduce Motion** is on, sheets and the sidebar appear without sliding or fading.

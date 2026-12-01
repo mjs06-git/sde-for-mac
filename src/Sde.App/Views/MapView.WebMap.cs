@@ -801,6 +801,14 @@ public partial class MapView
 					_vm?.ClearMeasurementCommand.Execute(null);
 					break;
 
+				case "highlightNext":
+					_vm?.HighlightNext(root.TryGetProperty("back", out JsonElement back) && back.GetBoolean());
+					break;
+
+				case "openHighlighted":
+					_vm?.OpenSelectedCommand.Execute(null);
+					break;
+
 				case "menuAction":
 					if (_vm != null)
 					{

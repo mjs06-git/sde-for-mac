@@ -20,7 +20,9 @@ internal sealed class Program
 			return Sde.Mcp.SdeMcpServer.Run(args[1..], Services.AppLog.Folder);
 		}
 		AppDomain.CurrentDomain.UnhandledException += (_, e) => Services.AppLog.Write("Unhandled exception (the app is closing)", e.ExceptionObject as Exception);
-		Services.Appearance.StartCompact = Services.AppSettings.Load().CompactDensity;
+		Services.AppSettings saved = Services.AppSettings.Load();
+		Services.Appearance.StartCompact = saved.CompactDensity;
+		Services.Appearance.StartLargerText = saved.LargerText;
 		Services.Motion.Enabled = !Services.MacNative.ReduceMotion;
 		StartApp(args);
 		return 0;

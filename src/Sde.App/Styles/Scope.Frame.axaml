@@ -21,7 +21,7 @@
   </Style>
 
   <Style Selector="ListBox.steps TextBlock.stepNumber">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="FontFeatures" Value="+tnum" />
@@ -62,7 +62,7 @@
   </Style>
 
   <Style Selector="Border.stepCount TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
@@ -118,7 +118,7 @@
   </Style>
 
   <Style Selector="Border.sidebar ListBox.steps TextBlock.stepNumber">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />
     <Setter Property="FontFeatures" Value="+tnum" />
@@ -185,7 +185,7 @@
   </Style>
 
   <Style Selector="Border.sidebar Border.stepCount TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />

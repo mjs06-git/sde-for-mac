@@ -12,13 +12,13 @@
   <Style Selector="DataGrid">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BorderSubtle}" />
     <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource BorderSubtle}" />
   </Style>
 
   <Style Selector="DataGridCell">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="MinHeight" Value="{DynamicResource TableRowHeight}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -29,7 +29,7 @@
 
   <!-- The header row: small semibold labels on the surface, a hairline under it -->
   <Style Selector="DataGridColumnHeader">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="Background" Value="{DynamicResource BgTableHeader}" />
@@ -147,12 +147,12 @@
     <Setter Property="Margin" Value="0,0,8,0" />
   </Style>
   <Style Selector="Border.statusBar TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.statusBar Button.link">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
   <!-- A panel that opens in place above a table (the submission folder): a quiet band, not a card -->
   <Style Selector="Border.inlinePanel">

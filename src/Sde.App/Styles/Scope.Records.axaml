@@ -11,14 +11,14 @@
   <!-- ───────────── The case file's hero band ───────────── -->
   <!-- A fact under the address in the hero band (owner, parcel, community): the value in white over its label -->
   <Style Selector="TextBlock.heroValue">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHero}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="TextBlock.heroNote">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHeroSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -45,14 +45,14 @@
 
   <!-- ───────────── The timeline ───────────── -->
   <Style Selector="TextBlock.timelineMonth">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="Margin" Value="0,16,0,6" />
   </Style>
 
   <Style Selector="TextBlock.timelineDate">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -60,7 +60,7 @@
   </Style>
 
   <Style Selector="TextBlock.timelineTime">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
@@ -140,13 +140,13 @@
   <!-- The status line's text (its content belongs to the page, so it is marked pageStatus rather than found under the
        status bar): the status bar's small grey type -->
   <Style Selector=":is(Control).pageStatus TextBlock, TextBlock.pageStatus">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector=":is(Control).pageStatus Button.link">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
 
   <!-- The inspector's cards, one above the other, clear of the window's edge -->
@@ -179,7 +179,7 @@
   </Style>
 
   <Style Selector="TextBlock.groupTitle">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeSubheadline}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -195,7 +195,7 @@
   </Style>
 
   <Style Selector="TextBlock.groupCount">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />

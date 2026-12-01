@@ -454,6 +454,22 @@ public sealed partial class MapViewModel : ViewModelBase
 		}
 	}
 
+	/// <summary>
+	/// ] and [ on the map: highlights the next or previous structure on the map, in address order, and says which, so the
+	/// map can be worked without a pointer. Return then opens it (<see cref="OpenSelectedCommand"/>).
+	/// </summary>
+	public void HighlightNext(bool back)
+	{
+		List<MapPointViewModel> shown = Visible.Where(p => p.HasLocation).OrderBy(p => p.Address, StringComparer.CurrentCultureIgnoreCase).ToList();
+		if (shown.Count == 0)
+		{
+			return;
+		}
+		int i = Selected == null ? -1 : shown.IndexOf(Selected);
+		Selected = shown[back ? (i <= 0 ? shown.Count - 1 : i - 1) : (i + 1) % shown.Count];
+		Message = $"{Selected.SpokenName}. Return opens it.";
+	}
+
 	[RelayCommand]
 	private void OpenSelected()
 	{

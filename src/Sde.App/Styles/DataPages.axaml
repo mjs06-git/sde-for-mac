@@ -20,7 +20,7 @@
 
   <!-- A card's heading inside a data page card: semibold at title size, as on the Summary's cards -->
   <Style Selector=":is(UserControl).dataPage Border.card TextBlock.h3, TextBlock.cardHeading">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
@@ -39,7 +39,7 @@
   </Style>
 
   <Style Selector="TextBlock.rowDetail">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

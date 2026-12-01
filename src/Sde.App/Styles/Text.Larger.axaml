@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Larger text (Settings, Appearance): every text size about 2 points up, for easier reading. Merged over
+    Styles/Tokens.axaml (and the Compact sizes) when it is on; every key here overrides the usual size.
+  -->
+  <x:Double x:Key="FontSizeCaption">13</x:Double>
+  <x:Double x:Key="FontSizeFootnote">14</x:Double>
+  <x:Double x:Key="FontSizeBody">15</x:Double>
+  <x:Double x:Key="FontSizeSubheadline">17</x:Double>
+  <x:Double x:Key="FontSizeTitle">20</x:Double>
+  <x:Double x:Key="FontSizeLargeTitle">27</x:Double>
+  <x:Double x:Key="FontSizeDisplay">33</x:Double>
+  <x:Double x:Key="FontSizeHero">48</x:Double>
+  <x:Double x:Key="ControlContentThemeFontSize">15</x:Double>
+  <x:Double x:Key="ToolTipContentThemeFontSize">14</x:Double>
+  <x:Double x:Key="CalendarFontSize">15</x:Double>
+  <x:Double x:Key="CalendarDayButtonFontSize">15</x:Double>
+</ResourceDictionary>

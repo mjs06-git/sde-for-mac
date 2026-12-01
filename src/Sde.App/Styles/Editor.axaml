@@ -75,7 +75,7 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="TextBlock.stepStatus">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -110,7 +110,7 @@
 
   <!-- A column heading in the editor's tables (sentence case, quiet) -->
   <Style Selector="TextBlock.colHead">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
@@ -126,7 +126,7 @@
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
     <Setter Property="FontFeatures" Value="+tnum" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>

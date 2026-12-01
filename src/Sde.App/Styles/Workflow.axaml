@@ -52,7 +52,7 @@
   <Style Selector="ToggleButton.filterChip">
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightSmall}" />
     <Setter Property="Padding" Value="10,1" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -68,14 +68,14 @@
   </Style>
   <!-- A row's quiet second line (an assessment check's message, an entry's address) -->
   <Style Selector="TextBlock.rowDetail">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeFootnote}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <!-- The Agenda's hero band: the two figures on the right of the headline -->
   <Style Selector="TextBlock.heroSub">
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnHeroSecondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

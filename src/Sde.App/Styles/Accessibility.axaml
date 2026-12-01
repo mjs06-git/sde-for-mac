@@ -110,6 +110,6 @@
   </Style>
   <Style Selector="CalendarItem /template/ Button#PART_HeaderButton">
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
   </Style>
 </Styles>

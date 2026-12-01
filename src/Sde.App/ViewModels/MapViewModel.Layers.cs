@@ -276,12 +276,12 @@ public sealed partial class MapViewModel
 
 	// ───────────── Adding layers ─────────────
 
-	/// <summary>Add layer, then From a file: a Shapefile, GeoJSON, GeoPackage or CSV, copied into the layers GeoPackage.</summary>
+	/// <summary>Add layer, then From a file: a Shapefile (or a zip of one), GeoJSON, GeoPackage or CSV, copied into the layers GeoPackage.</summary>
 	[RelayCommand]
 	private async Task AddFileLayer()
 	{
 		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Add a map layer", true, "Map layers",
-			"shp", "geojson", "json", "gpkg", "csv", "txt");
+			"shp", "zip", "geojson", "json", "gpkg", "csv", "txt");
 		foreach (string file in files)
 		{
 			await AddFileAsync(file);

@@ -16,6 +16,11 @@ public static class Appearance
 
 	private static readonly Uri CompactSource = new Uri("avares://SDE/Styles/Density.Compact.axaml");
 
+	private static readonly Uri LargerTextSource = new Uri("avares://SDE/Styles/Text.Larger.axaml");
+
+	/// <summary>Start with larger text. Set before the app's styles load, like <see cref="StartCompact"/>.</summary>
+	public static bool StartLargerText { get; set; }
+
 	/// <summary>Start with the Compact sizes. Set before the app's styles load (Program, and the tests that look at Compact).</summary>
 	public static bool StartCompact { get; set; }
 
@@ -23,21 +28,33 @@ public static class Appearance
 	public static bool IsCompact { get; private set; }
 
 	/// <summary>The density SDE starts with. Called once, straight after the app's XAML loads.</summary>
-	public static void ApplyDensity(Application app) => SetDensity(app, StartCompact);
+	public static void ApplyDensity(Application app)
+	{
+		SetDensity(app, StartCompact);
+		SetLargerText(app, StartLargerText);
+	}
+
+	/// <summary>Merges the larger text sizes over the tokens, or takes them out again.</summary>
+	public static void SetLargerText(Application app, bool larger) => SetMerged(app, LargerTextSource, larger);
+
+	private static void SetMerged(Application app, Uri source, bool on)
+	{
+		IList<IResourceProvider> merged = app.Resources.MergedDictionaries;
+		IResourceProvider current = merged.FirstOrDefault(d => d is ResourceInclude r && r.Source == source);
+		if (on && current == null)
+		{
+			merged.Add(new ResourceInclude(new Uri("avares://SDE/")) { Source = source });
+		}
+		else if (!on && current != null)
+		{
+			merged.Remove(current);
+		}
+	}
 
 	/// <summary>Merges the Compact sizes over the tokens, or takes them out again for Comfortable.</summary>
 	public static void SetDensity(Application app, bool compact)
 	{
-		IList<IResourceProvider> merged = app.Resources.MergedDictionaries;
-		IResourceProvider current = merged.FirstOrDefault(d => d is ResourceInclude r && r.Source == CompactSource);
-		if (compact && current == null)
-		{
-			merged.Add(new ResourceInclude(new Uri("avares://SDE/")) { Source = CompactSource });
-		}
-		else if (!compact && current != null)
-		{
-			merged.Remove(current);
-		}
+		SetMerged(app, CompactSource, compact);
 		IsCompact = compact;
 	}
 
