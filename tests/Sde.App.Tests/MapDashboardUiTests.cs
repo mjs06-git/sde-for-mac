@@ -83,6 +83,32 @@ public class MapDashboardUiTests
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}
 
+	/// <summary>] and [ step through the structures on the web map in address order and say which; Return opens it.</summary>
+	[AvaloniaFact]
+	public void Map_Keyboard_StepsThroughTheStructures_AndOpensOne()
+	{
+		using UiSession ui = new UiSession();
+		SetUpPlaces(ui);
+		MapView view = ShowMap(ui);
+		string[] onMap = ui.Main.Map.Visible.Where(p => p.HasLocation).Select(p => p.Address).OrderBy(a => a, StringComparer.CurrentCultureIgnoreCase).ToArray();
+		Assert.Equal(2, onMap.Length);
+
+		view.OnWebMessage("""{"type":"highlightNext","back":false}""");
+		Assert.Equal(onMap[0], ui.Main.Map.Selected.Address);
+		Assert.StartsWith(onMap[0], ui.Main.Map.StatusMessage);
+		view.OnWebMessage("""{"type":"highlightNext","back":false}""");
+		Assert.Equal(onMap[1], ui.Main.Map.Selected.Address);
+		view.OnWebMessage("""{"type":"highlightNext","back":false}""");
+		Assert.Equal(onMap[0], ui.Main.Map.Selected.Address);
+		view.OnWebMessage("""{"type":"highlightNext","back":true}""");
+		Assert.Equal(onMap[1], ui.Main.Map.Selected.Address);
+
+		Guid id = ui.Main.Map.Selected.Id;
+		view.OnWebMessage("""{"type":"openHighlighted"}""");
+		ui.Pump();
+		Assert.Equal(id, ui.Main.Editor.File.Property.PropertyID);
+	}
+
 	/// <summary>The web map's Show as switch changes how the structures are drawn, as the side panel's does; anything else is ignored.</summary>
 	[AvaloniaFact]
 	public void Map_WebShowAsSwitch_ChangesTheDisplay()

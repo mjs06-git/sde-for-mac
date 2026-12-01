@@ -749,7 +749,8 @@ Selected structures are also checked in the Structures list. Use the status bar 
 in Structures**, **Set a Field…**, **Assign to Team…**, or **More** for **Reports**, **Add to Web Map…** and **Copy
 Values…**. The status bar also shows the result of the last action.
 
-When the map has focus, use the arrow keys to move it and = and - to zoom. In the toolbar, use the zoom buttons or
+When the map has focus, use the arrow keys to move it and = and - to zoom. On the interactive map, **]** and **[** step
+through the structures in address order (the map says which one, and brings it into view), and Return opens it. In the toolbar, use the zoom buttons or
 **Show All Structures** (the house) to change the view. **Bookmarks** saves a view so you can return to it. Choose
 **More > Background Map** to select USGS topographic map, USGS aerial imagery, OpenStreetMap or no background.
 

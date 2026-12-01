@@ -993,6 +993,10 @@
       }
     } else if (e.key === "0") {
       post({ type: "fitAll" });
+    } else if ((e.key === "]" || e.key === "[") && state.sketch === "None") {
+      post({ type: "highlightNext", back: e.key === "[" });
+    } else if (e.key === "Enter" && state.sketch === "None" && state.highlightedId && document.activeElement === map.getCanvas()) {
+      post({ type: "openHighlighted" });
     } else if (e.key === "Enter" && state.sketch !== "None" && sketchPoints.length >= 2) {
       sketchFinished = true;
       renderSketch();
@@ -1013,6 +1017,7 @@
   window.sdeMap = {
     applyState(next) {
       const prevSketch = state.sketch;
+      const prevHighlight = state.highlightedId;
       const draggedPos = draggingMarkerId ? (state.markers || []).find((m) => m.id === draggingMarkerId) : null;
       state = Object.assign({}, state, next);
       if (draggedPos && state.markers) {
@@ -1037,6 +1042,11 @@
       applyScaleRanges();
       renderSketch();
       renderHud();
+      // A structure highlighted from the keyboard (or the list) is brought into view if it's off the map.
+      const lit = state.highlightedId && state.highlightedId !== prevHighlight ? (state.markers || []).find((m) => m.id === state.highlightedId) : null;
+      if (lit && !map.getBounds().contains([lit.lon, lit.lat])) {
+        map.easeTo({ center: [lit.lon, lit.lat], duration: dur(240) });
+      }
     },
 
     fitBounds(minLon, minLat, maxLon, maxLat, maxZoom = 17, padding = 48) {
