@@ -43,7 +43,7 @@
       app ships one copy of each.
     -->
     <PackageVersion Include="ModelContextProtocol" Version="2.3.0" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <!-- v2.5 Track B helpers: the elevation certificate reader (Sde.Interop) uses PDFsharp directly, the same MIT 6.2.x
          release Sde.Reports already ships through PDFsharp-MigraDoc -->
     <PackageVersion Include="PDFsharp" Version="6.2.4" />
