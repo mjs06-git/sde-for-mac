@@ -225,13 +225,14 @@ public class SecurityTests
 		{ "status", """{"status":"Reviewed"}""" },
 	};
 
-	private static Task<HttpResponseMessage> PostRaw(PhoneSession s, string path, string json, bool csrf = true)
+	private static Task<HttpResponseMessage> PostRaw(PhoneSession s, string path, string json, bool csrf = true, bool expectContinue = false)
 	{
 		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, path) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 		if (csrf)
 		{
 			req.Headers.Add(FieldServer.CsrfHeader, "1");
 		}
+		req.Headers.ExpectContinue = expectContinue;
 		return s.Client.SendAsync(req, Ct);
 	}
 
@@ -370,9 +371,11 @@ public class SecurityTests
 		Assert.Equal(HttpStatusCode.BadRequest, (await PostRaw(s, $"/api/assessments/{s.AssessmentId}/elements", elements)).StatusCode);
 		string costs = "{\"additional\":[" + string.Join(",", Enumerable.Repeat("{\"line\":1,\"quantity\":1}", FieldServer.MaxChanges + 1)) + "]}";
 		Assert.Equal(HttpStatusCode.BadRequest, (await PostRaw(s, $"/api/assessments/{s.AssessmentId}/costs", costs)).StatusCode);
-		// Bodies over the 1 MB limit are refused before they are read.
+		// Bodies over the 1 MB limit are refused before they are read. Expect: 100-continue lets the server answer before
+		// the body is sent; without it the server closes the connection while the client is still writing, and on a
+		// small socket buffer (Linux CI) the client sees a broken pipe instead of the 413.
 		string huge = "{\"elements\":[{\"id\":4,\"damaged\":1}],\"pad\":\"" + new string('x', (int)FieldServer.MaxJsonBytes) + "\"}";
-		Assert.NotEqual(HttpStatusCode.OK, (await PostRaw(s, $"/api/assessments/{s.AssessmentId}/elements", huge)).StatusCode);
+		Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await PostRaw(s, $"/api/assessments/{s.AssessmentId}/elements", huge, expectContinue: true)).StatusCode);
 		Assert.Equal(before, Snapshot(s));
 	}
 
