@@ -33,6 +33,12 @@ updates:
       # new major together, with an Avalonia release that supports it.
       - dependency-name: "xunit*"
         update-types: ["version-update:semver-major"]
+      # Microsoft.Data.Sqlite and Microsoft.Extensions.* version with .NET itself. SDE targets .NET 10 (LTS), so these
+      # stay on 10.x and move to a new major only together with the target framework.
+      - dependency-name: "Microsoft.Data.Sqlite*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
     groups:
       # Minor and patch updates in one pull request a month; major versions each get their own.
       nuget-minor-and-patch:
