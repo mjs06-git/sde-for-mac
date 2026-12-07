@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -53,12 +54,14 @@ public static class SdeMcpServer
 	public const string ServerName = "sde";
 
 	/// <summary>
-	/// How results are written: the SDK's defaults (camelCase, empty values left out), but with ×, ÷, ' and &amp; written
-	/// as themselves, since the text goes to an assistant, not into a web page.
+	/// How results are written: the SDK's defaults (camelCase), with empty values left out and with ×, ÷, ' and &amp;
+	/// written as themselves, since the text goes to an assistant, not into a web page. Leaving out nulls is set here
+	/// because the SDK stopped doing it by default in 2.4.
 	/// </summary>
 	public static readonly JsonSerializerOptions Json = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
 	{
 		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 	};
 
 	/// <summary>The environment variable that turns on logging the protocol traffic in full (see <see cref="SdeMcpOptions.LogProtocolTraffic"/>).</summary>
