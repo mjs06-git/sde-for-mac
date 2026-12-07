@@ -6,7 +6,23 @@ says so.
 
 ## Unreleased
 
-- Web map: honour layer and label scale ranges, and stop recounting clusters on every frame
+- Step through map structures with the keyboard, import zipped Shapefiles, and add a Larger text setting
+  ([#70](https://github.com/mjs06-git/sde-for-mac/pull/70)).
+- Put the community's logo at the top left of every PDF report
+  ([#69](https://github.com/mjs06-git/sde-for-mac/pull/69)).
+- Show each layer's symbols in the web map legend, and add a right-click menu to the map
+  ([#68](https://github.com/mjs06-git/sde-for-mac/pull/68)).
+- Lasso select, palette actions, duplicate photos, a damage chart, an in-app guide, a CLI install and coverage
+  ([#66](https://github.com/mjs06-git/sde-for-mac/pull/66)).
+- Switch between markers, clusters and a heat map from the web map's legend card
+  ([#65](https://github.com/mjs06-git/sde-for-mac/pull/65)).
+- Choose how many backups to keep and how long Recently Deleted keeps items
+  ([#64](https://github.com/mjs06-git/sde-for-mac/pull/64)).
+- Undo and redo square-footage shapes along with the rest of the assessment
+  ([#63](https://github.com/mjs06-git/sde-for-mac/pull/63)).
+- Reopen each database on the page and structure it was left on
+  ([#62](https://github.com/mjs06-git/sde-for-mac/pull/62)).
+- Web map: honor layer and label scale ranges, and stop recounting clusters on every frame
   ([#61](https://github.com/mjs06-git/sde-for-mac/pull/61)).
 - Add new Schema.sql columns to older databases on opening, and tie each logged letter to its file
   ([#60](https://github.com/mjs06-git/sde-for-mac/pull/60)).
