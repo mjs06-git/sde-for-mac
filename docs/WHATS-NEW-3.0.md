@@ -8,12 +8,12 @@ database that 3.0 has used.
 
 ## A Mac app
 - **The Mac's own type** (San Francisco, at the Mac's sizes) in place of Inter.
-- **Your accent colour.** Buttons, selection and links follow System Settings › Appearance › Accent colour, adjusted
+- **Your accent color.** Buttons, selection and links follow System Settings › Appearance › Accent color, adjusted
   so text stays readable in light and dark.
 - **Mac controls**: push buttons, pop-up and pull-down menus, segmented controls, a search field, tables with
   alternating rows, and the Mac focus ring.
-- **Quieter pages.** The rows of big-number cards, coloured status pills, all-caps labels and the sentence under every
-  heading are gone. A status is a coloured dot and a word. Explanations moved to tooltips, each field's **?** and the
+- **Quieter pages.** The rows of big-number cards, colored status pills, all-caps labels and the sentence under every
+  heading are gone. A status is a colored dot and a word. Explanations moved to tooltips, each field's **?** and the
   user guide.
 - **A new icon**: a house cut away to show floodwater against a staff gauge, with the high-water mark in red.
 
@@ -54,7 +54,7 @@ The page shortcuts are now ⌘1 Structures, ⌘2 Map, ⌘3 Summary, ⌘4 Review,
 Deleted and ⌘8 Import & Export.
 
 ## Structures
-- A plain table with 24-point rows. The result column shows a coloured dot and the percent damaged; substantially
+- A plain table with 24-point rows. The result column shows a colored dot and the percent damaged; substantially
   damaged results are in red.
 - **The inspector** shows the selected structure: what kind of building it is, the percent damaged against the 50
   percent line, the owner, community, inspection and status, and the costs, with **Report** and **Open**.
@@ -86,7 +86,7 @@ Deleted and ⌘8 Import & Export.
   under every row; the explanations are tooltips.
 
 ## Also
-- **Empty lists** show one grey line, such as "No Structures".
+- **Empty lists** show one gray line, such as "No Structures".
 - **Settings › About** shows the version and the new icon.
 - **Menus in the window** show shortcuts the Mac way (⇧⌘N), and a button that deletes something has red text, as in
   a Mac alert.

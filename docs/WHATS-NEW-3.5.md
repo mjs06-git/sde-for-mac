@@ -16,7 +16,7 @@ show it.
   in large type on navy.
 - **Public Sans everywhere.** The app, the phone form and the reports now use the same typeface.
 - **Appearance settings.** Settings › Appearance chooses Light, Dark or Match System, SDE's blue or the Mac's accent
-  colour, and Comfortable or Compact sizes. Compact keeps the tighter 3.0 sizes and takes effect the next time SDE
+  color, and Comfortable or Compact sizes. Compact keeps the tighter 3.0 sizes and takes effect the next time SDE
   opens.
 - **Sheets** share one button layout: Cancel, then the main action on the right. They dim the window behind them.
 
@@ -31,7 +31,7 @@ show it.
 ## Structures
 - **One filter bar.** Add Filter puts a chip on the bar for each filter, such as "Inspector: Inspector A". Click a
   chip to change it, or × to remove it.
-- **Tags.** Give structures coloured tags, such as "Needs EC" or "Mailing". Tag them from the inspector, the row menu
+- **Tags.** Give structures colored tags, such as "Needs EC" or "Mailing". Tag them from the inspector, the row menu
   or Change › Tags for the checked structures. Tags have their own column, filter, sidebar section and Manage Tags
   sheet. Tags are never exported to FEMA formats.
 - **Export This List.** Export › This List to CSV… or This List to Excel… writes the rows and columns you see, in
@@ -77,7 +77,7 @@ show it.
   table is a drawer you can resize.
 ![Structures in clusters on the map](screenshots/56o-map-clusters.png)
 
-- **Show structures as** markers, clusters coloured by their worst result, or a heat map of damage. High-water marks
+- **Show structures as** markers, clusters colored by their worst result, or a heat map of damage. High-water marks
   loaded in the Depth tool can be drawn as a water surface. All three appear in map prints.
 
 ## Importing and the phone form

@@ -45,7 +45,7 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
   To change one, add the table or column to `Schema.sql`: opening an older database adds what it lacks. A new column
   can't be a key, and needs a default to be `NOT NULL`. Columns are never renamed or removed.
 - A database written by this version must still open in the previous release.
-- Do not add behaviour specific to one city, county, state agency or software vendor. Put such details in a profile or
+- Do not add behavior specific to one city, county, state agency or software vendor. Put such details in a profile or
   a user-created setting instead.
 - Test data is synthetic. Never commit real addresses, owner names or photos.
 - Dependencies must be under a license that fits the MIT license (MIT, Apache-2.0, BSD). Every package version is

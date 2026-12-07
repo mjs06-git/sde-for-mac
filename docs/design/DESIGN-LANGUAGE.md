@@ -20,15 +20,15 @@ The tests named below enforce the mechanical rules.
   optional leading action at the left, then Cancel and one default action at the right. A destructive default action
   is red and Return does not press it. `SheetTests` checks every sheet has exactly one footer.
 
-## Colour
+## Color
 - **Accent.** A strong water blue (`AccentFill`) marks the one primary action in a view, selection, and links.
   Secondary buttons are white with a border.
 - **Red** is kept for substantial damage, errors and destructive actions. Near threshold is amber; not substantial is
   green.
-- **Tokens only.** Colours, sizes, radii and type sizes live in `Styles/Tokens.axaml`. Views never use literal values
+- **Tokens only.** Colors, sizes, radii and type sizes live in `Styles/Tokens.axaml`. Views never use literal values
   (`StyleGuardTests`). Every text and background pair keeps 4.5:1 in both themes (`ContrastTests`). The phone form
   (`src/Sde.Field/wwwroot/app.css`) and the reports (`src/Sde.Reports/Internal/Theme.cs`) share the brand core
-  colours, and `BrandAgreementTests` checks that they agree.
+  colors, and `BrandAgreementTests` checks that they agree.
 - **The Mac's accent** replaces SDE's blue only when chosen in Settings › Appearance. `Services/SystemAccent.cs` keeps
   text on and in the accent at 4.5:1.
 
@@ -72,7 +72,7 @@ Phosphor (regular) for the interface, plus SDE's own geometry for the brand mark
 ## Copy (kept from 3.0)
 - No sentence under a heading. A heading is a noun.
 - No uppercase labels, no rows of big-number cards, no tinted status pills: a status is a dot and a word.
-- An empty state is one grey line, at most two buttons.
+- An empty state is one gray line, at most two buttons.
 - Explanations go in tooltips, the field's ?, or the user guide. Warnings the user needs before an irreversible step
   stay on screen.
 - Plain English, short sentences, no em dashes. Sentence case, except menu items and buttons.

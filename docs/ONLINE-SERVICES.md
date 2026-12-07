@@ -74,7 +74,7 @@ Settings, Online services, in case USGS moves the service.
 - SDE reads only those fields. Confirm nothing else in a mark is needed, and that marks not yet surveyed have no
   `elev_ft` (SDE skips them and counts them).
 - Confirm the datum names used in practice (for example "NAVD88" and "NGVD29") are the ones `VerticalDatums`
-  recognises.
+  recognizes.
 - Ask USGS whether an app may call the service directly, and whether it wants a User-Agent or a key. SDE sends
   "SDE-for-Mac/<version>" and retries 502, 503 and 504 twice.
 - Check a large event (thousands of marks in one state) for size and time; the timeout is in `StnClient.Timeout`.

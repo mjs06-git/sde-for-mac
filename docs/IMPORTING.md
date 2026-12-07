@@ -248,4 +248,4 @@ assessments and returns their IDs; `SourceImportResult.LockedIds` reports them w
 (same parcel or address) using the same matcher. It still creates every row as a new structure, as FEMA's does.
 
 **Still to do with real files:** tune the header guesses (`SourceFields.Synonyms`) and the examples against real
-(anonymised) exports.
+(anonymized) exports.
