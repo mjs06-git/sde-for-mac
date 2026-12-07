@@ -195,9 +195,9 @@
                 </Border>
                 <Border Classes="actionRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <TextBlock Classes="rowLabel" Text="Google Earth map" ToolTip.Tip="A pin per assessment, coloured by percent damaged" />
+                    <TextBlock Classes="rowLabel" Text="Google Earth map" ToolTip.Tip="A pin per assessment, colored by percent damaged" />
                     <Button Grid.Column="1" Content="Save Map (.kmz)…" Command="{Binding ExportMapCommand}"
-                            ToolTip.Tip="A pin per assessment, coloured by percent damaged" />
+                            ToolTip.Tip="A pin per assessment, colored by percent damaged" />
                   </Grid>
                 </Border>
               </StackPanel>

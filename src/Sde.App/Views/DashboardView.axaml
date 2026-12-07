@@ -264,7 +264,7 @@
         <Button Classes="primary" Content="New Structure" Command="{Binding Shell.Structures.NewStructureCommand}" CommandParameter="1"
                 ToolTip.Tip="A new residential structure (⌘N)" />
         <Button Content="Open Sample Database" Command="{Binding Shell.OpenSampleDatabaseCommand}" IsVisible="{Binding Shell.Structures.CanOpenSample}"
-                ToolTip.Tip="Practise on made-up structures; your database stays as it is" />
+                ToolTip.Tip="Practice on made-up structures; your database stays as it is" />
       </StackPanel>
     </c:EmptyState>
   </Panel>

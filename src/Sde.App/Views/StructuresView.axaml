@@ -410,7 +410,7 @@
               <Button Classes="primary" Content="New Residential" Command="{Binding NewStructureCommand}" CommandParameter="1" />
               <Button Content="New Non-Residential" Command="{Binding NewStructureCommand}" CommandParameter="2" />
               <Button Content="Open Sample Database" Command="{Binding Shell.OpenSampleDatabaseCommand}" IsVisible="{Binding CanOpenSample}"
-                      ToolTip.Tip="Practise on made-up structures; your database stays as it is" />
+                      ToolTip.Tip="Practice on made-up structures; your database stays as it is" />
             </StackPanel>
           </c:EmptyState>
           <c:EmptyState IsVisible="{Binding NoMatches}" Title="No Matches">
@@ -494,7 +494,7 @@
                             </ScrollViewer>
                             <StackPanel Spacing="6" IsVisible="{Binding CanCreateTag}">
                               <Border Classes="hairline" IsVisible="{Binding HasTagSuggestions}" />
-                              <ItemsControl ItemsSource="{Binding NewTagColours}" AutomationProperties.Name="Colour of the new tag">
+                              <ItemsControl ItemsSource="{Binding NewTagColours}" AutomationProperties.Name="Color of the new tag">
                                 <ItemsControl.ItemsPanel>
                                   <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="2" />

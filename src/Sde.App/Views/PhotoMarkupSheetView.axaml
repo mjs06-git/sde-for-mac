@@ -14,7 +14,7 @@
       <ListBox Classes="segmented" ItemsSource="{x:Static sh:PhotoMarkupSheetViewModel.ToolNames}" SelectedIndex="{Binding ToolIndex}"
                AutomationProperties.Name="What to draw" VerticalAlignment="Center" />
       <ListBox Grid.Column="1" Classes="segmented" ItemsSource="{x:Static sh:PhotoMarkupSheetViewModel.Colours}" SelectedItem="{Binding Colour}"
-               AutomationProperties.Name="Colour of the mark" VerticalAlignment="Center">
+               AutomationProperties.Name="Color of the mark" VerticalAlignment="Center">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="sh:MarkupColour">
             <StackPanel Orientation="Horizontal" Spacing="5">

@@ -15,7 +15,7 @@
       <TextBlock Classes="danger" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
     </StackPanel>
     <StackPanel Spacing="4">
-      <TextBlock Classes="fieldLabel" Text="Colour" />
+      <TextBlock Classes="fieldLabel" Text="Color" />
       <ItemsControl ItemsSource="{Binding Colours}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>

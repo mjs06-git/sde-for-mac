@@ -225,7 +225,7 @@ public static class GisExport
 				{
 					style.Transaction = tx;
 					style.CommandText = "INSERT INTO layer_styles (f_table_catalog, f_table_schema, f_table_name, f_geometry_column, styleName, styleQML, styleSLD, useAsDefault, description, owner, ui, update_time) " +
-						"VALUES ('', '', $t, 'geom', 'Determination', $qml, '', 1, 'Coloured by determination class', '', '', $u)";
+						"VALUES ('', '', $t, 'geom', 'Determination', $qml, '', 1, 'Colored by determination class', '', '', $u)";
 					style.Parameters.AddWithValue("$t", layer);
 					style.Parameters.AddWithValue("$qml", QgisStyleXml());
 					style.Parameters.AddWithValue("$u", DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));

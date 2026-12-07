@@ -215,7 +215,7 @@ internal sealed class PropertyRowParser
 			p.StreetSuffixID = StreetSuffix(suffix);
 			if (p.StreetSuffixID == null)
 			{
-				warn.Add($"Street suffix '{suffix}' is not recognised");
+				warn.Add($"Street suffix '{suffix}' is not recognized");
 			}
 		}
 		else if (suffixExpected)
@@ -317,10 +317,10 @@ internal sealed class PropertyRowParser
 		}
 		if (s == null)
 		{
-			warn.Add($"State '{state}' is not recognised");
+			warn.Add($"State '{state}' is not recognized");
 			if (county != null)
 			{
-				warn.Add($"County '{county}' was ignored because the state is not recognised");
+				warn.Add($"County '{county}' was ignored because the state is not recognized");
 			}
 			return;
 		}
@@ -398,7 +398,7 @@ internal sealed class PropertyRowParser
 		}
 		if (l == null)
 		{
-			warn.Add($"{EnterpriseImport.Label(field)} '{text}' is not recognised");
+			warn.Add($"{EnterpriseImport.Label(field)} '{text}' is not recognized");
 		}
 		return l?.LookupID;
 	}

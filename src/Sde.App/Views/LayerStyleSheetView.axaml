@@ -10,11 +10,11 @@
     <!-- Colours -->
     <Border Classes="card">
     <StackPanel Spacing="8">
-      <TextBlock Classes="sheetSection" Text="Colour" />
-      <ListBox Classes="segmented" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" AutomationProperties.Name="How the features are coloured" />
+      <TextBlock Classes="sheetSection" Text="Color" />
+      <ListBox Classes="segmented" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" AutomationProperties.Name="How the features are colored" />
 
       <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding IsByResult}"
-                 Text="Each structure in its result's colour." />
+                 Text="Each structure in its result's color." />
 
       <StackPanel Spacing="8" IsVisible="{Binding IsSingle}">
         <ItemsControl ItemsSource="{Binding Swatches}">
@@ -40,7 +40,7 @@
 
       <StackPanel Spacing="8" IsVisible="{Binding IsCategories}">
         <ComboBox ItemsSource="{Binding Fields}" SelectedItem="{Binding CategoryField}" PlaceholderText="Choose a field" MinWidth="260" MaxDropDownHeight="400"
-                  AutomationProperties.Name="Field the colours are taken from" />
+                  AutomationProperties.Name="Field the colors are taken from" />
         <ScrollViewer MaxHeight="200">
           <ItemsControl ItemsSource="{Binding Categories}">
             <ItemsControl.ItemTemplate>
@@ -64,7 +64,7 @@
                     AutomationProperties.Name="Number field the ranges are taken from" />
           <NumericUpDown Grid.Column="1" Value="{Binding ClassCount}" Minimum="2" Maximum="9" Increment="1" FormatString="0" Width="110"
                          AutomationProperties.Name="Number of ranges" />
-          <ComboBox Grid.Column="2" ItemsSource="{Binding Ramps}" SelectedItem="{Binding Ramp}" MinWidth="140" AutomationProperties.Name="Colours of the ranges" />
+          <ComboBox Grid.Column="2" ItemsSource="{Binding Ramps}" SelectedItem="{Binding Ramp}" MinWidth="140" AutomationProperties.Name="Colors of the ranges" />
         </Grid>
         <ItemsControl ItemsSource="{Binding RangeLegend}">
           <ItemsControl.ItemTemplate>

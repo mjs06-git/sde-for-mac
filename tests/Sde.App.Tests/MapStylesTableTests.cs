@@ -189,9 +189,9 @@ public class MapStylesTableTests
 		await Apply(ui, sheet);
 
 		Assert.False(map.ColoursByResult);
-		Assert.Equal("COLOURED BY STATUS", map.StructureLegendTitle);
+		Assert.Equal("COLORED BY STATUS", map.StructureLegendTitle);
 		Assert.Equal(new[] { "Draft", "Reviewed" }, map.StructureLegend.Select(l => l.Label));
-		Assert.Equal("Coloured by status", map.StructuresLayer.Detail);
+		Assert.Equal("Colored by status", map.StructuresLayer.Detail);
 		IReadOnlyDictionary<Guid, string> fills = map.StructureFills();
 		string reviewed = map.StructuresLayer.Style.Categories.Single(c => c.Value == "Reviewed").Symbol.Fill;
 		Assert.Equal(reviewed, fills[river.Id]);

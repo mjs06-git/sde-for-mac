@@ -237,7 +237,7 @@ public static class HeatmapRaster
 		ArgumentNullException.ThrowIfNull(grid);
 		if (ramp == null || ramp.Length == 0)
 		{
-			throw new ArgumentException("The colour ramp needs at least one stop.", nameof(ramp));
+			throw new ArgumentException("The color ramp needs at least one stop.", nameof(ramp));
 		}
 		ColorStop[] stops = ramp.OrderBy(s => s.Position).ToArray();
 
