@@ -220,7 +220,7 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 		NumberFields = Fields.Where(f => f.IsNumber).ToList();
 		Kinds = layer.IsStructures
 			? new[] { "By result", "By category", "By number range" }
-			: new[] { "One colour", "By category", "By number range" };
+			: new[] { "One color", "By category", "By number range" };
 		_loading = true;
 		LayerStyle style = layer.Style ?? new LayerStyle();
 		KindIndex = layer.IsStructures && map.ColoursByResult ? 0 : style.Kind switch
@@ -278,7 +278,7 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 	/// <summary>The palette for one colour.</summary>
 	public IReadOnlyList<SwatchViewModel> Swatches { get; } = ColorRamp.Categories.Zip(new[]
 	{
-		"Blue", "Orange", "Green", "Red", "Purple", "Brown", "Pink", "Grey", "Olive", "Teal", "Yellow", "Indigo",
+		"Blue", "Orange", "Green", "Red", "Purple", "Brown", "Pink", "Gray", "Olive", "Teal", "Yellow", "Indigo",
 	}).Select(p => new SwatchViewModel(p.First, p.Second)).ToList();
 
 	/// <summary>The one colour ("#RRGGBB").</summary>

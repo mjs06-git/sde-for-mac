@@ -36,7 +36,7 @@ is ready for whoever has it.
 | Can it read a real FEMA database? | FEMA's empty `SDEDatabase.mdb`, filled with Jackcess | Reads back field for field, then imports with results and photos |
 | Are files exchanged with FEMA's SDE in its format? | FEMA's export models (key order, types), byte format | Yes (Step 2 tests); actual import into Windows SDE still to do |
 | Do the reports print? | Text extracted from every report PDF, with and without photos | Yes; photos now print upright and print-sized |
-| Do spreadsheets, maps and the other import/export tools work? | The original screens' behaviour; FEMA's Excel headers | Yes, with the original's bugs fixed (see PORTING-NOTES) |
+| Do spreadsheets, maps and the other import/export tools work? | The original screens' behavior; FEMA's Excel headers | Yes, with the original's bugs fixed (see PORTING-NOTES) |
 | Does the app work as a user would use it? | The real window rendered off-screen, every page and step; the packaged `SDE.app` driven through macOS accessibility | Yes |
 | Is it usable with VoiceOver? | Every visible input checked for an accessible name | Yes, after fixing (below) |
 | Is it fast enough for a community-wide event? | 1,000 assessments | Yes (below) |
@@ -63,7 +63,7 @@ values the screenshots display.
 **Rules the manual states, as tested:**
 - **"Data Entry Incomplete … most likely the square footage, base cost, or the depreciation rate."**
   - FEMA's Cost tab sends a blank as 0, so missing square footage or base cost gives Data Entry Incomplete, as stated.
-    This holds unless cost adjustments alone give the building a value; that is FEMA's behaviour, and the port keeps it.
+    This holds unless cost adjustments alone give the building a value; that is FEMA's behavior, and the port keeps it.
   - A blank depreciation counts as 0 %. It still gives a percentage, on the undepreciated value, and the validator
     reports it as required data.
 - **Damage Undetermined:** 0 % in reports and exports, and fewer required fields.
@@ -136,7 +136,7 @@ once the window is activated, which a background run never does: **check them by
 
 ## v1.5: Accela import and the submission folder
 
-These checks use synthetic exports, not a real Accela export. The Accela importer was generalised in v2.0 into Source Import with import profiles (see `docs/PORTING-NOTES.md`). The fixtures are in `tests/fixtures/accela/`: one with a row
+These checks use synthetic exports, not a real Accela export. The Accela importer was generalized in v2.0 into Source Import with import profiles (see `docs/PORTING-NOTES.md`). The fixtures are in `tests/fixtures/accela/`: one with a row
 per inspection, and the same inspections as a checklist with a row per item, including RanchFlood and a checklist
 item answered twice.
 
@@ -197,12 +197,12 @@ v1.5's Accela import became one vendor-neutral importer (`docs/IMPORTING.md`). T
 report tests ran unchanged and all pass. The UI tests were updated for the new layout and add:
 - **The source list and toolbar**: smart groups filter the list and the title follows them; events in the sidebar
   scope the list; the sidebar hides and shows; ⌘1 to ⌘8 reach every page and Settings has none.
-- **Contrast**: both themes and eight Mac accent colours (blue, purple, pink, red, orange, yellow, green, graphite)
+- **Contrast**: both themes and eight Mac accent colors (blue, purple, pink, red, orange, yellow, green, graphite)
   give text at 4.5:1 or better on the accent, in the sidebar and on selected rows.
 - **The anti-slop guard** (`StyleGuardTests`): no pill or KPI classes, no all-caps labels, empty states of 60
-  characters or fewer and no text over 200 characters in the views, on top of the existing bans on colour and font
+  characters or fewer and no text over 200 characters in the views, on top of the existing bans on color and font
   literals.
-- **Every screen in light and dark** with no binding errors; the result dots, threshold bar and legend recolour with
+- **Every screen in light and dark** with no binding errors; the result dots, threshold bar and legend recolor with
   the theme.
 
 The packaged app (arm64, and x64 under Rosetta) was opened on a new database and checked by eye.
@@ -228,8 +228,8 @@ The three failures are not caused by 3.5 and also fail on the 3.0 code in the sa
   polygons against a limit set for a Mac; the shared container is slower.
 
 What the 3.5 tests add:
-- **The look**: every text colour at 4.5:1 or better in light and dark, and again with Increase Contrast (7:1 for
-  primary text); the phone form and the reports use the same brand colours as the app (`BrandAgreementTests`); no
+- **The look**: every text color at 4.5:1 or better in light and dark, and again with Increase Contrast (7:1 for
+  primary text); the phone form and the reports use the same brand colors as the app (`BrandAgreementTests`); no
   text clipped by its control at either density (`FitTests`, also run with `SDE_TEST_COMPACT=1`); every sheet has
   exactly one footer (`SheetTests`); every animation sits behind Reduce Motion (`MotionTests`).
 - **The keyboard and VoiceOver**: every tab stop on every page and the new sheets has a name; Tab follows reading
@@ -256,8 +256,8 @@ closely, but a refresh on a Mac is the final reference.
 
 ## Not covered
 - **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the
-  Mac's accent colour option. The answer-key tests and the packaged app's start-up are covered above.
-- **Real exports.** The column guesses, header names and the example profiles need real (anonymised) files; see `docs/IMPORTING.md`.
+  Mac's accent color option. The answer-key tests and the packaged app's start-up are covered above.
+- **Real exports.** The column guesses, header names and the example profiles need real (anonymized) files; see `docs/IMPORTING.md`.
 - **File → Import Inspections or Parcels…** in the menu bar (like the other menus, check by hand).
 - **FEMA's SDE on Windows**: importing our files, entering the same cases, and exporting back. Use
   `docs/windows-crosscheck/README.md`, which takes about an hour.

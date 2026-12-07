@@ -269,7 +269,7 @@ public sealed partial class SdeStore
 	}
 
 	private static string ValidColour(string colour) =>
-		TagColours.Normalize(colour) ?? throw new ArgumentException($"A tag's colour is one of {string.Join(", ", TagColours.All)}.");
+		TagColours.Normalize(colour) ?? throw new ArgumentException($"A tag's color is one of {string.Join(", ", TagColours.All)}.");
 
 	private static void EnsureTagNameFree(IDbConnection c, IDbTransaction tx, string name, long? exceptTagId)
 	{

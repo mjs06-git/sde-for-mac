@@ -254,13 +254,13 @@ public sealed partial class MapViewModel
 
 	public bool HasStructureLegend => StructureLegend.Count > 0;
 
-	/// <summary>"COLOURED BY STATUS".</summary>
+	/// <summary>"COLORED BY STATUS".</summary>
 	public string StructureLegendTitle => ColoursByResult ? null
-		: "COLOURED BY " + (StructureFieldChoices.FirstOrDefault(f => f.Key == StructuresLayer.Style.Field)?.Label ?? StructuresLayer.Style.Field).ToUpperInvariant();
+		: "COLORED BY " + (StructureFieldChoices.FirstOrDefault(f => f.Key == StructuresLayer.Style.Field)?.Label ?? StructuresLayer.Style.Field).ToUpperInvariant();
 
-	/// <summary>The legend's section header on the Map page, in sentence case: "Coloured by Status".</summary>
+	/// <summary>The legend's section header on the Map page, in sentence case: "Colored by Status".</summary>
 	public string StructureLegendHeader => ColoursByResult ? null
-		: "Coloured by " + (StructureFieldChoices.FirstOrDefault(f => f.Key == StructuresLayer.Style.Field)?.Label ?? StructuresLayer.Style.Field);
+		: "Colored by " + (StructureFieldChoices.FirstOrDefault(f => f.Key == StructuresLayer.Style.Field)?.Label ?? StructuresLayer.Style.Field);
 
 	/// <summary>The fields a layer can be styled, labelled or queried by.</summary>
 	public IReadOnlyList<MapFieldChoice> FieldChoices(MapLayerViewModel layer) => layer.IsStructures

@@ -13,9 +13,9 @@
       <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Members}" PlaceholderText="Inspector A, Inspector B" AutomationProperties.Name="Team members" />
     </Grid>
     <StackPanel Spacing="4">
-      <TextBlock Classes="fieldLabel" Text="Colour" />
+      <TextBlock Classes="fieldLabel" Text="Color" />
       <ListBox Classes="segmented" ItemsSource="{x:Static sh:TeamSheetViewModel.Colours}" SelectedItem="{Binding Colour}" HorizontalAlignment="Left"
-               AutomationProperties.Name="Team colour">
+               AutomationProperties.Name="Team color">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="sh:TeamColour">
             <Ellipse Width="14" Height="14" Fill="{Binding Brush}" ToolTip.Tip="{Binding Name}" />

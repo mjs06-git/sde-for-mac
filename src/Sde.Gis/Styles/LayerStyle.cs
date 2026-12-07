@@ -190,7 +190,7 @@ public sealed class LayerStyle
 		LayerField f = layer.Fields[index];
 		if (f.Type is not (FieldType.Integer or FieldType.Real))
 		{
-			throw new GisException($"{f.DisplayName} doesn't hold numbers, so it can't be shown in graduated colours.", field);
+			throw new GisException($"{f.DisplayName} doesn't hold numbers, so it can't be shown in graduated colors.", field);
 		}
 		double min = double.PositiveInfinity;
 		double max = double.NegativeInfinity;
@@ -223,7 +223,7 @@ public sealed class LayerStyle
 		}
 		if (!any)
 		{
-			throw new GisException($"{f.DisplayName} has no values to colour by.", field);
+			throw new GisException($"{f.DisplayName} has no values to color by.", field);
 		}
 		return Graduated(field, min, max, classCount, ramp, baseSymbol, f.Type == FieldType.Integer);
 	}

@@ -29,7 +29,7 @@ public sealed partial class SettingsViewModel
 	public bool CanUseMacAccent => OperatingSystem.IsMacOS();
 
 	/// <summary>Why the Mac's accent can't be chosen here, for the disabled choice's tooltip; null on a Mac.</summary>
-	public string MacAccentNote => CanUseMacAccent ? "Follows the accent colour chosen in System Settings" : "Only on a Mac";
+	public string MacAccentNote => CanUseMacAccent ? "Follows the accent color chosen in System Settings" : "Only on a Mac";
 
 	/// <summary>0 = match the Mac, 1 = light, 2 = dark.</summary>
 	public int ThemeIndex

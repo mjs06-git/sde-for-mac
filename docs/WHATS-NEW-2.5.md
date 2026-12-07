@@ -20,7 +20,7 @@ works on databases from 1.0, 1.5 and 2.0, and a 2.0 app can still open a 2.5 dat
 
 ## The map
 - **Rebuilt on a real map engine**: background maps (USGS topographic and imagery, OpenStreetMap), FEMA's flood zones
-  as an overlay, and structures coloured by result, status, team, event or any field.
+  as an overlay, and structures colored by result, status, team, event or any field.
 - **Add layers** from Shapefiles, GeoJSON, GeoPackages, CSV files and ArcGIS web addresses; style them, label them and
   look through their attribute table.
 - **Select** by clicking, dragging a box, drawing an area or by attribute, then show the selection in Structures, set a
@@ -64,7 +64,7 @@ works on databases from 1.0, 1.5 and 2.0, and a 2.0 app can still open a 2.5 dat
 
 ## AI assistants
 - **Claude and other AI assistants can work with an SDE database** through SDE's built-in MCP server: find structures,
-  read and explain assessments, run the quality checks, summarise an event, list compliance cases and map layers, and
+  read and explain assessments, run the quality checks, summarize an event, list compliance cases and map layers, and
   make reports, GeoJSON files and web maps (into an "AI outputs" folder beside the database).
 - **Changes only when you allow them** in Settings, AI assistants: fill in fields, set Draft, Reviewed or Appeal, add
   structures, events and review comments, and assign teams. History records each change as the assistant's, and you

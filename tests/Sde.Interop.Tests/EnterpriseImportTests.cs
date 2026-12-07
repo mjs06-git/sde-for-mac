@@ -114,10 +114,10 @@ public class EnterpriseImportTests
 		Assert.Null(c.Property.StructureTypeID);
 		Assert.Null(c.Property.FIRMZone);
 		Assert.Null(c.Property.FIRMPanelDate);
-		Assert.Contains("State 'ZZ' is not recognised", c.Warnings);
+		Assert.Contains("State 'ZZ' is not recognized", c.Warnings);
 		Assert.Contains(c.Warnings, w => w.StartsWith("Latitude 95 is outside"));
 		Assert.Contains(c.Warnings, w => w.StartsWith("Structure type 'Shed'"));
-		Assert.Contains("FIRM Zone 'QQ' is not recognised", c.Warnings);
+		Assert.Contains("FIRM Zone 'QQ' is not recognized", c.Warnings);
 		Assert.Contains("Date of FIRM Panel 'not a date' is not a date", c.Warnings);
 
 		// Row 5: no address → can't be imported.

@@ -46,7 +46,7 @@ These notes describe changes between FEMA's code (decompiled into `decomp/`) and
 - 31,500 residential selections: every combination of residence × foundation × superstructure × roof × exterior × HVAC × stories, covering all 23,625 table rows, each with a random scenario.
 - 10,368 non-residential scenarios.
 - 25 edge cases, including the 50% threshold from both sides.
-- A coverage guard that every result type is actually reached.
+- A coverage guard that every result type is reached.
 - Planted bugs were caught (ACV sign; the threshold check that has an effect).
 
 ## Where calculation inputs come from (`Sde.Core.Assessments.AssessmentCalculator`)
@@ -71,7 +71,7 @@ In the original, the calculation inputs were assembled inside four WPF tabs that
 ## Validation (`AssessmentValidator`)
 
 This is a port of `DataValidationViewService` driven by FEMA's `ValidationRule` table (49 rules, 15 rule types).
-- Pin colours become severities: red → Required, yellow → Recommended, green → Suggested.
+- Pin colors become severities: red → Required, yellow → Recommended, green → Suggested.
 - Latitude/longitude-in-state checks keep the original's special cases for Alaska (crosses 180°) and American Samoa (southern hemisphere), and still run only when the "Lat/Long Validation" preference is on.
 - As in the original, issues never block a save.
 
@@ -190,7 +190,7 @@ parcel or address, the building-value confirmation, Final assessments left alone
 
 ## The app (`Sde.App`, Avalonia 12)
 
-FEMA's WPF screens used DevExpress, Telerik and Xceed controls (commercial, Windows-only). The app replaces them with Avalonia (MIT) and reorganises the work:
+FEMA's WPF screens used DevExpress, Telerik and Xceed controls (commercial, Windows-only). The app replaces them with Avalonia (MIT) and reorganizes the work:
 
 - **Structures list** with search, a type filter, status tiles (substantially damaged / close to the threshold / not substantially damaged / incomplete), and checkboxes for reports and exports.
 - **One assessment, eight steps** (the original's large tabbed forms): location & owner, building, inspection, flood zone, cost & depreciation, damage by element (sliders), result, photos & notes. Each step shows how many required and recommended items are missing; clicking an issue jumps to its field.

@@ -304,7 +304,7 @@ public static class WebMapExport
 		}
 		string note = o.Privacy == WebMapPrivacy.Public
 			? $"Structures are counted in squares about {o.CellMeters.ToString("N0", Us)} m across; exact locations and owners are not shown."
-			: "Each dot is one structure, coloured by its result.";
+			: "Each dot is one structure, colored by its result.";
 		return $$"""
 			<!DOCTYPE html>
 			<html lang="en">

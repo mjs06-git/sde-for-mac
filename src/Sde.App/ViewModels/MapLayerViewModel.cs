@@ -181,7 +181,7 @@ public sealed partial class MapLayerViewModel : ObservableObject
 				string by = Style.Kind == StyleKind.Single || Style.Field is null or MapViewModel.ResultField
 					? "result"
 					: (MapViewModel.StructureFieldChoices.FirstOrDefault(f => f.Key == Style.Field)?.Label ?? Style.Field).ToLowerInvariant();
-				return "Coloured by " + by;
+				return "Colored by " + by;
 			}
 			if (Data == null)
 			{

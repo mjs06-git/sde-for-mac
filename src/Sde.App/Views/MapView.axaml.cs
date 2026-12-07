@@ -558,7 +558,7 @@ public partial class MapView : UserControl
 			List<MapLegendItem> items = _vm.ColoursByResult
 				? _vm.Classes.Where(c => c.IsOn && c.Count > 0).Select(c => new MapLegendItem(c.Label, MapLegendShape.Dot, Hex(ThemeBrushFor(c.ColourKey, ThemeVariant.Light)), dotOutline)).ToList()
 				: _vm.StructureLegend.Select(l => new MapLegendItem(l.Label, MapLegendShape.Dot, Hex(l.Fill), dotOutline)).ToList();
-			string by = _vm.ColoursByResult ? "result" : (_vm.StructureLegendTitle ?? "").Replace("COLOURED BY ", "", StringComparison.Ordinal).ToLowerInvariant();
+			string by = _vm.ColoursByResult ? "result" : (_vm.StructureLegendTitle ?? "").Replace("COLORED BY ", "", StringComparison.Ordinal).ToLowerInvariant();
 			groups.Add(new MapLegendGroup("Structures, by " + by, items));
 		}
 		foreach (MapLayerViewModel layer in _vm.Layers.Where(l => !l.IsStructures && l.IsVisible))

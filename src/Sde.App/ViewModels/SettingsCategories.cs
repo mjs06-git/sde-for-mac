@@ -36,7 +36,7 @@ public sealed partial class SettingsViewModel
 	public IReadOnlyList<SettingsCategoryItem> Categories { get; } = new[]
 	{
 		new SettingsCategoryItem(SettingsCategory.General, "General", "Settings", "Your name, location checks, your own fields and note snippets.", "user name inspector custom fields snippets notes"),
-		new SettingsCategoryItem(SettingsCategory.Appearance, "Appearance", "Appearance", "Light or dark, the accent colour, and how roomy the controls are.", "theme dark light mode accent colour color contrast density compact text size font larger"),
+		new SettingsCategoryItem(SettingsCategory.Appearance, "Appearance", "Appearance", "Light or dark, the accent color, and how roomy the controls are.", "theme dark light mode accent colour color contrast density compact text size font larger"),
 		new SettingsCategoryItem(SettingsCategory.Defaults, "Defaults", "Edit", "Values filled into new structures and assessments, so you type them once per event.", "default values new structure assessment"),
 		new SettingsCategoryItem(SettingsCategory.ReportsAndLetters, "Reports & letters", "Report", "Substantial improvement, owner letter templates and cumulative damage.", "report letter template docx cumulative improvement si logo letterhead"),
 		new SettingsCategoryItem(SettingsCategory.OnlineServices, "Online services", "Globe", "The public services SDE asks when you look up a structure online.", "geocode census nfhl fema flood zone usgs high water marks stn internet"),

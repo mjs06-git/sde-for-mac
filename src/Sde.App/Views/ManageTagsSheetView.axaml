@@ -16,7 +16,7 @@
             <DataTemplate DataType="sh:ManageTagRowViewModel">
               <Border Classes="tagRow">
                 <Grid ColumnDefinitions="Auto,*,92,Auto" ColumnSpacing="10">
-                  <Button Classes="dotButton" AutomationProperties.Name="{Binding ColourLabel}" ToolTip.Tip="Change Colour" VerticalAlignment="Top">
+                  <Button Classes="dotButton" AutomationProperties.Name="{Binding ColourLabel}" ToolTip.Tip="Change Color" VerticalAlignment="Top">
                     <Ellipse app:ThemeBrush.Fill="{Binding DotKey}" />
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">

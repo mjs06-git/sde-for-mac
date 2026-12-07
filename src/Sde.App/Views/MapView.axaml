@@ -564,7 +564,7 @@
                             ToolTip.Tip="Beside the dots, when zoomed in" AutomationProperties.Name="Show addresses beside the dots when zoomed in" />
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Classes="sm" Content="Style…" Command="{Binding StyleLayerCommand}" CommandParameter="{Binding StructuresLayer}"
-                            AutomationProperties.Name="Choose what the structure dots are coloured and labelled by" />
+                            AutomationProperties.Name="Choose what the structure dots are colored and labeled by" />
                     <Button Classes="sm" Content="Table" Command="{Binding ShowTableCommand}" CommandParameter="{Binding StructuresLayer}"
                             AutomationProperties.Name="Show the structures in the attribute table" />
                   </StackPanel>

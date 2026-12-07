@@ -11,7 +11,7 @@ in ▾ open a menu.
 > responsibility of the local floodplain administrator.
 
 ## Contents
-1. [How SDE is organised](#1-how-sde-is-organised)
+1. [How SDE is organized](#1-how-sde-is-organized)
 2. [Setting up for an event](#2-setting-up-for-an-event)
 3. [Adding structures](#3-adding-structures)
 4. [Assessing a structure, step by step](#4-assessing-a-structure-step-by-step)
@@ -33,7 +33,7 @@ in ▾ open a menu.
 
 ---
 
-## 1. How SDE is organised
+## 1. How SDE is organized
 
 ### The words SDE uses
 | Word | What it means |
@@ -80,7 +80,7 @@ Case File, and Pin or Unpin.
 | Page | What it's for | Shortcut |
 |---|---|---|
 | **Structures** | The list of every structure with its latest result. This is home. | ⌘1 |
-| **Map** | Every structure on a map, coloured by result. | ⌘2 |
+| **Map** | Every structure on a map, colored by result. | ⌘2 |
 | **Summary** | Totals for the event, and files to share. | ⌘3 |
 | **Review** | Assessments waiting for review, and the checks that flag problems. | ⌘4 |
 | **Compliance** | Follow-up on substantially damaged structures: permits, deadlines, ICC claims. | ⌘5 |
@@ -116,7 +116,7 @@ Changes save as you type. To save immediately, for example before closing the li
 in Finder** does the same from anywhere.
 
 ### Dropping files on the window
-You can drop a file anywhere on the window. While you drag, SDE says what it recognised. Then:
+You can drop a file anywhere on the window. While you drag, SDE says what it recognized. Then:
 
 - An **SDE export folder** or a FEMA **.mdb** opens the import preview on Import & Export, as in [3.2](#32-from-femas-sde-or-another-sde-for-mac).
 - An **SDE database** (.sqlite) asks before SDE switches to it.
@@ -172,7 +172,7 @@ These are in **Settings > General**.
 
 - **Check coordinates are in the structure's state**: FEMA's *Lat/Long Validation*. Turn it on to catch coordinates
   entered with the wrong sign or in the wrong order.
-- **Appearance** (in **Settings > Appearance**): **Match System**, **Light** or **Dark**; the accent colour, SDE blue
+- **Appearance** (in **Settings > Appearance**): **Match System**, **Light** or **Dark**; the accent color, SDE blue
   or the Mac's own; and **Comfortable** or **Compact** spacing. All three change at once.
 - **Your fields**: three extra fields on every assessment. Name them for what your office tracks, such as *Permit
   number* or *Inspection team*.
@@ -443,7 +443,7 @@ structure and tick the steps to copy. The location, owner and damage are never c
 Click the pencil at the top of a photo to draw on it: a **Water line** where the water reached (with an optional
 label such as "Water 2 ft 6 in"), an **Arrow**, a **Box**, an **Ellipse** or **Text**.
 
-1. Choose what to draw and a colour. A water line is blue and the others red unless you pick a colour.
+1. Choose what to draw and a color. A water line is blue and the others red unless you pick a color.
 2. Drag across the photo: along the water line, from an arrow's tail to its point, or from one corner of a box or
    ellipse to the other. For text, type the words first, then click where they go.
 3. **Undo** takes back the last change and **Clear All** takes every mark off. Click **Save**.
@@ -493,7 +493,7 @@ sidebar. Its sidebar count is the number of assessments in review (Draft or Revi
   open the assessment; closing it brings you back to Review.
 - **Checks** (the toolbar's Queue | Checks switch) lists what the checks found, grouped by check; hold the pointer
   over a check's name to see what it looks for. Errors, such as an
-  inspection dated before the damage, should be fixed before you export. Warnings and notes are worth a look.
+  inspection dated before the damage, should be fixed before you export. Check the warnings and notes as well.
   - **Go to field** opens the assessment at the field to fix.
   - When something doesn't need fixing (two units on one parcel, say), click **Set Aside…** and say why.
   - Tick **Show Set Aside** in the toolbar to see them with their reasons. **Bring Back** lists one again.
@@ -604,7 +604,7 @@ Structures…** and **Move to Recently Deleted**.
 Use the **Assignments** page to assign structures to field teams and prepare a driving order, route sheet and
 worksheets. When an event is selected in the sidebar, the page shows that event's assignments.
 
-1. Click **New Team…** in the toolbar and give the team a name, its members and a colour.
+1. Click **New Team…** in the toolbar and give the team a name, its members and a color.
 2. On Structures, check the structures (or filter the list) and choose **Change ▾ > Assign to Team…**, or select
    structures on the map and click **Assign to Team…**. Pick the team and, if you like, the event.
 3. On **Assignments**, choose the team in the list at the left. **Order Route** puts its structures in a short
@@ -729,7 +729,7 @@ When an event's marks use a different datum from your elevation certificates, se
 ## 9. The map and the summary
 
 ### The map
-**Map** (⌘2, or **Map** in the toolbar's switch) shows every structure that has coordinates, coloured by its result,
+**Map** (⌘2, or **Map** in the toolbar's switch) shows every structure that has coordinates, colored by its result,
 over a background map and any layers you add.
 
 What a click does depends on the mode selected in the toolbar. Its tooltip explains what clicking and dragging do.
@@ -772,12 +772,12 @@ Click **Layers** beside the map. The list shows the top layer first; click **+**
   open too.
 - **Add Layer > From an ArcGIS Web Address…** downloads a FeatureServer or MapServer layer for the area in view.
 - **Add Layer > FEMA Flood Zones** draws FEMA's National Flood Hazard Layer over the map.
-- Each layer's **⋯** menu has **Style…** (one colour, by category or by number range, labels, and the scales it shows
+- Each layer's **⋯** menu has **Style…** (one color, by category or by number range, labels, and the scales it shows
   at), **Attribute Table**, **Zoom to Layer**, **Move Up**, **Move Down** and **Remove…**. **Opacity** fades it.
-- **Style…** under **Structures** colours the dots by result (the default), status, team, event or any field.
+- **Style…** under **Structures** colors the dots by result (the default), status, team, event or any field.
 - **Markers**, **Clusters** and **Heat map** on the legend card (bottom left of the map) switch how the structures are
   drawn, like **Show as** in the side panel. They stay on the card when the legend is folded.
-- The legend card also lists each layer shown, with its colours by category or range (up to eight, then how many
+- The legend card also lists each layer shown, with its colors by category or range (up to eight, then how many
   more; the side panel lists them all).
 - Right-click a structure for **Open**, **Show Case File**, **Set Location…**, **Directions** and **Copy Coordinates**.
   Right-click elsewhere on the map to copy that spot's coordinates or get directions to it.
@@ -982,7 +982,7 @@ SDE submission 2026-10-08 1430/
 ### Other exports
 - **Excel**: **Export ▾ > Excel…** on Structures, or **Import & Export > Export > Excel > Export to Excel…**: every assessment
   as one row, with the same 218 columns as FEMA's *Export to Excel*.
-- **Google Earth**: **Import & Export > Export > Google Earth map > Save Map (.kmz)…**: a pin for each assessment, coloured by
+- **Google Earth**: **Import & Export > Export > Google Earth map > Save Map (.kmz)…**: a pin for each assessment, colored by
   percent damaged.
 - **GIS**: GeoPackage and GeoJSON from the [summary](#the-summary).
 
@@ -1117,7 +1117,7 @@ While SDE runs on a nearby Mac, inspectors can use a phone's web browser to look
 assessments and take photos. Nothing is installed on the phone. For details, including what the form does and doesn't
 protect against, see [Phone form](PHONE-FORM.md).
 
-> **Use it only on a network you trust** (your organisation's Wi-Fi, or a hotspot you control). The phone form uses
+> **Use it only on a network you trust** (your organization's Wi-Fi, or a hotspot you control). The phone form uses
 > plain HTTP, so anyone watching traffic on the same network could read what is sent.
 
 ### On the Mac
@@ -1140,7 +1140,7 @@ Click **Stop Phone Form**. The form also stops when you quit SDE or after 12 hou
 
 ## 16. AI assistants
 An AI assistant such as Claude Desktop or Claude Code can find structures, read and explain assessments, run quality
-checks, summarise an event, and make reports, GeoJSON files and web maps. SDE includes the server the assistant uses
+checks, summarize an event, and make reports, GeoJSON files and web maps. SDE includes the server the assistant uses
 to access the database through the Model Context Protocol (MCP). The assistant runs SDE in the background; no window
 opens. For developer notes and the full tool list, see [MCP.md](MCP.md).
 
@@ -1199,7 +1199,7 @@ one there. To share, use **Import & Export** or [work packages](#work-packages-a
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
 2. Pick the backup by its date and time.
-3. SDE first backs up the current state (labelled *before restore*), so you can undo the restore. It then reopens the
+3. SDE first backs up the current state (labeled *before restore*), so you can undo the restore. It then reopens the
    database.
 
 ### Saving a copy
@@ -1283,7 +1283,7 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 | 0 to 4 | On a damage slider: 0, 25, 50, 75 or 100 percent |
 | Return | Open the selected structure |
 | Esc | Close the open panel |
-| ⌘M | Minimise the window |
+| ⌘M | Minimize the window |
 | Tab / ⇧Tab | Next / previous control: down the sidebar, across the toolbar, through the page, then its inspector |
 | Space | In a table: check or uncheck the selected row |
 | ↑ / ↓ | In a date field: the next or previous day |

@@ -78,7 +78,7 @@ public class StyleTests
 		Assert.Null(style.SymbolFor(null));
 		Assert.All(parcels.Features, f => Assert.NotNull(style.SymbolFor(f)));
 		GisException ex = Assert.Throws<GisException>(() => LayerStyle.Graduated(parcels, "street", 5));
-		Assert.Equal("street doesn't hold numbers, so it can't be shown in graduated colours.", ex.Message);
+		Assert.Equal("street doesn't hold numbers, so it can't be shown in graduated colors.", ex.Message);
 		Assert.Single(LayerStyle.Graduated("v", 5, 5, 5).Classes);
 	}
 

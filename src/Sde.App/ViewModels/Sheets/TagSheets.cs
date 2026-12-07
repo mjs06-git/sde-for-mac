@@ -120,7 +120,7 @@ public sealed partial class ManageTagRowViewModel : ObservableObject
 
 	public string NameLabel => "Name of tag " + Name;
 
-	public string ColourLabel => $"Colour of {Name}: {Colour}";
+	public string ColourLabel => $"Color of {Name}: {Colour}";
 
 	public string UpLabel => "Move " + Name + " up";
 
@@ -215,7 +215,7 @@ public sealed partial class ManageTagsSheetViewModel : SheetViewModel
 		}
 		catch (ArgumentException ex)
 		{
-			_app.Errors.Show("Couldn't change the colour", ex);
+			_app.Errors.Show("Couldn't change the color", ex);
 			return false;
 		}
 	}

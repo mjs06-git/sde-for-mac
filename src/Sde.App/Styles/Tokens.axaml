@@ -13,7 +13,7 @@
   -->
 
   <!-- The brand accent: a strong water blue, at 5.5:1 under white text. Services/SystemAccent recolours
-       every accent brush from the Mac's own accent instead when "Use the Mac's accent colour" is on in Settings. -->
+       every accent brush from the Mac's own accent instead when "Use the Mac's accent color" is on in Settings. -->
   <Color x:Key="AccentFallbackColor">#1769C2</Color>
 
   <!-- Behind the phone form's QR code: always white, in both themes, so a phone camera can read it -->
@@ -126,7 +126,7 @@
   <x:Double x:Key="DataGridRowSelectedUnfocusedBackgroundOpacity">1</x:Double>
   <x:Double x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundOpacity">1</x:Double>
   <!-- Data pages (Settings, Appearance): the swatches beside the accent choices. SDE's blue, whatever accent is showing,
-       and the Mac's multicolour mark for "the Mac's accent colour". Decoration only (no text sits on them). -->
+       and the Mac's multicolour mark for "the Mac's accent color". Decoration only (no text sits on them). -->
   <SolidColorBrush x:Key="SwatchBrandAccent" Color="#1769C2" />
   <ConicGradientBrush x:Key="SwatchMacAccent">
     <GradientStop Offset="0" Color="#FF3B30" />

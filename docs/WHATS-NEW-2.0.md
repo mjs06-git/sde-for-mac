@@ -38,7 +38,7 @@ needs around them. Everything below works on databases from 1.0 and 1.5, and a 1
   Wi-Fi, after pairing with a QR code or PIN.
 
 ## Results out
-- **Map** of every structure, coloured by result, with a basemap.
+- **Map** of every structure, colored by result, with a basemap.
 - **Event dashboard** with totals by result, street, community and inspector, an event summary PDF, and GeoPackage and
   GeoJSON exports for GIS (with a QGIS style).
 - **Owner letters** from editable Word templates (starter templates included; review them with your counsel).
@@ -48,7 +48,7 @@ needs around them. Everything below works on databases from 1.0 and 1.5, and a 1
 
 ## Help
 - A "?" beside every field, with the page of FEMA's manual it comes from.
-- A sample database to practise on, and a short walkthrough the first time SDE opens.
+- A sample database to practice on, and a short walkthrough the first time SDE opens.
 
 ## Unchanged on purpose
 - The damage calculation is FEMA's engine, compiled unedited for the tests and ported line for line for the app.

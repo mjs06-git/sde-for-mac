@@ -220,16 +220,16 @@
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <TextBlock Classes="medium" Text="Accent colour" VerticalAlignment="Center" ToolTip.Tip="The colour of buttons, links and selected rows. Changes at once." />
+                    <TextBlock Classes="medium" Text="Accent color" VerticalAlignment="Center" ToolTip.Tip="The color of buttons, links and selected rows. Changes at once." />
                     <ListBox Grid.Column="1" Classes="segmented" Name="AccentChoice" SelectedIndex="{Binding AccentIndex}" VerticalAlignment="Center"
-                             AutomationProperties.Name="Accent colour">
+                             AutomationProperties.Name="Accent color">
                       <ListBoxItem AutomationProperties.Name="SDE blue">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                           <Ellipse Classes="swatch" Fill="{DynamicResource SwatchBrandAccent}" />
                           <TextBlock Text="SDE Blue" VerticalAlignment="Center" />
                         </StackPanel>
                       </ListBoxItem>
-                      <ListBoxItem AutomationProperties.Name="The Mac's accent colour" IsEnabled="{Binding CanUseMacAccent}"
+                      <ListBoxItem AutomationProperties.Name="The Mac's accent color" IsEnabled="{Binding CanUseMacAccent}"
                                    ToolTip.Tip="{Binding MacAccentNote}" ToolTip.ShowOnDisabled="True">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                           <Ellipse Classes="swatch" Fill="{DynamicResource SwatchMacAccent}" />

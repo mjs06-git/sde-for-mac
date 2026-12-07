@@ -31,10 +31,10 @@ finished design differed; `tests/Sde.App.Tests/StyleGuardTests.cs` enforces the 
 | Row of four KPI cards | Structures, Dashboard, Review | Smart-group counts in the sidebar and a status bar with counts |
 | Cards around every section (96 uses) | all pages | Plain grouped content separated by hairlines; grouped boxes only in Settings forms |
 | Icon in a tinted rounded square before card titles | Settings, Import & export | No decorative icons; icons only where Mac uses them (toolbar, source list) |
-| Tinted pill badges for status | Structures and Review tables | Coloured dot plus plain text |
+| Tinted pill badges for status | Structures and Review tables | Colored dot plus plain text |
 | Uppercase eyebrow labels (75) | "% DAMAGED", "OPEN CHECKS" | Mac section headers: small, semibold, sentence case |
-| Big coloured numbers | KPI cards, result panel | Numbers at body or title size; colour only on the SI result |
-| Centred empty state with icon, title and paragraph (18) | `c:EmptyState` | One grey title line in the middle ("No Structures") |
+| Big colored numbers | KPI cards, result panel | Numbers at body or title size; color only on the SI result |
+| Centred empty state with icon, title and paragraph (18) | `c:EmptyState` | One gray title line in the middle ("No Structures") |
 | Repeated 0/25/50/75/100 ruler on every element row | Damage by element | Ruler once in the header; one inline bar per row |
 | Step rail with icon tiles and "Complete" ticks | editor | Plain outline list with a count of fields to check |
 | Live result as a pink card | editor right column | Inspector pane |
@@ -53,7 +53,7 @@ finished design differed; `tests/Sde.App.Tests/StyleGuardTests.cs` enforces the 
 
 The original checklist called for these checks. See **Guard** under Outcome in 3.0 for what was actually enforced.
 
-- No hex or named colours, FontSize or FontWeight literals (already in 2.5).
+- No hex or named colors, FontSize or FontWeight literals (already in 2.5).
 - No CornerRadius literals in Views.
 - No `card`, `pill`, `eyebrow` or KPI-tile classes in Views.
 - No page subtitle class.
@@ -81,13 +81,13 @@ step subtitles and helper sentences moved to tooltips and the user guide.
 - Sheets keep a close button as well as Esc and Cancel.
 - Cards remain as grouped boxes (no border, a subtle fill) on Settings, Summary and some panels.
 
-**Guard**: StyleGuardTests checks hex and named colours, font sizes and weights, typed ▾ and ⋯, pill and KPI
+**Guard**: StyleGuardTests checks hex and named colors, font sizes and weights, typed ▾ and ⋯, pill and KPI
 classes, all-caps labels, empty states over 60 characters and any text over 200. Not enforced: CornerRadius literals
-(the 15 left draw colour swatches, map chips and square edges, where the radius is the shape) and the `card` and
+(the 15 left draw color swatches, map chips and square edges, where the radius is the shape) and the `card` and
 `eyebrow` classes (now restyled in the theme rather than removed).
 
 **Second finish review (ship after fixes), fixed**: result text trims with an ellipsis; pop-up buttons draw the Mac's
-⇅ chevrons and form pop-ups size to their content (at most 280 px); the switch is a grey track with a white knob; the
+⇅ chevrons and form pop-ups size to their content (at most 280 px); the switch is a gray track with a white knob; the
 slider knob has a hairline edge; sheets no longer dim the window; Summary and the map legend say "Near threshold";
 To Check uses each field's own label.
 
@@ -95,7 +95,7 @@ To Check uses each field's own label.
 - Dates still use Fluent's date picker ("Pick a date" and a calendar tile); a Mac date field would be better.
 - The Structures scope bar could become the comp's borderless "Type: All / Status: Any / Inspector: Any" pop-ups with
   "Save as Smart Group", and its table header could show column dividers and a sort indicator like Review's.
-- Sheet buttons: standardise on Cancel plus one default action (Done alone where edits apply live).
+- Sheet buttons: standardize on Cancel plus one default action (Done alone where edits apply live).
 - A few sheets still carry a helper sentence (owner letters, Set a Field, the compliance case's overdue line), the
   Photos step has an upload-card drop zone, and FEMA's inline validation messages are full sentences.
 - Recently Deleted acts with buttons on each row; a table with toolbar, context-menu and ⌫ actions would be more Mac.
