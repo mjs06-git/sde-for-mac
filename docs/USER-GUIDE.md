@@ -186,6 +186,7 @@ These are in **Settings > General**.
 | Track substantial improvement permits | Settings > Reports & letters | [Chapter 12](#12-substantial-improvement) |
 | Count damage from several events together | Settings > Reports & letters | [Chapter 14](#14-cumulative-damage) |
 | Use your community's depth-damage table | Settings > Depth tables | [Step 6 in chapter 4](#step-6-damage-by-element) |
+| Apply your community's cost schedule | Settings > Cost data | [Applying cost data](#applying-cost-data) |
 | Let inspectors use phones | Settings > Phone form | [Chapter 15](#15-the-phone-form) |
 | Let an AI assistant such as Claude work with the database | Settings > AI assistants | [Chapter 16](#16-ai-assistants) |
 | Use a substantial damage threshold below 50%, or change the quality-check limits | Settings > Methods | [Below](#a-stricter-threshold-and-other-limits) |
@@ -580,6 +581,12 @@ a phone. A change can be reversed from the history with **Undo this change**.
 
 ![Edit history](screenshots/54-editor-history.png)
 
+Every time an assessment is made Final, SDE also keeps a **Final snapshot**: the numbers it was calculated from, the
+result with each step of the calculation, the app version, and a fingerprint of FEMA's cost tables. History shows
+"Final snapshot kept" with its time. If you reopen the assessment and make it Final again, a second snapshot is added;
+earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
+auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
+
 ### Undo and redo
 In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
 square-footage shapes included.
@@ -640,6 +647,26 @@ assessments are skipped. The table of years is kept with the database, so the ne
 ### Search and replace
 **Change ▾ > Search and Replace…** (or **Edit > Search and Replace…**) replaces text in the same fields FEMA's SDE
 allows, with a preview before anything changes.
+
+### Applying cost data
+SDE includes no cost data. If your community has a cost schedule, bring it as a CSV file and apply it to many
+assessments at once.
+
+1. In **Settings > Cost data**, choose **Import CSV…**. The first row names the columns: **Structure type**
+   (Residential or Non-Residential) and **Cost per sq ft** are required. **Residence type**, **Stories** and
+   **Structure use** are optional and use the names SDE's own lists show; leave one blank to mean any. A row with a
+   residence type is for residential structures, and one with a structure use is for non-residential ones.
+2. Every problem is listed by row (an unknown structure type, a cost of zero or less, a repeated combination). A file
+   with any problem is not imported; fix it and choose it again. Then give the set a name, a year, a source and, if
+   it has one, a geographic factor.
+3. Check the structures, or show one event, and choose **Change ▾ > Apply Cost Data…**. Pick the set. SDE shows each
+   assessment's base cost and percent damaged before and after, and how many results cross 50%. Nothing is saved yet.
+4. Choose **Apply Cost Data**. Each assessment gets the most specific row that fits its building (a residence type or
+   use counts more than the number of stories), the set's name and date as its cost data, and the set's geographic
+   factor if it has one. Assessments are recalculated.
+
+Final, Letter sent and checked-out assessments, and structures the set has no row for, are left alone and counted. The
+whole change is one entry in each assessment's history. Deleting a set later does not change any assessment.
 
 ### Right-clicking a row
 **Open**, **Copy from Another Structure…**, **Set a Field on the Checked Structures…**, **Set Event for the Checked
@@ -965,6 +992,12 @@ The **Export** menu in the toolbar has:
 **What If…** in the toolbar tries one change on every assessment the summary counts: a geographic adjustment, a
 depreciation rating, or building values up or down by a percent. It lists the structures whose result would cross the
 threshold, before and after. Nothing is saved.
+
+**Recalculate…** in the toolbar runs every assessment the summary counts through the calculation again, for when cost
+data, reference data or the threshold may have changed. It lists the assessments whose stored values would change,
+with percent damaged and the result before and after and the fields that change. Nothing is saved until you choose
+**Apply**, which saves them as one entry in each assessment's history. Final and Letter sent assessments, and ones
+checked out in a work package, are skipped and counted.
 
 ![The summary](screenshots/57-dashboard.png)
 

@@ -470,6 +470,23 @@ CREATE TABLE IF NOT EXISTS AssessmentStatus (
 	LockedLastUpdate TEXT                    -- Assessment.LastUpdate when it was locked (an older version may edit it)
 );
 
+-- What an assessment was when it was made Final: its calculation input, the result with its trace, and a hash of FEMA's
+-- element tables, for an auditor. A new row every time it is made Final; never changed or replaced. Follows its
+-- assessment like EditHistory does (deleted with it, kept in Recently deleted, not sent out in work packages).
+CREATE TABLE IF NOT EXISTS FinalSnapshot (
+	SnapshotID   INTEGER PRIMARY KEY AUTOINCREMENT,
+	AssessmentID TEXT NOT NULL REFERENCES Assessment(AssessmentID) ON DELETE CASCADE,
+	CreatedOn    TEXT NOT NULL,
+	CreatedBy    TEXT,
+	AppVersion   TEXT,
+	TablesHash   TEXT,                       -- SHA-256 of the engine's embedded element tables
+	Input        TEXT NOT NULL,              -- the AssessmentFile as JSON
+	StoredResult TEXT NOT NULL,              -- the values the assessment held (what letters and reports print), as JSON
+	Result       TEXT NOT NULL,              -- a fresh CalculationResult as JSON, trace included
+	ResultsAgree INTEGER NOT NULL DEFAULT 1  -- 0 when the stored values differ from the fresh calculation
+);
+CREATE INDEX IF NOT EXISTS IX_FinalSnapshot_Assessment ON FinalSnapshot(AssessmentID, CreatedOn);
+
 -- Who changed what, and when.
 CREATE TABLE IF NOT EXISTS EditHistory (
 	HistoryID    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -877,4 +894,32 @@ CREATE TABLE IF NOT EXISTS HighWaterMarkRow (
 	Quality     INTEGER,                   -- USGS's rating, 1 (best) to 6 (unknown)
 	Kind        TEXT,                      -- Debris, Seed line, Mud
 	PRIMARY KEY (SetID, Seq)
+);
+
+-- ───────────────────────── Mac-only, added in v4.0 (still MacSchemaVersion 4) ─────────────────────────
+-- New tables only, as before. v3.5 opens a database that has them and ignores them.
+
+-- Cost data sets a community brings (imported from CSV): base costs per sq ft by building characteristics, applied to
+-- assessments in one batch. Nothing is bundled. Applying a set copies its values into the assessment's own fields
+-- (base cost, geographic adjustment, cost data text and date), so a set can be deleted afterward without changing any result.
+CREATE TABLE IF NOT EXISTS CostDataSet (
+	SetID            TEXT PRIMARY KEY NOT NULL,
+	Name             TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	Year             INTEGER,
+	Source           TEXT,
+	ImportedOn       TEXT NOT NULL,
+	ImportedBy       TEXT,
+	GeographicFactor REAL,                 -- the set's region factor, or NULL when it gives none
+	RowCount         INTEGER NOT NULL DEFAULT 0
+);
+
+-- The key is the building characteristics a structure already has. 0 in a part means "any".
+CREATE TABLE IF NOT EXISTS CostDataRow (
+	SetID           TEXT NOT NULL REFERENCES CostDataSet(SetID) ON DELETE CASCADE,
+	StructureTypeID INTEGER NOT NULL,      -- 1 residential, 2 non-residential
+	ResidenceTypeID INTEGER NOT NULL DEFAULT 0,   -- Lookup type 11, residential only
+	StoriesID       INTEGER NOT NULL DEFAULT 0,   -- Lookup type 14
+	StructureUseID  INTEGER NOT NULL DEFAULT 0,   -- Lookup type 15, non-residential only
+	CostPerSqFt     REAL NOT NULL,
+	PRIMARY KEY (SetID, StructureTypeID, ResidenceTypeID, StoriesID, StructureUseID)
 );

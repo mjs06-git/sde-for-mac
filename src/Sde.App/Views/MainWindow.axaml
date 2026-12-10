@@ -135,6 +135,7 @@
     <DataTemplate DataType="sh:ImprovementsSheetViewModel"><v:ImprovementsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:AppealSheetViewModel"><v:AppealSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ScenarioSheetViewModel"><v:ScenarioSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:RecalculateSheetViewModel"><v:RecalculateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
@@ -158,6 +159,8 @@
     <!-- Field data sheets (photos, online look-up) -->
     <DataTemplate DataType="sh:AutoFillSheetViewModel"><v:AutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkAutoFillSheetViewModel"><v:BulkAutoFillSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ApplyCostDataSheetViewModel"><v:ApplyCostDataSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ImportCostDataSheetViewModel"><v:ImportCostDataSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoFolderSheetViewModel"><v:PhotoFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:RestoreBackupSheetViewModel"><v:RestoreBackupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>

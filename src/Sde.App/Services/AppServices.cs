@@ -332,7 +332,7 @@ public sealed class AppServices
 			StartWatching(Store);
 			IsSample = Store.GetSetting<bool>(SampleDatabase.SettingKey);
 			Tidy(Store);
-			Store.UserName = UserName;
+			Store.UserName = UserName; Store.AppVersion = AppVersion.Running;
 			Scope.Restore(Store);
 			HighWaterMarks.LoadStored(Store, Scope.EventId);
 			// Keep everything a test or training session writes next to its database.
@@ -458,7 +458,7 @@ public sealed class AppServices
 	{
 		SdeStore store = new SdeStore(SdeDatabase.OpenOrCreate(path, BackUpBeforeUpgrade));
 		Tidy(store);
-		store.UserName = UserName;
+		store.UserName = UserName; store.AppVersion = AppVersion.Running;
 		string previous = Store?.Database.FilePath;
 		bool previousWasSample = IsSample;
 		if (Store != null)
@@ -523,7 +523,7 @@ public sealed class AppServices
 	{
 		Settings.YourName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 		Settings.Save();
-		Store.UserName = UserName;
+		Store.UserName = UserName; Store.AppVersion = AppVersion.Running;
 	}
 
 	/// <summary>The Mac account's full name ("id -F"), or the short user name elsewhere.</summary>
