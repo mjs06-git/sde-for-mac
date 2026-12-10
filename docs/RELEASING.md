@@ -61,8 +61,8 @@ branch or pull request can read them. Repository secrets (Settings, Secrets and 
 A pushed `v*` tag is what starts a release, and the workflow runs from the tagged commit, so its own checks can be
 edited away by whoever pushes the tag. Before adding the signing secrets, also set in GitHub:
 
-- **Required reviewers** on the `release` environment, so a person approves each run before it receives the secrets.
-- **A tag ruleset** (Settings, Rules, Rulesets) for `v*` that allows only maintainers to create tags and blocks
+- Required reviewers on the `release` environment, so a person approves each run before it receives the secrets.
+- A tag ruleset (Settings, Rules, Rulesets) for `v*` that allows only maintainers to create tags and blocks
   updating or deleting them, so a published release's tag can't be moved.
 
 | Secret | What it is |

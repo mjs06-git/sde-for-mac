@@ -25,15 +25,15 @@ state.
 [Report a problem](../../issues/new/choose)
 
 ## What it does
-- **Assessments in eight short steps.** The result updates as you type, with FEMA's validation rules and help beside
+- Assessments in eight short steps. The result updates as you type, with FEMA's validation rules and help beside
   each field.
-- **FEMA's files.** It imports SDE export folders and `.mdb` databases, exports folders that FEMA's SDE imports, and
+- FEMA's files. It imports SDE export folders and `.mdb` databases, exports folders that FEMA's SDE imports, and
   prints FEMA's reports as PDFs.
-- **Your own data.** Import inspections or parcels from a permit system, assessor roll or spreadsheet, match photos to
+- Your own data. Import inspections or parcels from a permit system, assessor roll or spreadsheet, match photos to
   structures, and let inspectors fill in assessments from a phone.
-- **A map and events.** Work on a map with your own layers and FEMA's flood zones, and keep each disaster separate.
-- **Field and office work.** Field teams and work packages, a review queue, a compliance tracker and owner letters.
-- **Safety nets.** Finished assessments lock, every edit is kept in the history, and backups run daily. AI assistants
+- A map and events. Work on a map with your own layers and FEMA's flood zones, and keep each disaster separate.
+- Field and office work. Field teams and work packages, a review queue, a compliance tracker and owner letters.
+- Safety nets. Finished assessments lock, every edit is kept in the history, and backups run daily. AI assistants
   can read a database, and change it only when you allow it.
 
 The [user guide](docs/USER-GUIDE.md) covers all of it, including substantial improvement, appeals and cumulative
@@ -58,13 +58,13 @@ An internet connection is needed only for online maps, layers and look-ups. SDE 
 <details>
 <summary>Updating, uninstalling and checking the download</summary>
 
-- **Updating.** Quit SDE and replace the app in Applications with the new release. Your databases, photos, settings
+- Updating. Quit SDE and replace the app in Applications with the new release. Your databases, photos, settings
   and import profiles live outside the app and are kept. A new version opens databases from earlier versions, and the
   previous version can still open a database after a newer one has used it.
-- **Uninstalling.** Drag SDE to the Trash. Your data stays where it is: the default database, its photos and its
+- Uninstalling. Drag SDE to the Trash. Your data stays where it is: the default database, its photos and its
   backups are in `~/Library/Application Support/SDE/`, and the log files are in `~/Library/Logs/SDE/`. Delete those
   folders only if you are sure you no longer need the assessments in them.
-- **Checking the download.** Each release lists SHA-256 checksums in `SHA256SUMS`. In Terminal, run
+- Checking the download. Each release lists SHA-256 checksums in `SHA256SUMS`. In Terminal, run
   `shasum -a 256 ~/Downloads/SDE-*.zip` and compare the result with the line for your file.
 
 </details>
@@ -90,14 +90,14 @@ https://github.com/user-attachments/assets/2a0e1517-e7ba-459c-b6ca-86bd8b1a0feb
    each building, the list reports, the FEMA package (`SDE_1`) and a spreadsheet of results.
 
 ## Getting help
-- **In the app:** the **?** beside a field explains it and names the page of FEMA's SDE User Manual. **Help > SDE
+- In the app: the **?** beside a field explains it and names the page of FEMA's SDE User Manual. **Help > SDE
   Help** searches the field help.
-- **Substantial damage rules** (what counts, your ordinance, appeals): ask your state's NFIP coordinator or your FEMA
+- Substantial damage rules (what counts, your ordinance, appeals): ask your state's NFIP coordinator or your FEMA
   regional office. FEMA's *Substantial Improvement/Substantial Damage Desk Reference* (FEMA P-758) is the main
   reference.
-- **A problem with the app:** [open an issue](../../issues/new/choose) and pick the form that fits. Never attach real
+- A problem with the app: [open an issue](../../issues/new/choose) and pick the form that fits. Never attach real
   owner names, addresses, photos or databases. Describe the building's values instead.
-- **A security problem:** don't open a public issue. See [SECURITY.md](SECURITY.md).
+- A security problem: don't open a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Documentation
 **For users**

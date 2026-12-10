@@ -103,7 +103,7 @@ app's commands:
 **Accessibility.** Driving the packaged `SDE.app` through macOS accessibility found that inputs had **no accessible
 names**:
 - the sidebar read "Avalonia.Controls.StackPanel";
-- the fields were unlabelled, so VoiceOver could not say what a box was for.
+- the fields were unlabeled, so VoiceOver could not say what a box was for.
 
 Fixed for every field, row and button, including the text box inside number and date fields, which is the element
 macOS exposes. `AccessibilityTests` now fails if any visible input lacks a name; a mutation check confirmed it catches
@@ -149,7 +149,7 @@ item answered twice.
 | Do checklist exports give the same assessments? | The checklist fixture vs. the wide one | Same statuses and results; the later of two answers is used, with a warning |
 | Do 1.0 and 1.5 share a database? | The released 1.0 `sde` tool (built from tag `v1.0`) on a 1.5 database with links, and 1.5 opening a 1.0 database | 1.0 opens, lists and exports; 1.5 adds the table and nothing else changes; deleting a linked assessment the way 1.0 does works |
 | Is the FEMA package unchanged by links? | Export.json bytes with and without a link | Identical |
-| Is the submission folder complete and usable? | `SubmissionFolderTests`; `SDE_1` imported into a fresh database | Reports named by record, both lists, `SDE_1` (same results after import), `results.csv` agreeing with the reports; incomplete left out; cancelling leaves nothing |
+| Is the submission folder complete and usable? | `SubmissionFolderTests`; `SDE_1` imported into a fresh database | Reports named by record, both lists, `SDE_1` (same results after import), `results.csv` agreeing with the reports; incomplete left out; canceling leaves nothing |
 | Does the app do it all? | `SourceImportUiTests`, `SubmissionUiTests`, `AccessibilityTests` | Map → match → preview → import → review → submission folder, with every new input named |
 
 **End to end outside the tests** (a script against the projects): import the wide fixture into a new database (3 new

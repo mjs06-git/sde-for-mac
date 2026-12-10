@@ -23,12 +23,12 @@ date, and credited in the release notes if you like.
 
 ## What counts
 In scope:
-- **The phone form** (`src/Sde.Field`): anything that lets someone without the QR code or PIN reach data, change
+- The phone form (`src/Sde.Field`): anything that lets someone without the QR code or PIN reach data, change
   assessments, upload files, or keep a session after it should have ended, or that makes it reachable from outside
   the local network.
-- **Reading files**: an SDE export folder, `.mdb` database, spreadsheet, shapefile, letter template or photo that
+- Reading files: an SDE export folder, `.mdb` database, spreadsheet, shapefile, letter template or photo that
   makes SDE run code, read or write files it shouldn't, or crash in a way that loses data.
-- **Releases**: the packaging, signing and GitHub Actions workflows in this repository.
+- Releases: the packaging, signing and GitHub Actions workflows in this repository.
 
 Out of scope:
 - The phone form's traffic being readable on the network. It uses plain HTTP by design, and this is documented in
