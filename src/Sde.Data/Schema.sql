@@ -870,3 +870,31 @@ CREATE TABLE IF NOT EXISTS HighWaterMarkRow (
 	Kind        TEXT,                      -- Debris, Seed line, Mud
 	PRIMARY KEY (SetID, Seq)
 );
+
+-- ───────────────────────── Mac-only, added in v4.0 (still MacSchemaVersion 4) ─────────────────────────
+-- New tables only, as before. v3.5 opens a database that has them and ignores them.
+
+-- Cost data sets a community brings (imported from CSV): base costs per sq ft by building characteristics, applied to
+-- assessments in one batch. Nothing is bundled. Applying a set copies its values into the assessment's own fields
+-- (base cost, geographic adjustment, cost data text and date), so a set can be deleted afterward without changing any result.
+CREATE TABLE IF NOT EXISTS CostDataSet (
+	SetID            TEXT PRIMARY KEY NOT NULL,
+	Name             TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	Year             INTEGER,
+	Source           TEXT,
+	ImportedOn       TEXT NOT NULL,
+	ImportedBy       TEXT,
+	GeographicFactor REAL,                 -- the set's region factor, or NULL when it gives none
+	RowCount         INTEGER NOT NULL DEFAULT 0
+);
+
+-- The key is the building characteristics a structure already has. 0 in a part means "any".
+CREATE TABLE IF NOT EXISTS CostDataRow (
+	SetID           TEXT NOT NULL REFERENCES CostDataSet(SetID) ON DELETE CASCADE,
+	StructureTypeID INTEGER NOT NULL,      -- 1 residential, 2 non-residential
+	ResidenceTypeID INTEGER NOT NULL DEFAULT 0,   -- Lookup type 11, residential only
+	StoriesID       INTEGER NOT NULL DEFAULT 0,   -- Lookup type 14
+	StructureUseID  INTEGER NOT NULL DEFAULT 0,   -- Lookup type 15, non-residential only
+	CostPerSqFt     REAL NOT NULL,
+	PRIMARY KEY (SetID, StructureTypeID, ResidenceTypeID, StoriesID, StructureUseID)
+);

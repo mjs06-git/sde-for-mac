@@ -1215,6 +1215,19 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 	}
 
+	/// <summary>Change, then Apply Cost Data: a stored cost data set, previewed, for the checked assessments (or all shown, e.g. one event).</summary>
+	[RelayCommand]
+	private async Task ApplyCostData()
+	{
+		IReadOnlyList<Guid> ids = TargetIds();
+		if (ids.Count == 0)
+		{
+			_app.Dialogs.Notify("Nothing to change", "Check some structures first, or clear the search.");
+			return;
+		}
+		await _app.Sheets.ShowAsync(new ApplyCostDataSheetViewModel(_app, ids));
+	}
+
 	/// <summary>Edit, then Search and Replace.</summary>
 	[RelayCommand]
 	private async Task SearchReplace() => await _app.Sheets.ShowAsync(new SearchReplaceSheetViewModel(_app));
