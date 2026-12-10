@@ -192,6 +192,15 @@ public class EditorBehaviourTests
 	}
 
 	[AvaloniaFact]
+	public void ResultPanel_SaysWhyThisNumber()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Assert.Contains(e.WhyLines, l => l.Contains("= 75.0%"));
+		Assert.Contains(e.WhyLines, l => l.Contains("at or above the 50% threshold"));
+	}
+
+	[AvaloniaFact]
 	public void IncompleteResult_ListsWhatIsMissing_OnItsStep()
 	{
 		using UiSession ui = new UiSession();

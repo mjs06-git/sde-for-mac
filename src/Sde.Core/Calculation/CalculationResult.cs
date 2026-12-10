@@ -33,8 +33,8 @@ public enum Determination
 	Substantial,
 }
 
-/// <summary>One building element: its share of the replacement cost (percent) and its cost and damage in dollars, as stored.</summary>
-public sealed record ElementResult(int CalcID, string Name, decimal Percentage, decimal ItemCost, decimal DamagedValue);
+/// <summary>One building element: its share of the replacement cost (percent), the % damaged entered, and its cost and damage in dollars, as stored.</summary>
+public sealed record ElementResult(int CalcID, string Name, decimal Percentage, decimal PercentDamaged, decimal ItemCost, decimal DamagedValue);
 
 /// <summary>One adjustment line's total, as stored. Id is the cost adjustment's lookup ID, or the additional adjustment's zOrder.</summary>
 public sealed record AdjustmentResult(int Id, decimal? TotalCost);
@@ -64,10 +64,22 @@ public sealed record CalculationResult
 	/// <summary>The sum of the elements' damaged values (also stored as TotalEstimatedDamages).</summary>
 	public decimal ComputedDamages { get; init; }
 
+	/// <summary>The amount the percentage divides by, for the chosen <see cref="ValueBasis"/>; null with no basis or no amount entered.</summary>
+	public decimal? BuildingValue { get; init; }
+
+	/// <summary>The repair cost the percentage uses, for the chosen <see cref="RepairBasis"/>; null with no basis or no amount entered.</summary>
+	public decimal? RepairCost { get; init; }
+
 	public ImmutableArray<AdjustmentResult> CostAdjustments { get; init; } = [];
 	public ImmutableArray<AdjustmentResult> AdditionalAdjustments { get; init; } = [];
 	public ImmutableArray<ElementResult> Elements { get; init; } = [];
 
 	/// <summary>When <see cref="Determination"/> is Incomplete, what the engine is waiting for (never empty then); otherwise empty.</summary>
 	public ImmutableArray<MissingInput> MissingInputs { get; init; } = [];
+
+	/// <summary>Every step of the calculation, in the engine's order ("Why this number").</summary>
+	public ImmutableArray<TraceStep> Trace { get; init; } = [];
+
+	/// <summary>The trace's first step of a kind (each kind but Adjustment and Element has exactly one).</summary>
+	public TraceStep Step(TraceStepKind kind) => Trace.First(s => s.Kind == kind);
 }

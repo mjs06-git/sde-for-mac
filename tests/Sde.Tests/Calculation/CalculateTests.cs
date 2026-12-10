@@ -132,6 +132,44 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 	}
 
 	[Fact]
+	public void Trace_AddsUpToTheResult_AndExplainsEveryOutcome()
+	{
+		AssessmentScenarios scenarios = Scenarios(1);
+		for (int n = 0; n < 1000; n++)
+		{
+			AssessmentFile file = scenarios.Next();
+			CalculationResult r = Calc.Calculate(file);
+			Assert.Equal(TraceStepKind.BaseCost, r.Trace[0].Kind);
+			Assert.Equal(TraceStepKind.PercentDamaged, r.Trace[^1].Kind);
+			Assert.Equal(r.Elements.Select(e => e.DamagedValue), r.Trace.Where(s => s.Kind == TraceStepKind.Element).Select(s => s.Value.Value));
+			Assert.Equal(
+				(r.TotalAdjustments, r.TotalReplacementCost, r.ComputedDamages, r.ComputedActualCashValue, r.BuildingValue, r.RepairCost),
+				(r.Step(TraceStepKind.TotalAdjustments).Value, r.Step(TraceStepKind.ReplacementCost).Value, r.Step(TraceStepKind.ComputedDamages).Value,
+					r.Step(TraceStepKind.ActualCashValue).Value, r.Step(TraceStepKind.BuildingValue).Value, r.Step(TraceStepKind.RepairCost).Value));
+			Assert.Equal(r.Determination == Determination.Incomplete ? null : r.PercentDamage, r.Step(TraceStepKind.PercentDamaged).Value);
+
+			IReadOnlyList<string> why = ResultExplainer.Explain(r, file.Assessment, db.Store.Reference);
+			Assert.DoesNotContain(why, l => l.Contains('\u2014'));
+			Assert.Contains(why, l => r.Determination switch
+			{
+				Determination.Incomplete => l.StartsWith("There's no percentage yet", StringComparison.Ordinal),
+				Determination.Undetermined => l.StartsWith("Damage is marked undetermined", StringComparison.Ordinal),
+				_ => l.StartsWith("Percent damaged = ", StringComparison.Ordinal),
+			});
+		}
+	}
+
+	[Fact]
+	public void Explanation_UsesTheThresholdItIsGiven()
+	{
+		AssessmentFile ranch = SampleCases.RanchFlood(db.Store);
+		CalculationResult r = Calc.Calculate(ranch);
+		Assert.Equal(75.0m, r.PercentDamage);
+		Assert.Contains(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference), l => l.Contains("at or above the 50% threshold"));
+		Assert.Contains(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference, 80m), l => l.Contains("below the 80% threshold"));
+	}
+
+	[Fact]
 	public void Incomplete_ListsWhatTheEngineIsWaitingFor()
 	{
 		AssessmentFile file = AssessmentFile.CreateNew(new PropertyRecord { StructureTypeID = 1 });

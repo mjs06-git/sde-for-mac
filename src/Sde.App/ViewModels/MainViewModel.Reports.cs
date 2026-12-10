@@ -10,7 +10,8 @@ public sealed partial class MainViewModel
 
 	/// <summary>
 	/// Renders one of FEMA's reports to a PDF (via the save dialog) and opens it in Preview, where it can be printed.
-	/// <paramref name="kind"/> is a ReportKind name, optionally with "-NoPhotos" (the original's "without photos" layouts).
+	/// <paramref name="kind"/> is a ReportKind name, optionally with "-NoPhotos" (the original's "without photos" layouts)
+	/// or "-Explained" (the Detail report with a "Why This Number" page).
 	/// </summary>
 	private async Task PrintReportAsync(string kind, IReadOnlyList<Guid> assessmentIds)
 	{
@@ -20,7 +21,8 @@ public sealed partial class MainViewModel
 			return;
 		}
 		bool noPhotos = kind.EndsWith("-NoPhotos", StringComparison.Ordinal);
-		ReportKind reportKind = Enum.Parse<ReportKind>(noPhotos ? kind[..^"-NoPhotos".Length] : kind);
+		bool explained = kind.EndsWith("-Explained", StringComparison.Ordinal);
+		ReportKind reportKind = Enum.Parse<ReportKind>(kind.Split('-')[0]);
 
 		string suggested = ReportFileName(reportKind, assessmentIds);
 		string path = await _app.Dialogs.SaveFileAsync("Save the report", suggested, "PDF document", "pdf");
@@ -42,6 +44,7 @@ public sealed partial class MainViewModel
 					Kind = reportKind,
 					Assessments = files,
 					IncludePhotos = !noPhotos,
+					IncludeExplanation = explained,
 					PhotosFolder = _app.Store.AttachmentsFolder,
 					// Photos print with their markup (water lines, arrows, labels); the photo files never change.
 					PhotoMarkups = noPhotos ? null : _app.Store.GetPhotoMarkups(assessmentIds),

@@ -520,6 +520,18 @@
                           LineText="{Binding LineText}" Value="{Binding PercentValue}" Hint="{Binding StateHint}" ShowHint="{Binding ShowStateHint}"
                           ToolTip.Tip="{Binding StateHint}" />
 
+            <Border Classes="sideCard" Name="WhyCard">
+              <Expander Header="Why this number" HorizontalAlignment="Stretch" AutomationProperties.Name="Why this number">
+                <ItemsControl ItemsSource="{Binding WhyLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="xs" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </Border>
+
             <!-- Cumulative damage (Settings; off by default). A separate finding: FEMA's result above never changes. -->
             <Border Classes="sideCard" IsVisible="{Binding ShowCumulative}" Name="CumulativeCard">
               <StackPanel Spacing="4">

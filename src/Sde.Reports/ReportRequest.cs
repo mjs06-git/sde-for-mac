@@ -25,6 +25,9 @@ public sealed class ReportRequest
 	/// <summary>The original's "with photos" / "NoPhotos" layout choice.</summary>
 	public bool IncludePhotos { get; init; } = true;
 
+	/// <summary>Detail report only: add a "Why This Number" page after each assessment (not in FEMA's original).</summary>
+	public bool IncludeExplanation { get; init; }
+
 	/// <summary>Folder holding the photo files (SdeStore.AttachmentsFolder); photo path = Path.Combine(PhotosFolder, attachment.FileName).</summary>
 	public string PhotosFolder { get; init; }
 

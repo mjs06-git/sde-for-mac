@@ -321,7 +321,7 @@ public sealed class AssessmentCalculator
 			Determinations.NotSubstantialMessage => Determination.NotSubstantial,
 			_ => Determination.Incomplete,
 		};
-		return new CalculationResult
+		CalculationResult result = new CalculationResult
 		{
 			ValueBasis = a.ValueOfBuildingID is >= LookupIds.ValueComputedAcv and <= LookupIds.ValueAdjustedTax ? (ValueBasis)a.ValueOfBuildingID.Value : ValueBasis.None,
 			RepairBasis = a.CostOfRepairsID is >= LookupIds.RepairComputedDamages and <= LookupIds.RepairCommunityEstimate ? (RepairBasis)a.CostOfRepairsID.Value : RepairBasis.None,
@@ -335,12 +335,15 @@ public sealed class AssessmentCalculator
 			TotalReplacementCost = a.TotalReplacementCost.Value,
 			ComputedActualCashValue = a.ComputedActualCashValue,
 			ComputedDamages = a.ComputedDamages.Value,
+			BuildingValue = CalculationTrace.BuildingValue(a, raw),
+			RepairCost = CalculationTrace.RepairCost(a),
 			CostAdjustments = copy.CostAdjustments.Select(c => new AdjustmentResult(c.CostAdjustmentLookupID, c.TotalCost)).ToImmutableArray(),
 			AdditionalAdjustments = copy.AdditionalAdjustments.Select(x => new AdjustmentResult(x.zOrder.Value, x.TotalCost)).ToImmutableArray(),
 			Elements = copy.ElementPercentages
-				.Select(e => new ElementResult(e.CalcID, e.ElementName, e.ElementPercentage.Value, ParseMoney(e.ItemCost), ParseMoney(e.DamageValues)))
+				.Select(e => new ElementResult(e.CalcID, e.ElementName, e.ElementPercentage.Value, e.UserDamage, ParseMoney(e.ItemCost), ParseMoney(e.DamageValues)))
 				.ToImmutableArray(),
 		};
+		return result with { Trace = CalculationTrace.Build(copy, raw, result, _ref) };
 	}
 
 	/// <summary>

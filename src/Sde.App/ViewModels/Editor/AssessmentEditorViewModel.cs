@@ -292,6 +292,10 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial string StateHint { get; set; }
 
+	/// <summary>"Why this number": the calculation's steps in plain English, under the result.</summary>
+	[ObservableProperty]
+	public partial IReadOnlyList<string> WhyLines { get; private set; } = Array.Empty<string>();
+
 	[ObservableProperty]
 	public partial string ValueBasisName { get; set; }
 
@@ -695,6 +699,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		};
 		decimal pct = a.PercentDamage ?? 0m;
 		Determination = a.DamageMessage;
+		WhyLines = ResultExplainer.Explain(Result, a, Reference);
 		if (a.PhysicalDamage)
 		{
 			State = ResultState.Undetermined;

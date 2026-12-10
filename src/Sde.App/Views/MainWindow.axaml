@@ -437,6 +437,7 @@
                         <MenuItem Header="Summary Report, No Photos" Command="{Binding PrintCommand}" CommandParameter="Summary-NoPhotos" />
                         <MenuItem Header="Detailed Report" Command="{Binding PrintCommand}" CommandParameter="Detail" />
                         <MenuItem Header="Detailed Report, No Photos" Command="{Binding PrintCommand}" CommandParameter="Detail-NoPhotos" />
+                        <MenuItem Header="Detailed Report with Why This Number" Command="{Binding PrintCommand}" CommandParameter="Detail-Explained" />
                       </MenuFlyout>
                     </DropDownButton.Flyout>
                   </DropDownButton>
