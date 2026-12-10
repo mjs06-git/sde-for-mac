@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Dapper;
 using Sde.App.ViewModels.Sheets;
+using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Data;
 
@@ -31,6 +32,24 @@ public class RecalculateUiTests
 		Assert.Equal(75.0m, ui.Store.LoadAssessment(id).Assessment.PercentDamage);
 		Assert.Empty(sheet.Rows);
 		Assert.StartsWith("Recalculated 1 assessment.", sheet.ResultText);
+	}
+
+	[AvaloniaFact]
+	public async Task Recalculate_ClassesBeforeAndAfter_ByTheDatabasesThreshold()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile ranch = SampleCases.RanchFlood(ui.Store);
+		Guid id = ranch.Assessment.AssessmentID;
+		ui.Store.Database.InTransaction((c, tx) => c.Execute("UPDATE Assessment SET PercentDamage = 47.0, DamageMessage = @m WHERE AssessmentID = @id",
+			new { id = id.ToString("D"), m = Determinations.NotSubstantialMessage }, tx));
+		ui.Store.SetMethods(new MethodsSettings { SubstantialPercent = 45m, ClosePercent = 35m });
+		RecalculateSheetViewModel sheet = new RecalculateSheetViewModel(ui.Services, new[] { id });
+
+		await sheet.PreviewAsync();
+
+		// At the NFIP's 50% this would read "47.0% Close → 75.0% Substantial".
+		Assert.Equal("47.0% Substantial → 75.0% Substantial", Assert.Single(sheet.Rows).Change);
+		Assert.Contains("this database's 45% threshold", sheet.ResultText);
 	}
 
 	[AvaloniaFact]

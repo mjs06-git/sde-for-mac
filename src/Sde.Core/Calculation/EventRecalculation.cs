@@ -17,9 +17,12 @@ public sealed record RecalculationRow(AssessmentFile Stored, AssessmentFile Reca
 /// </summary>
 public static class EventRecalculation
 {
-	/// <summary>The assessments whose stored values differ from a fresh calculation. Ones that already match are left out.</summary>
+	/// <summary>
+	/// The assessments whose stored values differ from a fresh calculation, classed before and after by the database's
+	/// thresholds (<c>SdeStore.GetMethods()</c>). Ones that already match are left out.
+	/// </summary>
 	public static IReadOnlyList<RecalculationRow> Preview(IEnumerable<AssessmentFile> files, AssessmentCalculator calculator, ReferenceData reference,
-		decimal substantialPercent = Determinations.DefaultSubstantialPercent)
+		decimal substantialPercent = Determinations.DefaultSubstantialPercent, decimal closePercent = Determinations.DefaultClosePercent)
 	{
 		ArgumentNullException.ThrowIfNull(files);
 		ArgumentNullException.ThrowIfNull(calculator);
@@ -36,8 +39,8 @@ public static class EventRecalculation
 				continue;
 			}
 			rows.Add(new RecalculationRow(stored, fresh, stored.Assessment.PercentDamage ?? 0m, fresh.Assessment.PercentDamage ?? 0m,
-				Determinations.Classify(stored.Assessment.DamageMessage, stored.Assessment.PercentDamage, substantialPercent),
-				Determinations.Classify(fresh.Assessment.DamageMessage, fresh.Assessment.PercentDamage, substantialPercent), changes));
+				Determinations.Classify(stored.Assessment.DamageMessage, stored.Assessment.PercentDamage, substantialPercent, closePercent),
+				Determinations.Classify(fresh.Assessment.DamageMessage, fresh.Assessment.PercentDamage, substantialPercent, closePercent), changes));
 		}
 		return rows;
 	}

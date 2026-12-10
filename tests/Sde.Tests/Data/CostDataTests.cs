@@ -207,4 +207,21 @@ public class CostDataTests
 		Assert.Equal(0, result.Changed);
 		Assert.Equal(118.75m, t.Store.LoadAssessment(f.Assessment.AssessmentID).Assessment.BaseCost);
 	}
+
+	[Fact]
+	public void Preview_CountsCrossings_OfTheDatabasesThreshold()
+	{
+		using TempDatabase t = new TempDatabase();
+		Guid[] ids = { Ranch(t.Store).Assessment.AssessmentID };
+		CostDataSetRecord set = Save(t.Store, ranchCost: 90m);   // 48.5% before, 43.7% after
+		CostDataPreview fema = t.Store.PreviewCostData(ids, set.SetID);
+		Assert.Equal((50m, 0), (fema.SubstantialPercent, fema.Crossing));
+
+		t.Store.SetMethods(new Sde.Core.MethodsSettings { SubstantialPercent = 45m, ClosePercent = 35m });
+		CostDataPreview community = t.Store.PreviewCostData(ids, set.SetID);
+
+		Assert.Equal((45m, 1), (community.SubstantialPercent, community.Crossing));
+		CostDataPreviewRow row = Assert.Single(community.Rows);
+		Assert.Equal((DeterminationClass.Substantial, DeterminationClass.Close), (row.OldClass, row.NewClass));
+	}
 }

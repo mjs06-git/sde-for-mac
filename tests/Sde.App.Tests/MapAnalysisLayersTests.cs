@@ -355,6 +355,22 @@ public class MapAnalysisLayersTests
 	}
 
 	[AvaloniaFact]
+	public async Task ExportWaterSurface_UsesTheDatabasesMarkOptions()
+	{
+		using UiSession ui = new UiSession();
+		ui.Store.SetMethods(new MethodsSettings { SubstantialPercent = 45m, ClosePercent = 35m, Marks = new HighWaterMarkOptions { RadiusMeters = 250 } });
+		ui.Services.HighWaterMarks.Set(Marks(), "marks.csv");
+		string path = Path.Combine(ui.Folder, "surface.tif");
+		ui.Dialogs.Answers.Enqueue(path);
+
+		await ui.Main.Map.ExportWaterSurfaceAsync();
+
+		// The grid reaches the search radius past the southernmost mark: 250 m from Methods, not the default 1,000 m.
+		using Sde.Gis.Raster.GeoTiffRaster grid = Sde.Gis.Raster.GeoTiffRaster.Open(path);
+		Assert.Equal(39.0985 - 250 / 111320.0, grid.Extent.MinY, 6);
+	}
+
+	[AvaloniaFact]
 	public void TheWaterSurface_IsOfferedOnlyWithMarks_AndItsLegendHasFiveClasses()
 	{
 		(UiSession ui, MapView view) = Streets();
