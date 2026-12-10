@@ -251,6 +251,78 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial decimal? WorstQuality { get; set; }
 
+	partial void OnRadiusMetersChanged(decimal? value) => CheckMarks();
+
+	partial void OnNearestCountChanged(decimal? value) => CheckMarks();
+
+	partial void OnWorstQualityChanged(decimal? value) => CheckMarks();
+
+	// ───────────── Check the marks ─────────────
+
+	/// <summary>The marks that disagree with their neighbors: "VT 027 BW 29: 1.4 ft too high".</summary>
+	public ObservableCollection<string> DisagreeingMarks { get; } = new();
+
+	/// <summary>"Each mark, estimated from the others, is off by 0.4 ft on average (12 checked)."; null when there is nothing to check.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasCheck))]
+	public partial string CheckSummary { get; private set; }
+
+	public bool HasCheck => !string.IsNullOrEmpty(CheckSummary);
+
+	private CancellationTokenSource _checkCancel;
+
+	/// <summary>
+	/// Tries every mark against the others with the current options. Runs off the UI thread after a short pause, so
+	/// typing in an option box doesn't freeze the sheet; the newest request wins.
+	/// </summary>
+	private async void CheckMarks()
+	{
+		_checkCancel?.Cancel();
+		CancellationTokenSource cancel = _checkCancel = new CancellationTokenSource();
+		DisagreeingMarks.Clear();
+		CheckSummary = null;
+		if (_marks.Count < 2)
+		{
+			return;
+		}
+		List<HighWaterMark> marks = _marks.ToList();
+		HighWaterMarkOptions options = MarkOptions();
+		try
+		{
+			await Task.Delay(250, cancel.Token);
+			HighWaterMarkCheck check = await Task.Run(() => HighWaterMarks.Check(marks, options), cancel.Token);
+			cancel.Token.ThrowIfCancellationRequested();
+			ShowCheck(check);
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	private void ShowCheck(HighWaterMarkCheck check)
+	{
+		DisagreeingMarks.Clear();
+		if (check.MeanAbsoluteMissFt is not decimal mean)
+		{
+			CheckSummary = "No mark has another within the search radius, so none could be checked.";
+			return;
+		}
+		CheckSummary = $"Each mark, estimated from the others, is off by {mean.ToString("0.0", Us)} ft on average ({check.Checked:N0} checked).";
+		foreach (HighWaterMarkCheckRow row in check.Rows.Where(r => r.Disagrees).OrderByDescending(r => Math.Abs(r.Miss.Value)))
+		{
+			string label = string.IsNullOrWhiteSpace(row.Mark.Label) ? row.Mark.Id : row.Mark.Label;
+			DisagreeingMarks.Add($"{label}: {Math.Abs(row.Miss.Value).ToString("0.0", Us)} ft {(row.Miss < 0 ? "above" : "below")} its neighbors suggest");
+		}
+	}
+
+	private HighWaterMarkOptions MarkOptions() => new HighWaterMarkOptions
+	{
+		RadiusMeters = RadiusMeters is decimal r ? (double)r : _marksOptions.RadiusMeters,
+		NearestCount = NearestCount is decimal n ? (int)n : _marksOptions.NearestCount,
+		WorstQuality = WorstQuality is decimal q ? (int)q : _marksOptions.WorstQuality,
+		Power = _marksOptions.Power,
+	};
+
 	[RelayCommand]
 	private async Task ChooseMarksFile()
 	{
@@ -414,6 +486,7 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 	private void Estimate()
 	{
 		Error = null;
+		CheckMarks();
 		List<DepthRow> rows;
 		try
 		{
@@ -449,14 +522,7 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 		{
 			return null;
 		}
-		HighWaterMarkOptions options = new HighWaterMarkOptions
-		{
-			RadiusMeters = RadiusMeters is decimal r ? (double)r : _marksOptions.RadiusMeters,
-			NearestCount = NearestCount is decimal n ? (int)n : _marksOptions.NearestCount,
-			WorstQuality = WorstQuality is decimal q ? (int)q : _marksOptions.WorstQuality,
-			Power = _marksOptions.Power,
-		};
-		return DepthFromMarks.Propose(_app.Store, _assessmentIds, _marks, options);
+		return DepthFromMarks.Propose(_app.Store, _assessmentIds, _marks, MarkOptions());
 	}
 
 	private List<DepthRow> FromGrid()
