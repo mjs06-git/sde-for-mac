@@ -1055,6 +1055,12 @@ counts the cases shown, overdue cases, and ICC claims in progress and paid. Use 
 as a **Compliance Report (PDF)…** or **Compliance List (CSV)…**. The Summary also shows open and overdue cases and
 ICC claims.
 
+**Deadline rules.** Under **Settings > Reports & letters > Compliance deadlines**, turn on a rule to have SDE set a case's
+deadline for you: a number of days or months after the substantial damage letter is written, after the assessment becomes
+Final, or after the case is opened. It only fills a blank deadline, and a deadline you typed is never changed. The case's
+timeline says when a rule set the deadline. **Recalculate Deadlines** applies the rules to open cases that have none, and the
+line above it says how many that is. The deadlines show on the Agenda like any other.
+
 ![The Compliance page](screenshots/113-compliance.png)
 
 ![A compliance case](screenshots/114-compliance-case.png)
