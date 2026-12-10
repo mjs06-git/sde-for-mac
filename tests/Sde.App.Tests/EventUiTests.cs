@@ -211,4 +211,98 @@ public class EventUiTests
 		Assert.Equal(EventChoice.All.Name, ui.Main.Events.Label);
 		Assert.Equal(3, ui.Main.Structures.Rows.Count);
 	}
+
+	/// <summary>A session with one mapped structure in an event, a fake NOAA VDatum (0 ft NGVD 29 is -0.64 ft NAVD 88) and the source turned on.</summary>
+	private static (UiSession Ui, EventSheetViewModel Sheet, FakeOnline Online) VdatumSession(string structureDatum, string marksDatum)
+	{
+		UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		EventRecord e = September(ui, river);
+		PropertyRecord p = ui.Store.GetProperty(ui.Store.LoadAssessmentHeader(river).Property.PropertyID);
+		p.Latitude = 39.7m;
+		p.Longitude = -84.2m;
+		p.Datum = structureDatum;
+		ui.Store.SaveProperty(p);
+		if (marksDatum != null)
+		{
+			ui.Store.SaveHighWaterMarks(e.EventID, new[] { new Sde.Core.Depth.HighWaterMark { Id = "1", Latitude = 39.7, Longitude = -84.2, ElevationFt = 700m, DatumName = marksDatum } }, "File: marks.csv");
+		}
+		FakeOnline online = new FakeOnline(uri => (System.Net.HttpStatusCode.OK, FakeOnline.Fixture("vdatum-ngvd29-navd88.json")));
+		ui.Services.HttpClientFactory = () => new HttpClient(online);
+		ui.Services.Settings.UseVdatum = true;
+		return (ui, new EventSheetViewModel(ui.Services, e), online);
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpOffsetOnline_IsOffUntilTurnedOn()
+	{
+		(UiSession ui, EventSheetViewModel _, FakeOnline online) = VdatumSession("NAVD88", "NGVD29");
+		using (ui)
+		{
+			ui.Services.Settings.UseVdatum = false;
+			Assert.False(new EventSheetViewModel(ui.Services, null).CanLookUpOffset);
+			Assert.Empty(online.Urls);
+		}
+		await Task.CompletedTask;
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpOffsetOnline_MarksInNgvd29_StructuresInNavd88_StoresTheOffsetAsIs_OnlyWhenConfirmed()
+	{
+		(UiSession ui, EventSheetViewModel sheet, FakeOnline online) = VdatumSession("NAVD88", "NGVD29");
+		using (ui)
+		{
+			ui.Dialogs.Answers.Enqueue(false);
+			await sheet.LookUpOffsetCommand.ExecuteAsync(null);
+			Assert.Null(sheet.DatumOffset);
+			string said = Assert.Single(ui.Dialogs.Confirmations);
+			Assert.Contains("Marks in NGVD 29 will be lowered by 0.64 ft to match structures in NAVD 88", said);
+			Assert.DoesNotContain("123", Assert.Single(online.Urls));
+
+			ui.Dialogs.Answers.Enqueue(true);
+			await sheet.LookUpOffsetCommand.ExecuteAsync(null);
+			Assert.Equal("-0.64", sheet.DatumOffset);
+			Assert.Single(online.Urls);   // the second answer came from the session cache
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpOffsetOnline_MarksInNavd88_StructuresInNgvd29_ReversesTheSign()
+	{
+		(UiSession ui, EventSheetViewModel sheet, FakeOnline _) = VdatumSession("NGVD29", "NAVD88");
+		using (ui)
+		{
+			await sheet.LookUpOffsetCommand.ExecuteAsync(null);
+			Assert.Contains("Marks in NAVD 88 will be raised by 0.64 ft to match structures in NGVD 29", Assert.Single(ui.Dialogs.Confirmations));
+			Assert.Equal("0.64", sheet.DatumOffset);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpOffsetOnline_WhenTheDirectionIsUnknown_AsksWhichWay()
+	{
+		(UiSession ui, EventSheetViewModel sheet, FakeOnline _) = VdatumSession(null, null);   // no marks, no structure datum
+		using (ui)
+		{
+			ui.Dialogs.Answers.Enqueue(false);   // not marks NGVD 29
+			ui.Dialogs.Answers.Enqueue(true);    // marks NAVD 88, structures NGVD 29
+			ui.Dialogs.Answers.Enqueue(true);    // use the offset
+			await sheet.LookUpOffsetCommand.ExecuteAsync(null);
+			Assert.Equal(3, ui.Dialogs.Confirmations.Count);
+			Assert.Equal("0.64", sheet.DatumOffset);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpOffsetOnline_WhenBothSidesShareADatum_SaysNoOffsetIsNeeded_AndSendsNothing()
+	{
+		(UiSession ui, EventSheetViewModel sheet, FakeOnline online) = VdatumSession("NAVD88", "NAVD88");
+		using (ui)
+		{
+			await sheet.LookUpOffsetCommand.ExecuteAsync(null);
+			Assert.Contains("no offset is needed", sheet.Error);
+			Assert.Empty(online.Urls);
+			Assert.Null(sheet.DatumOffset);
+		}
+	}
 }
