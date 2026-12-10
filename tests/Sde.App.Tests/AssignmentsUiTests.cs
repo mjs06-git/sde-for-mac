@@ -13,6 +13,45 @@ namespace Sde.App.Tests;
 public class AssignmentsUiTests
 {
 	[AvaloniaFact]
+	public async Task SplitAmongTeams_ShowsAPreview_ThenAssignsBalancedGroups()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		ui.Store.SaveTeam(new TeamRecord { Name = "Team North" });
+		ui.Store.SaveTeam(new TeamRecord { Name = "Team South" });
+		ui.Main.ShowCommand.Execute(Page.Assignments);
+		ui.Pump();
+		AssignmentsViewModel page = ui.Main.Assignments;
+
+		// None checked: the event's unassigned structures (all 3) are shared between the two teams.
+		Task splitting = page.SplitAmongTeamsCommand.ExecuteAsync(null);
+		ui.Pump();
+		SplitTeamsSheetViewModel sheet = Assert.IsType<SplitTeamsSheetViewModel>(ui.Main.Sheets.Current);
+		await sheet.Ready;
+		Assert.Equal(new[] { "2 structures", "1 structure" }, sheet.Teams.Select(t => t.CountText));
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		sheet.Teams[1].IsChecked = false;
+		Assert.Equal("3 structures", sheet.Teams[0].CountText);
+		Assert.Equal("Not used", sheet.Teams[1].CountText);
+		sheet.Teams[1].IsChecked = true;
+		sheet.AssignCommand.Execute(null);
+		await splitting;
+		ui.Pump();
+		Assert.Equal("Split 3 structures among 2 teams.", page.Message);
+
+		List<AssignmentRecord> all = ui.Store.GetAssignments();
+		Assert.Equal(3, all.Count);
+		int[] counts = all.GroupBy(a => a.TeamID).Select(g => g.Count()).ToArray();
+		Assert.Equal(2, counts.Length);
+		Assert.True(Math.Abs(counts[0] - counts[1]) <= 1);
+		Assert.All(all, a => Assert.NotNull(a.RouteOrder));
+
+		// Nothing is left unassigned, so a second split has nothing to do.
+		await page.SplitAmongTeamsCommand.ExecuteAsync(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Nothing to split"));
+	}
+
+	[AvaloniaFact]
 	public async Task Team_Assign_OrderRoute_Status_AndFieldKit()
 	{
 		using UiSession ui = new UiSession();
