@@ -122,7 +122,7 @@ What protects the phone form:
   (`X-SDE: 1`). A page on another site cannot add it without the browser asking the server first, and the server never
   allows that request. The page itself is served with a strict Content Security Policy and builds everything from
   text, never from HTML in the data.
-- **Limits.** Requests are limited to 1 MB, photos to 25 MB, and uploaded files must really be JPEG, PNG or HEIC images
+- **Limits.** Requests are limited to 1 MB, photos to 25 MB, and uploaded files must be JPEG, PNG or HEIC images
   (checked by their content, not their name: a JPEG or PNG must describe a picture with a size, and a HEIC must convert).
   The Mac converts at most two HEIC photos at a time, and gives up on one after a minute.
 - **Same rules as the Mac.** Values are checked like the editor checks them, including its lowest and highest numbers

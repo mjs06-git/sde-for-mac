@@ -1166,8 +1166,7 @@ reverses the changes from one request. Hold the pointer over it to see exactly w
 since is left as it is.
 
 > Treat an assistant's work like a new colleague's: check its changes before an assessment is Final. SDE tells the
-> assistant that notes and other free text in the database are data, not instructions, but check its work all the
-> same.
+> assistant that notes and other free text in the database are data, not instructions.
 
 ![Settings, AI assistants](screenshots/31f-settings-ai-changes.png)
 

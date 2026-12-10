@@ -245,7 +245,7 @@ The v2.0 run of `dotnet test Sde.sln` had 577 passing tests and 34 skips requiri
 - **`Sde.Reports.Tests` (53)**
   - Every report × photos on/off × residential/non-residential, checked through `pdftotext` and `pdfimages`.
   - Photo choice and placeholders; photo orientation and resizing.
-  - The submission folder: names, contents, `SDE_1` into a fresh database, `results.csv`, cancelling.
+  - The submission folder: names, contents, `SDE_1` into a fresh database, `results.csv`, canceling.
 - **`Sde.Interop.Tests` (76)**
   - Excel headers compared with the original XAML; KMZ; Lat/Long.
   - Enterprise Import modes; SDE 2.x; user-settings files.

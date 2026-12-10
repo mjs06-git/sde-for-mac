@@ -20,7 +20,7 @@ finished design differed; `tests/Sde.App.Tests/StyleGuardTests.cs` enforces the 
 | Import & export page | `ImportExportView.axaml` | File ▸ Import ▸ / Export ▸ menus opening sheets |
 | Settings page inside the window | `SettingsView.axaml` | Separate Settings window (⌘,) with toolbar tabs |
 | Map and Dashboard as pages | sidebar | Map: List / Map view mode of Structures. Dashboard: Event Summary sheet |
-| Centred sheet card over a scrim | `Shell.axaml` sheet host | Sheets attached under the toolbar, Mac sheet metrics |
+| Centered sheet card over a scrim | `Shell.axaml` sheet host | Sheets attached under the toolbar, Mac sheet metrics |
 | Toasts | `MainWindow.axaml:659` | Status-bar message |
 | Stacked banners in 7 tones | 30 `c:Banner` | One thin info bar, neutral or warning only |
 
@@ -34,7 +34,7 @@ finished design differed; `tests/Sde.App.Tests/StyleGuardTests.cs` enforces the 
 | Tinted pill badges for status | Structures and Review tables | Colored dot plus plain text |
 | Uppercase eyebrow labels (75) | "% DAMAGED", "OPEN CHECKS" | Mac section headers: small, semibold, sentence case |
 | Big colored numbers | KPI cards, result panel | Numbers at body or title size; color only on the SI result |
-| Centred empty state with icon, title and paragraph (18) | `c:EmptyState` | One gray title line in the middle ("No Structures") |
+| Centered empty state with icon, title and paragraph (18) | `c:EmptyState` | One gray title line in the middle ("No Structures") |
 | Repeated 0/25/50/75/100 ruler on every element row | Damage by element | Ruler once in the header; one inline bar per row |
 | Step rail with icon tiles and "Complete" ticks | editor | Plain outline list with a count of fields to check |
 | Live result as a pink card | editor right column | Inspector pane |

@@ -2,7 +2,7 @@
 
 SDE for Mac 3.5 has a new look and fifteen new features. FEMA's calculation, the exchange formats and FEMA's tables in
 the database are unchanged. 3.5 opens databases from every earlier version, and 3.0 can still open a database that
-3.5 has used. 3.0 keeps what it doesn't know about (tags, pinned structures, stored flood lookups) and simply doesn't
+3.5 has used. 3.0 keeps what it doesn't know about (tags, pinned structures, stored flood lookups) and doesn't
 show it.
 
 ![Structures in 3.5](screenshots/01-structures.png)
