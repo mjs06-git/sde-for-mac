@@ -105,6 +105,14 @@ public static class QaRuleIds
 	public const string MissingOwner = "MissingOwner";
 	public const string UnlikelyYearBuilt = "UnlikelyYearBuilt";
 	public const string DuplicatePhoto = "DuplicatePhoto";
+	public const string RepairAboveReplacement = "RepairAboveReplacement";
+	public const string SameElementPercent = "SameElementPercent";
+	public const string OldCostData = "OldCostData";
+	public const string PhotoBeforeDamage = "PhotoBeforeDamage";
+	public const string SquareFootageUnusual = "SquareFootageUnusual";
+	public const string AdjustedTaxNoFactor = "AdjustedTaxNoFactor";
+	public const string RoundedToThreshold = "RoundedToThreshold";
+	public const string PhotoFarFromStructure = "PhotoFarFromStructure";
 }
 
 /// <summary>Why a check could not run.</summary>
@@ -124,6 +132,9 @@ public enum QaNotCheckedReason
 	/// where the structure is now.
 	/// </summary>
 	StaleFloodLookup,
+
+	/// <summary>The photo position check needs the GPS position stored when a photo was attached, and some photos have none.</summary>
+	NoPhotoPosition,
 }
 
 /// <summary>
@@ -141,6 +152,9 @@ public sealed record QaNotChecked(string RuleId, string Title, QaNotCheckedReaso
 
 /// <summary>What the quality checks found, and which checks could not run for lack of data.</summary>
 public sealed record QaResult(IReadOnlyList<QaFinding> Findings, IReadOnlyList<QaNotChecked> NotChecked);
+
+/// <summary>What a photo's embedded data said when it was attached: the date it was taken and its GPS position (either may be null).</summary>
+public sealed record PhotoPlace(DateTime? TakenOn, double? Latitude, double? Longitude);
 
 /// <summary>An event's ID and name, for the checks that look at an event as a whole.</summary>
 public sealed record QaEvent(Guid EventId, string Name);
@@ -174,6 +188,12 @@ public sealed class QaOptions
 
 	/// <summary>"Close to the threshold" means within this many points of the substantial threshold, either side (inclusive).</summary>
 	public decimal NearThresholdMargin { get; init; } = 5m;
+
+	/// <summary>Cost data dated more than this many years before the damage date is flagged as out of date.</summary>
+	public int CostDataMaxAgeYears { get; init; } = 3;
+
+	/// <summary>A photo taken farther than this from its structure is flagged (it may belong to another structure).</summary>
+	public double PhotoDistanceMeters { get; init; } = 200;
 }
 
 /// <summary>
@@ -229,6 +249,12 @@ public sealed record QaInput
 	/// compared. Null: the duplicate photo check does not run.
 	/// </summary>
 	public IReadOnlyDictionary<int, string> PhotoHashes { get; init; }
+
+	/// <summary>
+	/// When and where each photo was taken, by AttachmentID, from the details stored when it was attached. A photo
+	/// missing from it, or with no date, isn't checked against the damage date.
+	/// </summary>
+	public IReadOnlyDictionary<int, PhotoPlace> PhotoDetails { get; init; }
 
 	/// <summary>Findings set aside earlier; matching findings come back with <see cref="QaFinding.Dismissal"/> set.</summary>
 	public IReadOnlyList<QaDismissalRecord> Dismissals { get; init; }

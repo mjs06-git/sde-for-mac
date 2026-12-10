@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QRCoder;
 using Sde.Core.Assessments;
+using Sde.Core.Quality;
 using Sde.Data;
 using Sde.Field;
 
@@ -59,6 +60,19 @@ public sealed class MacPhotoConverter : IPhotoConverter
 {
 	public string ToCompatible(string path, string tempFolder) =>
 		OperatingSystem.IsMacOS() ? PhotoConversion.Compatible(path, tempFolder) : path;
+
+	public PhotoPlace ReadDetails(string path)
+	{
+		try
+		{
+			Sde.Interop.Photos.PhotoInfo info = Sde.Interop.Photos.PhotoMetadata.Read(path);
+			return new PhotoPlace(info.TakenOn, info.Latitude, info.Longitude);
+		}
+		catch (IOException)
+		{
+			return null;
+		}
+	}
 }
 
 /// <summary>A paired phone in the Settings list, with Revoke.</summary>

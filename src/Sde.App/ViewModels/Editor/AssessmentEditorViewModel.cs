@@ -1028,7 +1028,8 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 				{
 					// While the photo was copied, the window replaced this editor with a newer copy (someone else
 					// saved): attach the rest straight to the assessment.
-					late.Add(new AttachedPhoto(assessmentId, a, null));
+					Sde.Interop.Photos.PhotoInfo info = ReadDetails(path);
+					late.Add(new AttachedPhoto(assessmentId, a, new PhotoInfoRecord { TakenOn = info.TakenOn, Latitude = info.Latitude, Longitude = info.Longitude, OriginalName = Path.GetFileName(path) }));
 					continue;
 				}
 				a.DefaultImage = !File.Attachments.Any(x => x.Active);

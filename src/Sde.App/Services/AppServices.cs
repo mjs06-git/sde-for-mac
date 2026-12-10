@@ -312,6 +312,7 @@ public sealed class AppServices
 		Jobs = new JobRunner(Errors);
 		Writes = new AssessmentWriteCoordinator(this);
 		Changes = new ExternalChangeMonitor(this);
+		Quality = new QualityMonitor(this);
 		PhoneForm = new PhoneFormService(this);
 		Manual = new ManualService(dialogs);
 		Settings = AppSettings.Load();
@@ -369,6 +370,9 @@ public sealed class AppServices
 
 	/// <summary>The event chosen in the sidebar, which scopes the pages to its assessments.</summary>
 	public EventScope Scope { get; } = new EventScope();
+
+	/// <summary>The quality checks, run in the background after changes (the sidebar's count of open findings).</summary>
+	public QualityMonitor Quality { get; }
 
 	/// <summary>The high-water marks loaded in the Depth tool this session, which the Map page can draw as a water surface.</summary>
 	public SessionHighWaterMarks HighWaterMarks { get; } = new SessionHighWaterMarks();
@@ -717,6 +721,7 @@ public sealed class AppServices
 	public void Close()
 	{
 		Changes.IsActive = false;
+		Quality.Stop();
 		Watcher?.Dispose();
 		Watcher = null;
 		Lease?.Dispose();

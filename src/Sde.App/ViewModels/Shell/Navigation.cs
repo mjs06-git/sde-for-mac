@@ -47,6 +47,17 @@ public sealed partial class NavItemViewModel : ObservableObject
 
 	public string CountText => Count > 9999 ? "9999+" : Count.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
 
+	/// <summary>A second, red number beside the badge: Review's open quality-check findings; none when zero.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasIssues), nameof(IssueText), nameof(IssueToolTip))]
+	public partial int IssueCount { get; set; }
+
+	public bool HasIssues => IssueCount > 0;
+
+	public string IssueText => IssueCount > 9999 ? "9999+" : IssueCount.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+
+	public string IssueToolTip => IssueCount == 1 ? "1 open quality-check finding" : IssueText + " open quality-check findings";
+
 	/// <summary>True while its page (or one of its sub-pages) is showing.</summary>
 	[ObservableProperty]
 	public partial bool IsActive { get; set; }

@@ -189,6 +189,8 @@ public static class EventSummaryReport
 			new[] { "Flood elevation versus high-water marks (feet)", Mark(D(q.HighWaterMarkToleranceFt), q.HighWaterMarkToleranceFt, dq.HighWaterMarkToleranceFt) },
 			new[] { "Flood lookup is stale if the structure moved (meters)", Mark(V(q.FloodLookupMoveMeters), q.FloodLookupMoveMeters, dq.FloodLookupMoveMeters) },
 			new[] { "Close to the threshold: within this many points of it", Mark(D(q.NearThresholdMargin), q.NearThresholdMargin, dq.NearThresholdMargin) },
+			new[] { "Cost data out of date after (years before the damage)", Mark(q.CostDataMaxAgeYears.ToString(Us), q.CostDataMaxAgeYears, dq.CostDataMaxAgeYears) },
+			new[] { "Photo taken too far from its structure (meters)", Mark(V(q.PhotoDistanceMeters), q.PhotoDistanceMeters, dq.PhotoDistanceMeters) },
 		});
 		Kit.Gap(sec, 8);
 		Kit.Data(sec, "Estimates from high-water marks", columns, new[]
