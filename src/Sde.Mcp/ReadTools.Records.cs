@@ -77,7 +77,7 @@ public sealed partial class ReadTools
 			: null;
 		return new AppealResult(sde.DatabasePath, id.ToString(), Describe.Address(file.Property, store.Reference), appeal != null,
 			Describe.Date(appeal?.ReceivedOn), Describe.Shorten(Blank(appeal?.Basis)), appeal == null ? null : appeal.Outcome ?? AppealOutcomes.Pending,
-			Describe.Date(appeal?.DecidedOn), Blank(appeal?.DecidedBy), Describe.Shorten(Blank(appeal?.Notes)), Describe.Result(a), bids, note);
+			Describe.Date(appeal?.DecidedOn), Blank(appeal?.DecidedBy), Describe.Shorten(Blank(appeal?.Notes)), Describe.Result(a, store.GetMethods()), bids, note);
 	}
 
 	[McpServerTool(Name = "list_improvements", Title = "List improvements and SI determinations", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]

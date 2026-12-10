@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Events;
 using Sde.Core.Exchange;
@@ -168,7 +169,7 @@ public static class SubmissionFolder
 			done++;
 
 			Step("results.csv");
-			ResultsCsv.Write(Path.Combine(folder, ResultsFile), files, links, names, store.Reference);
+			ResultsCsv.Write(Path.Combine(folder, ResultsFile), files, links, names, store.Reference, store.GetMethods().SubstantialPercent);
 			done++;
 
 			if (options.IncludeMarkedUpCopies)
@@ -232,6 +233,7 @@ public static class SubmissionFolder
 		PhotosFolder = store.AttachmentsFolder,
 		GeneratedOn = now,
 		Photos = photos,
+		SubstantialPercent = store.GetMethods().SubstantialPercent,
 	};
 
 	/// <summary>The markup of these assessments' photos, by file name.</summary>
@@ -397,8 +399,9 @@ public static class SubmissionFolder
 	/// <summary>The event summary of the assessments in the folder, named after their event when they all share one.</summary>
 	private static void WriteEventSummary(SdeStore store, IReadOnlyList<AssessmentFile> files, string path, DateTime now, EventRecord sharedEvent)
 	{
-		EventSummary summary = EventSummary.Build(files, null, sharedEvent?.Label, store.Reference, details: sharedEvent?.ToDetails());
-		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions { GeneratedOn = now }, path);
+		MethodsSettings methods = store.GetMethods();
+		EventSummary summary = EventSummary.Build(files, null, sharedEvent?.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, sharedEvent?.ToDetails());
+		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions { GeneratedOn = now, Methods = methods }, path);
 	}
 
 	/// <summary>The event every assessment in the folder belongs to, or null when they don't all share one.</summary>
@@ -423,7 +426,7 @@ public static class SubmissionFolder
 				unique = $"{name} ({n})";
 			}
 			CaseFileReport.RenderToFile(store.GetCaseFile(f.Property.PropertyID), store.Reference, Path.Combine(folder, unique + ".pdf"),
-				new CaseFileReportOptions { GeneratedOn = now });
+				new CaseFileReportOptions { GeneratedOn = now, SubstantialPercent = store.GetMethods().SubstantialPercent });
 		}
 	}
 

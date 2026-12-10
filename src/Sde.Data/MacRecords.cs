@@ -106,6 +106,9 @@ public static class SaveVia
 
 	/// <summary>Merging a duplicate structure into the one being kept.</summary>
 	public const string Merge = "Merge";
+
+	/// <summary>Applying a cost data set.</summary>
+	public const string CostData = "Cost data";
 }
 
 /// <summary>Where an assessment is in the review workflow. An assessment with no status row is a Draft.</summary>

@@ -131,7 +131,7 @@
                       <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="cellFigure" Text="{Binding PercentText}"
                                    app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.PercentForegroundKey}}" />
-                        <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" IsEmpty="{Binding !HasPercent}" />
+                        <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" IsEmpty="{Binding !HasPercent}" />
                       </Grid>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
@@ -181,7 +181,7 @@
             <StackPanel Classes="inspectorStack">
               <c:ResultHero Name="ReviewHero" DataContext="{Binding Selected}" x:DataType="vm:ReviewRowViewModel"
                             Title="{Binding Address}" Subtitle="{Binding Status}" PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}"
-                            Verdict="{Binding Result}" IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}" />
+                            Verdict="{Binding Result}" IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" />
 
               <Border Classes="sideCard">
                 <StackPanel Spacing="12">

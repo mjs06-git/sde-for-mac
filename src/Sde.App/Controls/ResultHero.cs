@@ -56,9 +56,20 @@ public sealed class ResultHero : TemplatedControl
 	public static readonly StyledProperty<bool> ShowHintProperty =
 		AvaloniaProperty.Register<ResultHero, bool>(nameof(ShowHint));
 
+	/// <summary>The substantial damage line the gauge draws, in percent.</summary>
+	public static readonly StyledProperty<double> ThresholdProperty =
+		AvaloniaProperty.Register<ResultHero, double>(nameof(Threshold), 50);
+
 	static ResultHero()
 	{
 		IsSubstantialProperty.Changed.AddClassHandler<ResultHero>((hero, _) => hero.PseudoClasses.Set(":substantial", hero.IsSubstantial));
+	}
+
+	/// <inheritdoc cref="ThresholdProperty"/>
+	public double Threshold
+	{
+		get => GetValue(ThresholdProperty);
+		set => SetValue(ThresholdProperty, value);
 	}
 
 	/// <inheritdoc cref="TitleProperty"/>

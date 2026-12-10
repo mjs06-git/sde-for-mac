@@ -421,6 +421,8 @@
                                   ToolTip.Tip="The water-surface elevation estimated from the high-water marks (not a depth)"
                                   AutomationProperties.Name="Show the flood depth surface: the water-surface elevation from the high-water marks" />
                   </Grid>
+                  <Button Classes="link" Content="Export Water Surface as GeoTIFF…" Command="{Binding ExportWaterSurfaceCommand}" HorizontalAlignment="Left"
+                          IsVisible="{Binding CanShowWaterSurface}" AutomationProperties.Name="Export the water surface as a GeoTIFF" />
                   <StackPanel IsVisible="{Binding !CanShowWaterSurface}">
                     <TextBlock Classes="cardTitle" Text="Water surface" Margin="0" />
                     <TextBlock Classes="muted" Text="Load high-water marks in the Depth tool" />

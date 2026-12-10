@@ -25,7 +25,7 @@ public static class QaRules
 		new QaRuleInfo(QaRuleIds.DuplicateAddress, "Same address", QaSeverity.Warning, true,
 			"Two or more structures have the same address, written the same way or not (case, spacing and street suffix are ignored).") { Pairwise = true },
 		new QaRuleInfo(QaRuleIds.DuplicateLocation, "Same location", QaSeverity.Warning, true,
-			"Two or more structures are within a few metres of each other.") { Pairwise = true },
+			"Two or more structures are within a few meters of each other (5 m by default).") { Pairwise = true },
 		new QaRuleInfo(QaRuleIds.MissingCoordinates, "No location", QaSeverity.Warning, true,
 			"The structure has no latitude and longitude, so it isn't on the map."),
 		new QaRuleInfo(QaRuleIds.MissingPhotos, "No photos", QaSeverity.Warning, true,
@@ -37,8 +37,8 @@ public static class QaRules
 		new QaRuleInfo(QaRuleIds.UnlikelyYearBuilt, "Unlikely year built", QaSeverity.Warning, true,
 			"The year built is before 1600, or after the year of the damage (or this year, with no damage date)."),
 		new QaRuleInfo(QaRuleIds.ValuePerSqFt, "Unusual value per sq ft", QaSeverity.Warning, true,
-			"The building value per square foot is far from the other assessments' (more than 3 median absolute deviations from the median)."),
-		new QaRuleInfo(QaRuleIds.DepthVsNeighbours, "Flood elevation unlike neighbours'", QaSeverity.Warning, true,
+			"The building value per square foot is far from the other assessments' (by default, more than 3 median absolute deviations from the median)."),
+		new QaRuleInfo(QaRuleIds.DepthVsNeighbours, "Flood elevation unlike neighbors'", QaSeverity.Warning, true,
 			"The flood elevation is far from the median of nearby assessments'."),
 		new QaRuleInfo(QaRuleIds.DepthVsHighWaterMarks, "Flood elevation unlike high-water marks", QaSeverity.Warning, true,
 			"The flood elevation is far from what nearby high-water marks suggest."),
@@ -47,7 +47,7 @@ public static class QaRules
 		new QaRuleInfo(QaRuleIds.SeveralDamageDates, "Several damage dates", QaSeverity.Warning, true,
 			"The assessments in one event have more than one damage date."),
 		new QaRuleInfo(QaRuleIds.NearThreshold, "Close to the threshold", QaSeverity.Info, true,
-			"The percent damaged is between 45% and 55%: close to the threshold, so check it twice."),
+			"The percent damaged is close to the substantial-damage threshold (by default, within 5 points of it), so check it twice."),
 		new QaRuleInfo(QaRuleIds.MissingMailingAddress, "No mailing address", QaSeverity.Info, true,
 			"The structure has no mailing address, so letters go to the structure's own address."),
 		new QaRuleInfo(QaRuleIds.MissingOwner, "No owner name", QaSeverity.Info, true,
@@ -333,10 +333,11 @@ public static class QaRules
 		{
 			AssessmentRecord a = f.Assessment;
 			bool determined = a.DamageMessage is Determinations.SubstantialMessage or Determinations.NotSubstantialMessage;
-			if (determined && a.PercentDamage is decimal pct && pct >= o.NearThresholdLow && pct <= o.NearThresholdHigh)
+			decimal threshold = ctx.Input.SubstantialPercent;
+			if (determined && a.PercentDamage is decimal pct && Math.Abs(pct - threshold) <= o.NearThresholdMargin)
 			{
 				yield return ForAssessment(QaRuleIds.NearThreshold, f, FieldCatalog.Canonical(pct),
-					$"{Percent(pct)} damaged is close to the {Percent(Determinations.DefaultSubstantialPercent)} threshold. Check it twice.");
+					$"{Percent(pct)} damaged is close to the {Percent(threshold)} threshold. Check it twice.");
 			}
 		}
 	}
@@ -410,7 +411,7 @@ public static class QaRules
 				if (Math.Abs(depth - median) > o.NeighbourToleranceFt)
 				{
 					yield return ForAssessment(QaRuleIds.DepthVsNeighbours, f, FieldCatalog.Canonical(depth),
-						$"The flood elevation is {Feet(depth)}, but {neighbours.Count} neighbours within {Meters(o.NeighbourRadiusMeters)} have about {Feet(median)}.",
+						$"The flood elevation is {Feet(depth)}, but {neighbours.Count} neighbors within {Meters(o.NeighbourRadiusMeters)} have about {Feet(median)}.",
 						nameof(AssessmentRecord.DepthOfFlood));
 				}
 			}

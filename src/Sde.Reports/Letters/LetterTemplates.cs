@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Sde.Core.Assessments;
 using Sde.Core.Records;
 
 namespace Sde.Reports.Letters;
@@ -25,15 +26,17 @@ public static class LetterKinds
 	public static readonly IReadOnlyList<string> Compliance = new[] { ComplianceOptions, IccSupport, DeadlineReminder };
 
 	/// <summary>
-	/// The damage letter for an assessment's stored FEMA result: <see cref="SubstantialDamage"/> or
+	/// The damage letter for an assessment's result judged by <paramref name="substantialPercent"/> (the database's
+	/// threshold; at the NFIP's 50 it is FEMA's stored result): <see cref="SubstantialDamage"/> or
 	/// <see cref="NotSubstantiallyDamaged"/>, or null when there is no determination yet (incomplete or undetermined).
 	/// </summary>
-	public static string For(AssessmentRecord assessment) => assessment?.DamageMessage switch
-	{
-		"Substantially Damaged" => SubstantialDamage,
-		"Not Substantially Damaged" => NotSubstantiallyDamaged,
-		_ => null,
-	};
+	public static string For(AssessmentRecord assessment, decimal substantialPercent = Determinations.DefaultSubstantialPercent) =>
+		assessment == null ? null : Determinations.Classify(assessment, substantialPercent) switch
+		{
+			DeterminationClass.Substantial => SubstantialDamage,
+			DeterminationClass.NotSubstantial or DeterminationClass.Close => NotSubstantiallyDamaged,
+			_ => null,
+		};
 }
 
 /// <summary>

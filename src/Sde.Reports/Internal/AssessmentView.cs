@@ -24,15 +24,20 @@ internal sealed class AssessmentView
 
 	private readonly ReferenceData _ref;
 
-	public AssessmentView(AssessmentFile file, ReferenceData reference)
+	/// <param name="substantialPercent">The database's substantial-damage threshold (Settings, Methods); the NFIP's 50 by default.</param>
+	public AssessmentView(AssessmentFile file, ReferenceData reference, decimal substantialPercent = Determinations.DefaultSubstantialPercent)
 	{
 		File = file ?? throw new ArgumentNullException(nameof(file));
 		_ref = reference;
+		SubstantialPercent = substantialPercent;
 		P = file.Property ?? new PropertyRecord();
 		A = file.Assessment ?? new AssessmentRecord();
 	}
 
 	public AssessmentFile File { get; }
+
+	/// <summary>The substantial-damage threshold the result is judged by.</summary>
+	public decimal SubstantialPercent { get; }
 	public PropertyRecord P { get; }
 	public AssessmentRecord A { get; }
 
@@ -88,12 +93,30 @@ internal sealed class AssessmentView
 
 	public string DamageMessage => A.DamageMessage ?? "";
 
-	public Determination Determination => DamageMessage switch
+	/// <summary>The result judged by <see cref="SubstantialPercent"/> (see <see cref="Determinations.Classify(AssessmentRecord, decimal, decimal)"/>).</summary>
+	public Determination Determination => Determinations.Classify(A, SubstantialPercent) switch
 	{
-		"Substantially Damaged" => Determination.Substantial,
-		"Not Substantially Damaged" => Determination.NotSubstantial,
+		DeterminationClass.Substantial => Determination.Substantial,
+		DeterminationClass.NotSubstantial or DeterminationClass.Close => Determination.NotSubstantial,
 		_ => Determination.Other,
 	};
+
+	/// <summary>
+	/// The result as printed: FEMA's two determinations, judged by <see cref="SubstantialPercent"/> (at the NFIP's 50%,
+	/// exactly the calculator's message), or the calculator's other message ("Data Entry Incomplete", an undetermined reason).
+	/// </summary>
+	public string DeterminationText => Determination switch
+	{
+		Determination.Substantial => Determinations.SubstantialMessage,
+		Determination.NotSubstantial => Determinations.NotSubstantialMessage,
+		_ => DamageMessage,
+	};
+
+	/// <summary>"50%", or the community's own threshold.</summary>
+	public string ThresholdText => SubstantialPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+	/// <summary>"Community threshold: 40%" when the database has its own threshold; empty at the NFIP's 50%.</summary>
+	public string ThresholdNote => SubstantialPercent == Determinations.DefaultSubstantialPercent ? "" : "Community threshold: " + ThresholdText;
 
 	/// <summary>Lookup name of Assessment.ValueOfBuildingID (390 Computed Actual Cash Value, 391 Professional Market Appraisal, 392 Adj. Tax Assessed Value).</summary>
 	public string BasisValue => Name(A.ValueOfBuildingID);

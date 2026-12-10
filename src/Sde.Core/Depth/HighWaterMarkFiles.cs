@@ -271,7 +271,7 @@ public static class HighWaterMarkFiles
 		return name.Contains("CRS84", StringComparison.OrdinalIgnoreCase) || name.EndsWith("4326", StringComparison.Ordinal) || name.EndsWith("4269", StringComparison.Ordinal);
 	}
 
-	private static int Find(List<string> header, string[] names)
+	internal static int Find(List<string> header, string[] names)
 	{
 		foreach (string n in names)
 		{
@@ -285,10 +285,10 @@ public static class HighWaterMarkFiles
 	}
 
 	/// <summary>A column or property name without case, spaces or punctuation: "Elev (ft)" and "elev_ft" are both "elevft".</summary>
-	private static string Squash(string name) => new string((name ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+	internal static string Squash(string name) => new string((name ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
 	/// <summary>Splits CSV text into rows of cells: quoted cells may hold separators, quotes ("") and line breaks.</summary>
-	private static List<List<string>> ParseCsv(string text)
+	internal static List<List<string>> ParseCsv(string text)
 	{
 		string firstLine = text.Split('\n')[0];
 		char sep = firstLine.Contains(',') ? ',' : firstLine.Contains('\t') ? '\t' : firstLine.Contains(';') ? ';' : ',';

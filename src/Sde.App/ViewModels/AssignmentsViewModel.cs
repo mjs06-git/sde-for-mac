@@ -60,10 +60,12 @@ public sealed partial class TeamRowViewModel(TeamRecord team, TeamProgress progr
 public sealed partial class AssignmentRowViewModel : ObservableObject
 {
 	private readonly Action<AssignmentRowViewModel, string> _setStatus;
+	private readonly MethodsSettings _methods;
 	private bool _loading;
 
-	public AssignmentRowViewModel(FieldKitStop stop, string mapsLink, Action<AssignmentRowViewModel, string> setStatus)
+	public AssignmentRowViewModel(FieldKitStop stop, string mapsLink, Action<AssignmentRowViewModel, string> setStatus, MethodsSettings methods = null)
 	{
+		_methods = methods ?? new MethodsSettings();
 		Stop = stop;
 		MapsLink = mapsLink;
 		_setStatus = setStatus;
@@ -85,11 +87,11 @@ public sealed partial class AssignmentRowViewModel : ObservableObject
 		}
 	}
 
-	public string Result => Stop.Latest?.AssessmentID == null ? "Not assessed yet" : Stop.Latest.DamageMessage ?? "Data Entry Incomplete";
+	public string Result => Stop.Latest?.AssessmentID == null ? "Not assessed yet" : ResultLine.Verdict(Stop.Latest.DamageMessage, State) ?? "Data Entry Incomplete";
 
 	/// <summary>The result's dot, as on Structures and Review (the rule lives in <see cref="Determinations"/>).</summary>
 	public ResultState State => Stop.Latest?.AssessmentID == null ? ResultState.Incomplete
-		: Determinations.Classify(Stop.Latest.DamageMessage, Stop.Latest.PercentDamage) switch
+		: Determinations.Classify(Stop.Latest.DamageMessage, Stop.Latest.PercentDamage, _methods.SubstantialPercent, _methods.ClosePercent) switch
 		{
 			DeterminationClass.Substantial => ResultState.Substantial,
 			DeterminationClass.Close => ResultState.Close,
@@ -249,12 +251,13 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		if (SelectedTeam != null)
 		{
 			ReferenceData reference = _app.Store.Reference;
+			MethodsSettings methods = _app.Store.GetMethods();
 			List<FieldKitStop> stops = FieldKit.Stops(_app.Store, SelectedTeam.Team.TeamID, EventId);
 			List<AssignmentRowViewModel> rows = new List<AssignmentRowViewModel>(stops.Count);
 			for (int i = 0; i < stops.Count; i++)
 			{
 				FieldKitStop stop = stops[i];
-				AssignmentRowViewModel row = new AssignmentRowViewModel(stop, FieldKit.MapsLink(stop.Property, reference), SetStatus);
+				AssignmentRowViewModel row = new AssignmentRowViewModel(stop, FieldKit.MapsLink(stop.Property, reference), SetStatus, methods);
 				row.PropertyChanged += OnStopChanged;
 				rows.Add(row);
 			}

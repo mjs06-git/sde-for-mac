@@ -37,6 +37,25 @@ public sealed class ReportTests : IDisposable
 		return path;
 	}
 
+	[Fact]
+	public void TheDetailReport_NamesTheCommunityThreshold_OnlyWhenItIsNotTheNfips()
+	{
+		AssessmentFile f = Fixtures.Ranch(_db.Store);
+		f.Assessment.PercentDamage = 45m;
+		f.Assessment.DamageMessage = "Not Substantially Damaged";
+		string Detail(decimal threshold)
+		{
+			string path = Path.Combine(_out, $"threshold-{threshold}.pdf");
+			ReportGenerator.RenderToFile(new ReportRequest { Kind = ReportKind.Detail, Assessments = new[] { f }, GeneratedOn = Printed, SubstantialPercent = threshold }, _db.Store.Reference, path);
+			return Poppler.Text(path);
+		}
+
+		string strict = Detail(40m);
+		Assert.Contains("Community threshold: 40%", strict);
+		Assert.Contains("Substantially Damaged", strict);
+		Assert.DoesNotContain("Community threshold", Detail(50m));
+	}
+
 	public static TheoryData<ReportKind, bool, bool> AllCombinations()
 	{
 		TheoryData<ReportKind, bool, bool> data = new();

@@ -199,7 +199,7 @@ public static class MapAnalysis
 	/// across a town the two differ by much less than a cell.
 	/// </summary>
 	public static MapSurfaceResult Surface(IReadOnlyList<HighWaterMark> marks, double minX, double minY, double maxX, double maxY,
-		double screenWidth, double screenHeight, Color[] classColours, double opacity)
+		double screenWidth, double screenHeight, Color[] classColours, double opacity, HighWaterMarkOptions options = null)
 	{
 		(double west, double south) = WebMercator.FromMetres(minX, minY);
 		(double east, double north) = WebMercator.FromMetres(maxX, maxY);
@@ -209,7 +209,7 @@ public static class MapAnalysis
 		{
 			return new MapSurfaceResult();
 		}
-		WaterSurfaceGrid grid = DepthSurface.Compute(marks, west, south, east, north, w, h);
+		WaterSurfaceGrid grid = DepthSurface.Compute(marks, west, south, east, north, w, h, options);
 		double[] edges = ClassBreaks.Compute(grid.ElevationFt, SurfaceClasses, ClassMethod.EqualInterval);
 		if (grid.CellsWithData == 0 || edges.Length < 2)
 		{

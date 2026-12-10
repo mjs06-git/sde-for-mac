@@ -2,6 +2,7 @@ using System.Data;
 using Dapper;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Depth;
 using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data.Infrastructure;
@@ -21,8 +22,9 @@ public sealed partial class SdeStore
 	/// </summary>
 	public QaInput LoadQaInput(IReadOnlyCollection<Guid> assessmentIds = null, QaOptions options = null)
 	{
-		QaInput input = LoadQaRecords(assessmentIds, options ?? new QaOptions());
-		Dictionary<Guid, decimal> estimates = StoredMarkEstimates(input, out List<Guid> without);
+		MethodsSettings methods = GetMethods();
+		QaInput input = LoadQaRecords(assessmentIds, options ?? methods.Qa) with { SubstantialPercent = methods.SubstantialPercent };
+		Dictionary<Guid, decimal> estimates = StoredMarkEstimates(input, methods.Marks, out List<Guid> without);
 		return input with { HighWaterMarkEstimates = estimates, AssessmentsWithoutMarks = estimates == null ? null : without, PhotoHashes = PhotoHashes(input.Assessments) };
 	}
 
@@ -108,7 +110,7 @@ public sealed partial class SdeStore
 	/// The high-water mark estimates from the marks stored for each assessment's event (or for every event), and the
 	/// assessments with no marks to use. Null when there are no marks for any of them.
 	/// </summary>
-	private Dictionary<Guid, decimal> StoredMarkEstimates(QaInput input, out List<Guid> without)
+	private Dictionary<Guid, decimal> StoredMarkEstimates(QaInput input, HighWaterMarkOptions options, out List<Guid> without)
 	{
 		without = new List<Guid>();
 		if (input.Assessments.Count == 0 || GetHighWaterMarkSets().Count == 0)
@@ -152,7 +154,7 @@ public sealed partial class SdeStore
 		Dictionary<Guid, decimal> estimates = new Dictionary<Guid, decimal>();
 		foreach ((StoredHighWaterMarks marks, List<AssessmentFile> groupFiles) in bySet.Values)
 		{
-			foreach (KeyValuePair<Guid, decimal> e in DepthFromMarks.QaEstimates(groupFiles, marks.Marks, input.EventOf, eventOffsets))
+			foreach (KeyValuePair<Guid, decimal> e in DepthFromMarks.QaEstimates(groupFiles, marks.Marks, input.EventOf, eventOffsets, options))
 			{
 				estimates[e.Key] = e.Value;
 			}
