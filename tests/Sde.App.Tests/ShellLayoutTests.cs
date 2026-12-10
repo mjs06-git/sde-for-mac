@@ -19,9 +19,9 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ShellLayoutTests
 {
-	private static UiSession WithSamples()
+	private static UiSession WithSamples(int width = 1440, int height = 900)
 	{
-		UiSession ui = new UiSession();
+		UiSession ui = new UiSession(width: width, height: height);
 		ScreenTourTests.AddSamples(ui.Store);
 		ui.Services.RaiseDataChanged();
 		ui.Pump();
@@ -34,24 +34,31 @@ public class ShellLayoutTests
 		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
 	/// <summary>
-	/// At the 1100 px minimum window the search box narrows so the title band's toolbar stays inside the window, with the
-	/// usual and the larger text; at the usual window size it is full width.
+	/// At the 1100 px minimum window the title band's toolbar stays inside the window, with the usual and the larger text:
+	/// on Structures the search box narrows, and above an assessment the title and its subtitle end in an ellipsis. At the
+	/// usual window size the search box is full width.
 	/// </summary>
 	[AvaloniaTheory]
 	[InlineData(false)]
 	[InlineData(true)]
-	public void TheSearchBox_NarrowsToKeepTheToolbarInTheWindow(bool largerText)
+	public void TheTitleBand_FitsTheMinimumWindow(bool largerText)
 	{
 		try
 		{
 			Appearance.SetLargerText(Application.Current!, largerText);
-			using UiSession ui = new UiSession(width: 1100, height: 680);
+			using UiSession ui = WithSamples(1100, 680);
+			double inside = ui.Window.Bounds.Width - 16;
 			TextBox search = Named<TextBox>(ui, "SearchBox");
-			double right = search.TranslatePoint(new Point(search.Bounds.Width, 0), ui.Window)!.Value.X;
-			Assert.True(right <= ui.Window.Bounds.Width - 16, $"The search box ends at {right} in a 1100 px window");
+			Assert.True(RightEdge(ui, search) <= inside, $"The search box ends at {RightEdge(ui, search)} in a 1100 px window");
 			Assert.InRange(search.Bounds.Width, 120, 219);
 
+			ui.Main.OpenAssessment(Row(ui, "123").AssessmentID!.Value);
+			ui.Pump();
+			DropDownButton newButton = Named<DropDownButton>(ui, "NewButton");
+			Assert.True(RightEdge(ui, newButton) <= inside, $"Above an assessment, New ends at {RightEdge(ui, newButton)} in a 1100 px window");
+
 			ui.Window.Width = 1440;
+			ui.Main.ShowCommand.Execute(Page.Structures);
 			ui.Pump();
 			Assert.Equal(220, search.Bounds.Width);
 		}
@@ -60,6 +67,8 @@ public class ShellLayoutTests
 			Appearance.SetLargerText(Application.Current!, false);
 		}
 	}
+
+	private static double RightEdge(UiSession ui, Control c) => c.TranslatePoint(new Point(c.Bounds.Width, 0), ui.Window)!.Value.X;
 
 	/// <summary>The sidebar's sections, top to bottom as the window shows them (only those with rows).</summary>
 	private static List<string> ShownSections(UiSession ui) =>

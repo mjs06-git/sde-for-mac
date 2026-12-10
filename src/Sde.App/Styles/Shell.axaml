@@ -137,13 +137,11 @@
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="Padding" Value="10,0" />
   </Style>
-  <!-- The search box is 220 wide when there is room and gives up width, down to 120, before the toolbar would run off the window -->
-  <Style Selector="c|ShrinkBox.toolbarSearch">
+  <!-- The search box is 220 wide when there is room and gives up width, down to 120, before the title does (TitleBandPanel) -->
+  <Style Selector="TextBox.toolbarSearch">
     <Setter Property="MinWidth" Value="120" />
     <Setter Property="MaxWidth" Value="220" />
     <Setter Property="Margin" Value="8,0,0,0" />
-  </Style>
-  <Style Selector="TextBox.toolbarSearch">
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightLarge}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="Padding" Value="6,0,8,0" />
