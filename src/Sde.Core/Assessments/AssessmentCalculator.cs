@@ -304,14 +304,7 @@ public sealed class AssessmentCalculator
 	/// </summary>
 	public CalculationResult Calculate(AssessmentFile file)
 	{
-		AssessmentFile copy = new AssessmentFile
-		{
-			Property = file.Property, // only read by NormalizeRows and BuildInput
-			Assessment = file.Assessment.Copy(),
-			CostAdjustments = file.CostAdjustments.ConvertAll(c => c.Copy()),
-			AdditionalAdjustments = file.AdditionalAdjustments.ConvertAll(x => x.Copy()),
-			ElementPercentages = file.ElementPercentages.ConvertAll(e => e.Copy()),
-		};
+		AssessmentFile copy = CopyForCalculation(file);
 		DataInputOutputModel raw = Recalculate(copy);
 		AssessmentRecord a = copy.Assessment;
 		// The engine puts the undetermined reason in place of its own message last, so it decides first here.
@@ -345,6 +338,16 @@ public sealed class AssessmentCalculator
 		};
 		return result with { Trace = CalculationTrace.Build(copy, raw, result, _ref) };
 	}
+
+	/// <summary>A copy of everything <see cref="Recalculate"/> writes to: the assessment and its child rows.</summary>
+	internal static AssessmentFile CopyForCalculation(AssessmentFile file) => new AssessmentFile
+	{
+		Property = file.Property, // only read by NormalizeRows and BuildInput
+		Assessment = file.Assessment.Copy(),
+		CostAdjustments = file.CostAdjustments.ConvertAll(c => c.Copy()),
+		AdditionalAdjustments = file.AdditionalAdjustments.ConvertAll(x => x.Copy()),
+		ElementPercentages = file.ElementPercentages.ConvertAll(e => e.Copy()),
+	};
 
 	/// <summary>
 	/// Writes engine results into the records the way the original Save did: values went through display

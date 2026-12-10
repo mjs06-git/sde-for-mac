@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -295,6 +296,10 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	/// <summary>"Why this number": the calculation's steps in plain English, under the result.</summary>
 	[ObservableProperty]
 	public partial IReadOnlyList<string> WhyLines { get; private set; } = Array.Empty<string>();
+
+	/// <summary>For a Close result, what would make it substantial, one input at a time (empty otherwise).</summary>
+	[ObservableProperty]
+	public partial IReadOnlyList<string> MarginLines { get; private set; } = Array.Empty<string>();
 
 	[ObservableProperty]
 	public partial string ValueBasisName { get; set; }
@@ -728,6 +733,35 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 				_ => "Below the 50% threshold.",
 			};
 		}
+		MarginLines = State == ResultState.Close ? DescribeMargin(MarginAnalysis.Analyze(File, _calculator)) : Array.Empty<string>();
+	}
+
+	/// <summary>"Repair cost of $58,000 or more (now $52,410)": amounts rounded so the rounded figure still crosses.</summary>
+	private static IReadOnlyList<string> DescribeMargin(Margin m)
+	{
+		CultureInfo us = CultureInfo.GetCultureInfo("en-US");
+		List<string> lines = new List<string>();
+		if (m == null || m.IsSubstantial)
+		{
+			return lines;
+		}
+		if (m.RepairCostFrom is decimal repair)
+		{
+			lines.Add($"Repair cost of {Math.Ceiling(repair).ToString("C0", us)} or more (now {m.RepairCost?.ToString("C0", us) ?? "not entered"})");
+		}
+		if (m.BuildingValueUpTo is decimal value)
+		{
+			lines.Add($"Building value of {Math.Floor(value).ToString("C0", us)} or less (now {m.BuildingValue.ToString("C0", us)})");
+		}
+		foreach (ElementMargin e in m.Elements.Where(e => e.SubstantialFrom is decimal))
+		{
+			lines.Add($"{e.Name} damaged {e.SubstantialFrom.Value.ToString("0.##", us)}% or more (now {e.PercentDamaged.ToString("0.##", us)}%)");
+		}
+		if (m.Elements.Length > 0 && m.Elements.All(e => e.SubstantialFrom == null))
+		{
+			lines.Add("No single element's damage is enough on its own.");
+		}
+		return lines;
 	}
 
 	private void Validate()

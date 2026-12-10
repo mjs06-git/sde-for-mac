@@ -169,6 +169,61 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 		Assert.Contains(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference, 80m), l => l.Contains("below the 80% threshold"));
 	}
 
+	[Theory]
+	[MemberData(nameof(Seeds))]
+	public void Margins_AreWhereTheResultCrosses(int seed)
+	{
+		AssessmentFile file = Scenarios(seed).Next();
+		string before = JsonConvert.SerializeObject(file);
+		CalculationResult now = Calc.Calculate(file);
+		Margin margin = MarginAnalysis.Analyze(file, Calc);
+		Assert.Equal(before, JsonConvert.SerializeObject(file));
+		if (now.Determination is not (Determination.Substantial or Determination.NotSubstantial))
+		{
+			Assert.Null(margin);
+			return;
+		}
+		bool Substantial(CalculationResult r) => Determinations.Classify(r.DamageMessage, r.PercentDamage) == DeterminationClass.Substantial;
+		Assert.Equal(Substantial(now), margin.IsSubstantial);
+		if (margin.RepairCostFrom is decimal repair)
+		{
+			Assert.True(Substantial(AppealMath.WithRepairCost(file, repair, Calc)));
+			Assert.False(Substantial(AppealMath.WithRepairCost(file, repair - 0.01m, Calc)));
+		}
+		if (margin.BuildingValueUpTo is decimal value)
+		{
+			Assert.True(Substantial(AppealMath.WithBuildingValue(file, value, Calc)));
+			Assert.False(Substantial(AppealMath.WithBuildingValue(file, value + 0.01m, Calc)));
+		}
+		Assert.Equal(now.RepairBasis == RepairBasis.ComputedDamages ? now.Elements.Length : 0, margin.Elements.Length);
+		foreach (ElementMargin element in margin.Elements.Where(e => e.SubstantialFrom is > 0m).Take(3))
+		{
+			Assert.True(Substantial(Calc.Calculate(WithDamage(file, element.CalcID, element.SubstantialFrom.Value))));
+			Assert.False(Substantial(Calc.Calculate(WithDamage(file, element.CalcID, element.SubstantialFrom.Value - 0.01m))));
+		}
+	}
+
+	[Fact]
+	public void Margin_ForTheSampleRanch()
+	{
+		AssessmentFile ranch = SampleCases.RanchFlood(db.Store);
+		Margin margin = MarginAnalysis.Analyze(ranch, Calc);
+		Assert.True(margin.IsSubstantial);
+		Assert.Equal(margin.BuildingValue, AppealMath.WithBuildingValue(ranch, margin.BuildingValue, Calc).BuildingValue);
+		// Half the value, or down to 49.95% where the threshold is judged on the stored percent (rounded to 0.1).
+		Assert.InRange(margin.RepairCostFrom.Value, margin.BuildingValue * 0.4995m - 0.01m, margin.BuildingValue / 2m + 0.01m);
+		Assert.InRange(margin.BuildingValueUpTo.Value, margin.RepairCost.Value * 2m - 0.01m, margin.RepairCost.Value / 0.4995m + 0.01m);
+		Assert.Null(MarginAnalysis.Analyze(AssessmentFile.CreateNew(new PropertyRecord { StructureTypeID = 1 }), Calc));
+	}
+
+	private AssessmentFile WithDamage(AssessmentFile file, int calcId, decimal damage)
+	{
+		AssessmentFile copy = JsonConvert.DeserializeObject<AssessmentFile>(JsonConvert.SerializeObject(file));
+		Calc.NormalizeRows(copy);
+		copy.ElementPercentages.Single(e => e.CalcID == calcId).UserDamage = damage;
+		return copy;
+	}
+
 	[Fact]
 	public void Incomplete_ListsWhatTheEngineIsWaitingFor()
 	{

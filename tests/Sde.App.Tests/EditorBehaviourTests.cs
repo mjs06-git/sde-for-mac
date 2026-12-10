@@ -201,6 +201,24 @@ public class EditorBehaviourTests
 	}
 
 	[AvaloniaFact]
+	public void CloseResult_SaysWhatWouldMakeItSubstantial()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Assert.Empty(e.MarginLines);
+		foreach (ElementRowViewModel row in e.Elements)
+		{
+			row.UserDamage = Math.Round(row.UserDamage * 0.6m, 2);
+		}
+		ui.Pump();
+
+		Assert.Equal(ResultState.Close, e.State);
+		Assert.Contains(e.MarginLines, l => l.StartsWith("Repair cost of $", StringComparison.Ordinal));
+		Assert.Contains(e.MarginLines, l => l.StartsWith("Building value of $", StringComparison.Ordinal));
+		Assert.Contains(e.MarginLines, l => l.Contains("% or more (now "));
+	}
+
+	[AvaloniaFact]
 	public void IncompleteResult_ListsWhatIsMissing_OnItsStep()
 	{
 		using UiSession ui = new UiSession();
