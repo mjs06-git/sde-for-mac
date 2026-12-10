@@ -188,8 +188,19 @@ These are in **Settings > General**.
 | Use your community's depth-damage table | Settings > Depth tables | [Step 6 in chapter 4](#step-6-damage-by-element) |
 | Let inspectors use phones | Settings > Phone form | [Chapter 15](#15-the-phone-form) |
 | Let an AI assistant such as Claude work with the database | Settings > AI assistants | [Chapter 16](#16-ai-assistants) |
+| Use a substantial damage threshold below 50%, or change the quality-check limits | Settings > Methods | [Below](#a-stricter-threshold-and-other-limits) |
 
 **Sharing the setup with colleagues:** see [Share your setup](#share-your-setup) in chapter 17.
+
+#### A stricter threshold and other limits
+If your ordinance counts less than 50% damage as substantial, set it in **Settings > Methods > Substantially damaged
+at or above**. It can't be above 50, and **Shown as Close from** must be below it. The setting belongs to the database,
+so every Mac that opens it uses it. The structure list, map, editor, Summary, Compliance, reports and letters then judge
+results by it, and the letter field **DamageThreshold** prints it. FEMA's stored result and the files exported for FEMA
+still follow the 50% rule. At exactly 50%, FEMA's own result decides, because FEMA compares the unrounded percent.
+
+The same page holds the limits the quality checks and the high-water-mark estimates use. The event summary PDF lists
+them and marks the ones that were changed.
 
 ### 2.6 Events
 When a database holds more than one disaster, create an event for each so you can view them separately.

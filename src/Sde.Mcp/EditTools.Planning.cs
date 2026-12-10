@@ -109,7 +109,7 @@ public sealed partial class EditTools
 		string note = same.Count == 0 ? null
 			: $"{(same.Count == 1 ? "Another structure has" : $"{same.Count} other structures have")} the same address ({string.Join(", ", same.Take(5).Select(p => p.PropertyID))}). Check it isn't the same building.";
 		return new CreateStructureResult(sde.DatabasePath, assessmentId.ToString(), propertyId.ToString(), address, kind, e?.Label, ctx.BatchId, set,
-			Describe.Result(saved.Assessment), note);
+			Describe.Result(saved.Assessment, store.GetMethods()), note);
 	}
 
 	[McpServerTool(Name = "add_review_comment", Title = "Comment on an assessment", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]

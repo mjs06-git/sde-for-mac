@@ -151,6 +151,7 @@ public sealed partial class MapViewModel
 			Points = points,
 			HeatByDamage = HeatByDamage,
 			SurfaceMarks = ShowsSurface ? _app.HighWaterMarks.Marks : null,
+			SurfaceOptions = ShowsSurface ? _methods.Marks : null,
 		};
 	}
 

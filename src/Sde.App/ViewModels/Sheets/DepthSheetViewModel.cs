@@ -91,6 +91,10 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 	{
 		_app = app;
 		_assessmentIds = assessmentIds;
+		_marksOptions = app.Store.GetMethods().Marks;
+		RadiusMeters = (decimal)_marksOptions.RadiusMeters;
+		NearestCount = _marksOptions.NearestCount;
+		WorstQuality = _marksOptions.WorstQuality;
 		Intro = $"For {assessmentIds.Count:N0} assessment{(assessmentIds.Count == 1 ? "" : "s")}. SDE estimates the water surface at each structure "
 			+ "and proposes the flood elevation and the depth above the lowest floor. Nothing changes until you save.";
 		UsgsStates = string.Join(", ", app.Store.LoadAssessments(assessmentIds)
@@ -234,15 +238,18 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 		return $"{where}: {set.Source}, {set.MarkCount:N0} mark{(set.MarkCount == 1 ? "" : "s")}, loaded{when}{who}.";
 	}
 
-	/// <summary>Search radius in metres, how many of the nearest marks to use, and the worst USGS quality (1 to 6) to use.</summary>
+	/// <summary>The database's Methods settings for estimates, which the three boxes below start from.</summary>
+	private readonly HighWaterMarkOptions _marksOptions;
+
+	/// <summary>Search radius in meters, how many of the nearest marks to use, and the worst USGS quality (1 to 6) to use.</summary>
 	[ObservableProperty]
-	public partial decimal? RadiusMeters { get; set; } = 1000;
+	public partial decimal? RadiusMeters { get; set; }
 
 	[ObservableProperty]
-	public partial decimal? NearestCount { get; set; } = 5;
+	public partial decimal? NearestCount { get; set; }
 
 	[ObservableProperty]
-	public partial decimal? WorstQuality { get; set; } = 6;
+	public partial decimal? WorstQuality { get; set; }
 
 	partial void OnRadiusMetersChanged(decimal? value) => CheckMarks();
 
@@ -310,9 +317,10 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 
 	private HighWaterMarkOptions MarkOptions() => new HighWaterMarkOptions
 	{
-		RadiusMeters = (double)(RadiusMeters ?? 1000),
-		NearestCount = (int)(NearestCount ?? 5),
-		WorstQuality = (int)(WorstQuality ?? 6),
+		RadiusMeters = RadiusMeters is decimal r ? (double)r : _marksOptions.RadiusMeters,
+		NearestCount = NearestCount is decimal n ? (int)n : _marksOptions.NearestCount,
+		WorstQuality = WorstQuality is decimal q ? (int)q : _marksOptions.WorstQuality,
+		Power = _marksOptions.Power,
 	};
 
 	[RelayCommand]

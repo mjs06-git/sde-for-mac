@@ -517,7 +517,7 @@
             <!-- The result: the percent large in white on the dark card, the determination, and the staff gauge -->
             <c:ResultHero Name="EditorHero" Label="Percent damaged" PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}"
                           Verdict="{Binding Determination}" IsSubstantial="{Binding State, Converter={x:Static app:Converters.IsSubstantial}}"
-                          LineText="{Binding LineText}" Value="{Binding PercentValue}" Hint="{Binding StateHint}" ShowHint="{Binding ShowStateHint}"
+                          LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" Hint="{Binding StateHint}" ShowHint="{Binding ShowStateHint}"
                           ToolTip.Tip="{Binding StateHint}" />
 
             <Border Classes="sideCard" Name="MarginCard" IsVisible="{Binding MarginLines.Count, Converter={x:Static app:Converters.IsPositive}}">

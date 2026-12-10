@@ -246,6 +246,27 @@ public class LetterTests : IDisposable
 	}
 
 	[Fact]
+	public void ACommunityThreshold_MakesA45PercentAssessmentSubstantial_AndTheDefaultLeavesItAlone()
+	{
+		AssessmentFile f = Fixtures.Ranch(_db.Store);
+		f.Assessment.PercentDamage = 45m;
+		f.Assessment.DamageMessage = "Not Substantially Damaged";
+
+		Assert.Equal(LetterKinds.NotSubstantiallyDamaged, LetterKinds.For(f.Assessment));
+		Assert.Equal(LetterKinds.SubstantialDamage, LetterKinds.For(f.Assessment, 40m));
+		IReadOnlyDictionary<string, string> strict = LetterFields.For(f, _db.Store.Reference, new LetterContext { SubstantialPercent = 40m });
+		Assert.Equal("Substantially Damaged", strict["DamageDetermination"]);
+		Assert.Equal("is substantially damaged", strict["DeterminationWording"]);
+		Assert.Equal("40%", strict["DamageThreshold"]);
+
+		IReadOnlyDictionary<string, string> normal = LetterFields.For(f, _db.Store.Reference, new LetterContext());
+		Assert.Equal("Not Substantially Damaged", normal["DamageDetermination"]);
+		Assert.Equal("is not substantially damaged", normal["DeterminationWording"]);
+		Assert.Equal("50%", normal["DamageThreshold"]);
+		Assert.Equal("Not Substantially Damaged", f.Assessment.DamageMessage);   // the stored result is FEMA's, unchanged
+	}
+
+	[Fact]
 	public void Fields_ForAnImprovement_UseTheSiResult()
 	{
 		PropertyRecord p = new PropertyRecord { PropertyID = Guid.NewGuid(), OwnerFirstName = "Pat", OwnerLastName = "Sample", StreetNumber = "12", StreetName = "Example", StateID = 36,

@@ -53,7 +53,7 @@ public static class DepthFromMarks
 		HighWaterMarkOptions options = null, decimal? datumOffsetFt = null)
 	{
 		ArgumentNullException.ThrowIfNull(marks);
-		HighWaterMarkIndex index = HighWaterMarks.Index(marks, options);
+		HighWaterMarkIndex index = HighWaterMarks.Index(marks, options ?? store.GetMethods().Marks);
 		return Build(store, assessmentIds, index.Estimate, datumOffsetFt, parallel: true);
 	}
 
@@ -74,7 +74,7 @@ public static class DepthFromMarks
 		}
 		Dictionary<Guid, Guid> eventOf = store.GetEventMemberships();
 		Dictionary<Guid, decimal?> offsets = store.GetEvents().ToDictionary(e => e.EventID, e => e.DatumOffsetFt);
-		return QaEstimates(files, marks, eventOf, offsets, options);
+		return QaEstimates(files, marks, eventOf, offsets, options ?? store.GetMethods().Marks);
 	}
 
 	internal static Dictionary<Guid, decimal> QaEstimates(IReadOnlyList<AssessmentFile> files, IReadOnlyList<HighWaterMark> marks,

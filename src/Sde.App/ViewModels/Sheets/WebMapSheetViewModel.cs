@@ -118,8 +118,10 @@ public sealed partial class WebMapSheetViewModel : SheetViewModel
 	public override bool CanCancel => !IsBusy;
 
 	/// <summary>The choices as the export takes them.</summary>
-	public WebMapOptions Options(EventSummary summary) => new WebMapOptions
+	public WebMapOptions Options(EventSummary summary, MethodsSettings methods = null) => new WebMapOptions
 	{
+		SubstantialPercent = methods?.SubstantialPercent ?? Determinations.DefaultSubstantialPercent,
+		ClosePercent = methods?.ClosePercent ?? Determinations.DefaultClosePercent,
 		Title = string.IsNullOrWhiteSpace(MapTitle) ? "Damage assessments" : MapTitle.Trim(),
 		Privacy = IsPublic ? WebMapPrivacy.Public : WebMapPrivacy.Internal,
 		AddressDetail = ShowBlocks ? PublicAddressDetail.Block : PublicAddressDetail.Hidden,
@@ -142,10 +144,11 @@ public sealed partial class WebMapSheetViewModel : SheetViewModel
 		{
 			ReferenceData reference = _app.Store.Reference;
 			List<AssessmentFile> files = _app.Store.LoadAssessments(_assessmentIds);
+			MethodsSettings methods = _app.Store.GetMethods();
 			EventSummary summary = IncludeSummary
-				? EventSummary.Build(files, null, EventLabel ?? MapTitle?.Trim(), reference, details: _app.Scope.Event?.ToDetails())
+				? EventSummary.Build(files, null, EventLabel ?? MapTitle?.Trim(), reference, methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails())
 				: null;
-			WebMapOptions options = Options(summary);
+			WebMapOptions options = Options(summary, methods);
 			string folder = FreeFolder(parent, options.Title);
 			WebMapResult result = await Task.Run(() => WebMapExport.Write(files, reference, options, folder));
 			_app.Dialogs.Open(result.IndexPath);

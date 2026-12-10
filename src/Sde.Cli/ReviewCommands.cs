@@ -167,6 +167,7 @@ public static class ReviewCommands
 		{
 			Kind = kind,
 			Assessments = new[] { file },
+			SubstantialPercent = s.GetMethods().SubstantialPercent,
 			IncludePhotos = includePhotos,
 			PhotosFolder = s.AttachmentsFolder,
 		};
@@ -190,8 +191,9 @@ public static class ReviewCommands
 			rows = s.ListMapPoints(members.Contains);
 		}
 		List<AssessmentFile> files = s.LoadAssessmentHeaders(rows.Where(r => r.AssessmentID != null).Select(r => r.AssessmentID.Value).ToList());
-		EventSummary summary = EventSummary.Build(files, e == null ? s.GetProperties() : null, e?.Label, s.Reference, details: e?.ToDetails());
-		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions(), path);
+		MethodsSettings methods = s.GetMethods();
+		EventSummary summary = EventSummary.Build(files, e == null ? s.GetProperties() : null, e?.Label, s.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e?.ToDetails());
+		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions { Methods = methods }, path);
 		Console.WriteLine($"Wrote the event summary for {(e == null ? "the whole database" : e.Label)} ({files.Count} assessments) to {path}");
 		return 0;
 	}
