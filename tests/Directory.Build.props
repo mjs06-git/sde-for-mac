@@ -1,4 +1,7 @@
 <Project>
+  <!-- MSBuild imports only the nearest Directory.Build.props, so pull in the root one. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
   <!-- Every test project gets IsolateHome.cs, so no test can reach the person's own SDE folders (see TestHome). -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sde.TestSupport'">
     <Compile Include="$(MSBuildThisFileDirectory)IsolateHome.cs" Link="IsolateHome.cs" />

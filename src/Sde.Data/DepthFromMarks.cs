@@ -147,7 +147,7 @@ public static class DepthFromMarks
 				proposal = HighWaterMarks.Propose(estimate, f.Property, datumOffsetFt ?? EventOffset(store, f.Assessment.AssessmentID, eventOf ??= store.GetEventMemberships(), offsets));
 				if (!proposal.CanApply)
 				{
-					skipped = proposal.Notes.FirstOrDefault() ?? estimate.Note ?? "No estimate.";
+					skipped = (proposal.Notes.Count > 0 ? proposal.Notes[0] : null) ?? estimate.Note ?? "No estimate.";
 				}
 			}
 			rows.Add(new DepthRow

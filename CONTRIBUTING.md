@@ -55,7 +55,10 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
 - Export.json, the `.mdb` import and the SDE_n folders must stay exactly as FEMA's SDE writes and reads them. New
   information goes in the Mac-only tables (`src/Sde.Data/Schema.sql`), which are never exported.
   To change one, add the table or column to `Schema.sql`: opening an older database adds what it lacks. A new column
-  can't be a key, and needs a default to be `NOT NULL`. Columns are never renamed or removed.
+  can't be a key, and needs a default to be `NOT NULL`. Columns are never renamed or removed. To move or rewrite data,
+  which running `Schema.sql` again can't do, add a numbered step to `SdeDatabase.Migrations` and raise
+  `MacSchemaVersion` to its number. It runs once, after `Schema.sql`, in the same transaction, and the app backs the
+  database up first.
 - A database written by this version must still open in the previous release.
 - Do not add behavior specific to one city, county, state agency or software vendor. Put such details in a profile or
   a user-created setting instead.
