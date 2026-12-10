@@ -199,6 +199,29 @@
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Inspectors" />
               <ItemsControl ItemsSource="{Binding ByInspector}" ItemTemplate="{StaticResource BarRow}" Grid.IsSharedSizeScope="True" />
+              <StackPanel IsVisible="{Binding HasInspectorCalibration}" Margin="0,12,0,0" Spacing="4"
+                          ToolTip.Tip="Mean percent damaged by inspector, in points from the event's mean and from other inspectors' assessments within the neighbor radius (Settings, Methods)">
+                <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8">
+                  <TextBlock Classes="muted" Text="Calibration" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="Counted" TextAlignment="Right" />
+                  <TextBlock Grid.Column="2" Classes="muted" Text="Mean" TextAlignment="Right" />
+                  <TextBlock Grid.Column="3" Classes="muted" Text="vs event" TextAlignment="Right" />
+                  <TextBlock Grid.Column="4" Classes="muted" Text="vs near" TextAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding InspectorCalibration}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InspectorRowViewModel">
+                      <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8" Margin="0,2" AutomationProperties.Name="{Binding SpokenName}">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Classes="secondary num" Text="{Binding Counted}" TextAlignment="Right" />
+                        <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Mean}" TextAlignment="Right" />
+                        <TextBlock Grid.Column="3" Classes="secondary num" Text="{Binding VsEvent}" TextAlignment="Right" />
+                        <TextBlock Grid.Column="4" Classes="secondary num" Text="{Binding VsNeighbors}" TextAlignment="Right" ToolTip.Tip="{Binding Compared}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </StackPanel>
           </Border>
 

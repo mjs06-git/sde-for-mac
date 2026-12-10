@@ -216,7 +216,7 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 		Core.Events.EventSummary summary = e == null
 			? null
 			: (assessmentIds == null || assessmentIds.Length == 0)
-				? Core.Events.EventSummary.Build(files, null, e.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e.ToDetails())
+				? Core.Events.EventSummary.Build(files, null, e.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e.ToDetails(), qa: methods.Qa)
 				: ReadTools.BuildSummary(store, e, out _);
 		WebMapOptions options = new WebMapOptions
 		{

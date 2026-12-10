@@ -192,7 +192,7 @@ public static class ReviewCommands
 		}
 		List<AssessmentFile> files = s.LoadAssessmentHeaders(rows.Where(r => r.AssessmentID != null).Select(r => r.AssessmentID.Value).ToList());
 		MethodsSettings methods = s.GetMethods();
-		EventSummary summary = EventSummary.Build(files, e == null ? s.GetProperties() : null, e?.Label, s.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e?.ToDetails());
+		EventSummary summary = EventSummary.Build(files, e == null ? s.GetProperties() : null, e?.Label, s.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e?.ToDetails(), qa: methods.Qa);
 		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions { Methods = methods }, path);
 		Console.WriteLine($"Wrote the event summary for {(e == null ? "the whole database" : e.Label)} ({files.Count} assessments) to {path}");
 		return 0;

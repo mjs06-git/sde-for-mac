@@ -146,7 +146,7 @@ public sealed partial class WebMapSheetViewModel : SheetViewModel
 			List<AssessmentFile> files = _app.Store.LoadAssessments(_assessmentIds);
 			MethodsSettings methods = _app.Store.GetMethods();
 			EventSummary summary = IncludeSummary
-				? EventSummary.Build(files, null, EventLabel ?? MapTitle?.Trim(), reference, methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails())
+				? EventSummary.Build(files, null, EventLabel ?? MapTitle?.Trim(), reference, methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails(), qa: methods.Qa)
 				: null;
 			WebMapOptions options = Options(summary, methods);
 			string folder = FreeFolder(parent, options.Title);
