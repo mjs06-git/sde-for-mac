@@ -73,6 +73,7 @@ public sealed partial class SdeStore
 				l.FileHash ??= LetterHash(l.FileName);
 				TableMap<LetterLogRecord>.Insert(c, l, tx);
 				WriteEvent(c, tx, propertyId, l.AssessmentID, $"Letter written: {l.Kind ?? "letter"} ({Path.GetFileName(l.FileName ?? "")})", ctx);
+				ApplyDeadlineRuleForAssessment(c, tx, l.AssessmentID, ctx);
 			}
 		});
 	}

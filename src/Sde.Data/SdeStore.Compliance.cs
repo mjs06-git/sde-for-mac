@@ -169,6 +169,7 @@ public sealed partial class SdeStore
 		created.AssessmentID = assessmentId;
 		TableMap<ComplianceCaseRecord>.Insert(c, created, tx);
 		AddEntry(c, tx, created.CaseID, "Status", "Case opened for the substantial damage determination", null, context);
+		ApplyDeadlineRule(c, tx, created, GetDeadlineRules(c, tx), context);
 		return created;
 	});
 
@@ -186,6 +187,7 @@ public sealed partial class SdeStore
 		created.DeterminationID = determinationId;
 		TableMap<ComplianceCaseRecord>.Insert(c, created, tx);
 		AddEntry(c, tx, created.CaseID, "Status", "Case opened for the substantial improvement determination", null, context);
+		ApplyDeadlineRule(c, tx, created, GetDeadlineRules(c, tx), context);
 		return created;
 	});
 
