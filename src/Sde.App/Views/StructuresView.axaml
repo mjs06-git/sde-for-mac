@@ -15,6 +15,7 @@
                     <MenuFlyout>
                       <MenuItem Header="Set a Field…" Command="{Binding BulkEditCommand}" />
                       <MenuItem Header="Set Event…" Command="{Binding SetEventCommand}" />
+                      <MenuItem Header="Set Tax Factors…" Command="{Binding SetTaxFactorsCommand}" ToolTip.Tip="Fills in blank tax factor adjustments from the damage year, for assessments valued by adjusted tax value" />
                       <MenuItem Header="Assign to Team…" Command="{Binding AssignToTeamCommand}" ToolTip.Tip="A field team's route and worksheets" />
                       <MenuItem Header="Search and Replace…" Command="{Binding SearchReplaceCommand}" />
                       <MenuItem Header="Tags" ItemsSource="{Binding TagMenuItems}" ToolTip.Tip="The checked structures, or the selected one" />

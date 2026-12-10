@@ -138,6 +138,7 @@
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoMarkupSheetViewModel"><v:PhotoMarkupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TeamSheetViewModel"><v:TeamSheetView /></DataTemplate>

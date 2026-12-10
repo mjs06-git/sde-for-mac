@@ -626,6 +626,13 @@ Final assessments are skipped. The whole change is one entry in each assessment'
 
 ![Set a field on many](screenshots/58-bulk-edit.png)
 
+### Filling in tax factors by year
+When the building value is the **adjusted tax value**, the **Tax factor adjustment** must be filled in, or the value is
+$0. Choose **Change ▾ > Set Tax Factors…**, enter the factor for each damage year, and SDE lists the assessments it
+would fill in: those valued by adjusted tax value, with the factor blank, and a factor set for the year of their damage
+date. **Set Factors** fills them in as one batch in History, which **Revert** can undo. Final and Letter sent
+assessments are skipped. The table of years is kept with the database, so the next event starts from it.
+
 ### Search and replace
 **Change ▾ > Search and Replace…** (or **Edit > Search and Replace…**) replaces text in the same fields FEMA's SDE
 allows, with a preview before anything changes.
