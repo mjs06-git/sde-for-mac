@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.PickSampleSheetView"
+             x:DataType="sh:PickSampleSheetViewModel">
+  <StackPanel Spacing="16">
+    <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="fieldLabel" Text="Share of each inspector's assessments (percent)" />
+      <NumericUpDown Value="{Binding Share}" Minimum="1" Maximum="100" Increment="5" FormatString="0.##" Width="150" HorizontalAlignment="Left"
+                     AutomationProperties.Name="Share of each inspector's assessments (percent)" />
+    </StackPanel>
+    <TextBlock Classes="medium" Text="{Binding Summary}" TextWrapping="Wrap" />
+    <c:SheetFooter PrimaryText="Pick" PrimaryCommand="{Binding PickCommand}"
+                   PrimaryToolTip="Marks them for second review. Review's Sample filter lists them, and each is reviewed when it is next marked Reviewed or Final." />
+  </StackPanel>
+</UserControl>

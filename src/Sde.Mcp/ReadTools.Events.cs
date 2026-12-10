@@ -63,7 +63,7 @@ public sealed partial class ReadTools
 		ids = Lookups.LatestAssessments(store, e);
 		List<AssessmentFile> files = store.LoadAssessmentHeaders(ids);
 		Sde.Core.MethodsSettings methods = store.GetMethods();
-		return Core.Events.EventSummary.Build(files, e == null ? store.GetProperties() : null, e?.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e?.ToDetails());
+		return Core.Events.EventSummary.Build(files, e == null ? store.GetProperties() : null, e?.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e?.ToDetails(), qa: methods.Qa);
 	}
 
 	private static List<SummaryGroup> Groups(IReadOnlyList<EventGroup> groups) => groups.Take(MaxGroupRows)

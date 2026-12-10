@@ -257,6 +257,53 @@ public class ReviewUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task PickASample_ListsThemUnderTheSampleFilter_AndCountsThemReviewedAsTheyAreMarked()
+	{
+		BindingErrors.Instance.Messages.Clear();
+		using UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		Guid mill = Row(ui, "48");
+		Guid office = Row(ui, "700");
+		ReviewViewModel r = ShowReview(ui);
+		Assert.False(r.HasSample);
+
+		Task pick = r.PickSampleCommand.ExecuteAsync(null);
+		ui.Pump();
+		PickSampleSheetViewModel sheet = Assert.IsType<PickSampleSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal(10m, sheet.Share);
+		// 10% of an inspector's assessments still picks at least one: one each from the samples' two inspectors.
+		Assert.Equal("Picks 2 of 3 assessments, from 2 inspectors.", sheet.Summary);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		sheet.Share = 100m;
+		Assert.Equal("Picks 3 of 3 assessments, from 2 inspectors.", sheet.Summary);
+		sheet.PickCommand.Execute(null);
+		await pick;
+		ui.Pump();
+
+		Assert.True(r.HasSample);
+		Assert.True(r.SampleOnly);
+		Assert.Equal("0 of 3 sampled reviewed", r.SampleProgress);
+		Assert.Equal(3, r.Rows.Count);
+		Assert.Equal(3, ui.Store.GetReviewSamples().Count);
+
+		r.Selected = r.Rows.Single(x => x.AssessmentID == river);
+		r.MarkReviewedCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal("1 of 3 sampled reviewed", r.SampleProgress);
+		// Marking a Reviewed one again, and making another Final, both count.
+		ui.Store.SetStatus(mill, AssessmentStatus.Final);
+		ui.Services.RaiseDataChanged();
+		r.Reload();
+		Assert.Equal("2 of 3 sampled reviewed", r.SampleProgress);
+		// The sample filter shows them whatever their status; without it, Final ones leave the queue.
+		Assert.Equal(3, r.Rows.Count);
+		r.SampleOnly = false;
+		Assert.Equal(2, r.Rows.Count);
+		Assert.False(ui.Store.GetReviewSamples()[office].IsReviewed);
+		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
+	}
+
+	[AvaloniaFact]
 	public async Task Comments_HaveRepliesAndResolve_BesideTheQueueAndInTheEditor()
 	{
 		BindingErrors.Instance.Messages.Clear();

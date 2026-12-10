@@ -507,6 +507,14 @@ CREATE TABLE IF NOT EXISTS PhotoInfo (
 );
 CREATE INDEX IF NOT EXISTS IX_PhotoInfo_Assessment ON PhotoInfo(AssessmentID);
 
+-- Assessments picked at random for a second review (Review, Pick a Sample), and when they were reviewed.
+CREATE TABLE IF NOT EXISTS ReviewSample (
+	AssessmentID TEXT PRIMARY KEY NOT NULL REFERENCES Assessment(AssessmentID) ON DELETE CASCADE,
+	PickedOn     TEXT NOT NULL,
+	PickedBy     TEXT,
+	ReviewedOn   TEXT
+);
+
 -- Element percentages filled in from the depth table that nobody has accepted or changed yet.
 CREATE TABLE IF NOT EXISTS DamageSuggestion (
 	AssessmentID     TEXT NOT NULL REFERENCES Assessment(AssessmentID) ON DELETE CASCADE,

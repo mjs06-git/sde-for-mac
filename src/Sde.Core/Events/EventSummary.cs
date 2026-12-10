@@ -1,4 +1,6 @@
 using Sde.Core.Assessments;
+using Sde.Core.Geo;
+using Sde.Core.Quality;
 using Sde.Core.Records;
 
 namespace Sde.Core.Events;
@@ -27,6 +29,31 @@ public sealed class EventGroup
 
 	/// <summary>Sum of the repair costs that were provided.</summary>
 	public decimal RepairCost { get; init; }
+
+	// What follows is worked out for inspectors only (see EventSummary.ByInspector); other groups leave it empty.
+	// Only assessments with a result and a percent damaged count (not Incomplete or Undetermined ones).
+
+	/// <summary>Assessments with a percent damaged, the count behind <see cref="MeanPercent"/> and <see cref="MeanVsEvent"/>.</summary>
+	public int PercentCount { get; init; }
+
+	/// <summary>The mean percent damaged, or null when no assessment has one.</summary>
+	public decimal? MeanPercent { get; init; }
+
+	/// <summary>The group's mean percent damaged minus the mean of every assessment in the summary, in points; null when either is missing.</summary>
+	public decimal? MeanVsEvent { get; init; }
+
+	/// <summary>
+	/// For each assessment with a neighbor, its percent minus the mean percent of its neighbors, averaged; null when no
+	/// assessment has a neighbor. A neighbor is another inspector's assessment (of this structure or one nearby) within
+	/// <see cref="QaOptions.NeighbourRadiusMeters"/> that has a percent.
+	/// </summary>
+	public decimal? MeanVsNeighbors { get; init; }
+
+	/// <summary>Assessments that had at least one neighbor, the count behind <see cref="MeanVsNeighbors"/>.</summary>
+	public int NeighborCompared { get; init; }
+
+	/// <summary>Neighbors used in all, counting one assessment once for each assessment it was compared with.</summary>
+	public int NeighborsUsed { get; init; }
 }
 
 /// <summary>A structure location and its result, for maps and dot plots.</summary>
@@ -101,6 +128,7 @@ public sealed class EventSummary
 	/// <param name="reference">Used to add the street suffix ("River Street"); streets are grouped by name alone without it.</param>
 	/// <param name="details">The event's recorded details, when the summary is of one event; its name is used when
 	/// <paramref name="eventName"/> is null.</param>
+	/// <param name="qa">Its <see cref="QaOptions.NeighbourRadiusMeters"/> sets how near a neighbor is for the inspector comparison.</param>
 	public static EventSummary Build(
 		IEnumerable<AssessmentFile> assessments,
 		IEnumerable<PropertyRecord> allProperties = null,
@@ -108,7 +136,8 @@ public sealed class EventSummary
 		ReferenceData reference = null,
 		decimal substantialPercent = Determinations.DefaultSubstantialPercent,
 		decimal closePercent = Determinations.DefaultClosePercent,
-		EventDetails details = null)
+		EventDetails details = null,
+		QaOptions qa = null)
 	{
 		List<AssessmentFile> files = (assessments ?? Enumerable.Empty<AssessmentFile>()).Where(f => f?.Assessment != null).ToList();
 		Dictionary<DeterminationClass, int> counts = new Dictionary<DeterminationClass, int>(5)
@@ -139,7 +168,12 @@ public sealed class EventSummary
 			value += v;
 			cost += r;
 			assessedProperties.Add(a.PropertyID != Guid.Empty ? a.PropertyID : p.PropertyID);
-			rows.Add(new Row(a.AssessmentID, c, v, r, Street(p, reference), Community(p), Clean(a.InspectorName)));
+			bool hasResult = c is DeterminationClass.NotSubstantial or DeterminationClass.Close or DeterminationClass.Substantial;
+			rows.Add(new Row(a.AssessmentID, c, v, r, Street(p, reference), Community(p), Clean(a.InspectorName))
+			{
+				Percent = hasResult ? a.PercentDamage : null,
+				Position = GeoMath.IsPosition(p.Latitude, p.Longitude) ? ((double)p.Latitude.Value, (double)p.Longitude.Value) : null,
+			});
 			if (p.Latitude is decimal lat && p.Longitude is decimal lon && !(lat == 0m && lon == 0m))
 			{
 				points.Add(new EventPoint(lat, lon, c));
@@ -167,6 +201,8 @@ public sealed class EventSummary
 				}
 			}
 		}
+
+		Dictionary<string, Calibration> calibration = Calibrate(rows, (qa ?? new QaOptions()).NeighbourRadiusMeters);
 
 		int notYet = 0;
 		if (allProperties != null)
@@ -199,14 +235,52 @@ public sealed class EventSummary
 			InspectionEnd = inspectionEnd,
 			ByStreet = Group(rows, r => r.Street),
 			ByCommunity = Group(rows, r => r.Community),
-			ByInspector = Group(rows, r => r.Inspector),
+			ByInspector = Group(rows, r => r.Inspector, calibration),
 			Points = points,
 		};
 	}
 
-	private sealed record Row(Guid AssessmentId, DeterminationClass Class, decimal Value, decimal Cost, string Street, string Community, string Inspector);
+	private sealed record Row(Guid AssessmentId, DeterminationClass Class, decimal Value, decimal Cost, string Street, string Community, string Inspector)
+	{
+		/// <summary>The percent damaged, when the assessment has a result.</summary>
+		public decimal? Percent { get; init; }
 
-	private static List<EventGroup> Group(List<Row> rows, Func<Row, string> key)
+		public (double Latitude, double Longitude)? Position { get; init; }
+	}
+
+	private sealed record Calibration(int PercentCount, decimal? Mean, decimal? VsEvent, decimal? VsNeighbors, int Compared, int NeighborsUsed);
+
+	/// <summary>How far each inspector's percents sit from the event's mean and from other inspectors' nearby ones.</summary>
+	private static Dictionary<string, Calibration> Calibrate(List<Row> rows, double radiusMeters)
+	{
+		List<Row> withPercent = rows.Where(r => r.Percent != null).ToList();
+		decimal? eventMean = withPercent.Count == 0 ? null : withPercent.Average(r => r.Percent.Value);
+		// Rows that can be compared with each other: a percent, a position and a named inspector.
+		List<Row> placed = withPercent.Where(r => r.Position != null && r.Inspector != NotRecorded).ToList();
+		PointIndex<Row> index = new PointIndex<Row>(placed.Select(r => (r, r.Position.Value.Latitude, r.Position.Value.Longitude)), Math.Max(radiusMeters, 1));
+		Dictionary<Guid, (decimal Diff, int Neighbors)> against = new Dictionary<Guid, (decimal, int)>();
+		foreach (Row r in placed)
+		{
+			List<decimal> near = index.Within(r.Position.Value.Latitude, r.Position.Value.Longitude, radiusMeters)
+				.Where(n => n.Item.AssessmentId != r.AssessmentId && !string.Equals(n.Item.Inspector, r.Inspector, StringComparison.OrdinalIgnoreCase))
+				.Select(n => n.Item.Percent.Value).ToList();
+			if (near.Count > 0)
+			{
+				against[r.AssessmentId] = (r.Percent.Value - near.Average(), near.Count);
+			}
+		}
+		Dictionary<string, Calibration> result = new Dictionary<string, Calibration>(StringComparer.OrdinalIgnoreCase);
+		foreach (IGrouping<string, Row> g in rows.GroupBy(r => r.Inspector, StringComparer.OrdinalIgnoreCase))
+		{
+			List<Row> mine = g.Where(r => r.Percent != null).ToList();
+			decimal? mean = mine.Count == 0 ? null : mine.Average(r => r.Percent.Value);
+			List<(decimal Diff, int Neighbors)> compared = g.Where(r => against.ContainsKey(r.AssessmentId)).Select(r => against[r.AssessmentId]).ToList();
+			result[g.Key] = new Calibration(mine.Count, mean, mean - eventMean, compared.Count == 0 ? null : compared.Average(c => c.Diff), compared.Count, compared.Sum(c => c.Neighbors));
+		}
+		return result;
+	}
+
+	private static List<EventGroup> Group(List<Row> rows, Func<Row, string> key, Dictionary<string, Calibration> calibration = null)
 	{
 		Dictionary<string, GroupAccumulator> acc = new Dictionary<string, GroupAccumulator>(StringComparer.OrdinalIgnoreCase);
 		for (int i = 0; i < rows.Count; i++)
@@ -241,6 +315,8 @@ public sealed class EventSummary
 		List<EventGroup> result = new List<EventGroup>(acc.Count);
 		foreach (GroupAccumulator g in acc.Values)
 		{
+			Calibration c = null;
+			calibration?.TryGetValue(g.Label, out c);
 			result.Add(new EventGroup
 			{
 				Label = g.Label,
@@ -252,6 +328,12 @@ public sealed class EventSummary
 				Other = g.Other,
 				BuildingValue = g.BuildingValue,
 				RepairCost = g.RepairCost,
+				PercentCount = c?.PercentCount ?? 0,
+				MeanPercent = c?.Mean,
+				MeanVsEvent = c?.VsEvent,
+				MeanVsNeighbors = c?.VsNeighbors,
+				NeighborCompared = c?.Compared ?? 0,
+				NeighborsUsed = c?.NeighborsUsed ?? 0,
 			});
 		}
 		result.Sort(static (a, b) =>

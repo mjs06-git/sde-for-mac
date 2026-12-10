@@ -528,6 +528,10 @@ seconds after anything changes.
 - **Mark Reviewed** (in the toolbar) sets the ticked assessments (or the selected one) to Reviewed. Final and Letter
   sent assessments are left alone. **Check Again** runs the checks again.
 - The status bar under the list shows how many assessments, open checks and open comments there are.
+- **Pick a Sample…** picks a share (10 percent to start) of each inspector's assessments in the event for a second
+  review, at least one each. Final, Letter sent and already picked assessments are left out. Tick **Sample** beside the
+  status filter to list the picked assessments of any status. The line beside it, such as "12 of 20 sampled reviewed",
+  counts the ones marked Reviewed or Final since they were picked.
 
 Seven more checks look for slips in the numbers: repairs that cost more than replacing the structure, every element at
 the same percent, cost data more than 3 years older than the damage, a photo dated before the damage, a square
@@ -944,6 +948,12 @@ the event selected in the sidebar: structure and substantially damaged counts, t
 and bars by result, street (top ten), community and inspector.
 Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a
 street, community or inspector opens the list of exactly the assessments the bar counts.
+
+Under **Inspectors**, a calibration table shows each inspector's mean percent damaged, how many points that is above
+or below the event's mean (**vs event**), and how far each of their assessments is from the other inspectors' within
+the neighbor radius (**vs near**, 300 m unless **Settings > Methods** says otherwise). Only assessments with a result
+and a percent count, and hovering **vs near** shows how many were compared. A large gap isn't proof of a problem, since
+inspectors may work different areas, but it shows who to compare notes with.
 
 The **Export** menu in the toolbar has:
 - **Event Summary PDF…**: the same numbers as a report. With no event chosen, type an **Event name** under **Event

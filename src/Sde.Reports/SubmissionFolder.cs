@@ -400,7 +400,7 @@ public static class SubmissionFolder
 	private static void WriteEventSummary(SdeStore store, IReadOnlyList<AssessmentFile> files, string path, DateTime now, EventRecord sharedEvent)
 	{
 		MethodsSettings methods = store.GetMethods();
-		EventSummary summary = EventSummary.Build(files, null, sharedEvent?.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, sharedEvent?.ToDetails());
+		EventSummary summary = EventSummary.Build(files, null, sharedEvent?.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, sharedEvent?.ToDetails(), methods.Qa);
 		EventSummaryReport.RenderToFile(summary, new EventSummaryOptions { GeneratedOn = now, Methods = methods }, path);
 	}
 
