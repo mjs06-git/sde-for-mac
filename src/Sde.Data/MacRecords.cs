@@ -227,7 +227,7 @@ public sealed class FinalSnapshotRecord
 	public string ToAuditJson() => new Newtonsoft.Json.Linq.JObject
 	{
 		["assessmentId"] = AssessmentID.ToString("D"),
-		["madeFinalOn"] = CreatedOn.ToString("yyyy-MM-dd'T'HH:mm:ss"),
+		["madeFinalOn"] = CreatedOn.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
 		["madeFinalBy"] = CreatedBy,
 		["appVersion"] = AppVersion,
 		["elementTablesSha256"] = TablesHash,
