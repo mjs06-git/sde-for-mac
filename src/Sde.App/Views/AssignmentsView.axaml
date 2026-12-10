@@ -28,6 +28,8 @@
             <MenuItem Header="Keep Map Offline…" Command="{Binding KeepOfflineCommand}" IsEnabled="{Binding HasStops}"
                       ToolTip.Tip="Keep the background map around these structures on this Mac, for the field" />
             <Separator />
+            <MenuItem Header="Split Among Teams…" Command="{Binding SplitAmongTeamsCommand}"
+                      ToolTip.Tip="Share the checked structures, or the event's unassigned ones, between teams" />
             <MenuItem Header="Remove from Team…" Command="{Binding UnassignCommand}" IsEnabled="{Binding HasChecked}"
                       ToolTip.Tip="Take the checked structures off the team" />
             <Separator />
