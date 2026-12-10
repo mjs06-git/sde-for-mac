@@ -39,7 +39,7 @@ is ready for whoever has it.
 | Do spreadsheets, maps and the other import/export tools work? | The original screens' behavior; FEMA's Excel headers | Yes, with the original's bugs fixed (see PORTING-NOTES) |
 | Does the app work as a user would use it? | The real window rendered off-screen, every page and step; the packaged `SDE.app` driven through macOS accessibility | Yes |
 | Is it usable with VoiceOver? | Every visible input checked for an accessible name | Yes, after fixing (below) |
-| Is it fast enough for a community-wide event? | 1,000 assessments | Yes (below) |
+| Is it fast enough for a community-wide event? | 1,000, 10,000 and 50,000 assessments; benchmarks of the calculation, quality checks and database | Yes (below, and "v4.0" for the baselines) |
 
 ## FEMA's manual as answer key (`tests/Sde.Tests/Calculation/ManualExamplesTests.cs`)
 
@@ -253,6 +253,69 @@ subtype.
 
 **Screenshots** in `docs/screenshots` were rendered off-screen on Linux with the bundled typeface. They match the app
 closely, but a refresh on a Mac is the final reference.
+
+## v4.0: speed baselines before the speed work
+v4.0 plans to speed up recalculation, the quality checks and list refreshes. These numbers were taken on 2026-12-10,
+before any of that work, so each change can be measured against them. `tests/Sde.Benchmarks` (BenchmarkDotNet 0.15.8)
+runs them from the repository root:
+
+```bash
+dotnet run -c Release --project tests/Sde.Benchmarks -- --filter '*'
+```
+
+The full run takes about 5 minutes; `--job Dry` runs each benchmark once, in about a minute, to check they still work.
+The databases come from `Community.Populate` (`tests/Sde.TestSupport`): copies of the sample ranch, each with its own
+seeded IDs, street number, parcel number, flood elevation and place on a grid about 30 m apart, the same on every run.
+
+Measured on an Apple M3 Max (14 cores, 36 GB), macOS 27.2.1, .NET 10.0.13, BenchmarkDotNet's default job. Other test
+runs were using the Mac at the same time (load average 8 to 10), but every result's error margin is under 2 % of its
+mean. Compare future runs on the same Mac, and treat a difference of a few percent as noise.
+
+| Benchmark | What it measures | Mean | Allocated |
+|---|---|---|---|
+| `CalculationBenchmarks.RecalculateOne` | `AssessmentCalculator.Recalculate`, one assessment (every edit) | 7.07 µs | 18 KB |
+| `CalculationBenchmarks.Recalculate1000` | The same for 1,000 assessments in a row | 9.94 ms | 17.6 MB |
+| `QualityBenchmarks.CheckWithStatus` (1,000) | Every quality check, 1,000 assessments | 26.8 ms | 43.1 MB |
+| `QualityBenchmarks.CheckWithStatus` (10,000) | Every quality check, 10,000 assessments | 493 ms | 523 MB |
+| `StoreBenchmarks.ListStructures` | The Structures list, 10,000-structure database | 53.3 ms | 14.1 MB |
+| `StoreBenchmarks.LoadAllAssessments` | Every assessment in full, 10,000-structure database | 1,096 ms | 250 MB |
+| `DepthBenchmarks.EstimateOne` | `HighWaterMarks.Estimate` for one structure from 500 marks | 23.4 µs | 33 KB |
+| `DepthBenchmarks.Estimate10000WithIndex` | A mark index over 500 marks, then 10,000 estimates | 162 ms | 285 MB |
+| `RouteBenchmarks.Plan` (500) | `RouteOrder.Plan`, 500 scattered stops | 3.04 ms | 1.9 MB |
+| `RouteBenchmarks.Plan` (2,000) | `RouteOrder.Plan`, 2,000 scattered stops | 63.3 ms | 30.6 MB |
+
+Ten times the assessments makes the quality checks 18 times slower, and loading 10,000 assessments in full takes over
+a second.
+
+### Scale tests
+`tests/Sde.App.Tests/ScaleTests.cs` drives the real window off-screen, on the same Mac:
+
+| Structures | Whole test | List load | Search | Open an assessment |
+|---|---|---|---|---|
+| 1,000 | 1 s | 212 ms | 10 ms | 250 ms |
+| 10,000 | 12 s | 830 ms | 40 ms | 571 ms |
+| 50,000 | 56 s | 1,251 ms | 52 ms | 476 ms |
+
+Most of each test's time goes to filling the database. The 50,000 test is marked `Category=Slow` and CI runs
+`--filter "Category!=Slow"`, so it runs only locally.
+
+### New tests
+- `FieldRulesTests`: the resets that follow a change of structure type, stories, cause of damage and condition rating,
+  a depreciation entered by hand surviving, and `FieldRules.Apply` setting values in order and reporting unknown keys.
+- `DefaultValuesTests`: each "Enter Default Data" value parsed onto a new structure and assessment; text that isn't a
+  value is skipped, and the geographic adjustment keeps its decimals.
+- `JetScalingTests`: half-to-even rounding at every midpoint used (scales 0, 1, 2, 4 and 6, negatives, 49.95 % to
+  50.0 %), padding to the scale, numbers stored as text, and `TryParse` on dollars, thousands and junk.
+- `AssessmentDiffTests`: what counts as a change (scale, blank text and calculated results don't), and the key and text
+  of field, element, adjustment and photo changes.
+- `TwoWritersTests`: two `SdeStore`s on one database file saving at once, 50 rounds each. Every save gets its own
+  version and sequence number, a save over a stale version is refused (0 to 10 times per writer in eight runs), the last successful
+  save is the one stored, and each change watcher reports the other writer's saves and not its own.
+
+### Coverage floor
+Merged line coverage, counting a line as covered when any test project covers it, was 91.72 %
+(24,408 of 26,612 lines) before these tests. CI now fails below 91 % (`tools/coverage_floor.py`). Sde.App.Tests writes
+no coverage report, so the app project's own code is not in the figure.
 
 ## Not covered
 - **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the
