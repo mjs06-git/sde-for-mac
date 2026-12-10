@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Data;
 
 namespace Sde.App.ViewModels.Sheets;
@@ -32,8 +33,8 @@ public static class AppealMath
 		AssessmentFile copy = UndoService.Read(snapshot);
 		copy.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
 		copy.Assessment.ContractorEstimate = bidAmount;
-		calculator.Recalculate(copy);
-		return new BidWhatIf(copy.Assessment.PercentDamage, copy.Assessment.DamageMessage);
+		CalculationResult result = calculator.Calculate(copy);
+		return new BidWhatIf(result.PercentDamage, result.DamageMessage);
 	}
 }
 

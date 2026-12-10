@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Sde.Calculation;
 using Sde.Calculation.Models;
+using Sde.Core.Calculation;
 using Sde.Core.Records;
 
 namespace Sde.Core.Assessments;
@@ -294,6 +296,49 @@ public sealed class AssessmentCalculator
 		DataInputOutputModel result = new Calculations(_tables).RunCalulations(BuildInput(file));
 		ApplyResults(file, result);
 		return result;
+	}
+
+	/// <summary>
+	/// What <see cref="Recalculate"/> would store for <paramref name="file"/>, without changing the file or its rows: it
+	/// recalculates a copy and reads the stored values back, so the rounding is <see cref="ApplyResults"/>' own.
+	/// </summary>
+	public CalculationResult Calculate(AssessmentFile file)
+	{
+		AssessmentFile copy = new AssessmentFile
+		{
+			Property = file.Property, // only read by NormalizeRows and BuildInput
+			Assessment = file.Assessment.Copy(),
+			CostAdjustments = file.CostAdjustments.ConvertAll(c => c.Copy()),
+			AdditionalAdjustments = file.AdditionalAdjustments.ConvertAll(x => x.Copy()),
+			ElementPercentages = file.ElementPercentages.ConvertAll(e => e.Copy()),
+		};
+		DataInputOutputModel raw = Recalculate(copy);
+		AssessmentRecord a = copy.Assessment;
+		return new CalculationResult
+		{
+			ValueBasis = a.ValueOfBuildingID is >= LookupIds.ValueComputedAcv and <= LookupIds.ValueAdjustedTax ? (ValueBasis)a.ValueOfBuildingID.Value : ValueBasis.None,
+			RepairBasis = a.CostOfRepairsID is >= LookupIds.RepairComputedDamages and <= LookupIds.RepairCommunityEstimate ? (RepairBasis)a.CostOfRepairsID.Value : RepairBasis.None,
+			// The engine puts the undetermined reason in place of its own message last, so it decides first here.
+			Determination = !string.IsNullOrEmpty(raw.DamageUndeterminedMessage) ? Determination.Undetermined : a.DamageMessage switch
+			{
+				Determinations.SubstantialMessage => Determination.Substantial,
+				Determinations.NotSubstantialMessage => Determination.NotSubstantial,
+				_ => Determination.Incomplete,
+			},
+			DamageMessage = a.DamageMessage,
+			PercentDamage = a.PercentDamage.Value,
+			RepairReconstructPercent = a.RepairReconstructPercent,
+			TotalAdjustments = a.TotalAdjustments,
+			ReplacementCostSqFt = a.ReplacementCostSqFt,
+			TotalReplacementCost = a.TotalReplacementCost.Value,
+			ComputedActualCashValue = a.ComputedActualCashValue,
+			ComputedDamages = a.ComputedDamages.Value,
+			CostAdjustments = copy.CostAdjustments.Select(c => new AdjustmentResult(c.CostAdjustmentLookupID, c.TotalCost)).ToImmutableArray(),
+			AdditionalAdjustments = copy.AdditionalAdjustments.Select(x => new AdjustmentResult(x.zOrder.Value, x.TotalCost)).ToImmutableArray(),
+			Elements = copy.ElementPercentages
+				.Select(e => new ElementResult(e.CalcID, e.ElementName, e.ElementPercentage.Value, ParseMoney(e.ItemCost), ParseMoney(e.DamageValues)))
+				.ToImmutableArray(),
+		};
 	}
 
 	/// <summary>
