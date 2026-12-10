@@ -126,6 +126,24 @@ public class OnlineClientTests
 		Assert.Contains(handler.Urls, u => u.Contains("/MapServer/22/query"));
 	}
 
+	[Theory]
+	[InlineData("AE", "FLOODWAY", true)]
+	[InlineData("AE", "floodway", true)]
+	[InlineData("AE", "COLORADO RIVER FLOODWAY", true)]
+	[InlineData("AE", "FLOODWAY CONTAINED IN CHANNEL", true)]
+	[InlineData("A", "ADMINISTRATIVE FLOODWAY", true)]
+	[InlineData("AO", "FLOODWAY CONTAINED IN STRUCTURE", true)]
+	[InlineData("AE", "DENSITY FRINGE AREA", false)]
+	[InlineData("X", "1 PCT FUTURE CONDITIONS, FLOODWAY", false)]
+	[InlineData(" x ", "1 PCT CONTAINED IN STRUCTURE, FLOODWAY", false)]
+	[InlineData("X", "AREA WITH REDUCED FLOOD RISK DUE TO LEVEE", false)]
+	[InlineData("X", "0.2 PCT ANNUAL CHANCE FLOOD HAZARD", false)]
+	[InlineData("X", "AREA OF MINIMAL FLOOD HAZARD", false)]
+	[InlineData("AE", "", false)]
+	[InlineData("AE", null, false)]
+	public void Floodway_IsAFloodwaySubtype_OutsideTheXZone(string zone, string subtype, bool expected) =>
+		Assert.Equal(expected, NfhlClient.IsFloodway(zone, subtype));
+
 	[Fact]
 	public async Task Nfhl_Floodway_WithNoBfe()
 	{

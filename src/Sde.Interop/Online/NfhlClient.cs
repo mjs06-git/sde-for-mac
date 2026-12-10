@@ -107,11 +107,18 @@ public sealed class NfhlClient
 			communityName = OnlineHttp.Text(communities[0], "POL_NAME1");
 		}
 
-		return new FloodInfo(OnlineHttp.Text(zone, "FLD_ZONE"), subtype, IsFloodway(subtype), bfe, OnlineHttp.Text(zone, "V_DATUM"),
+		return new FloodInfo(OnlineHttp.Text(zone, "FLD_ZONE"), subtype, IsFloodway(OnlineHttp.Text(zone, "FLD_ZONE"), subtype), bfe, OnlineHttp.Text(zone, "V_DATUM"),
 			panelNumber, suffix, effective, communityId, communityName, DateTime.UtcNow);
 	}
 
-	private static bool IsFloodway(string subtype) => subtype != null && subtype.Contains("FLOODWAY", StringComparison.OrdinalIgnoreCase);
+	/// <summary>
+	/// A regulatory floodway: ZONE_SUBTY names a floodway ("FLOODWAY", "ADMINISTRATIVE FLOODWAY", "FLOODWAY CONTAINED IN
+	/// CHANNEL" and other variants) in a zone other than X. X-zone subtypes such as "1 PCT FUTURE CONDITIONS, FLOODWAY"
+	/// carry the word without being the regulatory floodway (NFHL live check of 2026-11-11, docs/ONLINE-SERVICES.md).
+	/// </summary>
+	internal static bool IsFloodway(string zone, string subtype) =>
+		subtype != null && subtype.Contains("FLOODWAY", StringComparison.OrdinalIgnoreCase)
+		&& !string.Equals((zone ?? "").Trim(), "X", StringComparison.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// The zone to report when a point hits several polygons, for example on a boundary: the strictest, as ranked by
@@ -141,11 +148,11 @@ public sealed class NfhlClient
 	private static int ZoneRank(JsonElement zone)
 	{
 		string subtype = OnlineHttp.Text(zone, "ZONE_SUBTY");
-		if (IsFloodway(subtype))
+		string code = (OnlineHttp.Text(zone, "FLD_ZONE") ?? "").Trim().ToUpperInvariant();
+		if (IsFloodway(code, subtype))
 		{
 			return 0;
 		}
-		string code = (OnlineHttp.Text(zone, "FLD_ZONE") ?? "").Trim().ToUpperInvariant();
 		if (IsZone(code, 'V'))
 		{
 			return 1;

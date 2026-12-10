@@ -10,6 +10,25 @@ USGS event 23 in Vermont). It used a handful of requests per service. "Verified"
 made and the answer had the fields and shapes the code reads. Nothing was changed in the code. The things that were not
 verified, or that look risky, are named in each result.
 
+## Retries
+
+A look-up that fails for a reason that usually passes is sent again, up to 3 tries in all. This covers the Census
+geocoder, NFHL, USGS STN, NOAA VDatum and ArcGIS layer downloads. The retried failures are HTTP 408, 429, 500, 502, 503
+and 504, a timeout, and a dropped connection with no HTTP status. The wait before the second try is about half a
+second and doubles for the third, each with some random extra so many lookups do not retry together. A `Retry-After`
+header sets the wait instead, up to 10 seconds. Any other answer, such as 400 or 404, is reported at once, and so is
+a cancel. All of these requests only read data, so sending one twice changes nothing. The shared code is
+`src/Sde.Interop/Online/OnlineRetry.cs`. `ArcGisRestClient` is in `Sde.Gis`, which cannot use it, so it follows the same rules itself.
+
+## Floodway subtypes
+
+`InFloodway` is true when `ZONE_SUBTY` contains "FLOODWAY" (any case) and the polygon's `FLD_ZONE` is not X. That
+covers "FLOODWAY", "ADMINISTRATIVE FLOODWAY", "FLOODWAY CONTAINED IN CHANNEL", "COLORADO RIVER FLOODWAY" and other
+variants in A and V zones. The live check of 2026-11-11 found X-zone subtypes that carry the word without being the
+regulatory floodway, such as "1 PCT FUTURE CONDITIONS, FLOODWAY" and "1 PCT CONTAINED IN STRUCTURE, FLOODWAY", so the
+X zone is left out. "DENSITY FRINGE AREA" doesn't contain the word and isn't a floodway. The same test ranks a floodway
+as the strictest zone when a point hits several polygons.
+
 ## Census geocoder
 
 - URL: `https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=<text>&benchmark=Public_AR_Current&format=json`
@@ -30,7 +49,7 @@ verified, or that look risky, are named in each result.
   - 3: FIRM Panels. Fields used: `FIRM_PAN`, `SUFFIX`, `EFF_DATE` (epoch milliseconds).
   - 22: Political Jurisdictions. Fields used: `CID`, `POL_NAME1`.
 - Confirm `STATIC_BFE` is -9999 when there is no BFE (SDE maps it to none), and that `ZONE_SUBTY` is `FLOODWAY` for
-  floodway polygons (SDE tests for the word, ignoring case).
+  floodway polygons (SDE reads a floodway from the subtype outside the X zone, see "Floodway subtypes" above).
 - Confirm the exact `FLD_ZONE` spellings for zone X, zone A99, and V zones, and what `ZONE_SUBTY` says for shaded X, so `FloodInfoMapper` maps them correctly.
 - A point on a boundary can hit several zone polygons. SDE reports the strictest, in this order: floodway, V zone,
   other A zone, shaded X, unshaded X (`ZONE_SUBTY` "AREA OF MINIMAL FLOOD HAZARD" or blank), then anything else.
@@ -53,10 +72,8 @@ verified, or that look risky, are named in each result.
   example "0.2 PCT ANNUAL CHANCE FLOOD HAZARD"), plus "AREA OF SPECIAL CONSIDERATION" and levee wording. Unshaded X
   is "AREA OF MINIMAL FLOOD HAZARD" or no subtype. None of the shaded subtypes contains "MINIMAL".
 - Result (2026-11-11), points to watch, not drift: (1) `ZONE_SUBTY` contains "FLOODWAY" in many values, not
-  only "FLOODWAY". They include "ADMINISTRATIVE FLOODWAY", "FLOODWAY CONTAINED IN CHANNEL" and "COLORADO RIVER
-  FLOODWAY", and also X-zone values such as "1 PCT FUTURE CONDITIONS, FLOODWAY" and "1 PCT CONTAINED IN STRUCTURE,
-  FLOODWAY". SDE's substring test would call all of these floodway, including the X-zone ones. Decide whether that is
-  wanted. (2) Some A, AE and VE polygons have the literal text `<Null>` as `ZONE_SUBTY`, and some AE and AO polygons
+  only "FLOODWAY", including X-zone values such as "1 PCT FUTURE CONDITIONS, FLOODWAY". Settled in 4.0, see "Floodway
+  subtypes" above. (2) Some A, AE and VE polygons have the literal text `<Null>` as `ZONE_SUBTY`, and some AE and AO polygons
   have a single space. Fixed in 3.5: `OnlineHttp.Text` now reads `<Null>` (any case) and blank text as no value, for
   every field. (3) `STATIC_BFE` and `V_DATUM` are present on every feature checked; `V_DATUM` can be an empty string.
 
@@ -76,7 +93,7 @@ Settings, Online services, in case USGS moves the service.
 - Confirm the datum names used in practice (for example "NAVD88" and "NGVD29") are the ones `VerticalDatums`
   recognizes.
 - Ask USGS whether an app may call the service directly, and whether it wants a User-Agent or a key. SDE sends
-  "SDE-for-Mac/<version>" and retries 502, 503 and 504 twice.
+  "SDE-for-Mac/<version>" and retries failed requests (see "Retries" below).
 - Check a large event (thousands of marks in one state) for size and time; the timeout is in `StnClient.Timeout`.
 - Result (2026-11-11): events and marks are verified, with one drift in event type and status.
   - `events/` gave HTTP 200 and a JSON array of 334 events, not paged. Every event has `id`, `name`, `start_date`

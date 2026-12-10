@@ -75,11 +75,8 @@ public sealed class StnClient
 	/// <summary>How long to wait for each answer. An event's marks for a state can run to a few megabytes.</summary>
 	public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
-	/// <summary>How many more times to ask after a 502, 503 or 504.</summary>
-	public int Retries { get; set; } = 2;
-
-	/// <summary>How long to wait before asking again.</summary>
-	public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
+	/// <summary>How long to wait before the first retry (it doubles, see <see cref="OnlineRetry"/>).</summary>
+	public TimeSpan RetryDelay { get; set; } = OnlineRetry.DefaultBaseDelay;
 
 	/// <summary>
 	/// The live service sends only numeric ids for an event's type and status. A purely numeric value is an id, not a
@@ -92,7 +89,7 @@ public sealed class StnClient
 	public async Task<IReadOnlyList<StnEvent>> GetEventsAsync(CancellationToken ct)
 	{
 		string url = Url("events/");
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, Retries, RetryDelay).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, 0, RetryDelay).ConfigureAwait(false);
 		JsonElement array = RequireArray(doc.RootElement, url);
 		List<StnEvent> events = new List<StnEvent>(array.GetArrayLength());
 		foreach (JsonElement e in array.EnumerateArray())
@@ -140,7 +137,7 @@ public sealed class StnClient
 			throw new ArgumentException($"\"{bad}\" isn't a two-letter state code.", nameof(states));
 		}
 		string url = Url("hwms/filteredhwms/") + "?event=" + eventId.ToString(CultureInfo.InvariantCulture) + "&states=" + string.Join(",", codes);
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, Retries, RetryDelay).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, 0, RetryDelay).ConfigureAwait(false);
 		JsonElement array = RequireArray(doc.RootElement, url);
 		List<HighWaterMark> marks = new List<HighWaterMark>(array.GetArrayLength());
 		int skipped = 0;

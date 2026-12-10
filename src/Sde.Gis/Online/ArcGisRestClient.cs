@@ -65,11 +65,11 @@ public sealed class ArcGisRestClient
 	/// <summary>How long one request may take.</summary>
 	public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
-	/// <summary>How many times a failed request (server error, rate limit or timeout) is tried again.</summary>
-	public int MaxRetries { get; set; } = 3;
+	/// <summary>How many times a failed request (408, 429, 500, 502, 503, 504 or a timeout) is tried again; 2 means 3 tries in all.</summary>
+	public int MaxRetries { get; set; } = 2;
 
 	/// <summary>The wait before the first retry; it doubles each time (unless the server sends Retry-After).</summary>
-	public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
+	public TimeSpan RetryDelay { get; set; } = TimeSpan.FromMilliseconds(500);
 
 	/// <summary>Requests longer than this are sent as a form POST (ArcGIS accepts both).</summary>
 	public int MaxGetLength { get; set; } = 1800;
@@ -349,7 +349,7 @@ public sealed class ArcGisRestClient
 					using HttpResponseMessage response = await _http.SendAsync(request, limit.Token).ConfigureAwait(false);
 					byte[] bytes = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
 					int status = (int)response.StatusCode;
-					if (status >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
+					if (status is 408 or 429 or 500 or 502 or 503 or 504)
 					{
 						string text = Encoding.UTF8.GetString(bytes);
 						retryAfter = response.Headers.RetryAfter?.Delta;
@@ -381,7 +381,7 @@ public sealed class ArcGisRestClient
 							int code = ArcGisLayerInfo.Number(error, "code") is double c ? (int)c : 0;
 							string message = ArcGisLayerInfo.Text(error, "message") ?? "unknown error";
 							doc.Dispose();
-							if (code < 500 && code != 429)
+							if (code is not (408 or 429 or 500 or 502 or 503 or 504))
 							{
 								throw new GisException(code is 498 or 499 or 401 or 403
 									? "This ArcGIS layer isn't public: the server asked for a sign-in. SDE can only read public layers."
@@ -413,7 +413,10 @@ public sealed class ArcGisRestClient
 			{
 				throw new GisException(problem, $"{detail} (after {attempt + 1} tries)");
 			}
-			TimeSpan wait = retryAfter ?? TimeSpan.FromMilliseconds(RetryDelay.TotalMilliseconds * Math.Pow(2, attempt));
+			// Retry-After is honored up to 10 seconds; otherwise the wait doubles each time, with up to half again as jitter.
+			TimeSpan wait = retryAfter is TimeSpan asked
+				? TimeSpan.FromSeconds(Math.Min(asked.TotalSeconds, 10))
+				: TimeSpan.FromMilliseconds(RetryDelay.TotalMilliseconds * Math.Pow(2, attempt) * (1 + 0.5 * Random.Shared.NextDouble()));
 			if (wait > TimeSpan.Zero)
 			{
 				await Task.Delay(wait, ct).ConfigureAwait(false);

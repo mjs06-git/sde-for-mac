@@ -93,6 +93,6 @@ public class VdatumClientTests
 			new VdatumClient(new HttpClient(down)).GetOffsetAsync(39.7, -84.2, CancellationToken.None));
 		Assert.Contains("Couldn't reach", ex.Message);
 		await Assert.ThrowsAsync<ArgumentException>(() => new VdatumClient(new HttpClient(down)).GetOffsetAsync(95, 0, CancellationToken.None));
-		Assert.Single(down.Urls);
+		Assert.Equal(OnlineRetry.MaxAttempts, down.Urls.Count);   // the bad position never reached the network
 	}
 }

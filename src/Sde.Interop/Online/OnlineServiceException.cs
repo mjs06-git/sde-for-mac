@@ -16,4 +16,10 @@ public sealed class OnlineServiceException : Exception
 
 	/// <summary>The HTTP status code when the service answered with an error, otherwise null.</summary>
 	public int? StatusCode { get; init; }
+
+	/// <summary>The failure is the kind that usually passes (a timeout, a dropped connection, a busy server), so asking again may work.</summary>
+	public bool Transient { get; init; }
+
+	/// <summary>How long the service asked callers to wait before asking again (Retry-After), or null.</summary>
+	public TimeSpan? RetryAfter { get; init; }
 }
