@@ -81,6 +81,19 @@
       <Button Content="Remove Stored Marks" Command="{Binding RemoveStoredMarksCommand}" />
     </StackPanel>
 
+    <!-- Each mark tried against the others -->
+    <StackPanel Spacing="4" IsVisible="{Binding HasCheck}">
+      <TextBlock Classes="fieldLabel" Text="Check the marks" />
+      <TextBlock Classes="secondary" Text="{Binding CheckSummary}" TextWrapping="Wrap" />
+      <ItemsControl ItemsSource="{Binding DisagreeingMarks}" AutomationProperties.Name="Marks that disagree with their neighbors">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="muted" Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
     <Border Classes="sheetTable" IsVisible="{Binding HasRows}">
       <DockPanel>
         <Border DockPanel.Dock="Top" Classes="sheetTableHead">

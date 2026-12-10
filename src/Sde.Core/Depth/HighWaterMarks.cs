@@ -324,6 +324,30 @@ public static class HighWaterMarks
 		};
 	}
 
+	/// <summary>
+	/// Checks each mark against the others: its elevation is estimated from every other mark with the same options
+	/// (never from itself), and the miss is the estimate minus what was measured. Marks in another datum are left out
+	/// as in <see cref="Estimate"/>. A mark misses when its miss is over <paramref name="toleranceFt"/>.
+	/// </summary>
+	public static HighWaterMarkCheck Check(IReadOnlyList<HighWaterMark> marks, HighWaterMarkOptions options = null, decimal toleranceFt = 1.0m)
+	{
+		List<HighWaterMark> all = (marks ?? Array.Empty<HighWaterMark>()).Where(m => m != null).ToList();
+		HighWaterMarkIndex index = Index(all, options);
+		List<HighWaterMarkCheckRow> rows = new List<HighWaterMarkCheckRow>(all.Count);
+		foreach (HighWaterMark m in all)
+		{
+			WaterSurfaceEstimate e = index.EstimateWithout(m);
+			if (e.ElevationFt == null || VerticalDatums.Differ(m.DatumName, e.DatumName))
+			{
+				rows.Add(new HighWaterMarkCheckRow(m, null, null, Array.Empty<UsedMark>(), false));   // nothing to compare it with in its own datum
+				continue;
+			}
+			rows.Add(new HighWaterMarkCheckRow(m, e.ElevationFt, e.ElevationFt - m.ElevationFt, e.Marks, Math.Abs(e.ElevationFt.Value - m.ElevationFt) > toleranceFt));
+		}
+		List<decimal> misses = rows.Where(r => r.Miss != null).Select(r => Math.Abs(r.Miss.Value)).ToList();
+		return new HighWaterMarkCheck(rows, misses.Count, misses.Count == 0 ? null : misses.Average());
+	}
+
 	/// <summary>Creates a spatial index over <paramref name="marks"/> for estimating many structures quickly.</summary>
 	public static HighWaterMarkIndex Index(IEnumerable<HighWaterMark> marks, HighWaterMarkOptions options = null) =>
 		new HighWaterMarkIndex(marks, options ?? new HighWaterMarkOptions());
@@ -411,6 +435,15 @@ public static class HighWaterMarks
 		: (meters / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " km";
 }
 
+/// <summary>One mark's leave-one-out result. <see cref="Estimate"/> and <see cref="Miss"/> are null when the other marks gave no estimate.</summary>
+public sealed record HighWaterMarkCheckRow(HighWaterMark Mark, decimal? Estimate, decimal? Miss, IReadOnlyList<UsedMark> Used, bool Disagrees)
+{
+	public bool CouldEstimate => Estimate != null;
+}
+
+/// <summary>The result of <see cref="HighWaterMarks.Check"/>: every mark's row, how many could be checked and the mean absolute miss in feet (null when none could).</summary>
+public sealed record HighWaterMarkCheck(IReadOnlyList<HighWaterMarkCheckRow> Rows, int Checked, decimal? MeanAbsoluteMissFt);
+
 /// <summary>A spatial index over high-water marks so estimating many structures avoids scanning every mark per structure.</summary>
 public sealed class HighWaterMarkIndex
 {
@@ -425,6 +458,14 @@ public sealed class HighWaterMarkIndex
 				.Where(m => m != null && (m.Quality == null || m.Quality <= options.WorstQuality))
 				.Select(m => (m, m.Latitude, m.Longitude)),
 			Math.Max(options.RadiusMeters, 1.0));
+	}
+
+	/// <summary>The estimate at a mark's own position from every other mark (never the mark itself).</summary>
+	internal WaterSurfaceEstimate EstimateWithout(HighWaterMark mark)
+	{
+		List<(HighWaterMark Item, double Meters)> inRange = _index.Within(mark.Latitude, mark.Longitude, _options.RadiusMeters);
+		inRange.RemoveAll(x => ReferenceEquals(x.Item, mark));
+		return HighWaterMarks.EstimateFromInRange(inRange, _options);
 	}
 
 	public WaterSurfaceEstimate Estimate(double latitude, double longitude)
