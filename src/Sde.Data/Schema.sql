@@ -470,6 +470,23 @@ CREATE TABLE IF NOT EXISTS AssessmentStatus (
 	LockedLastUpdate TEXT                    -- Assessment.LastUpdate when it was locked (an older version may edit it)
 );
 
+-- What an assessment was when it was made Final: its calculation input, the result with its trace, and a hash of FEMA's
+-- element tables, for an auditor. A new row every time it is made Final; never changed or replaced. Follows its
+-- assessment like EditHistory does (deleted with it, kept in Recently deleted, not sent out in work packages).
+CREATE TABLE IF NOT EXISTS FinalSnapshot (
+	SnapshotID   INTEGER PRIMARY KEY AUTOINCREMENT,
+	AssessmentID TEXT NOT NULL REFERENCES Assessment(AssessmentID) ON DELETE CASCADE,
+	CreatedOn    TEXT NOT NULL,
+	CreatedBy    TEXT,
+	AppVersion   TEXT,
+	TablesHash   TEXT,                       -- SHA-256 of the engine's embedded element tables
+	Input        TEXT NOT NULL,              -- the AssessmentFile as JSON
+	StoredResult TEXT NOT NULL,              -- the values the assessment held (what letters and reports print), as JSON
+	Result       TEXT NOT NULL,              -- a fresh CalculationResult as JSON, trace included
+	ResultsAgree INTEGER NOT NULL DEFAULT 1  -- 0 when the stored values differ from the fresh calculation
+);
+CREATE INDEX IF NOT EXISTS IX_FinalSnapshot_Assessment ON FinalSnapshot(AssessmentID, CreatedOn);
+
 -- Who changed what, and when.
 CREATE TABLE IF NOT EXISTS EditHistory (
 	HistoryID    INTEGER PRIMARY KEY AUTOINCREMENT,

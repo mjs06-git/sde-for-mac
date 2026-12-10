@@ -552,6 +552,12 @@ a phone. A change can be reversed from the history with **Undo this change**.
 
 ![Edit history](screenshots/54-editor-history.png)
 
+Every time an assessment is made Final, SDE also keeps a **Final snapshot**: the numbers it was calculated from, the
+result with each step of the calculation, the app version, and a fingerprint of FEMA's cost tables. History shows
+"Final snapshot kept" with its time. If you reopen the assessment and make it Final again, a second snapshot is added;
+earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
+auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
+
 ### Undo and redo
 In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
 square-footage shapes included.
@@ -924,6 +930,12 @@ The **Export** menu in the toolbar has:
 **What If…** in the toolbar tries one change on every assessment the summary counts: a geographic adjustment, a
 depreciation rating, or building values up or down by a percent. It lists the structures whose result would cross the
 threshold, before and after. Nothing is saved.
+
+**Recalculate…** in the toolbar runs every assessment the summary counts through the calculation again, for when cost
+data, reference data or the threshold may have changed. It lists the assessments whose stored values would change,
+with percent damaged and the result before and after and the fields that change. Nothing is saved until you choose
+**Apply**, which saves them as one entry in each assessment's history. Final and Letter sent assessments, and ones
+checked out in a work package, are skipped and counted.
 
 ![The summary](screenshots/57-dashboard.png)
 
