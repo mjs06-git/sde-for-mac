@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Cryptography;
 using Dapper;
 using Sde.Core.Records;
@@ -130,41 +131,65 @@ public sealed partial class SdeStore
 		bool alsoSetFemaTeamName = false, SaveContext context = null)
 	{
 		SaveContext ctx = (context ?? SaveContext.Batch(SaveVia.App)).AsBatch();
-		return Database.InTransaction((c, tx) =>
+		return Database.InTransaction((c, tx) => AssignToTeam(c, tx, propertyIds, teamId, eventId, dueDate, alsoSetFemaTeamName, ctx));
+	}
+
+	/// <summary>
+	/// Gives each group of structures to its team and numbers each group's assignments in the order given (route
+	/// order), all in one transaction and one batch in edit history: if anything fails, nothing is assigned.
+	/// </summary>
+	public void AssignGroupsToTeams(IReadOnlyList<(Guid TeamId, IReadOnlyList<Guid> PropertyIds)> groups, Guid? eventId = null, SaveContext context = null)
+	{
+		SaveContext ctx = (context ?? SaveContext.Batch(SaveVia.App)).AsBatch();
+		Database.InTransaction((c, tx) =>
 		{
-			TeamRecord team = TableMap<TeamRecord>.Get(c, new { TeamID = teamId }, tx) ?? throw new ArgumentException("That team no longer exists.");
-			List<AssignmentRecord> result = new List<AssignmentRecord>();
-			foreach (Guid pid in propertyIds.Distinct())
+			foreach ((Guid teamId, IReadOnlyList<Guid> propertyIds) in groups)
 			{
-				PropertyRecord p = TableMap<PropertyRecord>.Get(c, new { PropertyID = pid }, tx);
-				if (p == null)
+				Dictionary<Guid, Guid> byProperty = AssignToTeam(c, tx, propertyIds, teamId, eventId, null, false, ctx).ToDictionary(a => a.PropertyID, a => a.AssignmentID);
+				int order = 0;
+				foreach (Guid pid in propertyIds.Where(byProperty.ContainsKey))
 				{
-					continue;
+					c.Execute("UPDATE Assignment SET RouteOrder = @order WHERE AssignmentID = @id", new { order = ++order, id = byProperty[pid] }, tx);
 				}
-				AssignmentRecord a = TableMap<AssignmentRecord>.Select(c, "PropertyID = @pid AND EventID IS @eventId", new { pid, eventId }, tx).FirstOrDefault();
-				if (a != null && a.TeamID == teamId)
-				{
-					result.Add(a);
-					continue;
-				}
-				a ??= new AssignmentRecord { AssignmentID = Guid.NewGuid(), PropertyID = pid, EventID = eventId, ShortCode = NewShortCode(c, tx) };
-				a.TeamID = teamId;
-				a.AssignedOn = Clock();
-				a.AssignedBy = ctx.User ?? UserName;
-				a.DueDate = dueDate ?? a.DueDate;
-				a.RouteOrder = null;
-				a.Status = AssignmentStatuses.Assigned;
-				TableMap<AssignmentRecord>.Upsert(c, a, tx);
-				WriteEvent(c, tx, pid, null, "Assigned to " + team.Name, ctx);
-				if (alsoSetFemaTeamName && p.TeamName != team.Name)
-				{
-					p.TeamName = team.Name;
-					SavePropertyTracked(c, tx, p, ctx);
-				}
-				result.Add(a);
 			}
-			return result;
 		});
+	}
+
+	private List<AssignmentRecord> AssignToTeam(IDbConnection c, IDbTransaction tx, IReadOnlyCollection<Guid> propertyIds, Guid teamId, Guid? eventId,
+		DateTime? dueDate, bool alsoSetFemaTeamName, SaveContext ctx)
+	{
+		TeamRecord team = TableMap<TeamRecord>.Get(c, new { TeamID = teamId }, tx) ?? throw new ArgumentException("That team no longer exists.");
+		List<AssignmentRecord> result = new List<AssignmentRecord>();
+		foreach (Guid pid in propertyIds.Distinct())
+		{
+			PropertyRecord p = TableMap<PropertyRecord>.Get(c, new { PropertyID = pid }, tx);
+			if (p == null)
+			{
+				continue;
+			}
+			AssignmentRecord a = TableMap<AssignmentRecord>.Select(c, "PropertyID = @pid AND EventID IS @eventId", new { pid, eventId }, tx).FirstOrDefault();
+			if (a != null && a.TeamID == teamId)
+			{
+				result.Add(a);
+				continue;
+			}
+			a ??= new AssignmentRecord { AssignmentID = Guid.NewGuid(), PropertyID = pid, EventID = eventId, ShortCode = NewShortCode(c, tx) };
+			a.TeamID = teamId;
+			a.AssignedOn = Clock();
+			a.AssignedBy = ctx.User ?? UserName;
+			a.DueDate = dueDate ?? a.DueDate;
+			a.RouteOrder = null;
+			a.Status = AssignmentStatuses.Assigned;
+			TableMap<AssignmentRecord>.Upsert(c, a, tx);
+			WriteEvent(c, tx, pid, null, "Assigned to " + team.Name, ctx);
+			if (alsoSetFemaTeamName && p.TeamName != team.Name)
+			{
+				p.TeamName = team.Name;
+				SavePropertyTracked(c, tx, p, ctx);
+			}
+			result.Add(a);
+		}
+		return result;
 	}
 
 	/// <summary>Takes structures off whatever team has them for an event (null: no event).</summary>
