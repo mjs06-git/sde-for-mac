@@ -336,7 +336,42 @@ public sealed class SdeDatabase
 		c.Open();
 		Interlocked.Increment(ref _connections);
 		c.Execute("PRAGMA busy_timeout = 5000;");
+		// Connections aren't pooled, so each read starts with SQLite's 2 MB cache. 16 MB cut loading 10,000 assessments
+		// in full from about 1.5 s to 1.1 s; temp_store and mmap_size made no measurable difference (and mmap is unsafe
+		// on network disks), and journal_mode and synchronous stay as they are for databases on external disks.
+		c.Execute("PRAGMA cache_size = -16384;");
 		return c;
+	}
+
+	/// <summary>
+	/// Lets SQLite refresh the statistics its query planner uses (cheap when nothing changed; the app calls it as a
+	/// database closes). Never throws: a read-only or missing database, or one another program holds locked, just
+	/// returns false with the reason in <paramref name="error"/>.
+	/// </summary>
+	public bool TryOptimize(out string error)
+	{
+		error = null;
+		if (IsReadOnly || !File.Exists(FilePath))
+		{
+			// A database just moved or deleted must not be brought back as an empty file at its old path.
+			error = IsReadOnly ? "the database is open read-only" : "the file is no longer there";
+			return false;
+		}
+		try
+		{
+			// ReadWrite, never ReadWriteCreate: the file can't be created here even if it goes between the check and the open.
+			using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder(_connectionString) { Mode = SqliteOpenMode.ReadWrite }.ToString());
+			c.Open();
+			c.Execute("PRAGMA busy_timeout = 5000;");
+			// A sample of each index is enough for the planner and keeps a large database from being scanned in full.
+			c.Execute("PRAGMA analysis_limit = 1000; PRAGMA optimize;");
+			return true;
+		}
+		catch (Exception ex) when (ex is SqliteException or IOException or InvalidOperationException)
+		{
+			error = ex.Message;
+			return false;
+		}
 	}
 
 	/// <summary>

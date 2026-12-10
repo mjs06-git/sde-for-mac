@@ -472,6 +472,7 @@ public sealed class AppServices
 		if (Store != null)
 		{
 			DatabaseClosing?.Invoke();
+			Optimize(Store.Database);
 		}
 		Store = store;
 		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
@@ -734,6 +735,18 @@ public sealed class AppServices
 		Watcher = null;
 		Lease?.Dispose();
 		Lease = null;
+		if (Store != null)
+		{
+			Optimize(Store.Database);
+		}
+	}
+
+	private static void Optimize(SdeDatabase database)
+	{
+		if (!database.TryOptimize(out string error))
+		{
+			AppLog.Write("PRAGMA optimize skipped for " + database.FilePath + ": " + error);
+		}
 	}
 
 	/// <summary>On opening a database: removes what has been in Recently deleted past its time.</summary>
