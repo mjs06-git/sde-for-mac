@@ -71,9 +71,9 @@ public sealed partial class AssessmentEditorViewModel
 		ComplianceCaseRecord existing = _app.Store.GetComplianceCaseFor(id);
 		if (existing == null)
 		{
-			if (!(Assessment.PercentDamage >= 50m) || Assessment.PhysicalDamage)
+			if (State != ResultState.Substantial || Assessment.PhysicalDamage)
 			{
-				_app.Dialogs.Notify("No compliance case needed", "Only a substantially damaged building (50% or more) needs a compliance case.");
+				_app.Dialogs.Notify("No compliance case needed", $"Only a substantially damaged building ({Threshold.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% or more) needs a compliance case.");
 				return;
 			}
 			if (!await _app.Dialogs.ConfirmAsync("Open a compliance case?",

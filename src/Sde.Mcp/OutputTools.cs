@@ -65,6 +65,7 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 		{
 			Kind = report,
 			Assessments = files,
+			SubstantialPercent = store.GetMethods().SubstantialPercent,
 			IncludePhotos = includePhotos,
 			PhotosFolder = store.AttachmentsFolder,
 			// Photos print with their markup (water lines, arrows, labels), as in the app; the photo files never change.
@@ -105,7 +106,8 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 		(List<Guid> ids, List<string> skipped, _) = Lookups.Choose(store, assessmentIds, e, MaxMapAssessments);
 		List<AssessmentFile> files = OrderedHeaders(store, ids);
 		ReferenceData reference = store.Reference;
-		List<GisRow> rows = GisRow.From(files, reference);
+		MethodsSettings methods = store.GetMethods();
+		List<GisRow> rows = GisRow.From(files, reference, methods.SubstantialPercent, methods.ClosePercent);
 		List<string> properties = new List<string> { "structure_id", "assessment_id", "address", "parcel", "damage_pct", GisExport.ClassField, "building_value", "repair_cost", "inspection_date", "firm_zone" };
 		if (includeOwnerNames)
 		{
@@ -210,14 +212,17 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 		(List<Guid> ids, List<string> skipped, _) = Lookups.Choose(store, assessmentIds, e, MaxMapAssessments);
 		List<AssessmentFile> files = OrderedHeaders(store, ids);
 		string heading = string.IsNullOrWhiteSpace(title) ? e?.Label ?? "Damage assessments" : title.Trim();
+		MethodsSettings methods = store.GetMethods();
 		Core.Events.EventSummary summary = e == null
 			? null
 			: (assessmentIds == null || assessmentIds.Length == 0)
-				? Core.Events.EventSummary.Build(files, null, e.Label, store.Reference, details: e.ToDetails())
+				? Core.Events.EventSummary.Build(files, null, e.Label, store.Reference, methods.SubstantialPercent, methods.ClosePercent, details: e.ToDetails())
 				: ReadTools.BuildSummary(store, e, out _);
 		WebMapOptions options = new WebMapOptions
 		{
 			Title = heading,
+			SubstantialPercent = methods.SubstantialPercent,
+			ClosePercent = methods.ClosePercent,
 			Privacy = who,
 			AddressDetail = detail,
 			PopupFields = who == WebMapPrivacy.Internal ? popups.Select(f => f.Key).ToList() : Array.Empty<string>(),

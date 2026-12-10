@@ -428,6 +428,7 @@ public sealed partial class ComplianceCaseSheetViewModel : SheetViewModel
 		{
 			CommunityName = s.CommunityName, OfficeName = s.OfficeName, OfficeAddress = s.OfficeAddress, OfficePhone = s.OfficePhone,
 			OfficeEmail = s.OfficeEmail, OfficialName = s.OfficialName, OfficialTitle = s.OfficialTitle,
+			SubstantialPercent = _app.Store.GetMethods().SubstantialPercent,
 			Status = assessment == null ? null : AssessmentStatuses.Label(_app.Store.GetStatus(assessment.AssessmentID).Value),
 			Compliance = _case,
 		};

@@ -38,7 +38,7 @@ internal static class DetailReport
 		sec.AddPageBreak();
 		Table t = Kit.NewTable(sec, new[] { 7.3 });
 		Kit.TitleCell(t.AddRow(), 0, 1, "Why This Number");
-		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference))
+		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference, v.SubstantialPercent))
 		{
 			Row row = t.AddRow();
 			row.TopPadding = Unit.FromPoint(3);

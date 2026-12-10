@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Maps;
 using Sde.App.Services;
+using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
@@ -52,7 +53,8 @@ public sealed partial class MapClassViewModel(DeterminationClass resultClass, st
 	public string Label { get; } = label;
 
 	/// <summary>"50% or more"; shown under the label.</summary>
-	public string Rule { get; } = rule;
+	[ObservableProperty]
+	public partial string Rule { get; set; } = rule;
 
 	/// <summary>The name of the colour in the app's resources (the same colours as the Structures tiles).</summary>
 	public string ColourKey => "Status" + Class + "Fg";
@@ -112,6 +114,7 @@ public sealed partial class MapViewModel : ViewModelBase
 			new MapClassViewModel(DeterminationClass.Undetermined, "Undetermined", "Damage could not be determined", Apply),
 			new MapClassViewModel(DeterminationClass.Incomplete, "Incomplete", "No assessment or data entry incomplete", Apply),
 		};
+		SetRules(new MethodsSettings());
 		string tileFolder = TileFolder(app);
 		Tiles = new TileCache(tileFolder);
 		// Once a launch, off the screen's thread: the folder can hold thousands of tiles.
@@ -330,6 +333,26 @@ public sealed partial class MapViewModel : ViewModelBase
 	/// <summary>The map should move to a structure.</summary>
 	public event Action<MapPointViewModel> CenterRequested;
 
+	// This database's methods as of the last Reload, so drawing the map never reads the database.
+	private MethodsSettings _methods = new MethodsSettings();
+
+	/// <summary>Says the legend's ranges with this database's lines.</summary>
+	private void SetRules(MethodsSettings methods)
+	{
+		string substantial = methods.SubstantialPercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+		string close = methods.ClosePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+		foreach (MapClassViewModel c in Classes)
+		{
+			c.Rule = c.Class switch
+			{
+				DeterminationClass.Substantial => substantial + "% or more",
+				DeterminationClass.Close => close + "% to " + substantial + "%",
+				DeterminationClass.NotSubstantial => "Under " + close + "%",
+				_ => c.Rule,
+			};
+		}
+	}
+
 	/// <summary>Reads the structures again. Keeps the legend ticks and the mode.</summary>
 	public void Reload()
 	{
@@ -337,9 +360,11 @@ public sealed partial class MapViewModel : ViewModelBase
 		FollowSettings();
 		Guid? selected = Selected?.Id;
 		Guid? target = PlaceTarget?.Id;
+		MethodsSettings methods = _methods = _app.Store.GetMethods();
+		SetRules(methods);
 		// The event chosen in the sidebar limits the dots to its assessments.
 		_all = (_app.Scope.IsAll ? _app.Store.ListMapPoints() : _app.Store.ListMapPoints(id => _app.Scope.Includes(id)))
-			.Select(r => new MapPointViewModel(r, Determinations.Classify(r.DamageMessage, r.PercentDamage)))
+			.Select(r => new MapPointViewModel(r, Determinations.Classify(r.DamageMessage, r.PercentDamage, methods.SubstantialPercent, methods.ClosePercent)))
 			.ToList();
 		TotalCount = _all.Count;
 		OnPropertyChanged(nameof(HasStructures));

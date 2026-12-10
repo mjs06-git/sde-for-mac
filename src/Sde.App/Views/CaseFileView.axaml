@@ -70,7 +70,7 @@
             <StackPanel>
               <c:ResultHero Classes="inBand" Name="CaseFileResult" Label="Current result"
                             PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
-                            IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}"
+                            IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}"
                             Hint="{Binding LatestText}" ShowHint="{Binding HasLatest}" />
               <TextBlock Classes="heroNote" Classes.danger="{Binding CumulativeMeetsThreshold}" Text="{Binding CumulativeText}"
                          IsVisible="{Binding HasCumulative}" Margin="0,6,0,0" Name="CumulativeLine" />
@@ -170,7 +170,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
                           <TextBlock Classes="cellFigure" Margin="0,0,8,0" Text="{Binding PercentText}"
                                      app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.PercentForegroundKey}}" />
-                          <c:StaffGauge Classes="cellGauge" Margin="0" Value="{Binding PercentValue}" IsEmpty="{Binding !HasPercent}" />
+                          <c:StaffGauge Classes="cellGauge" Margin="0" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" IsEmpty="{Binding !HasPercent}" />
                         </StackPanel>
                         <DockPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right">
                           <Ellipse DockPanel.Dock="Left" Classes="dot" Margin="0,0,6,0" app:ThemeBrush.Fill="{Binding State, Converter={x:Static app:Converters.StatusDotKey}}" />
