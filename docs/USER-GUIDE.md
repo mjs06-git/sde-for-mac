@@ -1044,6 +1044,10 @@ Damaged List** and the **Community Report**. They print in the list's order.
    [The Review page](#the-review-page)), it says how many and offers to show them on the Review page instead.
 3. Choose where to save. SDE writes an `SDE_n` folder with `Export.json` and the photos, exactly as FEMA's SDE writes
    it. FEMA's SDE 3.0 opens it with *Import SDE data*.
+4. After writing, SDE reads the folder back into a temporary database and compares it with your assessments. It says
+   "Checked: all 120 assessments came back the same", or lists each assessment, field, written value and read-back
+   value that differs. The folder is kept either way, and your own database is never touched. The submission folder
+   runs the same check on its SDE_1 package and lists any differences in its warnings.
 
 Information added by SDE for Mac, such as statuses, history, import links and letters, stays on your Mac and is not
 included in the FEMA package.

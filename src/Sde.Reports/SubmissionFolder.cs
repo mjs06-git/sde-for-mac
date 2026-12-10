@@ -165,7 +165,8 @@ public static class SubmissionFolder
 			Step("FEMA SDE package (SDE_1)");
 			ExchangeService exchange = new ExchangeService(store);
 			SdeDataset data = exchange.ReadDataset(files.Select(f => f.Assessment.AssessmentID));
-			(_, IReadOnlyList<string> missing) = exchange.Export(data, folder);
+			(string package, IReadOnlyList<string> missing) = exchange.Export(data, folder);
+			PackageCheckResult packageCheck = exchange.CheckPackage(package, data.Assessments.Select(a => a.AssessmentID).ToList());
 			done++;
 
 			Step("results.csv");
@@ -178,6 +179,11 @@ public static class SubmissionFolder
 			}
 
 			List<string> warnings = new();
+			if (!packageCheck.IsClean)
+			{
+				warnings.Add(packageCheck.Summary);
+				warnings.AddRange(packageCheck.Lines(5));
+			}
 			if (options.IncludeLetters)
 			{
 				Step("Letters");

@@ -42,7 +42,7 @@ public sealed class ImportResult
 /// Ports ucExportSDEdata / ucImportSDEdata (decomp/wpfSDE/wpfSDE.ImportExport) and UtilityService.BulkInsert/BulkUpdate,
 /// fixing their ID-collision and custom-field bugs (PORTING-NOTES.md §Import/export).
 /// </summary>
-public sealed class ExchangeService
+public sealed partial class ExchangeService
 {
 	private readonly SdeStore _store;
 
