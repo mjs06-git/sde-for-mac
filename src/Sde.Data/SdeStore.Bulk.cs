@@ -1,6 +1,7 @@
 using System.Globalization;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Core.Records;
 using Sde.Data.Infrastructure;
 
@@ -36,7 +37,7 @@ public sealed partial class SdeStore
 	public BulkResult SaveAssessments(IReadOnlyList<AssessmentFile> files, SaveContext context) =>
 		SaveAssessmentsInternal(files, context, recalculate: true);
 
-	private BulkResult SaveAssessmentsInternal(IReadOnlyList<AssessmentFile> files, SaveContext context, bool recalculate)
+	private BulkResult SaveAssessmentsInternal(IReadOnlyList<AssessmentFile> files, SaveContext context, bool recalculate, bool calculatedCount = false)
 	{
 		SaveContext ctx = context.AsBatch();
 		if (recalculate)
@@ -82,13 +83,13 @@ public sealed partial class SdeStore
 				beforeById.TryGetValue(aid, out AssessmentFile before);
 				if (lockedOrOut != null && lockedOrOut.Contains(aid))
 				{
-					if (before != null && AssessmentDiff.Compare(before, f, Reference).Count > 0)
+					if (before != null && Differs(before, f, calculatedCount))
 					{
 						result.Locked.Add(aid);
 					}
 					continue;
 				}
-				if (before != null && AssessmentDiff.Compare(before, f, Reference).Count == 0)
+				if (before != null && !Differs(before, f, calculatedCount))
 				{
 					continue;
 				}
@@ -98,6 +99,17 @@ public sealed partial class SdeStore
 		});
 		return result;
 	}
+
+	/// <summary>True when saving <paramref name=after/> would change something: its inputs, or with <paramref name=calculatedCount/> its calculated values too.</summary>
+	private bool Differs(AssessmentFile before, AssessmentFile after, bool calculatedCount) =>
+		(calculatedCount ? EventRecalculation.Compare(before, after, Reference) : AssessmentDiff.Compare(before, after, Reference)).Count > 0;
+
+	/// <summary>
+	/// Recalculates these assessments and saves the ones whose stored values change, as one batch in edit history. Final,
+	/// Letter sent and checked-out assessments are left alone and listed in <see cref=BulkResult.Locked/>.
+	/// </summary>
+	public BulkResult ApplyRecalculation(IReadOnlyCollection<Guid> assessmentIds, SaveContext context) =>
+		SaveAssessmentsInternal(LoadAssessments(assessmentIds), context, recalculate: true, calculatedCount: true);
 
 	/// <summary>Sets the same fields on many assessments (bulk edit), applying the editor's rules to each.</summary>
 	public BulkResult ApplyChanges(IReadOnlyCollection<Guid> assessmentIds, IReadOnlyList<FieldChange> changes, SaveContext context)
