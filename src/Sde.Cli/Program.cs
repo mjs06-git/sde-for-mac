@@ -102,7 +102,8 @@ public static class Program
 		{
 			throw new FileNotFoundException($"There is no SDE database at {dbPath}. Check the path, or run 'sde --db \"{dbPath}\" init' to make a new one.", dbPath);
 		}
-		return WithLogo(new SdeStore(SdeDatabase.Open(dbPath)));
+		// The CLI can't see the app's chosen backups folder, so its pre-upgrade backup goes beside the database.
+		return WithLogo(new SdeStore(SdeDatabase.Open(dbPath, db => new BackupService(db).BackUp(BackupService.BeforeUpgradeReason))));
 	}
 
 	/// <summary>Reports made by this run carry the database's logo, as the app's do.</summary>
