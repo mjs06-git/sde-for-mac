@@ -206,7 +206,7 @@ public class OutputsUiTests
 		ScenarioFlip flip = Assert.Single(sheet.Flips);
 		Assert.Equal("123 River Street", flip.Address);
 		Assert.EndsWith("Not substantial", flip.Change);
-		Assert.StartsWith("1 of 1 assessments would change", sheet.ResultText);
+		Assert.Equal("1 of 1 assessments would change: 1 would no longer be substantial. Nothing was saved.", sheet.ResultText);
 		Assert.Equal(saved, ui.Store.LoadAssessment(ranch.Assessment.AssessmentID).Assessment.LastUpdate);
 	}
 
