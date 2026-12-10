@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sde.App.ViewModels"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.MethodsPanel"
+             x:DataType="vm:MethodsSettingsViewModel">
+  <StackPanel Spacing="20">
+    <c:Banner Tone="Info" Text="These limits belong to this database, on every Mac that opens it. FEMA does not set them. Reports list the values used."
+              ToolTip.Tip="For this database, on every Mac that opens it. Saved as you type." />
+    <c:Banner Tone="Warning" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h3" Text="Substantial damage threshold" />
+      <Border Classes="card settings">
+        <StackPanel Classes="settingsGroup">
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Substantially damaged at or above (percent)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="The NFIP's threshold is 50%. A community whose ordinance sets a lower one enters it here. It decides the result on every page, report and letter. FEMA's own 50% result is still stored and exported unchanged." />
+            <NumericUpDown Grid.Column="1" Value="{Binding SubstantialPercent}" Minimum="1" Maximum="50" Increment="1" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Substantially damaged at or above (percent)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Shown as Close from (percent)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Must stay below the substantial threshold." />
+            <NumericUpDown Grid.Column="1" Value="{Binding ClosePercent}" Minimum="0" Maximum="49" Increment="1" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Shown as Close from (percent)" />
+          </Grid>
+        </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h3" Text="Quality checks" />
+      <Border Classes="card settings">
+        <StackPanel Classes="settingsGroup">
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Same building if closer than (meters)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Two structures closer than this are flagged as possible duplicates." />
+            <NumericUpDown Grid.Column="1" Value="{Binding DuplicateDistanceMeters}" Minimum="0" Maximum="100" Increment="0.5" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Same building if closer than (meters)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Assessments needed for the value per square foot check" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="The check runs only when at least this many comparable assessments exist." />
+            <NumericUpDown Grid.Column="1" Value="{Binding MinimumForValueCheck}" Minimum="3" Maximum="100" Increment="1" FormatString="0" Width="150"
+                           AutomationProperties.Name="Assessments needed for the value per square foot check" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Value per square foot outlier limit (deviations)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Values this many scaled median absolute deviations from the median are flagged." />
+            <NumericUpDown Grid.Column="1" Value="{Binding MadLimit}" Minimum="1" Maximum="10" Increment="0.5" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Value per square foot outlier limit (deviations)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Neighbor radius for flood elevations (meters)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Neighbors within this distance are compared for the flood elevation check." />
+            <NumericUpDown Grid.Column="1" Value="{Binding NeighbourRadiusMeters}" Minimum="10" Maximum="5000" Increment="10" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Neighbor radius for flood elevations (meters)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Neighbors needed for the flood elevation check" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="The check runs only when at least this many neighbors have a flood elevation." />
+            <NumericUpDown Grid.Column="1" Value="{Binding MinimumNeighbours}" Minimum="1" Maximum="20" Increment="1" FormatString="0" Width="150"
+                           AutomationProperties.Name="Neighbors needed for the flood elevation check" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Flood elevation versus neighbors (feet)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="A flood elevation farther than this from its neighbors' median is flagged." />
+            <NumericUpDown Grid.Column="1" Value="{Binding NeighbourToleranceFt}" Minimum="0.1" Maximum="20" Increment="0.1" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Flood elevation versus neighbors (feet)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Flood elevation versus high-water marks (feet)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="A flood elevation farther than this from the high-water mark estimate is flagged." />
+            <NumericUpDown Grid.Column="1" Value="{Binding HighWaterMarkToleranceFt}" Minimum="0.1" Maximum="20" Increment="0.1" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Flood elevation versus high-water marks (feet)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Flood lookup is stale if the structure moved (meters)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="A stored flood lookup made farther than this from the structure is not used." />
+            <NumericUpDown Grid.Column="1" Value="{Binding FloodLookupMoveMeters}" Minimum="1" Maximum="1000" Increment="5" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Flood lookup is stale if the structure moved (meters)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Close to the threshold: within this many points of it" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="A structure within this many percentage points either side of the substantial threshold is flagged as close." />
+            <NumericUpDown Grid.Column="1" Value="{Binding NearThresholdMargin}" Minimum="0" Maximum="20" Increment="0.5" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Close to the threshold: within this many points of it" />
+          </Grid>
+        </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h3" Text="Estimates from high-water marks" />
+      <Border Classes="card settings">
+        <StackPanel Classes="settingsGroup">
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Nearest marks to use" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="At most this many of the nearest marks go into an estimate." />
+            <NumericUpDown Grid.Column="1" Value="{Binding NearestCount}" Minimum="1" Maximum="20" Increment="1" FormatString="0" Width="150"
+                           AutomationProperties.Name="Nearest marks to use" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Farthest mark to use (meters)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Marks farther than this from the structure are never used." />
+            <NumericUpDown Grid.Column="1" Value="{Binding RadiusMeters}" Minimum="50" Maximum="20000" Increment="50" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Farthest mark to use (meters)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Distance weighting power" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="2 means a mark twice as far counts a quarter as much." />
+            <NumericUpDown Grid.Column="1" Value="{Binding Power}" Minimum="0" Maximum="6" Increment="0.5" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Distance weighting power" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Worst mark rating to use (1 best, 6 unknown)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Marks rated worse than this are left out. 6 keeps every mark." />
+            <NumericUpDown Grid.Column="1" Value="{Binding WorstQuality}" Minimum="1" Maximum="6" Increment="1" FormatString="0" Width="150"
+                           AutomationProperties.Name="Worst mark rating to use (1 best, 6 unknown)" />
+          </Grid>
+        </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <Button Content="Restore Defaults" Command="{Binding RestoreDefaultsCommand}" HorizontalAlignment="Left"
+            ToolTip.Tip="Puts every limit back to the app's own choice, for this database" AutomationProperties.Name="Restore the default limits" />
+  </StackPanel>
+</UserControl>

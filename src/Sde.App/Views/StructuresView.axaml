@@ -385,7 +385,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="cellFigure" Text="{Binding PercentText}"
                                  app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.PercentForegroundKey}}" />
-                      <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" IsEmpty="{Binding !HasPercent}" />
+                      <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" IsEmpty="{Binding !HasPercent}" />
                     </Grid>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -428,7 +428,7 @@
             <c:ResultHero Name="InspectorHero" DataContext="{Binding SelectedDetail}" x:DataType="vm:StructureDetail"
                           Title="{Binding Row.Address}" Subtitle="{Binding Kind}" PercentText="{Binding Row.PercentText}" HasPercent="{Binding Row.HasPercent}"
                           Verdict="{Binding Row.Result}" IsSubstantial="{Binding Row.State, Converter={x:Static app:Converters.IsSubstantial}}"
-                          LineText="{Binding LineText}" Value="{Binding PercentValue}" />
+                          LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" />
 
             <Border Classes="sideCard">
               <StackPanel Spacing="16">

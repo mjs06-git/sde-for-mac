@@ -285,7 +285,21 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	public bool HasPercent => State is ResultState.Substantial or ResultState.Close or ResultState.NotSubstantial;
 
 	/// <summary>Where the result stands against the line, in words, under the staff gauge ("25 points above the 50% line").</summary>
-	public string LineText => HasPercent ? ResultLine.Describe(PercentValue) : "";
+	public string LineText => HasPercent ? ResultLine.Describe(PercentValue, Threshold) : "";
+
+	// This database's limits (Settings, then Methods), read when the editor opens and again when anything is saved.
+	private MethodsSettings _methods;
+
+	/// <summary>The substantial damage line the result gauge draws.</summary>
+	public double Threshold => (double)(_methods ??= _app.Store.GetMethods()).SubstantialPercent;
+
+	/// <summary>Reads the limits again and redraws the result (they were changed in Settings).</summary>
+	public void RefreshMethods()
+	{
+		_methods = _app.Store.GetMethods();
+		OnPropertyChanged(nameof(Threshold));
+		UpdateResultPanel();
+	}
 
 	[ObservableProperty]
 	public partial string Determination { get; set; }
@@ -703,8 +717,9 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			_ => null,
 		};
 		decimal pct = a.PercentDamage ?? 0m;
+		MethodsSettings methods = _methods ??= _app.Store.GetMethods();
 		Determination = a.DamageMessage;
-		WhyLines = ResultExplainer.Explain(Result, a, Reference);
+		WhyLines = ResultExplainer.Explain(Result, a, Reference, methods.SubstantialPercent);
 		if (a.PhysicalDamage)
 		{
 			State = ResultState.Undetermined;
@@ -725,15 +740,17 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			PercentText = pct.ToString("0.0") + "%";
 			PercentValue = (double)Math.Clamp(pct, 0m, 100m);
-			State = pct >= 50m ? ResultState.Substantial : pct >= 40m ? ResultState.Close : ResultState.NotSubstantial;
+			State = CaseFileViewModel.StateOf(a, methods.SubstantialPercent, methods.ClosePercent);
+			string line = methods.SubstantialPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+			Determination = ResultLine.Verdict(a.DamageMessage, State);
 			StateHint = State switch
 			{
-				ResultState.Substantial => "50% or more: NFIP substantial damage requirements apply.",
-				ResultState.Close => "Within 10 points of the 50% threshold. Double-check the inputs.",
-				_ => "Below the 50% threshold.",
+				ResultState.Substantial => line + " or more: NFIP substantial damage requirements apply.",
+				ResultState.Close => $"Within {(methods.SubstantialPercent - methods.ClosePercent).ToString("0.##", CultureInfo.InvariantCulture)} points of the {line} threshold. Double-check the inputs.",
+				_ => $"Below the {line} threshold.",
 			};
 		}
-		MarginLines = State == ResultState.Close ? DescribeMargin(MarginAnalysis.Analyze(File, _calculator)) : Array.Empty<string>();
+		MarginLines = State == ResultState.Close ? DescribeMargin(MarginAnalysis.Analyze(File, _calculator, methods.SubstantialPercent)) : Array.Empty<string>();
 	}
 
 	/// <summary>"Repair cost of $58,000 or more (now $52,410)": amounts rounded so the rounded figure still crosses.</summary>

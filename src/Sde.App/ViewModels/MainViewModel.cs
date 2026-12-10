@@ -99,6 +99,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			RefreshEvents();
 			Structures.Reload();
 			ReloadOfficePages();
+			Editor?.RefreshMethods();
 			RefreshStatus();
 		};
 		app.Changes.Changed += OnExternalChanges;

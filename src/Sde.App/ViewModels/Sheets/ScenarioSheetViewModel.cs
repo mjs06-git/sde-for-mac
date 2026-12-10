@@ -86,8 +86,9 @@ public sealed partial class ScenarioSheetViewModel : SheetViewModel
 			return;
 		}
 		AssessmentCalculator calculator = _app.Store.Calculator;
+		decimal threshold = _app.Store.GetMethods().SubstantialPercent;
 		JobOutcome<IReadOnlyList<ScenarioRow>> outcome = await _app.Jobs.RunAsync("Trying the change",
-			(progress, ct) => EventScenario.Run(_app.Store.LoadAssessments(_assessmentIds), change, calculator), "Couldn't try the change");
+			(progress, ct) => EventScenario.Run(_app.Store.LoadAssessments(_assessmentIds), change, calculator, threshold), "Couldn't try the change");
 		if (!outcome.Completed)
 		{
 			return;

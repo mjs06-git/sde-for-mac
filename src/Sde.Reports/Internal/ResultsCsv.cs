@@ -19,16 +19,17 @@ internal static class ResultsCsv
 	{
 		"Source", "Record ID", "Inspection ID", "Address", "City", "State", "ZIP", "Parcel number", "Owner", "Structure type", "Inspection date",
 		"Inspector", "Value of building based on", "Value of building", "Cost of repairs based on", "Cost of repairs", "Percent damaged",
-		"Determination", "Report",
+		"Determination", "Report", "Threshold",
 	};
 
-	public static void Write(string path, IReadOnlyList<AssessmentFile> files, IReadOnlyDictionary<Guid, ExternalLinkRecord> links, IReadOnlyList<string> reportNames, ReferenceData reference)
+	public static void Write(string path, IReadOnlyList<AssessmentFile> files, IReadOnlyDictionary<Guid, ExternalLinkRecord> links, IReadOnlyList<string> reportNames, ReferenceData reference,
+		decimal substantialPercent = Determinations.DefaultSubstantialPercent)
 	{
 		StringBuilder sb = new StringBuilder();
 		Line(sb, Headers);
 		for (int i = 0; i < files.Count; i++)
 		{
-			AssessmentView v = new AssessmentView(files[i], reference);
+			AssessmentView v = new AssessmentView(files[i], reference, substantialPercent);
 			links.TryGetValue(v.A.AssessmentID, out ExternalLinkRecord link);
 			Line(sb, new[]
 			{
@@ -49,8 +50,9 @@ internal static class ResultsCsv
 				v.BasisCost,
 				Amount(v.CostOfRepair),
 				v.A.PercentDamage?.ToString("0.0", CultureInfo.InvariantCulture) ?? "",
-				v.DamageMessage,
+				v.DeterminationText,
 				Path.Combine(SubmissionFolder.ReportsFolder, reportNames[i]),
+				v.ThresholdText,
 			});
 		}
 		File.WriteAllText(path, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));

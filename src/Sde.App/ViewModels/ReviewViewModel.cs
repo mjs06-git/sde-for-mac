@@ -16,9 +16,10 @@ namespace Sde.App.ViewModels;
 /// <summary>One assessment in the review queue: its result, status, open quality findings and open comment threads.</summary>
 public sealed partial class ReviewRowViewModel : ObservableObject
 {
-	public ReviewRowViewModel(StructureSummary summary, ReferenceData reference, AssessmentStatus status, int findings, int errors, int warnings, int comments)
+	public ReviewRowViewModel(StructureSummary summary, ReferenceData reference, AssessmentStatus status, int findings, int errors, int warnings, int comments, MethodsSettings methods = null)
 	{
-		Structure = new StructureRowViewModel(summary, reference);
+		methods ??= new MethodsSettings();
+		Structure = new StructureRowViewModel(summary, reference) { SubstantialPercent = methods.SubstantialPercent, ClosePercent = methods.ClosePercent };
 		StatusValue = status;
 		FindingCount = findings;
 		ErrorCount = errors;
@@ -79,7 +80,9 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 	public double PercentValue => Structure.HasPercent ? (double)Math.Clamp(Summary.PercentDamage ?? 0m, 0m, 100m) : 0;
 
 	/// <summary>Where the figure stands against the 50 percent line, for the hero.</summary>
-	public string LineText => Structure.HasPercent ? ResultLine.Describe((double)(Summary.PercentDamage ?? 0m)) : "";
+	public string LineText => Structure.HasPercent ? ResultLine.Describe((double)(Summary.PercentDamage ?? 0m), Structure.Threshold) : "";
+
+	public double Threshold => Structure.Threshold;
 
 	/// <summary>Open (not set aside) quality findings about this assessment or its structure.</summary>
 	public int FindingCount { get; }
@@ -565,6 +568,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		}
 		Guid? selected = Selected?.AssessmentID;
 		ReferenceData reference = _app.Store.Reference;
+		MethodsSettings methods = _app.Store.GetMethods();
 		List<StructureSummary> list = data.List;
 		_findings = data.Findings;
 		List<QaNotChecked> notChecked = data.NotChecked;
@@ -583,7 +587,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			Guid id = s.AssessmentID!.Value;
 			List<QaFinding> mine = open[id].ToList();
 			return new ReviewRowViewModel(s, reference, statuses.GetValueOrDefault(id), mine.Count, mine.Count(f => f.Severity == QaSeverity.Error),
-				mine.Count(f => f.Severity == QaSeverity.Warning), comments.GetValueOrDefault(id)) { IsChecked = checkedIds.Contains(id) };
+				mine.Count(f => f.Severity == QaSeverity.Warning), comments.GetValueOrDefault(id), methods) { IsChecked = checkedIds.Contains(id) };
 		}).ToList();
 		int waiting = 0;
 		int openComments = 0;
