@@ -216,6 +216,41 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 		Assert.Null(MarginAnalysis.Analyze(AssessmentFile.CreateNew(new PropertyRecord { StructureTypeID = 1 }), Calc));
 	}
 
+	[Fact]
+	public void Scenario_ReportsWhatFlips_AndChangesNothing()
+	{
+		AssessmentFile ranch = SampleCases.RanchFlood(db.Store);
+		string before = JsonConvert.SerializeObject(ranch);
+		ScenarioRow Run(ScenarioChangeKind kind, decimal amount) => EventScenario.Run(new[] { ranch }, new ScenarioChange(kind, amount), Calc).Single();
+
+		ScenarioRow doubled = Run(ScenarioChangeKind.BuildingValuePercent, 100m);
+		Assert.True(doubled.WasSubstantial);
+		Assert.True(doubled.Flips);
+		Assert.InRange(doubled.After.PercentDamage, 37.4m, 37.6m);
+		ScenarioRow lower = Run(ScenarioChangeKind.BuildingValuePercent, -10m);
+		Assert.False(lower.Flips);
+		Assert.True(lower.After.PercentDamage > lower.Before.PercentDamage);
+
+		Assert.Equal(1.25m, Run(ScenarioChangeKind.GeographicAdjustment, 1.25m).After.Step(TraceStepKind.BaseCost).Inputs[2].Value);
+		int rating = db.Store.Reference.OfType(LookupTypes.DepreciationRating).First(l => l.LookupID != LookupIds.DepreciationOther && l.LookupID != ranch.Assessment.DepreciationRatingID).LookupID;
+		AssessmentFile rated = JsonConvert.DeserializeObject<AssessmentFile>(before);
+		Calc.ApplyDepreciationRating(rated, rating);
+		Assert.Equal(Calc.Calculate(rated).ComputedActualCashValue, Run(ScenarioChangeKind.DepreciationRating, rating).After.ComputedActualCashValue);
+
+		Assert.Equal(before, JsonConvert.SerializeObject(ranch));
+	}
+
+	[Fact]
+	public void Scenario_WithNoRealChange_FlipsNothing()
+	{
+		AssessmentScenarios scenarios = Scenarios(2);
+		List<AssessmentFile> files = Enumerable.Range(0, 500).Select(_ => scenarios.Next()).ToList();
+		IReadOnlyList<ScenarioRow> rows = EventScenario.Run(files, new ScenarioChange(ScenarioChangeKind.BuildingValuePercent, 0m), Calc);
+		Assert.Equal(files.Count, rows.Count);
+		Assert.DoesNotContain(rows, r => r.Flips);
+		Assert.Contains(rows, r => r.WasSubstantial);
+	}
+
 	private AssessmentFile WithDamage(AssessmentFile file, int calcId, decimal damage)
 	{
 		AssessmentFile copy = JsonConvert.DeserializeObject<AssessmentFile>(JsonConvert.SerializeObject(file));
