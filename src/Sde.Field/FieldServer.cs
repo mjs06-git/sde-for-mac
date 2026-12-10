@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Quality;
 using Sde.Data;
 
 namespace Sde.Field;
@@ -646,6 +647,7 @@ public sealed class FieldServer : IAsyncDisposable
 			{
 				return Results.Json(new { error = "The Mac is busy with other photos. Try again in a moment." }, statusCode: StatusCodes.Status503ServiceUnavailable);
 			}
+			PhotoPlace details = _photos.ReadDetails(upload);
 			try
 			{
 				converted = _photos.ToCompatible(upload, _tempFolder);
@@ -674,6 +676,18 @@ public sealed class FieldServer : IAsyncDisposable
 			try
 			{
 				AssessmentFile saved = await _writer.ApplyAsync(id, f => f.Attachments.Add(added), ContextFor(ctx));
+				if (details != null)
+				{
+					// The details are an extra: the photo is saved either way.
+					try
+					{
+						store.SavePhotoInfo(new PhotoInfoRecord { FileName = added.FileName, AssessmentID = id, TakenOn = details.TakenOn, Latitude = details.Latitude, Longitude = details.Longitude });
+					}
+					catch (Exception ex) when (ex is not OutOfMemoryException)
+					{
+						// Left out: the photo is attached, and the position check says it isn't checked.
+					}
+				}
 				return Results.Json(new { photoCount = saved.Attachments.Count });
 			}
 			catch

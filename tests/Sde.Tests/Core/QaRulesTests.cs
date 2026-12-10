@@ -448,4 +448,153 @@ public class QaRulesTests
 		List<int> order = found.Select(f => QaRules.Catalog.ToList().FindIndex(r => r.Id == f.RuleId)).ToList();
 		Assert.Equal(order.OrderBy(i => i), order);
 	}
+
+	[Fact]
+	public void RepairAboveReplacement_FlagsOnlyRepairsThatCostMore()
+	{
+		AssessmentFile more = Clean(assessment: a => { a.TotalReplacementCost = 100000m; a.CostOfRepairsID = LookupIds.RepairComputedDamages; a.ComputedDamages = 120000m; });
+		AssessmentFile less = Clean(assessment: a => { a.TotalReplacementCost = 100000m; a.CostOfRepairsID = LookupIds.RepairComputedDamages; a.ComputedDamages = 30000m; });
+		AssessmentFile contractor = Clean(assessment: a => { a.TotalReplacementCost = 100000m; a.CostOfRepairsID = LookupIds.RepairContractorEstimate; a.ContractorEstimate = 150000m; });
+		AssessmentFile noReplacement = Clean(assessment: a => { a.CostOfRepairsID = LookupIds.RepairComputedDamages; a.ComputedDamages = 120000m; });
+		List<QaFinding> found = Of(Check(new[] { more, less, contractor, noReplacement }), QaRuleIds.RepairAboveReplacement);
+		Assert.Equal(new[] { more.Assessment.AssessmentID, contractor.Assessment.AssessmentID }, found.Select(f => f.ObjectId));
+		Assert.Equal("The cost of repairs ($120,000) is more than the replacement cost ($100,000).", found[0].Message);
+		Assert.Equal("Assessment.ContractorEstimate", found[1].FieldKey);
+		Assert.Equal(QaSeverity.Warning, found[0].Severity);
+	}
+
+	[Fact]
+	public void SameElementPercent_NeedsSeveralElementsAllAtOneNonzeroPercent()
+	{
+		static ElementPercentageRecord E(decimal pct) => new ElementPercentageRecord { ElementID = Guid.NewGuid(), UserDamage = pct };
+		AssessmentFile same = Clean();
+		same.ElementPercentages.AddRange(new[] { E(25m), E(25m), E(25m) });
+		AssessmentFile mixed = Clean();
+		mixed.ElementPercentages.AddRange(new[] { E(25m), E(25m), E(10m) });
+		AssessmentFile single = Clean();
+		single.ElementPercentages.Add(E(25m));
+		AssessmentFile untouched = Clean();
+		untouched.ElementPercentages.AddRange(new[] { E(0m), E(0m) });
+		QaFinding f = Assert.Single(Of(Check(new[] { same, mixed, single, untouched }), QaRuleIds.SameElementPercent));
+		Assert.Equal(same.Assessment.AssessmentID, f.ObjectId);
+		Assert.StartsWith("All 3 elements are 25% damaged.", f.Message);
+		Assert.Equal(QaSeverity.Info, f.Severity);
+	}
+
+	[Fact]
+	public void OldCostData_UsesTheLimitInTheOptions()
+	{
+		AssessmentFile old = Clean(assessment: a => a.CostDataDate = new DateTime(2023, 9, 13));
+		AssessmentFile edge = Clean(assessment: a => a.CostDataDate = new DateTime(2023, 9, 14));
+		AssessmentFile noDate = Clean(assessment: a => a.CostDataDate = null);
+		QaFinding f = Assert.Single(Of(Check(new[] { old, edge, noDate }), QaRuleIds.OldCostData));
+		Assert.Equal(old.Assessment.AssessmentID, f.ObjectId);
+		Assert.Equal("The cost data is dated Sep 13, 2023, more than 3 years before the damage on Sep 14, 2026.", f.Message);
+		Assert.Equal("Assessment.CostDataDate", f.FieldKey);
+		Assert.Equal(2, Of(Check(new[] { old, edge }, i => i with { Options = new QaOptions { CostDataMaxAgeYears = 2 } }), QaRuleIds.OldCostData).Count);
+	}
+
+	[Fact]
+	public void PhotoBeforeDamage_ComparesTheStoredDateWithTheDamageDate()
+	{
+		AssessmentFile early = Clean(), onTheDay = Clean(), unknown = Clean();
+		early.Attachments[0].AttachmentID = 1;
+		onTheDay.Attachments[0].AttachmentID = 2;
+		unknown.Attachments[0].AttachmentID = 3;
+		Dictionary<int, PhotoPlace> details = new()
+		{
+			[1] = new PhotoPlace(new DateTime(2026, 9, 13, 23, 0, 0), null, null),
+			[2] = new PhotoPlace(new DateTime(2026, 9, 14, 0, 5, 0), null, null),
+			[3] = new PhotoPlace(null, null, null),
+		};
+		QaFinding f = Assert.Single(Of(Check(new[] { early, onTheDay, unknown }, i => i with { PhotoDetails = details }), QaRuleIds.PhotoBeforeDamage));
+		Assert.Equal(early.Assessment.AssessmentID, f.ObjectId);
+		Assert.Equal("photo.jpg", f.Detail);
+		Assert.Equal("The photo photo.jpg was taken on Sep 13, 2026, before the damage on Sep 14, 2026.", f.Message);
+		Assert.Empty(Of(Check(new[] { early }), QaRuleIds.PhotoBeforeDamage));
+	}
+
+	[Fact]
+	public void SquareFootageUnusual_UsesTheValueCheckMethodAndLimits()
+	{
+		List<AssessmentFile> files = new decimal[] { 950, 980, 1000, 1010, 1030, 1050, 990, 1020 }.Select(v => Clean(p => p.SquareFootage = v)).ToList();
+		AssessmentFile huge = Clean(p => p.SquareFootage = 9000m);
+		files.Add(huge);
+		QaFinding f = Assert.Single(Of(Check(files), QaRuleIds.SquareFootageUnusual));
+		Assert.Equal(huge.Assessment.AssessmentID, f.ObjectId);
+		Assert.Equal("9000", f.Detail);
+		Assert.StartsWith("The structure is 9,000 sq ft. For these residential assessments it is usually 1,010", f.Message);
+		Assert.Equal(QaSeverity.Warning, f.Severity);
+		// Too few to compare with, the same limit as the value check.
+		Assert.Empty(Of(Check(files.Skip(2)), QaRuleIds.SquareFootageUnusual));
+		// A structure assessed twice counts once.
+		AssessmentFile again = new AssessmentFile { Property = files[0].Property, Assessment = new AssessmentRecord { AssessmentID = Guid.NewGuid(), PropertyID = files[0].Property.PropertyID, Active = true }, Attachments = files[0].Attachments };
+		Assert.Single(Of(Check(files.Skip(1).Append(again).Append(again)), QaRuleIds.SquareFootageUnusual));
+	}
+
+	[Fact]
+	public void AdjustedTaxNoFactor_IsAnError_OnlyForThatBasis()
+	{
+		AssessmentFile blank = Clean(assessment: a => { a.ValueOfBuildingID = LookupIds.ValueAdjustedTax; a.TaxAssessedValue = 80000m; });
+		AssessmentFile entered = Clean(assessment: a => { a.ValueOfBuildingID = LookupIds.ValueAdjustedTax; a.TaxAssessedValue = 80000m; a.FactorAdjustment = 1.25m; });
+		AssessmentFile zero = Clean(assessment: a => { a.ValueOfBuildingID = LookupIds.ValueAdjustedTax; a.FactorAdjustment = 0m; });
+		AssessmentFile other = Clean();
+		QaFinding f = Assert.Single(Of(Check(new[] { blank, entered, zero, other }), QaRuleIds.AdjustedTaxNoFactor));
+		Assert.Equal(blank.Assessment.AssessmentID, f.ObjectId);
+		Assert.Equal(QaSeverity.Error, f.Severity);
+		Assert.Equal("Assessment.FactorAdjustment", f.FieldKey);
+	}
+
+	[Fact]
+	public void RoundedToThreshold_OnlyAtFiftyAndOnlyWhenFemaSaysNotSubstantial()
+	{
+		AssessmentFile rounded = Clean(assessment: a => { a.PercentDamage = 50m; a.DamageMessage = Determinations.NotSubstantialMessage; });
+		AssessmentFile real = Clean(assessment: a => { a.PercentDamage = 50m; a.DamageMessage = Determinations.SubstantialMessage; });
+		AssessmentFile below = Clean(assessment: a => { a.PercentDamage = 49.9m; a.DamageMessage = Determinations.NotSubstantialMessage; });
+		List<QaFinding> found = Of(Check(new[] { rounded, real, below }), QaRuleIds.RoundedToThreshold);
+		Assert.Equal(rounded.Assessment.AssessmentID, Assert.Single(found).ObjectId);
+		Assert.Equal(QaSeverity.Info, found[0].Severity);
+		// A community threshold compares the stored percent, so there is nothing to disagree about.
+		Assert.Empty(Of(Check(new[] { rounded }, i => i with { SubstantialPercent = 40m }), QaRuleIds.RoundedToThreshold));
+	}
+
+	[Fact]
+	public void PhotoFarFromStructure_FlagsPhotosBeyondTheLimit_AndCountsPhotosWithNoPosition()
+	{
+		AssessmentFile far = Clean(p => { p.Latitude = 39.7m; p.Longitude = -84.2m; });
+		AssessmentFile near = Clean(p => { p.Latitude = 39.7m; p.Longitude = -84.2m; });
+		AssessmentFile unplaced = Clean(p => { p.Latitude = 39.7m; p.Longitude = -84.2m; });
+		AssessmentFile noStructurePosition = Clean(p => { p.Latitude = null; p.Longitude = null; });
+		far.Attachments[0].AttachmentID = 1;
+		near.Attachments[0].AttachmentID = 2;
+		unplaced.Attachments[0].AttachmentID = 3;
+		noStructurePosition.Attachments[0].AttachmentID = 4;
+		Dictionary<int, PhotoPlace> details = new()
+		{
+			[1] = new PhotoPlace(null, 39.7027, -84.2),     // about 300 m north
+			[2] = new PhotoPlace(null, 39.7009, -84.2),     // about 100 m north
+			[4] = new PhotoPlace(null, 10.0, 10.0),
+		};
+		QaInput Input(Func<QaInput, QaInput> extra = null)
+		{
+			QaInput i = new QaInput { Assessments = new[] { far, near, unplaced, noStructurePosition }, Reference = Reference.Value, PhotoDetails = details };
+			return extra == null ? i : extra(i);
+		}
+		QaFinding f = Assert.Single(Of(QaRules.Check(Input()), QaRuleIds.PhotoFarFromStructure));
+		Assert.Equal(far.Assessment.AssessmentID, f.ObjectId);
+		Assert.Equal("photo.jpg", f.Detail);
+		Assert.Equal(QaSeverity.Warning, f.Severity);
+		Assert.StartsWith("The photo photo.jpg was taken 300 m from the structure (the limit is 200 m).", f.Message);
+
+		// A wider limit finds nothing; a missing position is reported as not checked, not as a finding.
+		Assert.Empty(Of(QaRules.Check(Input(i => i with { Options = new QaOptions { PhotoDistanceMeters = 500 } })), QaRuleIds.PhotoFarFromStructure));
+		QaNotChecked n = Assert.Single(QaRules.NotChecked(Input()), x => x.RuleId == QaRuleIds.PhotoFarFromStructure);
+		Assert.Equal(QaNotCheckedReason.NoPhotoPosition, n.Reason);
+		Assert.Equal(1, n.Count);
+		Assert.Equal("Not checked for 1 of 4 photos: no stored GPS position.", n.Message);
+
+		// Without stored details the check doesn't run, and says nothing.
+		Assert.DoesNotContain(QaRules.NotChecked(Input(i => i with { PhotoDetails = null })), x => x.RuleId == QaRuleIds.PhotoFarFromStructure);
+		Assert.Contains("no photo has", QaRules.NotChecked(Input(i => i with { PhotoDetails = new Dictionary<int, PhotoPlace>() })).Single(x => x.RuleId == QaRuleIds.PhotoFarFromStructure).Message);
+	}
 }

@@ -507,7 +507,9 @@ Final.
 
 ### The Review page
 Use **Review** (⌘4) to work through assessments before making them Final. The page follows the event selected in the
-sidebar. Its sidebar count is the number of assessments in review (Draft or Reviewed).
+sidebar. Its sidebar count is the number of assessments in review (Draft or Reviewed). A red warning sign and number
+beside it count the open errors and warnings from the quality checks, which SDE runs again in the background a few
+seconds after anything changes.
 
 - **Queue** lists the assessments in review, the ones with the most problems first. Each row shows the result, how
   many quality checks found something (**Checks**, with errors in red) and how many comment threads are open
@@ -527,6 +529,17 @@ sidebar. Its sidebar count is the number of assessments in review (Draft or Revi
 - **Mark Reviewed** (in the toolbar) sets the ticked assessments (or the selected one) to Reviewed. Final and Letter
   sent assessments are left alone. **Check Again** runs the checks again.
 - The status bar under the list shows how many assessments, open checks and open comments there are.
+
+Seven more checks look for slips in the numbers: repairs that cost more than replacing the structure, every element at
+the same percent, cost data more than 3 years older than the damage, a photo dated before the damage, a square
+footage far from similar structures', an adjusted tax value with no factor (the value would be $0, so this is an error),
+and a percent that was rounded up to 50 while FEMA's result is not substantially damaged. The years and the
+square-footage limits are in **Settings > Methods**.
+
+A photo taken more than 200 m from its structure is also flagged, since it may be attached to the wrong structure. The
+limit is in **Settings > Methods**. SDE keeps a photo's GPS position when you add it in the editor, from a photo folder
+or from the phone form (the phone's browser sometimes leaves the position out). Photos with no kept position aren't
+checked, and Review lists them as **not checked** ("Not checked for 3 of 40 photos").
 
 Two checks compare with data from outside SDE: the **flood map zone** check (does the FIRM zone match what FEMA's
 flood map shows at the structure?) and the **high-water mark** check (is the flood elevation near what nearby marks

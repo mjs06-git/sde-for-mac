@@ -20,6 +20,14 @@ public static class QaRules
 			"Damage percentages filled in from the depth table that nobody has accepted. They block making the assessment Final."),
 		new QaRuleInfo(QaRuleIds.InspectedBeforeDamage, "Inspected before the damage", QaSeverity.Error, true,
 			"The inspection date is before the date the damage occurred."),
+		new QaRuleInfo(QaRuleIds.AdjustedTaxNoFactor, "Tax value with no factor", QaSeverity.Error, true,
+			"The building value is the adjusted tax value, but the factor adjustment is blank. The calculation then counts it as 0, so the building value is $0."),
+		new QaRuleInfo(QaRuleIds.RepairAboveReplacement, "Repairs cost more than replacing", QaSeverity.Warning, true,
+			"The cost of repairs is more than the total replacement cost."),
+		new QaRuleInfo(QaRuleIds.OldCostData, "Cost data out of date", QaSeverity.Warning, true,
+			"The cost data date is more than 3 years (by default) before the date the damage occurred."),
+		new QaRuleInfo(QaRuleIds.PhotoBeforeDamage, "Photo taken before the damage", QaSeverity.Warning, true,
+			"A photo's own date is before the date the damage occurred."),
 		new QaRuleInfo(QaRuleIds.DuplicateParcel, "Same parcel number", QaSeverity.Warning, true,
 			"Two or more structures have the same parcel number.") { Pairwise = true },
 		new QaRuleInfo(QaRuleIds.DuplicateAddress, "Same address", QaSeverity.Warning, true,
@@ -32,12 +40,16 @@ public static class QaRules
 			"The assessment has no photos."),
 		new QaRuleInfo(QaRuleIds.DuplicatePhoto, "Same photo twice", QaSeverity.Warning, true,
 			"The same photo file is attached more than once, to this assessment or to another structure's (often a photo attached to the wrong structure)."),
+		new QaRuleInfo(QaRuleIds.PhotoFarFromStructure, "Photo taken far from the structure", QaSeverity.Warning, true,
+			"A photo's GPS position is more than 200 m (by default) from the structure, so it may belong to another structure. Photos with no stored position aren't checked."),
 		new QaRuleInfo(QaRuleIds.MissingDamageDate, "No damage date", QaSeverity.Warning, true,
 			"The date the damage occurred is blank."),
 		new QaRuleInfo(QaRuleIds.UnlikelyYearBuilt, "Unlikely year built", QaSeverity.Warning, true,
 			"The year built is before 1600, or after the year of the damage (or this year, with no damage date)."),
 		new QaRuleInfo(QaRuleIds.ValuePerSqFt, "Unusual value per sq ft", QaSeverity.Warning, true,
 			"The building value per square foot is far from the other assessments' (by default, more than 3 median absolute deviations from the median)."),
+		new QaRuleInfo(QaRuleIds.SquareFootageUnusual, "Unusual square footage", QaSeverity.Warning, true,
+			"The structure's square footage is far from the other assessments' of the same event and structure type (by default, more than 3 median absolute deviations from the median)."),
 		new QaRuleInfo(QaRuleIds.DepthVsNeighbours, "Flood elevation unlike neighbors'", QaSeverity.Warning, true,
 			"The flood elevation is far from the median of nearby assessments'."),
 		new QaRuleInfo(QaRuleIds.DepthVsHighWaterMarks, "Flood elevation unlike high-water marks", QaSeverity.Warning, true,
@@ -48,6 +60,10 @@ public static class QaRules
 			"The assessments in one event have more than one damage date."),
 		new QaRuleInfo(QaRuleIds.NearThreshold, "Close to the threshold", QaSeverity.Info, true,
 			"The percent damaged is close to the substantial-damage threshold (by default, within 5 points of it), so check it twice."),
+		new QaRuleInfo(QaRuleIds.RoundedToThreshold, "Rounded up to the threshold", QaSeverity.Info, true,
+			"The percent damaged shows as the substantial threshold (50.0) only because it was rounded, and FEMA's message says not substantially damaged."),
+		new QaRuleInfo(QaRuleIds.SameElementPercent, "Every element the same percent", QaSeverity.Info, true,
+			"Every element has the same percent damaged (not 0), which often means one value was copied to all of them."),
 		new QaRuleInfo(QaRuleIds.MissingMailingAddress, "No mailing address", QaSeverity.Info, true,
 			"The structure has no mailing address, so letters go to the structure's own address."),
 		new QaRuleInfo(QaRuleIds.MissingOwner, "No owner name", QaSeverity.Info, true,
@@ -78,20 +94,28 @@ public static class QaRules
 		List<QaFinding> found = new List<QaFinding>();
 		found.AddRange(UnacceptedSuggestions(ctx));
 		found.AddRange(InspectedBeforeDamage(ctx));
+		found.AddRange(AdjustedTaxNoFactor(ctx));
+		found.AddRange(RepairAboveReplacement(ctx));
+		found.AddRange(OldCostData(ctx));
+		found.AddRange(PhotoBeforeDamage(ctx));
 		found.AddRange(DuplicateParcels(ctx));
 		found.AddRange(DuplicateAddresses(ctx));
 		found.AddRange(DuplicateLocations(ctx));
 		found.AddRange(MissingCoordinates(ctx));
 		found.AddRange(MissingPhotos(ctx));
 		found.AddRange(DuplicatePhotos(ctx));
+		found.AddRange(PhotoFarFromStructure(ctx));
 		found.AddRange(MissingDamageDates(ctx));
 		found.AddRange(UnlikelyYearsBuilt(ctx));
 		found.AddRange(ValuePerSqFt(ctx));
+		found.AddRange(SquareFootageUnusual(ctx));
 		found.AddRange(DepthVsNeighbours(ctx));
 		found.AddRange(DepthVsHighWaterMarks(ctx));
 		found.AddRange(ZoneDiffersFromNfhl(ctx));
 		found.AddRange(SeveralDamageDates(ctx));
 		found.AddRange(NearThreshold(ctx));
+		found.AddRange(RoundedToThreshold(ctx));
+		found.AddRange(SameElementPercent(ctx));
 		found.AddRange(MissingMailingAddresses(ctx));
 		found.AddRange(MissingOwners(ctx));
 		return ApplyDismissals(found, ctx.Input.Dismissals);
@@ -167,6 +191,26 @@ public static class QaRules
 			{
 				list.Add(new QaNotChecked(marks.Id, marks.Title, QaNotCheckedReason.NoHighWaterMarks,
 					$"Not checked for {none} of {ctx.Files.Count} assessments: no high-water marks stored for their event.", CanCheckOnline: true, none));
+			}
+		}
+		if (input.PhotoDetails != null)
+		{
+			int photos = 0;
+			int noPosition = 0;
+			foreach (AttachmentRecord a in ctx.Files.SelectMany(f => f.Attachments ?? new List<AttachmentRecord>()).Where(a => a.Active))
+			{
+				photos++;
+				if (!input.PhotoDetails.TryGetValue(a.AttachmentID, out PhotoPlace place) || place.Latitude == null || place.Longitude == null)
+				{
+					noPosition++;
+				}
+			}
+			if (noPosition > 0)
+			{
+				QaRuleInfo rule = Rule(QaRuleIds.PhotoFarFromStructure);
+				list.Add(new QaNotChecked(rule.Id, rule.Title, QaNotCheckedReason.NoPhotoPosition,
+					noPosition == photos ? "Not checked: no photo has a stored GPS position." : $"Not checked for {noPosition} of {photos} photos: no stored GPS position.",
+					CanCheckOnline: false, noPosition == photos ? 0 : noPosition));
 			}
 		}
 		return list;
@@ -315,6 +359,38 @@ public static class QaRules
 		}
 	}
 
+	/// <summary>
+	/// A photo whose stored GPS position is farther than <see cref="QaOptions.PhotoDistanceMeters"/> from its structure.
+	/// Photos with no stored position are left out here and counted by <see cref="NotChecked(QaInput)"/>.
+	/// </summary>
+	private static IEnumerable<QaFinding> PhotoFarFromStructure(Context ctx)
+	{
+		if (ctx.Input.PhotoDetails == null)
+		{
+			yield break;
+		}
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			if (!GeoMath.IsPosition(f.Property.Latitude, f.Property.Longitude))
+			{
+				continue;
+			}
+			foreach (AttachmentRecord a in f.Attachments ?? new List<AttachmentRecord>())
+			{
+				if (a.Active && ctx.Input.PhotoDetails.TryGetValue(a.AttachmentID, out PhotoPlace place) && place.Latitude is double lat && place.Longitude is double lon)
+				{
+					double meters = GeoMath.Meters((double)f.Property.Latitude.Value, (double)f.Property.Longitude.Value, lat, lon);
+					if (meters > ctx.Options.PhotoDistanceMeters)
+					{
+						string name = Path.GetFileName(a.FileName);
+						yield return ForAssessment(QaRuleIds.PhotoFarFromStructure, f, name,
+							$"The photo {name} was taken {Meters(meters)} from the structure (the limit is {Meters(ctx.Options.PhotoDistanceMeters)}). Is it attached to the right structure?");
+					}
+				}
+			}
+		}
+	}
+
 	private static IEnumerable<QaFinding> MissingDamageDates(Context ctx)
 	{
 		foreach (AssessmentFile f in ctx.Files)
@@ -342,6 +418,110 @@ public static class QaRules
 		}
 	}
 
+	/// <summary>Adjusted tax value is tax value times the factor, and a blank factor counts as 0, so the building value is $0.</summary>
+	private static IEnumerable<QaFinding> AdjustedTaxNoFactor(Context ctx)
+	{
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			if (f.Assessment.ValueOfBuildingID == LookupIds.ValueAdjustedTax && f.Assessment.FactorAdjustment == null)
+			{
+				yield return ForAssessment(QaRuleIds.AdjustedTaxNoFactor, f, "",
+					"The building value is the adjusted tax value, but the tax factor adjustment is blank, so the building value is $0.",
+					nameof(AssessmentRecord.FactorAdjustment));
+			}
+		}
+	}
+
+	private static IEnumerable<QaFinding> RepairAboveReplacement(Context ctx)
+	{
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			if (AssessmentAmounts.RepairCost(f.Assessment) is decimal repair && f.Assessment.TotalReplacementCost is decimal replacement
+				&& replacement > 0m && repair > replacement)
+			{
+				yield return ForAssessment(QaRuleIds.RepairAboveReplacement, f, FieldCatalog.Canonical(repair) + "|" + FieldCatalog.Canonical(replacement),
+					$"The cost of repairs ({Dollars((double)repair)}) is more than the replacement cost ({Dollars((double)replacement)}).",
+					RepairField(f.Assessment));
+			}
+		}
+	}
+
+	private static IEnumerable<QaFinding> OldCostData(Context ctx)
+	{
+		int years = Math.Max(0, ctx.Options.CostDataMaxAgeYears);
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			if (f.Assessment.CostDataDate is DateTime costDate && f.Assessment.DateDamageOccurred is DateTime damaged && costDate.Date < damaged.Date.AddYears(-years))
+			{
+				yield return ForAssessment(QaRuleIds.OldCostData, f, Iso(costDate) + "|" + Iso(damaged),
+					$"The cost data is dated {Day(costDate)}, more than {years} {(years == 1 ? "year" : "years")} before the damage on {Day(damaged)}.",
+					nameof(AssessmentRecord.CostDataDate));
+			}
+		}
+	}
+
+	/// <summary>A photo's own date (stored when it was attached) before the damage date: it can't show the damage.</summary>
+	private static IEnumerable<QaFinding> PhotoBeforeDamage(Context ctx)
+	{
+		if (ctx.Input.PhotoDetails == null)
+		{
+			yield break;
+		}
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			if (f.Assessment.DateDamageOccurred is not DateTime damaged)
+			{
+				continue;
+			}
+			foreach (AttachmentRecord a in f.Attachments ?? new List<AttachmentRecord>())
+			{
+				if (a.Active && ctx.Input.PhotoDetails.TryGetValue(a.AttachmentID, out PhotoPlace place) && place.TakenOn is DateTime taken && taken.Date < damaged.Date)
+				{
+					string name = Path.GetFileName(a.FileName);
+					yield return ForAssessment(QaRuleIds.PhotoBeforeDamage, f, name,
+						$"The photo {name} was taken on {Day(taken)}, before the damage on {Day(damaged)}.");
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// A percent that was rounded up to the 50 threshold. FEMA decides on the unrounded result, so 49.96% is stored
+	/// as 50.0 and still comes out not substantially damaged. A community's own lower threshold compares the stored
+	/// percent, so it can't disagree and isn't checked.
+	/// </summary>
+	private static IEnumerable<QaFinding> RoundedToThreshold(Context ctx)
+	{
+		if (ctx.Input.SubstantialPercent != Determinations.DefaultSubstantialPercent)
+		{
+			yield break;
+		}
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			AssessmentRecord a = f.Assessment;
+			if (a.DamageMessage == Determinations.NotSubstantialMessage && a.PercentDamage is decimal pct && pct >= Determinations.DefaultSubstantialPercent)
+			{
+				yield return ForAssessment(QaRuleIds.RoundedToThreshold, f, FieldCatalog.Canonical(pct),
+					$"The percent damaged shows as {Percent(pct)}, but it was rounded up, and FEMA's result is not substantially damaged.",
+					nameof(AssessmentRecord.PercentDamage));
+			}
+		}
+	}
+
+	private static IEnumerable<QaFinding> SameElementPercent(Context ctx)
+	{
+		foreach (AssessmentFile f in ctx.Files)
+		{
+			List<decimal> percents = (f.ElementPercentages ?? new List<ElementPercentageRecord>()).Select(e => e.UserDamage).ToList();
+			// All 0 is an assessment nobody has filled in yet.
+			if (percents.Count > 1 && percents[0] != 0m && percents.All(p => p == percents[0]))
+			{
+				yield return ForAssessment(QaRuleIds.SameElementPercent, f, FieldCatalog.Canonical(percents[0]),
+					$"All {percents.Count} elements are {Percent(percents[0])} damaged. Was one value copied to the rest?");
+			}
+		}
+	}
+
 	/// <summary>
 	/// Building value per square foot against the other assessments of the same event and structure type: flagged when
 	/// it is more than <see cref="QaOptions.MadLimit"/> scaled median absolute deviations (1.4826 x MAD, which matches
@@ -350,32 +530,68 @@ public static class QaRules
 	/// </summary>
 	private static IEnumerable<QaFinding> ValuePerSqFt(Context ctx)
 	{
-		QaOptions o = ctx.Options;
-		List<(AssessmentFile File, double PerSqFt)> values = ctx.Files
+		List<(AssessmentFile File, double Value)> values = ctx.Files
 			.Select(f => (File: f, Value: BasisValue(f.Assessment), SqFt: f.Property.SquareFootage))
 			.Where(x => x.Value is > 0m && x.SqFt is > 0m)
 			.Select(x => (x.File, (double)(x.Value.Value / x.SqFt.Value)))
 			.ToList();
-		foreach (IGrouping<(Guid? Event, int? Type), (AssessmentFile File, double PerSqFt)> group in values.GroupBy(x => (ctx.EventOf(x.File), x.File.Property.StructureTypeID)))
+		foreach (Outlier o in MadOutliers(ctx, values))
+		{
+			string among = o.Event != null ? "this event's" : "these";
+			string kind = o.StructureType == 2 ? "non-residential" : "residential";
+			yield return ForAssessment(QaRuleIds.ValuePerSqFt, o.File, Math.Round(o.Value).ToString("0", CultureInfo.InvariantCulture),
+				$"The building value is {Dollars(o.Value)} per sq ft. For {among} {kind} assessments it is usually {Dollars(o.Median)} ({Dollars(Math.Max(0, o.Low))} to {Dollars(o.High)}).",
+				BasisField(o.File.Assessment));
+		}
+	}
+
+	/// <summary>
+	/// Square footage against the other structures of the same event and structure type, by the same method and limits
+	/// as <see cref="ValuePerSqFt"/>. A structure counts once per event however many times it was assessed.
+	/// </summary>
+	private static IEnumerable<QaFinding> SquareFootageUnusual(Context ctx)
+	{
+		List<(AssessmentFile File, double Value)> values = ctx.Files
+			.Where(f => f.Property.SquareFootage is > 0m)
+			.DistinctBy(f => (ctx.EventOf(f), f.Property.PropertyID))
+			.Select(f => (f, (double)f.Property.SquareFootage.Value))
+			.ToList();
+		foreach (Outlier o in MadOutliers(ctx, values))
+		{
+			string among = o.Event != null ? "this event's" : "these";
+			string kind = o.StructureType == 2 ? "non-residential" : "residential";
+			yield return ForAssessment(QaRuleIds.SquareFootageUnusual, o.File, Math.Round(o.Value).ToString("0", CultureInfo.InvariantCulture),
+				$"The structure is {SqFt(o.Value)} sq ft. For {among} {kind} assessments it is usually {SqFt(o.Median)} ({SqFt(Math.Max(0, o.Low))} to {SqFt(o.High)}).");
+		}
+	}
+
+	private sealed record Outlier(AssessmentFile File, double Value, double Median, double Low, double High, Guid? Event, int? StructureType);
+
+	/// <summary>
+	/// The values far from the median of their group (same event, same structure type): more than
+	/// <see cref="QaOptions.MadLimit"/> scaled median absolute deviations away, in groups of at least
+	/// <see cref="QaOptions.MinimumForValueCheck"/>. When most values are equal the spread is taken as at least 5% of
+	/// the median.
+	/// </summary>
+	private static IEnumerable<Outlier> MadOutliers(Context ctx, List<(AssessmentFile File, double Value)> values)
+	{
+		QaOptions o = ctx.Options;
+		foreach (IGrouping<(Guid? Event, int? Type), (AssessmentFile File, double Value)> group in values.GroupBy(x => (ctx.EventOf(x.File), x.File.Property.StructureTypeID)))
 		{
 			if (group.Count() < Math.Max(2, o.MinimumForValueCheck))
 			{
 				continue;
 			}
-			double median = Median(group.Select(x => x.PerSqFt));
-			double mad = Median(group.Select(x => Math.Abs(x.PerSqFt - median)));
+			double median = Median(group.Select(x => x.Value));
+			double mad = Median(group.Select(x => Math.Abs(x.Value - median)));
 			double spread = Math.Max(1.4826 * mad, 0.05 * Math.Abs(median));
 			double low = median - o.MadLimit * spread;
 			double high = median + o.MadLimit * spread;
-			string among = group.Key.Event != null ? "this event's" : "these";
-			string kind = group.Key.Type == 2 ? "non-residential" : "residential";
-			foreach ((AssessmentFile f, double perSqFt) in group)
+			foreach ((AssessmentFile f, double value) in group)
 			{
-				if (perSqFt < low || perSqFt > high)
+				if (value < low || value > high)
 				{
-					yield return ForAssessment(QaRuleIds.ValuePerSqFt, f, Math.Round(perSqFt).ToString("0", CultureInfo.InvariantCulture),
-						$"The building value is {Dollars(perSqFt)} per sq ft. For {among} {kind} assessments it is usually {Dollars(median)} ({Dollars(Math.Max(0, low))} to {Dollars(high)}).",
-						BasisField(f.Assessment));
+					yield return new Outlier(f, value, median, low, high, group.Key.Event, group.Key.Type);
 				}
 			}
 		}
@@ -796,6 +1012,14 @@ public static class QaRules
 		_ => nameof(AssessmentRecord.BaseCost),
 	};
 
+	/// <summary>The field behind the repair cost: the contractor's or community's estimate, otherwise the computed damages.</summary>
+	private static string RepairField(AssessmentRecord a) => a.CostOfRepairsID switch
+	{
+		LookupIds.RepairContractorEstimate => nameof(AssessmentRecord.ContractorEstimate),
+		LookupIds.RepairCommunityEstimate => nameof(AssessmentRecord.CommunityEstimate),
+		_ => null,
+	};
+
 	/// <summary>An assessment's flood elevation (Assessment.DepthOfFlood); 0 counts as blank, as in FEMA's lists.</summary>
 	private static decimal? FloodElevation(AssessmentFile f) => f.Assessment.DepthOfFlood is decimal d && d != 0m ? d : null;
 
@@ -820,6 +1044,8 @@ public static class QaRules
 	private static string Percent(decimal p) => p.ToString("0.#", CultureInfo.InvariantCulture) + "%";
 
 	private static string Feet(decimal ft) => ft.ToString("#,##0.0#", Us) + " ft";
+
+	private static string SqFt(double d) => Math.Round(d).ToString("#,##0", Us);
 
 	private static string Dollars(double d) => "$" + Math.Round(d).ToString("#,##0", Us);
 

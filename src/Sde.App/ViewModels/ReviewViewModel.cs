@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Controls;
@@ -496,15 +497,18 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
 	private ReviewData Read()
 	{
+		(int Version, long Commits) stamp = _app.Quality.Stamp;
 		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
 		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
 		List<QaFinding> findings;
 		List<QaNotChecked> notChecked;
 		try
 		{
-			// One read for both: what the checks found and which checks could not run (QualityChecks.Run and NotChecked
-			// would each read every assessment again).
-			QaResult result = ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
+			// The background run's findings when nothing changed since it began; otherwise one read for both what the
+			// checks found and which could not run, kept for the sidebar's count.
+			QaResult result = _app.Quality.IsCurrent ? _app.Quality.Latest
+				: ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
+			Dispatcher.UIThread.Post(() => _app.Quality.Publish(result, stamp));
 			findings = result.Findings.ToList();
 			notChecked = result.NotChecked.ToList();
 		}

@@ -25,7 +25,7 @@ public sealed partial class SdeStore
 		MethodsSettings methods = GetMethods();
 		QaInput input = LoadQaRecords(assessmentIds, options ?? methods.Qa) with { SubstantialPercent = methods.SubstantialPercent };
 		Dictionary<Guid, decimal> estimates = StoredMarkEstimates(input, methods.Marks, out List<Guid> without);
-		return input with { HighWaterMarkEstimates = estimates, AssessmentsWithoutMarks = estimates == null ? null : without, PhotoHashes = PhotoHashes(input.Assessments) };
+		return input with { HighWaterMarkEstimates = estimates, AssessmentsWithoutMarks = estimates == null ? null : without, PhotoHashes = PhotoHashes(input.Assessments), PhotoDetails = PhotoDetails(input.Assessments) };
 	}
 
 	/// <summary>
@@ -54,6 +54,22 @@ public sealed partial class SdeStore
 			}
 		}
 		return hashes;
+	}
+
+	/// <summary>When and where each active photo was taken (by AttachmentID), from the details stored when it was attached.</summary>
+	private Dictionary<int, PhotoPlace> PhotoDetails(IReadOnlyList<AssessmentFile> files)
+	{
+		Dictionary<string, PhotoInfoRecord> byName = Database.Read(c => TableMap<PhotoInfoRecord>.Select(c).ToList())
+			.Where(i => i.FileName != null).ToDictionary(i => i.FileName, StringComparer.Ordinal);
+		Dictionary<int, PhotoPlace> details = new Dictionary<int, PhotoPlace>();
+		foreach (AttachmentRecord a in files.SelectMany(f => f.Attachments ?? new List<AttachmentRecord>()).Where(a => a.Active))
+		{
+			if (byName.TryGetValue(Path.GetFileName(a.FileName ?? ""), out PhotoInfoRecord info))
+			{
+				details[a.AttachmentID] = new PhotoPlace(info.TakenOn, info.Latitude, info.Longitude);
+			}
+		}
+		return details;
 	}
 
 	private QaInput LoadQaRecords(IReadOnlyCollection<Guid> assessmentIds, QaOptions options)
