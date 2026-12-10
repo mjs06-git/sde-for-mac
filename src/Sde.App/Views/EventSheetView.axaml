@@ -30,6 +30,9 @@
                ToolTip.Tip="Added to high-water marks in another vertical datum (for example NAVD 88 to NGVD 29)." />
       <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" AutomationProperties.Name="Notes about the event" />
     </Grid>
+    <Button Content="Look Up Offset Online…" Command="{Binding LookUpOffsetCommand}" IsVisible="{Binding CanLookUpOffset}" HorizontalAlignment="Left"
+            AutomationProperties.Name="Look up the datum offset online from NOAA VDatum"
+            ToolTip.Tip="Asks NOAA's VDatum for the NGVD 29 to NAVD 88 offset at the center of this event's mapped structures. Sends only a rounded latitude and longitude." />
     <TextBlock Classes="danger" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
     <c:SheetFooter LeadingText="Delete Event…" LeadingCommand="{Binding DeleteCommand}" IsLeadingDestructive="True" IsLeadingVisible="{Binding IsExisting}"
                    PrimaryText="Save" PrimaryCommand="{Binding SaveCommand}" />

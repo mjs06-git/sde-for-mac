@@ -105,6 +105,90 @@ public sealed partial class EventSheetViewModel : SheetViewModel
 		}
 	}
 
+	/// <summary>The online source is turned on in Settings, Online services.</summary>
+	public bool CanLookUpOffset => _app.Settings.UseVdatum;
+
+	/// <summary>
+	/// Asks NOAA VDatum for the NGVD 29 to NAVD 88 offset at the center of the event's mapped structures, shows the
+	/// answer with its source and location, and fills the field only when the person confirms.
+	/// </summary>
+	[RelayCommand]
+	private async Task LookUpOffset()
+	{
+		Error = null;
+		HashSet<Guid> members = _existing == null ? new() : _app.Store.AssessmentsInEvent(_existing.EventID);
+		List<Sde.Data.MapPointRow> points = _app.Store.ListMapPoints(members.Contains)
+			.Where(p => p.Latitude != null && p.Longitude != null && (p.Latitude != 0 || p.Longitude != 0)).ToList();
+		if (points.Count == 0)
+		{
+			Error = "This event has no structures with coordinates yet. Add structures to the event and map them, or enter the offset yourself.";
+			return;
+		}
+		// Direction: the offset is added to the marks to reach the structures' datum (HighWaterMarks.Propose).
+		Sde.Data.StoredHighWaterMarks stored = _app.Store.HighWaterMarksFor(_existing.EventID);
+		Sde.Core.Depth.VerticalDatum marks = Single((stored?.Marks ?? new List<Sde.Core.Depth.HighWaterMark>())
+			.Select(m => Sde.Core.Depth.VerticalDatums.Parse(string.IsNullOrWhiteSpace(m.DatumName) ? stored.Set.DatumName : m.DatumName)));
+		Sde.Core.Depth.VerticalDatum structures = Single(points.Select(p => Sde.Core.Depth.VerticalDatums.Parse(_app.Store.GetProperty(p.PropertyID)?.Datum)));
+		bool navdStructures;
+		if (marks == structures && marks is Sde.Core.Depth.VerticalDatum.Navd88 or Sde.Core.Depth.VerticalDatum.Ngvd29)
+		{
+			Error = $"The marks and the structures are both in {Sde.Core.Depth.VerticalDatums.ShortName(marks)}, so no offset is needed. Leave the field blank.";
+			return;
+		}
+		if (marks == Sde.Core.Depth.VerticalDatum.Ngvd29 && structures == Sde.Core.Depth.VerticalDatum.Navd88)
+		{
+			navdStructures = true;
+		}
+		else if (marks == Sde.Core.Depth.VerticalDatum.Navd88 && structures == Sde.Core.Depth.VerticalDatum.Ngvd29)
+		{
+			navdStructures = false;
+		}
+		else if (await _app.Dialogs.ConfirmAsync("Which way should the marks be converted?",
+			"SDE can't tell the datums of this event's high-water marks and structures apart (none are stored, or they are mixed or not NAVD 88 and NGVD 29).\n\nAre the marks in NGVD 29 and the structures in NAVD 88?", "Marks NGVD 29, structures NAVD 88"))
+		{
+			navdStructures = true;
+		}
+		else if (await _app.Dialogs.ConfirmAsync("Which way should the marks be converted?",
+			"Are the marks in NAVD 88 and the structures in NGVD 29?", "Marks NAVD 88, structures NGVD 29"))
+		{
+			navdStructures = false;
+		}
+		else
+		{
+			return;
+		}
+		double lat = points.Average(p => (double)p.Latitude), lon = points.Average(p => (double)p.Longitude);
+		Sde.Interop.Online.VdatumOffset answer;
+		try
+		{
+			answer = await _app.CreateVdatumClient().GetOffsetAsync(lat, lon, CancellationToken.None);
+		}
+		catch (Sde.Interop.Online.OnlineServiceException ex)
+		{
+			Error = ex.Message;
+			return;
+		}
+		decimal offset = (decimal)(navdStructures ? answer.OffsetFt : -answer.OffsetFt);
+		string moved = offset == 0m ? "left as they are" : offset > 0m ? $"raised by {offset.ToString("0.###", Us)} ft" : $"lowered by {(-offset).ToString("0.###", Us)} ft";
+		string us = answer.UncertaintyFt is double u ? $" (uncertainty about {u.ToString("0.##", Us)} ft)" : "";
+		string message = $"Marks in {(navdStructures ? "NGVD 29" : "NAVD 88")} will be {moved} to match structures in {(navdStructures ? "NAVD 88" : "NGVD 29")}. "
+			+ $"The offset to store is {offset.ToString("+0.###;-0.###;0", Us)} ft.\n\n"
+			+ $"Source: NOAA VDatum{us}, at latitude {answer.Latitude.ToString("0.00", Us)}, longitude {answer.Longitude.ToString("0.00", Us)}, "
+			+ $"the center of {points.Count:N0} mapped structure{(points.Count == 1 ? "" : "s")}.\n\n"
+			+ "The offset changes across a region, so one value for the whole event is an approximation. Check it if the event covers a wide area.";
+		if (await _app.Dialogs.ConfirmAsync("Use this datum offset?", message, "Use Offset"))
+		{
+			DatumOffset = offset.ToString("0.###", Us);
+		}
+	}
+
+	/// <summary>The one datum all of them share, or Unknown when there are none, they differ, or one is unknown or another datum.</summary>
+	private static Sde.Core.Depth.VerticalDatum Single(IEnumerable<Sde.Core.Depth.VerticalDatum> datums)
+	{
+		List<Sde.Core.Depth.VerticalDatum> all = datums.Distinct().ToList();
+		return all.Count == 1 ? all[0] : Sde.Core.Depth.VerticalDatum.Unknown;
+	}
+
 	private bool HasName() => !string.IsNullOrWhiteSpace(Name);
 
 	/// <summary>Deletes the event after asking. Its assessments stay; they just no longer belong to it.</summary>

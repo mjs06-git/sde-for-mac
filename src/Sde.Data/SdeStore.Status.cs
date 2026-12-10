@@ -95,6 +95,7 @@ public sealed partial class SdeStore
 		{
 			KeepFinalSnapshot(c, tx, propertyId.Value, assessmentId, ctx);
 		}
+		ApplyDeadlineRuleForAssessment(c, tx, assessmentId, ctx);
 		return next;
 	}
 

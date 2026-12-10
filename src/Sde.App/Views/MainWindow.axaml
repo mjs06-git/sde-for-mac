@@ -144,6 +144,7 @@
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoMarkupSheetViewModel"><v:PhotoMarkupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TeamSheetViewModel"><v:TeamSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:SplitTeamsSheetViewModel"><v:SplitTeamsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PackageCompareSheetViewModel"><v:PackageCompareSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CheckOutSheetViewModel"><v:CheckOutSheetView /></DataTemplate>
     <DataTemplate DataType="sh:DepthSheetViewModel"><v:DepthSheetView /></DataTemplate>

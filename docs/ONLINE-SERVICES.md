@@ -95,6 +95,22 @@ Settings, Online services, in case USGS moves the service.
   - Not checked: marks without `elev_ft` (all 846 in this event had one), "NGVD29" naming (only NAVD88 was seen), a
     large multi-state download, and whether USGS wants a key or a User-Agent. No key or special header was needed.
 
+## NOAA VDatum (NGVD 29 to NAVD 88 offset), v4.0
+
+Used by Look Up Offset Online in an event's settings (`src/Sde.Interop/Online/VdatumClient.cs`). It is off until turned on in
+Settings, Online services. Only a latitude and longitude, rounded to 2 decimals (about 1 km), are sent: never an address,
+an owner or an ID. Answers are kept in memory by that rounded location until SDE quits.
+
+- Documentation: https://vdatum.noaa.gov/docs/services.html
+- URL: `https://vdatum.noaa.gov/vdatumweb/api/convert?s_x=<lon>&s_y=<lat>&s_z=0&s_h_frame=NAD27&s_v_frame=NGVD29&s_v_unit=ft&t_h_frame=NAD83_2011&t_v_frame=NAVD88&t_v_unit=ft`
+- The answer is a JSON object of text values. `t_z` is the height in NAVD 88 of 0 ft NGVD 29 (the offset to add), and
+  `uncertainty` is the vertical uncertainty in feet. The default region is the contiguous United States.
+- VDatum rejects an NGVD 29 source unless `s_h_frame` is `NAD27` ("Source Horizontal Frame should be NAD27").
+- Where there is no conversion, the answer has `t_z` of `-999999`. A bad request has `errorCode` and `message`. SDE reads both as "no conversion here".
+- Result (2026-12-10): verified with `curl` at three public coordinates. Near Miami Beach `t_z` was -1.552 (uncertainty
+  0.164), at 45 N 100 W it was 1.237, and at 39.7 N 84.2 W it was -0.64. A point in the Atlantic gave `-999999`. Alaska,
+  Hawaii and the territories need another `region` value, which SDE does not send, so they get "no conversion".
+
 ## FEMA flood zones as map tiles (NFHL export), v2.5
 
 The Map page draws FEMA's flood zones over the background map by asking NFHL's MapServer for one picture per
