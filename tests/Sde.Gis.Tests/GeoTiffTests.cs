@@ -264,4 +264,59 @@ public class GeoTiffTests
 		}
 		Assert.Fail("No Compression tag.");
 	}
+
+	private static Sde.Gis.Analysis.WaterSurfaceGrid SampleSurface() => new Sde.Gis.Analysis.WaterSurfaceGrid(3, 2, -84.3, 39.6, -84.0, 39.8,
+		new[] { 740.5f, 741f, float.NaN, 742.25f, float.NaN, 743f }, new Sde.Core.Depth.EstimateConfidence[6], "NAVD88", 4, 0);
+
+	[Fact]
+	public void WrittenWaterSurface_ReadsBackWithTheSameValuesBoundsAndNoData()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("surface.tif");
+		Sde.Gis.Analysis.WaterSurfaceGrid surface = SampleSurface();
+		GeoTiffWriter.Write(path, surface);
+
+		using GeoTiffRaster grid = GeoTiffRaster.Open(path);
+		Assert.Equal((3, 2, 32), (grid.Width, grid.Height, grid.BitsPerSample));
+		Assert.Equal(4326, grid.CoordinateSystem.EpsgCode);
+		Assert.True(double.IsNaN(grid.NoData.Value));
+		Assert.Equal((-84.3, 39.6, -84.0, 39.8), (grid.Extent.MinX, grid.Extent.MinY, grid.Extent.MaxX, grid.Extent.MaxY));
+		for (int r = 0; r < 2; r++)
+		{
+			for (int c = 0; c < 3; c++)
+			{
+				float expected = surface[c, r];
+				double? got = grid.ValueAt(c, r);
+				if (float.IsNaN(expected))
+				{
+					Assert.Null(got);
+				}
+				else
+				{
+					Assert.Equal(expected, (float)got.Value);
+				}
+			}
+		}
+	}
+
+	[Fact]
+	public void WrittenWaterSurface_OpensInLibTiffDirectly_AsAFloat32GeoTiff()
+	{
+		// LibTiff.NET is the only other TIFF reader in the repo; this reads the tags and pixels without GeoTiffRaster.
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("surface.tif");
+		GeoTiffWriter.Write(path, SampleSurface());
+
+		GeoTiffTags.EnsureRegistered();
+		using Tiff tiff = Tiff.Open(path, "r");
+		Assert.NotNull(tiff);
+		Assert.Equal(3, tiff.GetField(TiffTag.IMAGEWIDTH)[0].ToInt());
+		Assert.Equal(SampleFormat.IEEEFP, (SampleFormat)tiff.GetField(TiffTag.SAMPLEFORMAT)[0].ToInt());
+		Assert.Equal(new[] { 0.1, 0.1 }, tiff.GetField(GeoTiffTags.ModelPixelScale)[1].ToDoubleArray().Take(2).Select(d => Math.Round(d, 6)));
+		Assert.Contains((short)4326, tiff.GetField(GeoTiffTags.GeoKeyDirectory)[1].ToShortArray());
+		byte[] pixels = new byte[24];
+		Assert.Equal(24, tiff.ReadEncodedStrip(0, pixels, 0, pixels.Length));
+		Assert.Equal(742.25f, BitConverter.ToSingle(pixels, 12));
+		Assert.True(float.IsNaN(BitConverter.ToSingle(pixels, 16)));
+	}
 }
