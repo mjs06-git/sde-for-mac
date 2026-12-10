@@ -26,4 +26,5 @@ To verify the integration against live services, use a machine with internet acc
 | nfhl-community.json | Political jurisdiction layer |
 | nfhl-error.json | ArcGIS error object returned with HTTP 200 |
 | stn-hwms.json | STN filtered high-water marks: numbers as numbers and as text, a mark with no datum, one not surveyed yet (no elevation), one at 0, 0 |
+| vdatum-ngvd29-navd88.json | NOAA VDatum answer (shape and field names from a live answer, 2026-12-10) for 0 ft NGVD 29 to NAVD 88 |
 | stn-events.json | STN events, including one with numbers as text and one with no name |

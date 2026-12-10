@@ -336,6 +336,28 @@ public class OutputsUiTests
 	}
 
 	[AvaloniaFact]
+	public void Settings_DeadlineRules_SaveAndRecalculate()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.ReportsAndLetters);
+		OutputSettingsViewModel o = ui.Main.Settings.Outputs;
+		Assert.Equal(3, o.DeadlineRows.Count);
+		Assert.All(o.DeadlineRows, r => Assert.False(r.Enabled));
+		DeadlineRuleRow opened = o.DeadlineRows.Single(r => r.Title.Contains("opened"));
+		opened.Amount = 2m;
+		opened.UnitIndex = 1;
+		opened.Enabled = true;
+		DeadlineRule saved = ui.Store.GetDeadlineRules().Single(r => r.Trigger == DeadlineTriggers.CaseOpened);
+		Assert.True(saved.Enabled);
+		Assert.Equal((2, "Months"), (saved.Amount, saved.Unit));
+		o.RecalculateDeadlinesCommand.Execute(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("No case needed"));
+		ui.Pump();
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+	}
+
+	[AvaloniaFact]
 	public void Settings_SiAndLetterSections_SaveAndCreateTemplates()
 	{
 		using UiSession ui = new UiSession();

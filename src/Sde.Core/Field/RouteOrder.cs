@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Sde.Core.Geo;
 
@@ -30,7 +31,8 @@ public sealed class RoutePlan
 
 /// <summary>
 /// Puts a team's stops in a sensible order: nearest neighbour from the start point, then 2-opt (reversing any stretch
-/// of the route that makes it shorter, which removes every crossing), on straight-line distance. Not the shortest
+/// of the route that makes it shorter, which removes every crossing), then Or-opt (moving 1 to 3 stops in a row to a
+/// better place), on straight-line distance. Not the shortest
 /// possible route, but close, quick for a few hundred stops, and the same every time for the same stops.
 /// </summary>
 public static class RouteOrder
@@ -38,8 +40,11 @@ public static class RouteOrder
 	/// <summary>A change has to save more than this to count, so rounding can't make the search go round in circles.</summary>
 	private const double MinimumGainMeters = 1e-6;
 
+	/// <summary>The time limit the app gives the search, so a very large set never hangs the screen (the best order so far is used).</summary>
+	public static readonly TimeSpan InteractiveBudget = TimeSpan.FromSeconds(2);
+
 	/// <summary>Largest stop count for which a precomputed pairwise distance matrix is allocated (2000 × 2000 = 32 MB).</summary>
-	private const int MatrixLimit = 2000;
+	public const int MatrixLimit = 2000;
 
 	/// <summary>
 	/// Orders the stops. With a start point (the office, or where the team is), the route starts there; without one,
@@ -47,8 +52,9 @@ public static class RouteOrder
 	/// Stops without a position go last, in their original order. Ties go to the stop given first, so the same stops
 	/// always give the same route.
 	/// </summary>
-	public static RoutePlan Plan(IEnumerable<RouteStop> stops, double? startLatitude = null, double? startLongitude = null)
+	public static RoutePlan Plan(IEnumerable<RouteStop> stops, double? startLatitude = null, double? startLongitude = null, TimeSpan? budget = null, bool orOpt = true)
 	{
+		long deadline = budget is TimeSpan b ? Stopwatch.GetTimestamp() + (long)(b.TotalSeconds * Stopwatch.Frequency) : long.MaxValue;
 		List<RouteStop> placed = new List<RouteStop>();
 		List<RouteStop> unplaced = new List<RouteStop>();
 		foreach (RouteStop s in stops ?? Enumerable.Empty<RouteStop>())
@@ -80,7 +86,11 @@ public static class RouteOrder
 			double[] dist = BuildDistanceMatrix(placed);
 			double[] fromStart = start == null ? null : BuildStartDistances(placed, start);
 			int[] order = NearestNeighbourMatrix(n, dist, fromStart);
-			TwoOptMatrix(order, dist, fromStart);
+			TwoOptMatrix(order, dist, fromStart, deadline);
+			if (orOpt)
+			{
+				OrOpt(order, start != null, (a, c) => a == n ? fromStart[c] : c == n ? fromStart[a] : dist[a * n + c], deadline);
+			}
 			route = new List<RouteStop>(n + unplaced.Count);
 			for (int i = 0; i < n; i++)
 			{
@@ -91,7 +101,15 @@ public static class RouteOrder
 		else
 		{
 			route = NearestNeighbour(placed, start);
-			TwoOpt(route, start);
+			TwoOpt(route, start, deadline);
+			if (orOpt)
+			{
+				int[] order = Enumerable.Range(0, route.Count).ToArray();
+				List<RouteStop> before = route;
+				int m = before.Count;
+				OrOpt(order, start != null, (a, c) => Distance(a == m ? start : before[a], c == m ? start : before[c]), deadline);
+				route = order.Select(i => before[i]).ToList();
+			}
 			meters = Length(route, start);
 		}
 		if (unplaced.Count > 0)
@@ -177,7 +195,7 @@ public static class RouteOrder
 	/// with a start point, and the leg after the last stop never does, so either end of the route can turn round too.
 	/// Repeats until no reversal shortens it.
 	/// </summary>
-	private static void TwoOpt(List<RouteStop> route, RouteStop start)
+	private static void TwoOpt(List<RouteStop> route, RouteStop start, long deadline)
 	{
 		int n = route.Count;
 		if (n < 2)
@@ -191,7 +209,7 @@ public static class RouteOrder
 		while (improved && passes++ < 10 * n + 10)
 		{
 			improved = false;
-			for (int i = 0; i < n - 1; i++)
+			for (int i = 0; i < n - 1 && !Expired(deadline); i++)
 			{
 				for (int j = i + 1; j < n; j++)
 				{
@@ -207,6 +225,132 @@ public static class RouteOrder
 				}
 			}
 		}
+	}
+
+	private static bool Expired(long deadline) => deadline != long.MaxValue && Stopwatch.GetTimestamp() > deadline;
+
+	/// <summary>
+	/// Or-opt on an open route of stops 0 to n-1 (<paramref name="order"/>): moves a run of 1 to 3 stops, either way
+	/// round, to wherever it adds least, while that shortens the route. <paramref name="dist"/> gives the distance
+	/// between two stops; with a start point it is stop n. Stops when the deadline passes, keeping the order so far.
+	/// </summary>
+	private static void OrOpt(int[] order, bool hasStart, Func<int, int, double> dist, long deadline)
+	{
+		int n = order.Length;
+		if (n < 3)
+		{
+			return;
+		}
+		int startNode = hasStart ? n : -1;
+		double Leg(int a, int b) => a < 0 || b < 0 ? 0 : dist(a, b);
+		int[] next = new int[n];
+		int passes = 0;
+		bool improved = true;
+		while (improved && passes++ < 10 * n + 10 && !Expired(deadline))
+		{
+			improved = false;
+			for (int len = 1; len <= 3 && len < n; len++)
+			{
+				for (int i = 0; i + len <= n; i++)
+				{
+					if (Expired(deadline))
+					{
+						return;
+					}
+					int j = i + len - 1;
+					int first = order[i];
+					int last = order[j];
+					int p = i > 0 ? order[i - 1] : startNode;
+					int q = j + 1 < n ? order[j + 1] : -1;
+					double removed = Leg(p, first) + Leg(last, q) - Leg(p, q);
+					double bestGain = MinimumGainMeters;
+					int bestGap = -1;
+					bool bestReversed = false;
+					for (int m = 0; m <= n; m++)
+					{
+						if (m >= i && m <= j + 1)
+						{
+							continue;
+						}
+						int a = m > 0 ? order[m - 1] : startNode;
+						int b = m < n ? order[m] : -1;
+						double without = Leg(a, b);
+						double forward = removed - (Leg(a, first) + Leg(last, b) - without);
+						if (forward > bestGain)
+						{
+							bestGain = forward;
+							bestGap = m;
+							bestReversed = false;
+						}
+						double reversed = removed - (Leg(a, last) + Leg(first, b) - without);
+						if (reversed > bestGain)
+						{
+							bestGain = reversed;
+							bestGap = m;
+							bestReversed = true;
+						}
+					}
+					if (bestGap < 0)
+					{
+						continue;
+					}
+					int k = 0;
+					for (int m = 0; m <= n; m++)
+					{
+						if (m == bestGap)
+						{
+							for (int t = 0; t < len; t++)
+							{
+								next[k++] = bestReversed ? order[j - t] : order[i + t];
+							}
+						}
+						if (m < n && (m < i || m > j))
+						{
+							next[k++] = order[m];
+						}
+					}
+					Array.Copy(next, order, n);
+					improved = true;
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// Splits stops into <paramref name="groups"/> groups whose sizes differ by at most 1. The stops with a position are
+	/// ordered into one good route and cut into runs, so each group is a stretch of that route and so compact; stops
+	/// without a position are shared out evenly. Groups come back in route order, each in its own visiting order.
+	/// The same stops always give the same groups, unless a <paramref name="budget"/> is given: a budget that runs out
+	/// stops the route search early, so the result then depends on how fast the machine is.
+	/// </summary>
+	public static IReadOnlyList<IReadOnlyList<RouteStop>> Split(IEnumerable<RouteStop> stops, int groups, TimeSpan? budget = null)
+		=> Cut(Plan(stops, budget: budget), groups);
+
+	/// <summary>Cuts an already planned route into groups, as <see cref="Split"/> does (cheap, so a preview can try several counts).</summary>
+	public static IReadOnlyList<IReadOnlyList<RouteStop>> Cut(RoutePlan plan, int groups)
+	{
+		ArgumentOutOfRangeException.ThrowIfLessThan(groups, 1);
+		int placed = plan.Stops.Count - plan.WithoutPosition;
+		int total = plan.Stops.Count;
+		List<IReadOnlyList<RouteStop>> result = new List<IReadOnlyList<RouteStop>>(groups);
+		int placedAt = 0;
+		int unplacedAt = placed;
+		for (int g = 0; g < groups; g++)
+		{
+			int size = total / groups + (g < total % groups ? 1 : 0);
+			int unplaced = plan.WithoutPosition / groups + (g < plan.WithoutPosition % groups ? 1 : 0);
+			List<RouteStop> group = new List<RouteStop>(size);
+			for (int i = 0; i < size - unplaced; i++)
+			{
+				group.Add(plan.Stops[placedAt++]);
+			}
+			for (int i = 0; i < unplaced; i++)
+			{
+				group.Add(plan.Stops[unplacedAt++]);
+			}
+			result.Add(group);
+		}
+		return result;
 	}
 
 	private static double[] BuildDistanceMatrix(List<RouteStop> stops)
@@ -291,7 +435,7 @@ public static class RouteOrder
 		return order;
 	}
 
-	private static void TwoOptMatrix(int[] order, double[] dist, double[] fromStart)
+	private static void TwoOptMatrix(int[] order, double[] dist, double[] fromStart, long deadline)
 	{
 		int n = order.Length;
 		int passes = 0;
@@ -299,7 +443,7 @@ public static class RouteOrder
 		while (improved && passes++ < 10 * n + 10)
 		{
 			improved = false;
-			for (int i = 0; i < n - 1; i++)
+			for (int i = 0; i < n - 1 && !Expired(deadline); i++)
 			{
 				int beforeIdx = i - 1;
 				int beforeRow = beforeIdx >= 0 ? order[beforeIdx] * n : -1;

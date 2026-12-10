@@ -323,6 +323,14 @@
                              AutomationProperties.Name="USGS high-water mark service address" />
                   </Grid>
                 </Border>
+                <Border Classes="settingsRow">
+                  <ToggleSwitch IsChecked="{Binding UseVdatum}" OnContent="" OffContent="" AutomationProperties.Name="Allow looking up the vertical datum offset from NOAA VDatum"
+                                ToolTip.Tip="Adds Look Up Offset Online to an event's settings. Sends only a latitude and longitude, rounded to about 1 km.">
+                    <ToggleSwitch.Content>
+                      <TextBlock Classes="medium" Text="NOAA VDatum (NGVD 29 to NAVD 88 offset)" />
+                    </ToggleSwitch.Content>
+                  </ToggleSwitch>
+                </Border>
               </StackPanel>
             </Border>
             <c:Banner Tone="Info" Text="Used only when you look something up, and sends only addresses, coordinates, or the event and states."

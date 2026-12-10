@@ -61,7 +61,44 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		CumulativeLookbackYears = cu.LookbackYears;
 		CumulativeThreshold = cu.ThresholdPercent;
 		_loading = false;
+		foreach (DeadlineRule r in app.Store.GetDeadlineRules())
+		{
+			DeadlineRows.Add(new DeadlineRuleRow(r, SaveDeadlineRules));
+		}
+		RefreshDeadlinePreview();
 		LoadTemplates();
+	}
+
+	// ───────────── Compliance deadlines ─────────────
+
+	public ObservableCollection<DeadlineRuleRow> DeadlineRows { get; } = new();
+
+	[ObservableProperty]
+	public partial string DeadlinePreviewText { get; set; }
+
+	private void SaveDeadlineRules()
+	{
+		_app.Store.SetDeadlineRules(DeadlineRows.Select(r => r.ToRule()));
+		RefreshDeadlinePreview();
+	}
+
+	private void RefreshDeadlinePreview()
+	{
+		int n = _app.Store.CountDeadlineRuleMatches();
+		DeadlinePreviewText = n == 0
+			? "No open case without a deadline would get one from these rules."
+			: $"{n} open case{(n == 1 ? "" : "s")} without a deadline would get one from these rules.";
+	}
+
+	/// <summary>Gives the open cases that have no deadline the one the rules say. A deadline someone typed is never changed.</summary>
+	[RelayCommand]
+	private void RecalculateDeadlines()
+	{
+		int n = _app.Store.RecalculateDeadlines();
+		RefreshDeadlinePreview();
+		_app.Dialogs.Notify("Recalculate deadlines", n == 0
+			? "No case needed a deadline."
+			: $"Set the deadline on {n} case{(n == 1 ? "" : "s")}. Deadlines already on a case were not changed.");
 	}
 
 	// ───────────── Substantial improvement ─────────────
@@ -249,4 +286,65 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		OnPropertyChanged(nameof(HasLogo));
 		OnPropertyChanged(nameof(LogoPreview));
 	}
+}
+
+/// <summary>One deadline rule on the Settings page: on or off, a number and days or months.</summary>
+public sealed partial class DeadlineRuleRow : ObservableObject
+{
+	private readonly Action _changed;
+	private readonly string _trigger;
+
+	public DeadlineRuleRow(DeadlineRule rule, Action changed)
+	{
+		_trigger = rule.Trigger;
+		Enabled = rule.Enabled;
+		Amount = rule.Amount;
+		UnitIndex = rule.Unit == "Months" ? 1 : 0;
+		_changed = changed;
+	}
+
+	public static IReadOnlyList<string> Units { get; } = new[] { "days", "months" };
+
+	[ObservableProperty]
+	public partial bool Enabled { get; set; }
+
+	[ObservableProperty]
+	public partial decimal? Amount { get; set; }
+
+	[ObservableProperty]
+	public partial int UnitIndex { get; set; }
+
+	public string Title => _trigger switch
+	{
+		DeadlineTriggers.LetterWritten => "After the substantial damage letter",
+		DeadlineTriggers.AssessmentFinal => "After the assessment is Final",
+		_ => "After the case is opened",
+	};
+
+	public string Explanation => _trigger switch
+	{
+		DeadlineTriggers.LetterWritten => "When the substantial damage letter is written for a structure, a case with no deadline gets one this long after the letter's date. A case opened later uses the letter's date.",
+		DeadlineTriggers.AssessmentFinal => "When the assessment is made Final, a case with no deadline gets one this long after that date. A case opened later uses the date it became Final.",
+		_ => "When a case is opened, it gets a deadline this long after the day it was opened.",
+	};
+
+	public string AmountName => Title + ": number of days or months";
+
+	public string EnabledName => Title + ": set the deadline automatically";
+
+	public string UnitName => Title + ": days or months";
+
+	partial void OnEnabledChanged(bool value) => _changed?.Invoke();
+
+	partial void OnAmountChanged(decimal? value) => _changed?.Invoke();
+
+	partial void OnUnitIndexChanged(int value) => _changed?.Invoke();
+
+	public DeadlineRule ToRule() => new DeadlineRule
+	{
+		Trigger = _trigger,
+		Enabled = Enabled,
+		Amount = Amount is decimal a && a >= 1m ? (int)a : 30,
+		Unit = UnitIndex == 1 ? "Months" : "Days",
+	};
 }

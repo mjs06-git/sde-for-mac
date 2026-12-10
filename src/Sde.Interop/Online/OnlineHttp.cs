@@ -8,7 +8,7 @@ namespace Sde.Interop.Online;
 internal static class OnlineHttp
 {
 	/// <summary>Fetches a URL and parses the body as JSON. The caller owns the returned document.</summary>
-	public static async Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct)
+	public static async Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes = 0)
 	{
 		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		limit.CancelAfter(timeout);
@@ -16,7 +16,15 @@ internal static class OnlineHttp
 		try
 		{
 			using HttpResponseMessage response = await http.GetAsync(url, limit.Token).ConfigureAwait(false);
+			if (maxBytes > 0 && response.Content.Headers.ContentLength is long declared && declared > maxBytes)
+			{
+				throw TooBig(serviceName, url, maxBytes);
+			}
 			bytes = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
+			if (maxBytes > 0 && bytes.Length > maxBytes)
+			{
+				throw TooBig(serviceName, url, maxBytes);
+			}
 			if (!response.IsSuccessStatusCode)
 			{
 				string body = Encoding.UTF8.GetString(bytes);
@@ -125,6 +133,9 @@ internal static class OnlineHttp
 		}
 		return null;
 	}
+
+	private static OnlineServiceException TooBig(string serviceName, string url, int maxBytes) =>
+		new OnlineServiceException($"The {serviceName} sent back far more than expected, so SDE ignored it. Try again later.", $"GET {url} answered more than {maxBytes} bytes.");
 
 	private static string Truncate(string s) => s != null && s.Length > 500 ? s.Substring(0, 500) + "..." : s;
 }
