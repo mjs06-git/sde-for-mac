@@ -42,6 +42,10 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 			{
 				failures.Add($"#{n}\n  Recalculate: {expected}\n  Calculate:   {actual}");
 			}
+			if ((result.Determination == Determination.Incomplete) == result.MissingInputs.IsEmpty)
+			{
+				failures.Add($"#{n}: {result.Determination} with {result.MissingInputs.Length} missing inputs");
+			}
 			outcomes[result.Determination] = outcomes.GetValueOrDefault(result.Determination) + 1;
 		}
 		Assert.True(failures.Count == 0, $"{failures.Count} mismatches, first: {failures.FirstOrDefault()}");
@@ -125,6 +129,33 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 
 		Assert.Equal((ValueBasis.None, Determination.Incomplete, Determinations.IncompleteMessage, 0m),
 			(result.ValueBasis, result.Determination, result.DamageMessage, result.PercentDamage));
+	}
+
+	[Fact]
+	public void Incomplete_ListsWhatTheEngineIsWaitingFor()
+	{
+		AssessmentFile file = AssessmentFile.CreateNew(new PropertyRecord { StructureTypeID = 1 });
+		AssessmentRecord a = file.Assessment;
+		string[] Missing() => Calc.Calculate(file).MissingInputs.Select(m => m.Member).ToArray();
+
+		Assert.Equal(new[] { "BaseCost", "SquareFootage", "GeographicAdjustment" }, Missing());
+		a.ValueOfBuildingID = LookupIds.ValueMarketAppraisal;
+		Assert.Equal(new[] { "MarketAppraisal" }, Missing());
+		(a.ValueOfBuildingID, a.TaxAssessedValue) = (LookupIds.ValueAdjustedTax, 150_000m);
+		Assert.Equal(new[] { "FactorAdjustment" }, Missing());
+		a.ValueOfBuildingID = 999;
+		Assert.Equal(new[] { "ValueOfBuildingID" }, Missing());
+		(a.ValueOfBuildingID, a.BaseCost, file.Property.SquareFootage, a.GeographicAdjustment, a.DepreciationValue) = (LookupIds.ValueComputedAcv, 120m, 1500m, 1m, 100m);
+		Assert.Equal(new[] { "DepreciationValue" }, Missing());
+
+		a.DepreciationValue = 20m;
+		CalculationResult result = Calc.Calculate(file);
+		Assert.NotEqual(Determination.Incomplete, result.Determination);
+		Assert.Empty(result.MissingInputs);
+
+		a.ValueOfBuildingID = null;
+		ValidationIssue issue = Calc.Calculate(file).MissingInputs.Single().ToIssue();
+		Assert.Equal((IssueSeverity.Required, "Result", "Building value basis", "Assessment"), (issue.Severity, issue.Tab, issue.FieldName, issue.Model));
 	}
 
 	/// <summary>What Recalculate stored, in the order <see cref="Describe"/> lists a result.</summary>

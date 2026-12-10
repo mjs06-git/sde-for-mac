@@ -8,6 +8,7 @@ using Sde.App.ViewModels.Sheets;
 using Sde.Calculation.Models;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Core.Photos;
 using Sde.Core.Records;
 using Sde.Data;
@@ -326,6 +327,9 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 
 	public DataInputOutputModel Raw { get; private set; }
 
+	/// <summary>The same calculation as <see cref="Raw"/>, typed: what is missing for a result, and later the trace and margins.</summary>
+	public CalculationResult Result { get; private set; }
+
 	public bool IsValueAcv => Assessment.ValueOfBuildingID == LookupIds.ValueComputedAcv;
 	public bool IsValueAppraisal => Assessment.ValueOfBuildingID == LookupIds.ValueMarketAppraisal;
 	public bool IsValueTax => Assessment.ValueOfBuildingID == LookupIds.ValueAdjustedTax;
@@ -596,6 +600,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	private void Recalculate()
 	{
 		Raw = _calculator.Recalculate(File);
+		Result = _calculator.Calculate(File);
 		SyncRows();
 		foreach (SectionViewModel s in Sections)
 		{
@@ -702,7 +707,9 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			State = ResultState.Incomplete;
 			PercentText = "–";
 			PercentValue = 0;
-			StateHint = "Enter the building value: square footage, base cost and depreciation, or choose another value basis.";
+			StateHint = Result.MissingInputs.IsEmpty
+				? "Enter the building value: square footage, base cost and depreciation, or choose another value basis."
+				: "Needed for a result: " + string.Join(", ", Result.MissingInputs.Select(m => m.Label)) + ".";
 		}
 		else
 		{
@@ -721,6 +728,8 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	private void Validate()
 	{
 		List<ValidationIssue> issues = _validator.Validate(File, _app.Store.GetPreferences().LatLong);
+		// What FEMA's engine is waiting for, unless one of FEMA's rules already flags that field.
+		issues.AddRange(Result.MissingInputs.Select(m => m.ToIssue()).Where(m => !issues.Any(i => i.Model == m.Model && i.ControlName == m.ControlName)));
 		Dictionary<string, ValidationIssue> byField = issues
 			.GroupBy(i => (i.Model == "Property" ? "P." : "A.") + i.ControlName)
 			.ToDictionary(g => g.Key, g => g.OrderBy(i => i.Severity).First());
@@ -760,7 +769,10 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	{
 		Type record = issue.Model == "Property" ? typeof(PropertyRecord) : typeof(AssessmentRecord);
 		FieldViewModel field = _fields.FirstOrDefault(f => f.Member == issue.ControlName && f.RecordType == record);
-		return field == null ? null : Sections.FirstOrDefault(s => s.AllFields.Contains(field));
+		// A missing input with no field of its own (square footage is entered as shapes) belongs to its step.
+		return field == null
+			? Sections.FirstOrDefault(s => issue.RuleId == 0 && s.Number >= 1 && FieldCatalog.Steps[s.Number - 1] == issue.Tab)
+			: Sections.FirstOrDefault(s => s.AllFields.Contains(field));
 	}
 
 	private int SectionIndexFor(ValidationIssue i) => SectionFor(i) is SectionViewModel s ? Sections.IndexOf(s) : 99;

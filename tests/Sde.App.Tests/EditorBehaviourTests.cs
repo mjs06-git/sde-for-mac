@@ -192,6 +192,31 @@ public class EditorBehaviourTests
 	}
 
 	[AvaloniaFact]
+	public void IncompleteResult_ListsWhatIsMissing_OnItsStep()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.Assessment.ValueOfBuildingID = Sde.Core.LookupIds.ValueMarketAppraisal;
+		e.Assessment.MarketAppraisal = null;
+		e.Edited();
+		ui.Pump();
+
+		Assert.Equal(ResultState.Incomplete, e.State);
+		Assert.Equal("Needed for a result: Professional market appraisal.", e.StateHint);
+		Assert.Contains(e.Issues, i => i.Issue.ControlName == nameof(Sde.Core.Records.AssessmentRecord.MarketAppraisal) && i.Severity == IssueSeverity.Required);
+		SectionViewModel result = e.Sections.Single(s => s.Number == FieldCatalog.ResultStep);
+		Assert.False(result.IsDone);
+		Assert.True(result.RequiredIssues > 0);
+
+		// Square footage has no field of its own: its badge goes on the Cost step.
+		ui.Main.Structures.NewStructureCommand.Execute("1");
+		ui.Pump();
+		AssessmentEditorViewModel blank = ui.Main.Editor;
+		Assert.Contains(blank.Issues, i => i.Issue.ControlName == nameof(Sde.Core.Records.PropertyRecord.SquareFootage));
+		Assert.True(blank.Sections.Single(s => s.Number == FieldCatalog.CostStep).RequiredIssues > 0);
+	}
+
+	[AvaloniaFact]
 	public void NewStructure_FromTheList_OpensAnEmptyAssessment()
 	{
 		using UiSession ui = new UiSession();

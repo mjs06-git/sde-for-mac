@@ -314,17 +314,19 @@ public sealed class AssessmentCalculator
 		};
 		DataInputOutputModel raw = Recalculate(copy);
 		AssessmentRecord a = copy.Assessment;
+		// The engine puts the undetermined reason in place of its own message last, so it decides first here.
+		Determination determination = !string.IsNullOrEmpty(raw.DamageUndeterminedMessage) ? Determination.Undetermined : a.DamageMessage switch
+		{
+			Determinations.SubstantialMessage => Determination.Substantial,
+			Determinations.NotSubstantialMessage => Determination.NotSubstantial,
+			_ => Determination.Incomplete,
+		};
 		return new CalculationResult
 		{
 			ValueBasis = a.ValueOfBuildingID is >= LookupIds.ValueComputedAcv and <= LookupIds.ValueAdjustedTax ? (ValueBasis)a.ValueOfBuildingID.Value : ValueBasis.None,
 			RepairBasis = a.CostOfRepairsID is >= LookupIds.RepairComputedDamages and <= LookupIds.RepairCommunityEstimate ? (RepairBasis)a.CostOfRepairsID.Value : RepairBasis.None,
-			// The engine puts the undetermined reason in place of its own message last, so it decides first here.
-			Determination = !string.IsNullOrEmpty(raw.DamageUndeterminedMessage) ? Determination.Undetermined : a.DamageMessage switch
-			{
-				Determinations.SubstantialMessage => Determination.Substantial,
-				Determinations.NotSubstantialMessage => Determination.NotSubstantial,
-				_ => Determination.Incomplete,
-			},
+			Determination = determination,
+			MissingInputs = determination == Determination.Incomplete ? MissingInput.For(copy) : [],
 			DamageMessage = a.DamageMessage,
 			PercentDamage = a.PercentDamage.Value,
 			RepairReconstructPercent = a.RepairReconstructPercent,

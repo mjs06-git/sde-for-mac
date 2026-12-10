@@ -67,4 +67,7 @@ public sealed record CalculationResult
 	public ImmutableArray<AdjustmentResult> CostAdjustments { get; init; } = [];
 	public ImmutableArray<AdjustmentResult> AdditionalAdjustments { get; init; } = [];
 	public ImmutableArray<ElementResult> Elements { get; init; } = [];
+
+	/// <summary>When <see cref="Determination"/> is Incomplete, what the engine is waiting for (never empty then); otherwise empty.</summary>
+	public ImmutableArray<MissingInput> MissingInputs { get; init; } = [];
 }
