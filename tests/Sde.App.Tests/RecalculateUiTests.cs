@@ -15,7 +15,8 @@ public class RecalculateUiTests
 		using UiSession ui = new UiSession();
 		AssessmentFile ranch = SampleCases.RanchFlood(ui.Store);
 		Guid id = ranch.Assessment.AssessmentID;
-		ui.Store.Database.InTransaction((c, tx) => c.Execute("UPDATE Assessment SET PercentDamage = 12.3 WHERE AssessmentID = @id", new { id = id.ToString("D") }, tx));
+		ui.Store.Database.InTransaction((c, tx) => c.Execute("UPDATE Assessment SET PercentDamage = 12.3, DamageMessage = @m WHERE AssessmentID = @id",
+			new { id = id.ToString("D"), m = Determinations.NotSubstantialMessage }, tx));
 		RecalculateSheetViewModel sheet = new RecalculateSheetViewModel(ui.Services, new[] { id });
 
 		await sheet.PreviewAsync();
