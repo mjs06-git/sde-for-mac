@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             xmlns:cd="using:Sde.Core.Costs"
+             x:Class="Sde.App.Views.ApplyCostDataSheetView"
+             x:DataType="sh:ApplyCostDataSheetViewModel">
+  <!-- Apply a cost data set: pick a set, see each assessment's base cost and percent damaged before and after -->
+  <StackPanel Spacing="16">
+    <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+    <StackPanel Spacing="4" IsVisible="{Binding HasSets}">
+      <TextBlock Classes="fieldLabel" Text="Cost data set" />
+      <ComboBox ItemsSource="{Binding Sets}" SelectedItem="{Binding SelectedSet}" HorizontalAlignment="Stretch" IsEnabled="{Binding !Applied}"
+                AutomationProperties.Name="Cost data set to apply">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="cd:CostDataSetRecord">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Classes="secondary" Text="{Binding SetDetail}" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock Classes="medium" Text="{Binding Summary}" TextWrapping="Wrap" />
+    <TextBlock Classes="issue recommended" Text="{Binding CrossingText}" TextWrapping="Wrap" IsVisible="{Binding CrossingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Border Classes="sheetTable" IsVisible="{Binding HasSets}">
+      <StackPanel>
+        <Border Classes="sheetTableHead">
+          <Grid ColumnDefinitions="1.4*,1.4*,1.4*">
+            <TextBlock Classes="colHead" Text="Structure" />
+            <TextBlock Grid.Column="1" Classes="colHead" Text="Base cost per sq ft" />
+            <TextBlock Grid.Column="2" Classes="colHead" Text="Percent damaged" />
+          </Grid>
+        </Border>
+        <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sh:CostDataRowViewModel">
+                <Border Classes="sheetTableRow" AutomationProperties.Name="{Binding Name}">
+                  <Grid ColumnDefinitions="1.4*,1.4*,1.4*">
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding BaseCostText}" Classes.secondary="{Binding Skipped}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding PercentText}" Classes.secondary="{Binding Skipped}" />
+                      <TextBlock Classes="issue recommended" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <c:SheetFooter CancelText="Done" PrimaryText="Apply Cost Data" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
+  </StackPanel>
+</UserControl>

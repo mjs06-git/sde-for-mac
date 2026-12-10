@@ -186,6 +186,7 @@ These are in **Settings > General**.
 | Track substantial improvement permits | Settings > Reports & letters | [Chapter 12](#12-substantial-improvement) |
 | Count damage from several events together | Settings > Reports & letters | [Chapter 14](#14-cumulative-damage) |
 | Use your community's depth-damage table | Settings > Depth tables | [Step 6 in chapter 4](#step-6-damage-by-element) |
+| Apply your community's cost schedule | Settings > Cost data | [Applying cost data](#applying-cost-data) |
 | Let inspectors use phones | Settings > Phone form | [Chapter 15](#15-the-phone-form) |
 | Let an AI assistant such as Claude work with the database | Settings > AI assistants | [Chapter 16](#16-ai-assistants) |
 | Use a substantial damage threshold below 50%, or change the quality-check limits | Settings > Methods | [Below](#a-stricter-threshold-and-other-limits) |
@@ -616,6 +617,26 @@ Final assessments are skipped. The whole change is one entry in each assessment'
 ### Search and replace
 **Change ▾ > Search and Replace…** (or **Edit > Search and Replace…**) replaces text in the same fields FEMA's SDE
 allows, with a preview before anything changes.
+
+### Applying cost data
+SDE includes no cost data. If your community has a cost schedule, bring it as a CSV file and apply it to many
+assessments at once.
+
+1. In **Settings > Cost data**, choose **Import CSV…**. The first row names the columns: **Structure type**
+   (Residential or Non-Residential) and **Cost per sq ft** are required. **Residence type**, **Stories** and
+   **Structure use** are optional and use the names SDE's own lists show; leave one blank to mean any. A row with a
+   residence type is for residential structures, and one with a structure use is for non-residential ones.
+2. Every problem is listed by row (an unknown structure type, a cost of zero or less, a repeated combination). A file
+   with any problem is not imported; fix it and choose it again. Then give the set a name, a year, a source and, if
+   it has one, a geographic factor.
+3. Check the structures, or show one event, and choose **Change ▾ > Apply Cost Data…**. Pick the set. SDE shows each
+   assessment's base cost and percent damaged before and after, and how many results cross 50%. Nothing is saved yet.
+4. Choose **Apply Cost Data**. Each assessment gets the most specific row that fits its building (a residence type or
+   use counts more than the number of stories), the set's name and date as its cost data, and the set's geographic
+   factor if it has one. Assessments are recalculated.
+
+Final, Letter sent and checked-out assessments, and structures the set has no row for, are left alone and counted. The
+whole change is one entry in each assessment's history. Deleting a set later does not change any assessment.
 
 ### Right-clicking a row
 **Open**, **Copy from Another Structure…**, **Set a Field on the Checked Structures…**, **Set Event for the Checked
