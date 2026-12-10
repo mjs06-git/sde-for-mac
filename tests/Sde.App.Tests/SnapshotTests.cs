@@ -169,15 +169,25 @@ public class SnapshotTests
 		ReadOnlySpan<byte> a = actual.GetPixelSpan();
 		ReadOnlySpan<byte> e = expected.GetPixelSpan();
 		int changed = 0;
+		int largest = 0;
+		// How many changed pixels moved by more than 8, 16, 32 and 64: how big a difference is, to tell noise from a change.
+		int[] over = new int[4];
 		for (int i = 0; i + 3 < a.Length; i += 4)
 		{
-			if (Math.Abs(a[i] - e[i]) > ChannelTolerance || Math.Abs(a[i + 1] - e[i + 1]) > ChannelTolerance ||
-				Math.Abs(a[i + 2] - e[i + 2]) > ChannelTolerance || Math.Abs(a[i + 3] - e[i + 3]) > ChannelTolerance)
+			int delta = Math.Max(Math.Max(Math.Abs(a[i] - e[i]), Math.Abs(a[i + 1] - e[i + 1])), Math.Max(Math.Abs(a[i + 2] - e[i + 2]), Math.Abs(a[i + 3] - e[i + 3])));
+			if (delta > ChannelTolerance)
 			{
 				changed++;
+				largest = Math.Max(largest, delta);
+				for (int k = 0; k < over.Length; k++)
+				{
+					over[k] += delta > 8 << k ? 1 : 0;
+				}
 			}
 		}
-		return changed > AllowedChangedPixels ? $"{changed} pixels changed (at most {AllowedChangedPixels} may)" : null;
+		return changed > AllowedChangedPixels
+			? $"{changed} pixels changed (at most {AllowedChangedPixels} may; over 8: {over[0]}, 16: {over[1]}, 32: {over[2]}, 64: {over[3]}; largest {largest})"
+			: null;
 	}
 
 	/// <summary>The comparison itself: noise within the tolerances matches, a changed block of color does not.</summary>
