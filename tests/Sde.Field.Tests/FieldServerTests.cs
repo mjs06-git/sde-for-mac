@@ -16,6 +16,11 @@ internal sealed class RecordingConverter : IPhotoConverter
 {
 	public List<string> Converted { get; } = new();
 
+	/// <summary>What the "camera data" of every upload says (null: nothing readable).</summary>
+	public Sde.Core.Quality.PhotoPlace Details { get; set; }
+
+	public Sde.Core.Quality.PhotoPlace ReadDetails(string path) => Details;
+
 	public string ToCompatible(string path, string tempFolder)
 	{
 		if (Path.GetExtension(path) != ".heic")
@@ -323,6 +328,19 @@ public class FieldServerTests
 		Assert.Equal(4096, new FileInfo(s.Store.PhotoPath(a)).Length);
 		Assert.Contains(s.Store.GetHistory(s.AssessmentId), h => h.Via == SaveVia.Phone && h.Field == AssessmentDiff.PhotoKey);
 		Assert.Empty(s.Converter.Converted);
+	}
+
+	[Fact]
+	public async Task Photo_KeepsItsDateAndPosition_WhenTheConverterReadsThem()
+	{
+		await using PhoneSession s = new PhoneSession();
+		s.Converter.Details = new Sde.Core.Quality.PhotoPlace(new DateTime(2026, 9, 15, 10, 30, 0), 39.1, -84.5);
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "IMG_0003.JPG", "image/jpeg")).StatusCode);
+		AttachmentRecord a = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		PhotoInfoRecord info = s.Store.GetPhotoInfo(a.FileName);
+		Assert.Equal((39.1, -84.5, new DateTime(2026, 9, 15, 10, 30, 0)), (info.Latitude, info.Longitude, info.TakenOn));
+		Assert.Equal(s.AssessmentId, info.AssessmentID);
 	}
 
 	[Fact]

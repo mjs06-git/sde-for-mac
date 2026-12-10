@@ -139,9 +139,12 @@
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:PickSampleSheetViewModel"><v:PickSampleSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoMarkupSheetViewModel"><v:PhotoMarkupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TeamSheetViewModel"><v:TeamSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:SplitTeamsSheetViewModel"><v:SplitTeamsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PackageCompareSheetViewModel"><v:PackageCompareSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CheckOutSheetViewModel"><v:CheckOutSheetView /></DataTemplate>
     <DataTemplate DataType="sh:DepthSheetViewModel"><v:DepthSheetView /></DataTemplate>
@@ -258,11 +261,16 @@
                         <DataTemplate DataType="shell:NavItemViewModel">
                           <Button Classes="nav" Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}"
                                   AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding ToolTip}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                               <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
                               <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="2" Classes="sourceCount" Text="{Binding CountText}" IsVisible="{Binding HasCount}" />
+                              <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding HasIssues}"
+                                          ToolTip.Tip="{Binding IssueToolTip}" AutomationProperties.Name="{Binding IssueToolTip}">
+                                <c:Icon Kind="Warning" Size="12" Classes="issueIcon" />
+                                <TextBlock Classes="sourceCount required issueCount" Text="{Binding IssueText}" />
+                              </StackPanel>
                             </Grid>
                           </Button>
                         </DataTemplate>

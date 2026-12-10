@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:data="using:Sde.Data"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.TaxFactorsSheetView"
+             x:DataType="sh:TaxFactorsSheetViewModel">
+  <StackPanel Spacing="16">
+    <TextBlock Classes="secondary" TextWrapping="Wrap"
+               Text="Fills in the tax factor adjustment on assessments whose building value is the adjusted tax value and whose factor is blank. Each gets the factor for the year of its damage date." />
+    <Border Classes="sheetTable">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="sheetTableHead">
+          <Grid ColumnDefinitions="140,140,*">
+            <TextBlock Text="Damage year" />
+            <TextBlock Grid.Column="1" Text="Factor" />
+          </Grid>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="sh:TaxFactorRowViewModel">
+              <Border Classes="sheetTableRow">
+                <Grid ColumnDefinitions="140,140,*">
+                  <NumericUpDown Value="{Binding Year}" Minimum="1900" Maximum="2200" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="{Binding YearName}" />
+                  <NumericUpDown Grid.Column="1" Value="{Binding Factor}" Minimum="0.01" Maximum="100" Increment="0.01" FormatString="0.00" Width="120" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="{Binding FactorName}" />
+                  <Button Grid.Column="2" Classes="link danger" Content="Remove" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Command="{Binding $parent[ItemsControl].((sh:TaxFactorsSheetViewModel)DataContext).RemoveYearCommand}" CommandParameter="{Binding}"
+                          AutomationProperties.Name="Remove this year" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+    <Button Content="Add Year" Command="{Binding AddYearCommand}" HorizontalAlignment="Left" AutomationProperties.Name="Add a damage year" />
+    <Border Classes="sheetTable">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="sheetTableHead">
+          <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+        </Border>
+        <ScrollViewer MaxHeight="240" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Matches}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="data:TaxFactorChange">
+                <Border Classes="sheetTableRow">
+                  <Grid ColumnDefinitions="*,80,80">
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Year}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Factor, StringFormat=0.00}" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <c:SheetFooter PrimaryText="Set Factors" PrimaryCommand="{Binding ApplyCommand}"
+                   PrimaryToolTip="Fills in the blank factors listed above, as one batch in History that can be reverted" />
+  </StackPanel>
+</UserControl>

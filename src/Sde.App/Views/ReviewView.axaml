@@ -50,6 +50,8 @@
         <ListBoxItem Content="Checks" AutomationProperties.Name="Quality checks" ToolTip.Tip="{Binding ChecksTabText}" />
       </ListBox>
       <Button Content="Check Again" Command="{Binding RunChecksCommand}" ToolTip.Tip="Read the assessments again and run the quality checks" />
+      <Button Content="Pick a Sample…" Command="{Binding PickSampleCommand}" IsVisible="{Binding IsQueueTab}"
+              ToolTip.Tip="Pick a random share of each inspector's assessments for a second review" />
       <Button Classes="primary" Content="Mark Reviewed" Command="{Binding MarkReviewedCommand}"
               ToolTip.Tip="The checked assessments, or the selected one. Final and Letter Sent ones are left alone." />
       <Button Classes="icon toolbar" Command="{Binding Shell.Structures.ToggleInspectorCommand}" IsVisible="{Binding IsQueueTab}"
@@ -67,6 +69,10 @@
         <StackPanel Classes="filterRow">
           <ComboBox Classes="sm" ItemsSource="{x:Static vm:ReviewViewModel.StatusChoices}" SelectedIndex="{Binding StatusFilter}" MinWidth="160"
                     AutomationProperties.Name="Status filter" />
+          <CheckBox Content="Sample" IsChecked="{Binding SampleOnly}" IsVisible="{Binding HasSample}"
+                    ToolTip.Tip="Only the assessments picked for second review, of any status" AutomationProperties.Name="Show only the sample" />
+          <TextBlock Classes="muted" Text="{Binding SampleProgress}" IsVisible="{Binding HasSample}" VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding SampleProgress}" />
         </StackPanel>
       </c:ListDetailPage.FilterBar>
 

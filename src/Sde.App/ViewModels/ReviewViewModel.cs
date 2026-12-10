@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Controls;
@@ -333,6 +334,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	private Dictionary<Guid, string> _addresses = new();
 	private HashSet<Guid> _only;
 	private bool _filling;
+	private Dictionary<Guid, ReviewSampleRecord> _samples = new();
 
 	public ReviewViewModel(AppServices app, MainViewModel main)
 	{
@@ -393,7 +395,21 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial bool ShowDismissed { get; set; }
 
+	/// <summary>Whether only the assessments picked for second review are listed (of any status).</summary>
+	[ObservableProperty]
+	public partial bool SampleOnly { get; set; }
+
+	/// <summary>"12 of 20 sampled reviewed": how much of the sample in scope is done.</summary>
+	[ObservableProperty]
+	public partial string SampleProgress { get; private set; }
+
+	/// <summary>Some assessment in scope was picked for second review.</summary>
+	[ObservableProperty]
+	public partial bool HasSample { get; private set; }
+
 	partial void OnStatusFilterChanged(int value) => FillRows();
+
+	partial void OnSampleOnlyChanged(bool value) => FillRows();
 
 	partial void OnSeverityFilterChanged(int value) => FillGroups();
 
@@ -485,7 +501,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		app.Store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed && app.Scope.Includes(s.Key));
 
 	/// <summary>What <see cref="Read"/> found: the assessments in scope, the check results, the comment counts and the statuses.</summary>
-	private sealed record ReviewData(List<StructureSummary> List, List<QaFinding> Findings, List<QaNotChecked> NotChecked, Dictionary<Guid, int> Comments, Dictionary<Guid, AssessmentStatus> Statuses);
+	private sealed record ReviewData(List<StructureSummary> List, List<QaFinding> Findings, List<QaNotChecked> NotChecked, Dictionary<Guid, int> Comments, Dictionary<Guid, AssessmentStatus> Statuses, Dictionary<Guid, ReviewSampleRecord> Samples);
 
 	/// <summary>True while <see cref="ReloadAsync"/> is reading (the page shows "Loading…").</summary>
 	[ObservableProperty]
@@ -496,15 +512,18 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
 	private ReviewData Read()
 	{
+		(int Version, long Commits) stamp = _app.Quality.Stamp;
 		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
 		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
 		List<QaFinding> findings;
 		List<QaNotChecked> notChecked;
 		try
 		{
-			// One read for both: what the checks found and which checks could not run (QualityChecks.Run and NotChecked
-			// would each read every assessment again).
-			QaResult result = ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
+			// The background run's findings when nothing changed since it began; otherwise one read for both what the
+			// checks found and which could not run, kept for the sidebar's count.
+			QaResult result = _app.Quality.IsCurrent ? _app.Quality.Latest
+				: ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
+			Dispatcher.UIThread.Post(() => _app.Quality.Publish(result, stamp));
 			findings = result.Findings.ToList();
 			notChecked = result.NotChecked.ToList();
 		}
@@ -514,7 +533,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			findings = new List<QaFinding>();
 			notChecked = new List<QaNotChecked>();
 		}
-		return new ReviewData(list, findings, notChecked, _app.Store.OpenCommentCounts(), _app.Store.ActiveAssessmentStatuses());
+		return new ReviewData(list, findings, notChecked, _app.Store.OpenCommentCounts(), _app.Store.ActiveAssessmentStatuses(), _app.Store.GetReviewSamples());
 	}
 
 	/// <summary>Reads the assessments in scope, runs the quality checks and counts the comments again.</summary>
@@ -582,6 +601,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		Dictionary<Guid, int> comments = data.Comments;
 		ILookup<Guid, QaFinding> open = _findings.Where(f => !f.IsDismissed && f.AssessmentId != null).ToLookup(f => f.AssessmentId!.Value);
 		Dictionary<Guid, AssessmentStatus> statuses = data.Statuses;
+		_samples = data.Samples ?? new Dictionary<Guid, ReviewSampleRecord>();
 		_all = list.Select(s =>
 		{
 			Guid id = s.AssessmentID!.Value;
@@ -616,6 +636,14 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			}
 		}
 
+		int sampled = _all.Count(r => _samples.ContainsKey(r.AssessmentID));
+		int sampledReviewed = _all.Count(r => _samples.TryGetValue(r.AssessmentID, out ReviewSampleRecord sample) && sample.IsReviewed);
+		HasSample = sampled > 0;
+		SampleProgress = $"{sampledReviewed:N0} of {sampled:N0} sampled reviewed";
+		if (!HasSample)
+		{
+			SampleOnly = false;
+		}
 		WaitingCount = waiting;
 		OpenFindingCount = openFindings;
 		ErrorCount = errors;
@@ -654,7 +682,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>The rows that pass the status filter (and the "only" limit), problems first, then by address.</summary>
 	private void FillRows()
 	{
-		IEnumerable<ReviewRowViewModel> rows = _all.Where(r => StatusMatches(r.StatusValue) && (_only == null || _only.Contains(r.AssessmentID)));
+		IEnumerable<ReviewRowViewModel> rows = _all.Where(r => (SampleOnly ? _samples.ContainsKey(r.AssessmentID) : StatusMatches(r.StatusValue))
+			&& (_only == null || _only.Contains(r.AssessmentID)));
 		Guid? selected = Selected?.AssessmentID;
 		_filling = true;
 		Rows.ReplaceAll(rows.OrderByDescending(r => r.ErrorCount).ThenByDescending(r => r.FindingCount).ThenByDescending(r => r.CommentCount)
@@ -964,6 +993,11 @@ public sealed partial class ReviewViewModel : ViewModelBase
 				return marked;
 			});
 		}
+		// A sampled assessment that already is Reviewed gets no new status, so its second review is recorded here.
+		if (_app.Store.MarkSamplesReviewed(targets.Where(r => r.StatusValue == AssessmentStatus.Reviewed).Select(r => r.AssessmentID).ToList()) > 0)
+		{
+			Reload();
+		}
 		List<string> parts = new() { marked == 1 ? "Marked 1 assessment reviewed." : $"Marked {marked:N0} assessments reviewed." };
 		if (already > 0)
 		{
@@ -981,6 +1015,40 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	}
 
 	private bool CanMarkReviewed() => HasChecked || Selected != null;
+
+	// ───────────── Second review sample ─────────────
+
+	/// <summary>
+	/// Pick a Sample…: asks for a share, then picks that share of each inspector's assessments in this scope (the event
+	/// chosen in the sidebar, or the whole database) for second review. Each is reviewed when it is next marked Reviewed or Final.
+	/// </summary>
+	[RelayCommand]
+	private async Task PickSample()
+	{
+		List<Guid> ids = _all.Select(r => r.AssessmentID).ToList();
+		string scope = _app.Scope.IsAll ? "this database" : _app.Scope.Event.Label;
+		decimal? share = await _app.Sheets.ShowAsync<decimal?>(new PickSampleSheetViewModel(_app.Store.SampleCandidates(ids), scope));
+		if (share == null)
+		{
+			return;
+		}
+		List<ReviewSampleRecord> picked;
+		try
+		{
+			picked = _app.Store.PickReviewSample(ids, _app.Scope.EventId, share.Value);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			_app.Errors.Show("Couldn't pick the sample", ex);
+			return;
+		}
+		Reload();
+		if (picked.Count > 0)
+		{
+			SampleOnly = true;
+		}
+		_app.Dialogs.Notify("Sample picked", picked.Count == 0 ? "There was nothing to pick." : $"{picked.Count:N0} assessment{(picked.Count == 1 ? "" : "s")} picked for second review. The Sample filter lists them.");
+	}
 
 	// ───────────── Merging duplicates ─────────────
 

@@ -98,4 +98,42 @@ public class EventSummaryTests
 		a.PercentDamage = null;
 		Assert.Null(AssessmentAmounts.RepairCost(a));
 	}
+
+	[Fact]
+	public void ByInspector_ShowsMeanAndTheDifferenceFromTheEventAndFromNeighbors_WithTheCountsBehindThem()
+	{
+		List<AssessmentFile> files = new()
+		{
+			Make("Oak", "Town", "Ann", 60m, Determinations.SubstantialMessage, lat: 40.0m, lon: -90.0m),
+			Make("Oak", "Town", "Ann", 20m, Determinations.NotSubstantialMessage, lat: 40.3m, lon: -90.0m),
+			Make("Elm", "Town", "Bob", 40m, Determinations.NotSubstantialMessage, lat: 40.0005m, lon: -90.0m),     // about 55 m from Ann's first
+			Make("Elm", "Town", "Bob", 80m, Determinations.SubstantialMessage, lat: 41.0m, lon: -90.0m),
+			Make("Elm", "Town", "Cat", 50m, Determinations.NotSubstantialMessage, lat: 40.0006m, lon: -90.0m),                      // about 67 m from Ann's first
+			Make("Elm", "Town", "Cat", 0m, Determinations.IncompleteMessage, lat: 40.0004m, lon: -90.0m),             // no result: not a neighbor
+			Make("Elm", "Town", "ann", null, Determinations.IncompleteMessage, lat: 40.0003m, lon: -90.0m),           // the same inspector's, in other case
+		};
+		EventSummary s = EventSummary.Build(files);
+
+		EventGroup ann = s.ByInspector.Single(g => g.Label == "Ann");
+		EventGroup bob = s.ByInspector.Single(g => g.Label == "Bob");
+		EventGroup cat = s.ByInspector.Single(g => g.Label == "Cat");
+		// Event mean is (60 + 20 + 40 + 80 + 50) / 5 = 50.
+		Assert.Equal((2, 40m, -10m), (ann.PercentCount, ann.MeanPercent, ann.MeanVsEvent));
+		Assert.Equal((2, 60m, 10m), (bob.PercentCount, bob.MeanPercent, bob.MeanVsEvent));
+		Assert.Equal((1, 50m, 0m), (cat.PercentCount, cat.MeanPercent, cat.MeanVsEvent));
+		// Ann's first is 60 against Bob's 40 and Cat's 50 (mean 45): +15, from 1 compared assessment with 2 neighbors.
+		Assert.Equal((15m, 1, 2), (ann.MeanVsNeighbors, ann.NeighborCompared, ann.NeighborsUsed));
+		// Bob's 40 against Ann's 60 and Cat's 50 (mean 55): -15. His other one has no neighbor within 300 m.
+		Assert.Equal((-15m, 1, 2), (bob.MeanVsNeighbors, bob.NeighborCompared, bob.NeighborsUsed));
+		// Cat's 50 against Ann's 60 and Bob's 40 (mean 50): 0.
+		Assert.Equal((0m, 1, 2), (cat.MeanVsNeighbors, cat.NeighborCompared, cat.NeighborsUsed));
+		// Other breakdowns don't carry the calibration.
+		Assert.All(s.ByStreet, g => Assert.Null(g.MeanPercent));
+
+		// A smaller radius leaves nobody near anybody; the means stay.
+		EventSummary tight = EventSummary.Build(files, qa: new Sde.Core.Quality.QaOptions { NeighbourRadiusMeters = 10 });
+		Assert.All(tight.ByInspector, g => Assert.Null(g.MeanVsNeighbors));
+		Assert.All(tight.ByInspector, g => Assert.Equal(0, g.NeighborCompared));
+		Assert.Equal(40m, tight.ByInspector.Single(g => g.Label == "Ann").MeanPercent);
+	}
 }

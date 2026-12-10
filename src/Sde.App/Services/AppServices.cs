@@ -72,6 +72,9 @@ public sealed class AppSettings
 	/// <summary>USGS's high-water mark service (STN), when it moves; null uses <see cref="Sde.Interop.Online.StnClient.DefaultBaseUrl"/>.</summary>
 	public string UsgsStnUrl { get; set; }
 
+	/// <summary>Settings, Online services: allow looking up the NGVD 29 to NAVD 88 offset with NOAA's VDatum (sends only coordinates). Off until turned on.</summary>
+	public bool UseVdatum { get; set; }
+
 	/// <summary>Settings, Appearance: "Light", "Dark", or null to match the Mac.</summary>
 	public string Theme { get; set; }
 
@@ -312,6 +315,7 @@ public sealed class AppServices
 		Jobs = new JobRunner(Errors);
 		Writes = new AssessmentWriteCoordinator(this);
 		Changes = new ExternalChangeMonitor(this);
+		Quality = new QualityMonitor(this);
 		PhoneForm = new PhoneFormService(this);
 		Manual = new ManualService(dialogs);
 		Settings = AppSettings.Load();
@@ -369,6 +373,9 @@ public sealed class AppServices
 
 	/// <summary>The event chosen in the sidebar, which scopes the pages to its assessments.</summary>
 	public EventScope Scope { get; } = new EventScope();
+
+	/// <summary>The quality checks, run in the background after changes (the sidebar's count of open findings).</summary>
+	public QualityMonitor Quality { get; }
 
 	/// <summary>The high-water marks loaded in the Depth tool this session, which the Map page can draw as a water surface.</summary>
 	public SessionHighWaterMarks HighWaterMarks { get; } = new SessionHighWaterMarks();
@@ -439,6 +446,11 @@ public sealed class AppServices
 	/// each flood map answer as the structure's stored flood lookup, whether or not the values are applied.
 	/// </summary>
 	public OnlineLookup CreateOnlineLookup() => new OnlineLookup(HttpClientFactory(), Store);
+
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), Sde.Interop.Online.VdatumOffset> _vdatumCache = new();
+
+	/// <summary>A NOAA VDatum client that keeps its answers (by location, about 1 km) for the rest of this session.</summary>
+	public Sde.Interop.Online.VdatumClient CreateVdatumClient() => new Sde.Interop.Online.VdatumClient(HttpClientFactory(), _vdatumCache);
 
 	/// <summary>Raised after a different database was opened.</summary>
 	public event Action DatabaseChanged;
@@ -717,6 +729,7 @@ public sealed class AppServices
 	public void Close()
 	{
 		Changes.IsActive = false;
+		Quality.Stop();
 		Watcher?.Dispose();
 		Watcher = null;
 		Lease?.Dispose();

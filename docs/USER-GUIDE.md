@@ -507,7 +507,9 @@ Final.
 
 ### The Review page
 Use **Review** (⌘4) to work through assessments before making them Final. The page follows the event selected in the
-sidebar. Its sidebar count is the number of assessments in review (Draft or Reviewed).
+sidebar. Its sidebar count is the number of assessments in review (Draft or Reviewed). A red warning sign and number
+beside it count the open errors and warnings from the quality checks, which SDE runs again in the background a few
+seconds after anything changes.
 
 - **Queue** lists the assessments in review, the ones with the most problems first. Each row shows the result, how
   many quality checks found something (**Checks**, with errors in red) and how many comment threads are open
@@ -527,6 +529,21 @@ sidebar. Its sidebar count is the number of assessments in review (Draft or Revi
 - **Mark Reviewed** (in the toolbar) sets the ticked assessments (or the selected one) to Reviewed. Final and Letter
   sent assessments are left alone. **Check Again** runs the checks again.
 - The status bar under the list shows how many assessments, open checks and open comments there are.
+- **Pick a Sample…** picks a share (10 percent to start) of each inspector's assessments in the event for a second
+  review, at least one each. Final, Letter sent and already picked assessments are left out. Tick **Sample** beside the
+  status filter to list the picked assessments of any status. The line beside it, such as "12 of 20 sampled reviewed",
+  counts the ones marked Reviewed or Final since they were picked.
+
+Seven more checks look for slips in the numbers: repairs that cost more than replacing the structure, every element at
+the same percent, cost data more than 3 years older than the damage, a photo dated before the damage, a square
+footage far from similar structures', an adjusted tax value with no factor (the value would be $0, so this is an error),
+and a percent that was rounded up to 50 while FEMA's result is not substantially damaged. The years and the
+square-footage limits are in **Settings > Methods**.
+
+A photo taken more than 200 m from its structure is also flagged, since it may be attached to the wrong structure. The
+limit is in **Settings > Methods**. SDE keeps a photo's GPS position when you add it in the editor, from a photo folder
+or from the phone form (the phone's browser sometimes leaves the position out). Photos with no kept position aren't
+checked, and Review lists them as **not checked** ("Not checked for 3 of 40 photos").
 
 Two checks compare with data from outside SDE: the **flood map zone** check (does the FIRM zone match what FEMA's
 flood map shows at the structure?) and the **high-water mark** check (is the flood elevation near what nearby marks
@@ -619,6 +636,13 @@ every structure shown.**
 Final assessments are skipped. The whole change is one entry in each assessment's history, so it can be undone there.
 
 ![Set a field on many](screenshots/58-bulk-edit.png)
+
+### Filling in tax factors by year
+When the building value is the **adjusted tax value**, the **Tax factor adjustment** must be filled in, or the value is
+$0. Choose **Change ▾ > Set Tax Factors…**, enter the factor for each damage year, and SDE lists the assessments it
+would fill in: those valued by adjusted tax value, with the factor blank, and a factor set for the year of their damage
+date. **Set Factors** fills them in as one batch in History, which **Revert** can undo. Final and Letter sent
+assessments are skipped. The table of years is kept with the database, so the next event starts from it.
 
 ### Search and replace
 **Change ▾ > Search and Replace…** (or **Edit > Search and Replace…**) replaces text in the same fields FEMA's SDE
@@ -953,6 +977,12 @@ and bars by result, street (top ten), community and inspector.
 Click a bar to see those structures in **Structures**: a result or review status opens the list filtered to it, and a
 street, community or inspector opens the list of exactly the assessments the bar counts.
 
+Under **Inspectors**, a calibration table shows each inspector's mean percent damaged, how many points that is above
+or below the event's mean (**vs event**), and how far each of their assessments is from the other inspectors' within
+the neighbor radius (**vs near**, 300 m unless **Settings > Methods** says otherwise). Only assessments with a result
+and a percent count, and hovering **vs near** shows how many were compared. A large gap isn't proof of a problem, since
+inspectors may work different areas, but it shows who to compare notes with.
+
 The **Export** menu in the toolbar has:
 - **Event Summary PDF…**: the same numbers as a report. With no event chosen, type an **Event name** under **Event
   summary** to show on it.
@@ -1099,6 +1129,12 @@ path, ICC status or **Overdue Only**. It also names the active filters and offer
 counts the cases shown, overdue cases, and ICC claims in progress and paid. Use **Export ▾** to save the cases shown
 as a **Compliance Report (PDF)…** or **Compliance List (CSV)…**. The Summary also shows open and overdue cases and
 ICC claims.
+
+**Deadline rules.** Under **Settings > Reports & letters > Compliance deadlines**, turn on a rule to have SDE set a case's
+deadline for you: a number of days or months after the substantial damage letter is written, after the assessment becomes
+Final, or after the case is opened. It only fills a blank deadline, and a deadline you typed is never changed. The case's
+timeline says when a rule set the deadline. **Recalculate Deadlines** applies the rules to open cases that have none, and the
+line above it says how many that is. The deadlines show on the Agenda like any other.
 
 ![The Compliance page](screenshots/113-compliance.png)
 

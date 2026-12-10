@@ -36,6 +36,35 @@
 
     <Border Classes="card">
       <StackPanel Spacing="12">
+        <TextBlock Classes="h3" Text="Compliance deadlines"
+                   ToolTip.Tip="Sets a case's deadline for you when something happens. A deadline you type is never changed." />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="Each rule below sets the deadline of a compliance case that has none, a set time after the event. The first rule that is on and has a date wins. The case's timeline says when a rule set the deadline." />
+        <ItemsControl ItemsSource="{Binding DeadlineRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DeadlineRuleRow">
+              <StackPanel Spacing="4" Margin="0,0,0,8">
+                <WrapPanel>
+                  <CheckBox IsChecked="{Binding Enabled}" Content="{Binding Title}" Margin="0,0,16,0" AutomationProperties.Name="{Binding EnabledName}" />
+                  <NumericUpDown Value="{Binding Amount}" Minimum="1" Maximum="999" FormatString="0" Increment="1" ShowButtonSpinner="False" Classes="number"
+                                 IsEnabled="{Binding Enabled}" AutomationProperties.Name="{Binding AmountName}" />
+                  <ComboBox ItemsSource="{x:Static vm:DeadlineRuleRow.Units}" SelectedIndex="{Binding UnitIndex}" IsEnabled="{Binding Enabled}" Margin="8,0,0,0"
+                            AutomationProperties.Name="{Binding UnitName}" />
+                </WrapPanel>
+                <TextBlock Classes="secondary" Text="{Binding Explanation}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="secondary" Text="{Binding DeadlinePreviewText}" TextWrapping="Wrap" />
+        <Button Content="Recalculate Deadlines" Command="{Binding RecalculateDeadlinesCommand}" HorizontalAlignment="Left"
+                AutomationProperties.Name="Recalculate deadlines for open cases that have none"
+                ToolTip.Tip="Applies the rules to open cases with no deadline. Deadlines already set are not changed." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
         <TextBlock Classes="h3" Text="Owner letters"
                    ToolTip.Tip="Word templates for owner letters. Placeholders such as «OwnerName» are filled in." />
         <StackPanel Spacing="2">

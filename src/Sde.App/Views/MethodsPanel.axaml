@@ -96,6 +96,20 @@
                            AutomationProperties.Name="Close to the threshold: within this many points of it" />
           </Grid>
         </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Cost data out of date after (years before the damage)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="Cost data dated more than this many years before the damage date is flagged." />
+            <NumericUpDown Grid.Column="1" Value="{Binding CostDataMaxAgeYears}" Minimum="0" Maximum="30" Increment="1" FormatString="0" Width="150"
+                           AutomationProperties.Name="Cost data out of date after (years before the damage)" />
+          </Grid>
+        </Border>
+        <Border Classes="settingsRow">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Classes="medium" Text="Photo taken too far from its structure (meters)" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="A photo whose GPS position is farther than this from its structure is flagged. Photos with no stored position aren't checked." />
+            <NumericUpDown Grid.Column="1" Value="{Binding PhotoDistanceMeters}" Minimum="10" Maximum="5000" Increment="10" FormatString="0.##" Width="150"
+                           AutomationProperties.Name="Photo taken too far from its structure (meters)" />
+          </Grid>
+        </Border>
         </StackPanel>
       </Border>
     </StackPanel>

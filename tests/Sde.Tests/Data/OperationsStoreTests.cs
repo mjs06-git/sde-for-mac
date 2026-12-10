@@ -39,6 +39,24 @@ public class OperationsStoreTests
 	}
 
 	[Fact]
+	public void AssignGroupsToTeams_IsAllOrNothing()
+	{
+		using TempDatabase t = new TempDatabase();
+		PropertyRecord a = t.Store.SaveProperty(new PropertyRecord { StreetNumber = "1", StreetName = "Elm", StructureTypeID = 1 });
+		PropertyRecord b = t.Store.SaveProperty(new PropertyRecord { StreetNumber = "2", StreetName = "Elm", StructureTypeID = 1 });
+		TeamRecord team = t.Store.SaveTeam(new TeamRecord { Name = "North" });
+		Assert.Throws<ArgumentException>(() => t.Store.AssignGroupsToTeams(new (Guid, IReadOnlyList<Guid>)[]
+		{
+			(team.TeamID, new[] { a.PropertyID }),
+			(Guid.NewGuid(), new[] { b.PropertyID }),
+		}));
+		Assert.Empty(t.Store.GetAssignments());
+
+		t.Store.AssignGroupsToTeams(new (Guid, IReadOnlyList<Guid>)[] { (team.TeamID, new[] { b.PropertyID, a.PropertyID }) });
+		Assert.Equal(new[] { b.PropertyID, a.PropertyID }, t.Store.GetAssignments().Select(x => x.PropertyID));
+	}
+
+	[Fact]
 	public void TeamProgress_CountsStructuresAssessedSinceTheyWereAssigned()
 	{
 		using TempDatabase t = new TempDatabase();

@@ -187,6 +187,21 @@ public sealed partial class SettingsViewModel : ViewModelBase
 		}
 	}
 
+	/// <summary>Allows "Look Up Offset Online…" in an event's settings (NOAA VDatum; sends only coordinates).</summary>
+	public bool UseVdatum
+	{
+		get => _app.Settings.UseVdatum;
+		set
+		{
+			if (value != _app.Settings.UseVdatum)
+			{
+				_app.Settings.UseVdatum = value;
+				_app.Settings.Save();
+				OnPropertyChanged();
+			}
+		}
+	}
+
 	public string UsgsStnDefault => Sde.Interop.Online.StnClient.DefaultBaseUrl;
 
 	/// <summary>The name written in edit history (Settings, Preferences).</summary>

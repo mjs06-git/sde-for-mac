@@ -439,6 +439,8 @@ public class MapDashboardUiTests
 		Assert.Equal(expected.ByStreet.Count, d.ByStreet.Count);
 		Assert.Equal(expected.ByStreet[0].Label, d.ByStreet[0].Label);
 		Assert.Equal(expected.ByInspector.Sum(g => g.Count), d.ByInspector.Sum(g => g.Count));
+		Assert.True(d.HasInspectorCalibration);
+		Assert.Equal(expected.ByInspector.Select(g => g.Label), d.InspectorCalibration.Select(r => r.Label));
 		Assert.NotNull(d.Dates);
 		Assert.Contains("Sep 14, 2026", d.Dates);
 		Assert.NotEmpty(d.ByCommunity);
@@ -446,6 +448,20 @@ public class MapDashboardUiTests
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		ui.Snapshot("57-dashboard");
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
+	}
+
+	[Fact]
+	public void InspectorCalibrationRow_ShowsSignedPoints_AndSaysWhatItCouldNotCompare()
+	{
+		InspectorRowViewModel row = new InspectorRowViewModel(new EventGroup
+		{
+			Label = "Ann", Count = 5, PercentCount = 4, MeanPercent = 42.25m, MeanVsEvent = -3.5m, MeanVsNeighbors = 6m, NeighborCompared = 3, NeighborsUsed = 7,
+		});
+		Assert.Equal(("4", "42.3%", "-3.5", "+6.0", "3 compared"), (row.Counted, row.Mean, row.VsEvent, row.VsNeighbors, row.Compared));
+		Assert.Contains("3.5 points below the event's mean, 6.0 points above neighbors (3 assessments compared with 7 neighbors)", row.SpokenName);
+
+		InspectorRowViewModel none = new InspectorRowViewModel(new EventGroup { Label = "Bob", Count = 1 });
+		Assert.Equal(("none", "none", "none", ""), (none.Mean, none.VsEvent, none.VsNeighbors, none.Compared));
 	}
 
 	[AvaloniaFact]

@@ -15,6 +15,38 @@ namespace Sde.App.ViewModels;
 /// <summary>A piece of a bar: how much of the full bar it fills (0 to 1) and which colour of the app's resources it uses.</summary>
 public readonly record struct BarSegment(double Fraction, string ColourKey);
 
+/// <summary>
+/// One inspector's line in the calibration table: how many assessments, their mean percent damaged, and how far that is
+/// from the event's mean and from other inspectors' nearby assessments (with the counts behind each, in words too).
+/// </summary>
+public sealed class InspectorRowViewModel(EventGroup g)
+{
+	public string Label { get; } = g.Label;
+
+	/// <summary>"12" assessments with a percent damaged.</summary>
+	public string Counted { get; } = g.PercentCount.ToString("N0", Us);
+
+	public string Mean { get; } = g.MeanPercent is decimal m ? m.ToString("0.0", Us) + "%" : "none";
+
+	public string VsEvent { get; } = Signed(g.MeanVsEvent);
+
+	/// <summary>The mean difference from neighbors, or "none" with no neighbor to compare with.</summary>
+	public string VsNeighbors { get; } = Signed(g.MeanVsNeighbors);
+
+	/// <summary>"9 compared" or "" when nothing was.</summary>
+	public string Compared { get; } = g.NeighborCompared == 0 ? "" : $"{g.NeighborCompared:N0} compared";
+
+	public string SpokenName { get; } = $"{g.Label}: {g.PercentCount:N0} assessments with a percent, mean {(g.MeanPercent is decimal m2 ? m2.ToString("0.0", Us) + " percent" : "none")}, "
+		+ $"{Words(g.MeanVsEvent)} the event's mean, {Words(g.MeanVsNeighbors)} neighbors"
+		+ (g.NeighborCompared == 0 ? "" : $" ({g.NeighborCompared:N0} assessments compared with {g.NeighborsUsed:N0} neighbors)");
+
+	private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+	private static string Signed(decimal? d) => d is decimal v ? (v > 0m ? "+" : "") + v.ToString("0.0", Us) : "none";
+
+	private static string Words(decimal? d) => d is decimal v ? $"{Math.Abs(v).ToString("0.0", Us)} points {(v < 0m ? "below" : "above")}" : "no comparison with";
+}
+
 /// <summary>One bar on the dashboard with its label and the numbers in words, so the bar is never the only way to read it.</summary>
 public sealed class BarRowViewModel(string label, int count, string detail, IReadOnlyList<BarSegment> segments)
 {
@@ -93,6 +125,11 @@ public sealed partial class DashboardViewModel : ViewModelBase
 	public RangeObservableCollection<BarRowViewModel> ByCommunity { get; } = new();
 
 	public RangeObservableCollection<BarRowViewModel> ByInspector { get; } = new();
+
+	/// <summary>The inspectors with how their percents compare with the event's and with their neighbors' (see <see cref="InspectorRowViewModel"/>).</summary>
+	public RangeObservableCollection<InspectorRowViewModel> InspectorCalibration { get; } = new();
+
+	public bool HasInspectorCalibration => InspectorCalibration.Count > 0;
 
 	/// <summary>An optional name printed on the summary and kept in the GIS files' layer title.</summary>
 	[ObservableProperty]
@@ -199,7 +236,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		_files = _app.Store.LoadAssessmentHeaders(ids);
 		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
 		Summary = EventSummary.Build(_files, _app.Scope.IsAll ? _app.Store.GetProperties() : null, Title, _app.Store.Reference,
-			methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails());
+			methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails(), qa: methods.Qa);
 		Show(Summary);
 		if (inEvent != null)
 		{
@@ -266,6 +303,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		FillGroups(ByStreet, s.ByStreet);
 		FillGroups(ByCommunity, s.ByCommunity);
 		FillGroups(ByInspector, s.ByInspector);
+		InspectorCalibration.ReplaceAll(s.ByInspector.Take(TopCount).Select(g => new InspectorRowViewModel(g)));
+		OnPropertyChanged(nameof(HasInspectorCalibration));
 		ShowCharts(s);
 	}
 

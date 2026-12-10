@@ -103,6 +103,13 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			RefreshStatus();
 		};
 		app.Changes.Changed += OnExternalChanges;
+		app.Quality.Updated += () =>
+		{
+			foreach (NavItemViewModel item in SidebarItems.Where(i => i.Page == Page.Review))
+			{
+				item.IssueCount = app.Quality.OpenCount;
+			}
+		};
 		app.DatabaseChanged += () =>
 		{
 			Editor = null;

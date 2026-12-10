@@ -1,3 +1,4 @@
+using Sde.Core.Quality;
 using Sde.Core.Assessments;
 using Sde.Data;
 
@@ -37,6 +38,12 @@ public interface IPhotoConverter
 	/// <see cref="IOException"/> when a conversion fails.
 	/// </summary>
 	string ToCompatible(string path, string tempFolder);
+
+	/// <summary>
+	/// When and where a photo was taken, from its own data (read before conversion, which can drop the position). Null
+	/// when this converter can't read it: the photo is then stored with no position.
+	/// </summary>
+	PhotoPlace ReadDetails(string path) => null;
 }
 
 /// <summary>Keeps every photo as it is (used where no converter is available).</summary>

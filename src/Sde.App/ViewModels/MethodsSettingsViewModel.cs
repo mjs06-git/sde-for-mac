@@ -43,6 +43,10 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 
 	[ObservableProperty] public partial decimal? NearThresholdMargin { get; set; }
 
+	[ObservableProperty] public partial decimal? CostDataMaxAgeYears { get; set; }
+
+	[ObservableProperty] public partial decimal? PhotoDistanceMeters { get; set; }
+
 	[ObservableProperty] public partial decimal? SubstantialPercent { get; set; }
 
 	[ObservableProperty] public partial decimal? ClosePercent { get; set; }
@@ -66,7 +70,7 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 	private static readonly HashSet<string> ValueNames = new HashSet<string>
 	{
 		nameof(DuplicateDistanceMeters), nameof(MinimumForValueCheck), nameof(MadLimit), nameof(NeighbourRadiusMeters), nameof(MinimumNeighbours),
-		nameof(NeighbourToleranceFt), nameof(HighWaterMarkToleranceFt), nameof(FloodLookupMoveMeters), nameof(NearThresholdMargin), nameof(SubstantialPercent), nameof(ClosePercent),
+		nameof(NeighbourToleranceFt), nameof(HighWaterMarkToleranceFt), nameof(FloodLookupMoveMeters), nameof(NearThresholdMargin), nameof(CostDataMaxAgeYears), nameof(PhotoDistanceMeters), nameof(SubstantialPercent), nameof(ClosePercent),
 		nameof(NearestCount), nameof(RadiusMeters), nameof(Power), nameof(WorstQuality),
 	};
 
@@ -110,7 +114,7 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 
 	private bool HasEveryValue() =>
 		DuplicateDistanceMeters != null && MinimumForValueCheck != null && MadLimit != null && NeighbourRadiusMeters != null && MinimumNeighbours != null
-		&& NeighbourToleranceFt != null && HighWaterMarkToleranceFt != null && FloodLookupMoveMeters != null && NearThresholdMargin != null
+		&& NeighbourToleranceFt != null && HighWaterMarkToleranceFt != null && FloodLookupMoveMeters != null && NearThresholdMargin != null && CostDataMaxAgeYears != null && PhotoDistanceMeters != null
 		&& SubstantialPercent != null && ClosePercent != null && NearestCount != null && RadiusMeters != null && Power != null && WorstQuality != null;
 
 	private MethodsSettings ToSettings() => new MethodsSettings
@@ -128,6 +132,8 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 			HighWaterMarkToleranceFt = HighWaterMarkToleranceFt!.Value,
 			FloodLookupMoveMeters = (double)FloodLookupMoveMeters!.Value,
 			NearThresholdMargin = NearThresholdMargin!.Value,
+			CostDataMaxAgeYears = (int)Math.Round(CostDataMaxAgeYears!.Value),
+			PhotoDistanceMeters = (double)PhotoDistanceMeters!.Value,
 		},
 		Marks = new HighWaterMarkOptions
 		{
@@ -154,6 +160,8 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 			HighWaterMarkToleranceFt = m.Qa.HighWaterMarkToleranceFt;
 			FloodLookupMoveMeters = (decimal)m.Qa.FloodLookupMoveMeters;
 			NearThresholdMargin = m.Qa.NearThresholdMargin;
+			CostDataMaxAgeYears = m.Qa.CostDataMaxAgeYears;
+			PhotoDistanceMeters = (decimal)m.Qa.PhotoDistanceMeters;
 			SubstantialPercent = m.SubstantialPercent;
 			ClosePercent = m.ClosePercent;
 			NearestCount = m.Marks.NearestCount;

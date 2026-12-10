@@ -1,6 +1,7 @@
 using System.Text;
 using Sde.Core.Assessments;
 using Sde.Core.Exchange;
+using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
 
@@ -198,6 +199,22 @@ public class FieldDataTests : IDisposable
 		});
 		Assert.Equal(1, added);
 		Assert.Equal("Foundation", Assert.Single(_db.Store.GetDamageSuggestions(f.Assessment.AssessmentID)).ElementName);
+	}
+
+	[Fact]
+	public void QaInput_CarriesTheStoredPhotoPosition_ToThePhotoDistanceCheck()
+	{
+		AssessmentFile f = RanchWithPhotos("front", "kitchen");
+		f = _db.Store.LoadAssessment(f.Assessment.AssessmentID);
+		PropertyRecord p = _db.Store.GetProperty(f.Property.PropertyID);
+		p.Latitude = 39.1m;
+		p.Longitude = -84.5m;
+		_db.Store.SaveProperty(p);
+		_db.Store.SavePhotoInfo(new PhotoInfoRecord { FileName = f.Attachments[0].FileName, AssessmentID = f.Assessment.AssessmentID, Latitude = 39.2, Longitude = -84.5 });
+
+		QaResult result = QaRules.CheckWithStatus(_db.Store.LoadQaInput(new[] { f.Assessment.AssessmentID }));
+		Assert.Single(result.Findings, x => x.RuleId == QaRuleIds.PhotoFarFromStructure);
+		Assert.Equal(1, Assert.Single(result.NotChecked, x => x.RuleId == QaRuleIds.PhotoFarFromStructure).Count);
 	}
 
 	[Fact]

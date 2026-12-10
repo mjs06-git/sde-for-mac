@@ -72,6 +72,99 @@ public class RouteOrderTests
 		Assert.Equal(0, one.Meters, 6);
 	}
 
+	private static RouteStop[] RandomStops(int count, int seed)
+	{
+		Random random = new Random(seed);
+		return Enumerable.Range(0, count).Select(i => new RouteStop(Guid.NewGuid(), 39.0 + random.NextDouble() * 0.2, -84.6 + random.NextDouble() * 0.2, "S" + i)).ToArray();
+	}
+
+	[Theory]
+	[InlineData(40, true)]
+	[InlineData(500, true)]
+	[InlineData(500, false)]
+	public void OrOpt_NeverMakesTheRouteLonger(int count, bool withStart)
+	{
+		RouteStop[] stops = RandomStops(count, count);
+		double? lat = withStart ? 39.1 : null;
+		double? lon = withStart ? -84.5 : null;
+		double without = RouteOrder.Plan(stops, lat, lon, orOpt: false).Meters;
+		RoutePlan with = RouteOrder.Plan(stops, lat, lon);
+		Assert.True(with.Meters <= without + 1e-6, $"{with.Meters} > {without}");
+		Assert.Equal(count, with.Stops.Select(s => s.Id).Distinct().Count());
+		RouteStop start = withStart ? new RouteStop(Guid.Empty, 39.1, -84.5) : null;
+		Assert.Equal(with.Meters, RouteOrder.Length(with.Stops, start), 3);
+	}
+
+	[Fact]
+	public void OrOpt_MovesAStopThatTwoOptCannot()
+	{
+		// X sits on the line but nearest neighbour takes it last; moving it between A and B shortens the route.
+		RouteStop[] stops = { Grid("A", 0, 0), Grid("B", 4, 0), Grid("C", 5, 0), Grid("D", 6, 0), Grid("X", 2, 0.1) };
+		double plain = RouteOrder.Plan(stops, orOpt: false).Meters;
+		RoutePlan plan = RouteOrder.Plan(stops);
+		Assert.True(plan.Meters <= plain);
+		Assert.Equal("A X B C D", Order(plan));
+	}
+
+	[Fact]
+	public void OrOpt_IsDeterministic()
+	{
+		RouteStop[] stops = RandomStops(300, 7);
+		Assert.Equal(Order(RouteOrder.Plan(stops, 39.1, -84.5)), Order(RouteOrder.Plan(stops, 39.1, -84.5)));
+		Assert.Equal(Order(RouteOrder.Plan(stops)), Order(RouteOrder.Plan(stops)));
+	}
+
+	[Theory]
+	[InlineData(1500)]
+	[InlineData(3000)]
+	public void ATinyTimeBudget_ReturnsQuickly_WithAValidPermutation(int count)
+	{
+		RouteStop[] stops = RandomStops(count, 11);
+		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+		RoutePlan plan = RouteOrder.Plan(stops, 39.1, -84.5, TimeSpan.FromMilliseconds(1));
+		clock.Stop();
+		Assert.True(clock.ElapsedMilliseconds < 5000, $"{clock.ElapsedMilliseconds} ms");
+		Assert.Equal(stops.Select(s => s.Id).Order(), plan.Stops.Select(s => s.Id).Order());
+	}
+
+	[Theory]
+	[InlineData(100, 0, 3)]
+	[InlineData(101, 0, 4)]
+	[InlineData(100, 7, 3)]
+	[InlineData(10, 9, 4)]
+	[InlineData(3, 2, 5)]
+	[InlineData(0, 0, 2)]
+	public void Split_CoversEveryStopOnce_WithCountsWithinOne(int placed, int unplaced, int groups)
+	{
+		List<RouteStop> stops = RandomStops(placed, placed + groups).ToList();
+		for (int i = 0; i < unplaced; i++)
+		{
+			stops.Add(new RouteStop(Guid.NewGuid(), null, null, "N" + i));
+		}
+		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Split(stops, groups);
+		Assert.Equal(groups, split.Count);
+		Assert.Equal(stops.Select(s => s.Id).Order(), split.SelectMany(g => g).Select(s => s.Id).Order());
+		Assert.True(split.Max(g => g.Count) - split.Min(g => g.Count) <= 1);
+		Assert.True(split.Max(g => g.Count(s => !s.HasPosition)) - split.Min(g => g.Count(s => !s.HasPosition)) <= 1);
+	}
+
+	[Fact]
+	public void Split_GivesCompactGroups_AndIsDeterministic()
+	{
+		// Two clusters far apart split in two: each group is one cluster.
+		List<RouteStop> stops = new List<RouteStop>();
+		for (int i = 0; i < 10; i++)
+		{
+			stops.Add(Grid("L" + i, i % 3, i / 3));
+			stops.Add(Grid("R" + i, 1000 + i % 3, i / 3));
+		}
+		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Split(stops, 2);
+		Assert.All(split, g => Assert.Single(g.Select(s => s.Address[0]).Distinct()));
+		Assert.Equal(string.Join("|", split.Select(g => string.Join(",", g.Select(s => s.Address)))),
+			string.Join("|", RouteOrder.Split(stops, 2).Select(g => string.Join(",", g.Select(s => s.Address)))));
+		Assert.Throws<ArgumentOutOfRangeException>(() => RouteOrder.Split(stops, 0));
+	}
+
 	[Fact]
 	public void MapsLink_UsesThePosition_ThenTheAddress()
 	{
