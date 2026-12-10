@@ -22,6 +22,9 @@ public sealed class CaseFileReportOptions
 
 	/// <summary>The time printed in the footer (default: now).</summary>
 	public DateTime? GeneratedOn { get; init; }
+
+	/// <summary>The database's substantial-damage threshold (<c>SdeStore.GetMethods()</c>); the NFIP's 50 by default.</summary>
+	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
 }
 
 /// <summary>
@@ -74,7 +77,7 @@ public static class CaseFileReport
 			throw new ArgumentException("The case file has no structure.", nameof(cf));
 		}
 		DateTime printed = options.GeneratedOn ?? DateTime.Now;
-		AssessmentView v = new AssessmentView(new AssessmentFile { Property = cf.Property, Assessment = cf.Latest?.Assessment ?? new AssessmentRecord() }, reference);
+		AssessmentView v = new AssessmentView(new AssessmentFile { Property = cf.Property, Assessment = cf.Latest?.Assessment ?? new AssessmentRecord() }, reference, options.SubstantialPercent);
 
 		Document doc = Theme.NewDocument(Title, v.StreetAddress);
 		Section sec = Kit.NewSection(doc, landscape: false, Title, printed, footerCenter: null, restartPageNumbers: false);

@@ -181,9 +181,9 @@ internal static class ListReports
 		p.Format.Font.Bold = true;
 		p.Format.Font.Size = 11;
 		p.Format.Font.Color = ink;
-		if (!string.IsNullOrEmpty(v.DamageMessage))
+		if (!string.IsNullOrEmpty(v.DeterminationText))
 		{
-			Paragraph m = c.AddParagraph(v.DamageMessage);
+			Paragraph m = c.AddParagraph(v.DeterminationText);
 			m.Format.Alignment = ParagraphAlignment.Right;
 			m.Format.Font.Size = 6.5;
 			m.Format.Font.Color = ink;

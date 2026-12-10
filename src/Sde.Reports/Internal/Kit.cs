@@ -425,13 +425,19 @@ internal static class Kit
 		pct.Format.Font.Size = 24;
 		pct.Format.Font.Bold = true;
 		pct.Format.Font.Color = ink;
-		Paragraph msg = d.AddParagraph(string.IsNullOrEmpty(v.DamageMessage) ? "Not calculated" : v.DamageMessage);
+		Paragraph msg = d.AddParagraph(string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
 		msg.Format.Font.Size = 9;
 		msg.Format.Font.Bold = true;
 		msg.Format.Font.Color = ink;
+		if (v.ThresholdNote.Length > 0)
+		{
+			Paragraph note = d.AddParagraph(v.ThresholdNote);
+			note.Format.Font.Size = 7;
+			note.Format.Font.Color = ink;
+		}
 		if (v.Determination != Determination.Other && v.A.PercentDamage is decimal percent)
 		{
-			StaffGauge.Add(d, percent, 50m, HeroGaugeWidth, 5);
+			StaffGauge.Add(d, percent, v.SubstantialPercent, HeroGaugeWidth, 5);
 		}
 		Pad(d, 10, 8);
 

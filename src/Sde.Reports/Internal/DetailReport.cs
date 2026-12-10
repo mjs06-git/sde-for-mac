@@ -325,11 +325,18 @@ internal static class DetailReport
 		pct.Format.Font.Size = 14;
 		pct.Format.Font.Bold = true;
 		pct.Format.Font.Color = ink;
-		Paragraph msg = values.Cells[1].AddParagraph(v.DamageMessage);
+		Paragraph msg = values.Cells[1].AddParagraph(v.DeterminationText);
 		msg.Format.Alignment = ParagraphAlignment.Center;
 		msg.Format.Font.Bold = true;
 		msg.Format.Font.Size = 9;
 		msg.Format.Font.Color = ink;
+		if (v.ThresholdNote.Length > 0)
+		{
+			Paragraph note = values.Cells[1].AddParagraph(v.ThresholdNote);
+			note.Format.Alignment = ParagraphAlignment.Center;
+			note.Format.Font.Size = 7;
+			note.Format.Font.Color = ink;
+		}
 		values.Cells[1].Shading.Color = Theme.ToneFill(v.Determination);
 		values.TopPadding = Unit.FromPoint(4);
 		values.BottomPadding = Unit.FromPoint(5);
