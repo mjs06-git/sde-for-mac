@@ -412,6 +412,16 @@ remain (for example, **2 required**). When no required count appears, everything
 **Nothing missing** means no required or recommended fields remain. You can add optional details, such as the owner's
 mailing address, later.
 
+When the result is **Data Entry Incomplete**, the hint under the percentage names what FEMA's calculation is waiting
+for, such as **Square footage** or **Professional market appraisal**, and each one is listed under **To Check** and
+counted on its step.
+
+### Why this number
+**Why this number** under the result lists each step of FEMA's calculation in plain English, from the replacement cost
+to the percent damaged. For a **Close** result, **What would make it substantial** shows the repair cost, the building
+value or one element's % damaged at which the result would cross the threshold, one input at a time with everything
+else as entered.
+
 ### More than one assessment of a structure
 In the editor, the **Assessments** pull-down in the toolbar lists every assessment of the structure. **New Assessment
 of This Structure** starts another one, for example for a re-inspection or a later event.
@@ -911,6 +921,10 @@ The **Export** menu in the toolbar has:
   style beside it. Owner names are left out unless you turn on **Include Owner Names** in the same menu (Settings >
   Map & GIS can have it start on).
 
+**What If…** in the toolbar tries one change on every assessment the summary counts: a geographic adjustment, a
+depreciation rating, or building values up or down by a percent. It lists the structures whose result would cross the
+threshold, before and after. Nothing is saved.
+
 ![The summary](screenshots/57-dashboard.png)
 
 ### Sharing a web map
@@ -941,7 +955,8 @@ appears on reports from every Mac that opens it. **Remove** takes it off again.
 
 ### Reports for one assessment
 In the editor, use the toolbar's **Reports** pull-down to print a **Summary Report** (one page) or a **Detailed
-Report** as a PDF. Either can include photos.
+Report** as a PDF. Either can include photos. **Detailed Report with Why This Number** adds a page with the
+calculation's steps after each assessment.
 
 ### Reports for many
 On Structures, **Reports ▾** prints the same reports for the checked structures (or all shown), plus the **Percent
