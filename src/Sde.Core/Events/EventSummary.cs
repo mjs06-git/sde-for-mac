@@ -206,7 +206,7 @@ public sealed class EventSummary
 
 	private sealed record Row(Guid AssessmentId, DeterminationClass Class, decimal Value, decimal Cost, string Street, string Community, string Inspector);
 
-	private static IReadOnlyList<EventGroup> Group(List<Row> rows, Func<Row, string> key)
+	private static List<EventGroup> Group(List<Row> rows, Func<Row, string> key)
 	{
 		Dictionary<string, GroupAccumulator> acc = new Dictionary<string, GroupAccumulator>(StringComparer.OrdinalIgnoreCase);
 		for (int i = 0; i < rows.Count; i++)

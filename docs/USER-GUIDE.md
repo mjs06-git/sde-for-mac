@@ -1193,7 +1193,8 @@ since is left as it is.
 SDE backs up the database, photos, documents and map layers to a `Backups` folder next to the database. It creates a
 backup on the first opening each day and when you quit if anything changed. It keeps the 14 newest; choose another
 number in **Settings > Backups > Backups to keep** (it applies to every database on this Mac, and the oldest beyond it
-go after the next backup). Where the file
+go after the next backup). SDE also backs up a database before a new version of SDE updates it, so the update can be
+undone with [Restore](#restoring-a-backup). Where the file
 system allows it, photos and documents use hard links instead of extra copies; otherwise SDE copies them.
 
 To keep backups on another disk, so a failed disk doesn't take them too, choose **Settings > Backups > Backups folder >
