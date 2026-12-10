@@ -121,6 +121,8 @@ public sealed class AssessmentRecord
 	[JetScale(JetScaleAttribute.Currency)] public decimal? ReplacementCostSqFt { get; set; }
 	[JetScale(JetScaleAttribute.Currency)] public decimal? TotalAdjustments { get; set; }
 	public DateTime? LastUpdate { get; set; }
+
+	internal AssessmentRecord Copy() => (AssessmentRecord)MemberwiseClone();
 }
 
 /// <summary>A photo or file attached to an assessment (DAL AttachmentModel). Files live in the attachments folder.</summary>
@@ -153,6 +155,8 @@ public sealed class ElementPercentageRecord
 	public decimal? ElementPercentage { get; set; }
 	[JetScale(JetScaleAttribute.Currency)] public string ItemCost { get; set; }
 	public decimal UserDamage { get; set; }
+
+	internal ElementPercentageRecord Copy() => (ElementPercentageRecord)MemberwiseClone();
 }
 
 /// <summary>A standard cost adjustment line (Lookup type 23) on an assessment (DAL CostAdjustmentResultModel).</summary>
@@ -166,6 +170,8 @@ public sealed class CostAdjustmentResultRecord
 	[JetScale(JetScaleAttribute.Currency)] public decimal? UnitCost { get; set; }
 	[JetScale(JetScaleAttribute.Currency)] public decimal? TotalCost { get; set; }
 	public string Units { get; set; }
+
+	internal CostAdjustmentResultRecord Copy() => (CostAdjustmentResultRecord)MemberwiseClone();
 }
 
 /// <summary>A free-form additional adjustment line (up to 7) on an assessment (DAL AdditionalAdjustmentModel).</summary>
@@ -179,6 +185,8 @@ public sealed class AdditionalAdjustmentRecord
 	[JetScale(JetScaleAttribute.Currency)] public decimal? UnitCost { get; set; }
 	[JetScale(JetScaleAttribute.Currency)] public decimal? TotalCost { get; set; }
 	public int? zOrder { get; set; }
+
+	internal AdditionalAdjustmentRecord Copy() => (AdditionalAdjustmentRecord)MemberwiseClone();
 }
 
 /// <summary>A custom-field value for a property or an assessment (DAL CustomFieldResultModel).</summary>

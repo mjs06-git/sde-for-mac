@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:app="using:Sde.App"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ScenarioSheetView"
+             x:DataType="sh:ScenarioSheetViewModel">
+  <!-- Summary, then What If…: one change to every assessment, in memory, and the structures it would flip. Nothing is saved. -->
+  <StackPanel Spacing="16">
+    <TextBlock Classes="secondary" TextWrapping="Wrap"
+               Text="Try one change on every assessment the Summary page counts, and see which determinations would flip. Nothing is saved." />
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+      <TextBlock Classes="fieldLabel" Text="Change" />
+      <TextBlock Grid.Column="1" Classes="fieldLabel" Text="{Binding AmountLabel}" IsVisible="{Binding !IsRating}" />
+      <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Depreciation rating to use" IsVisible="{Binding IsRating}" />
+      <ComboBox Grid.Row="1" ItemsSource="{x:Static sh:ScenarioSheetViewModel.Changes}" SelectedItem="{Binding Change}" HorizontalAlignment="Stretch"
+                AutomationProperties.Name="What to change" />
+      <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Amount}" FormatString="0.###" ShowButtonSpinner="False" Classes="number"
+                     IsVisible="{Binding !IsRating}" AutomationProperties.Name="{Binding AmountLabel}" />
+      <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Ratings}" SelectedItem="{Binding Rating}" HorizontalAlignment="Stretch"
+                IsVisible="{Binding IsRating}" AutomationProperties.Name="Depreciation rating to use" />
+    </Grid>
+    <Button Content="Try It" Command="{Binding RunCommand}" HorizontalAlignment="Left" />
+    <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" />
+    <Border Classes="sheetTable" IsVisible="{Binding Flips.Count, Converter={x:Static app:Converters.IsPositive}}">
+      <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Flips}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sh:ScenarioFlip">
+              <Border Classes="sheetTableRow" Padding="14,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Change}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <c:SheetFooter IsDone="True" />
+  </StackPanel>
+</UserControl>

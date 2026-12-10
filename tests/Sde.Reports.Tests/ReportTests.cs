@@ -210,6 +210,28 @@ public sealed class ReportTests : IDisposable
 	}
 
 	[Fact]
+	public void Detail_WithExplanation_AddsAWhyThisNumberPage()
+	{
+		AssessmentFile ranch = Fixtures.Ranch(_db.Store);
+		string Pdf(bool explain)
+		{
+			string path = Path.Combine(_out, $"explained-{explain}-{Guid.NewGuid():N}.pdf");
+			ReportGenerator.RenderToFile(new ReportRequest { Kind = ReportKind.Detail, Assessments = new[] { ranch }, IncludePhotos = false, IncludeExplanation = explain, GeneratedOn = Printed },
+				_db.Store.Reference, path);
+			return path;
+		}
+
+		string plain = Pdf(false);
+		string explained = Pdf(true);
+
+		Assert.Equal(Poppler.Pages(plain) + 1, Poppler.Pages(explained));
+		string last = Poppler.Text(explained, Poppler.Pages(explained));
+		Assert.Contains("Why This Number", last);
+		Assert.Contains("Percent damaged = repair cost", last);
+		Assert.DoesNotContain("Why This Number", Poppler.Text(plain));
+	}
+
+	[Fact]
 	public void Detail_RestartsPageNumbersForEachAssessment()
 	{
 		AssessmentFile ranch = Fixtures.Ranch(_db.Store);

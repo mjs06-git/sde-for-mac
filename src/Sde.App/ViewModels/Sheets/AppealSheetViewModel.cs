@@ -5,37 +5,10 @@ using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Data;
 
 namespace Sde.App.ViewModels.Sheets;
-
-/// <summary>What FEMA's engine gives when a contractor's bid is the repair cost.</summary>
-public sealed record BidWhatIf(decimal? Percent, string DamageMessage);
-
-/// <summary>The what-if calculation behind the appeal sheet, kept apart so tests can check it against the engine.</summary>
-public static class AppealMath
-{
-	/// <summary>
-	/// Runs FEMA's engine on a deep copy of <paramref name="file"/> with the repair cost basis set to the contractor's
-	/// estimate (CostOfRepairsID 394) and the estimate set to <paramref name="bidAmount"/>. The copy is thrown away:
-	/// nothing is saved and <paramref name="file"/> is not changed.
-	/// </summary>
-	public static BidWhatIf WhatIf(AssessmentFile file, decimal bidAmount, AssessmentCalculator calculator)
-	{
-		ArgumentNullException.ThrowIfNull(file);
-		ArgumentNullException.ThrowIfNull(calculator);
-		return WhatIfFromSnapshot(UndoService.Snapshot(file), bidAmount, calculator);
-	}
-
-	internal static BidWhatIf WhatIfFromSnapshot(string snapshot, decimal bidAmount, AssessmentCalculator calculator)
-	{
-		AssessmentFile copy = UndoService.Read(snapshot);
-		copy.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
-		copy.Assessment.ContractorEstimate = bidAmount;
-		calculator.Recalculate(copy);
-		return new BidWhatIf(copy.Assessment.PercentDamage, copy.Assessment.DamageMessage);
-	}
-}
 
 /// <summary>One contractor bid in the appeal sheet, with its what-if result.</summary>
 public sealed class BidRowViewModel(ContractorBidRecord bid, BidWhatIf whatIf, bool isInUse, IAsyncRelayCommand<BidRowViewModel> use, IAsyncRelayCommand<BidRowViewModel> remove)
@@ -220,11 +193,10 @@ public sealed partial class AppealSheetViewModel : SheetViewModel
 
 		AssessmentCalculator calc = _app.Store.Calculator;
 		List<ContractorBidRecord> bidRecords = _app.Store.GetBids(_assessmentId);
-		string snapshot = bidRecords.Count > 0 ? UndoService.Snapshot(file) : null;
 		Bids.Clear();
 		foreach (ContractorBidRecord bid in bidRecords)
 		{
-			BidWhatIf whatIf = bid.Amount is decimal amount ? AppealMath.WhatIfFromSnapshot(snapshot, amount, calc) : null;
+			BidWhatIf whatIf = bid.Amount is decimal amount ? AppealMath.WhatIf(file, amount, calc) : null;
 			bool inUse = a.CostOfRepairsID == LookupIds.RepairContractorEstimate && a.ContractorEstimate == bid.Amount;
 			Bids.Add(new BidRowViewModel(bid, whatIf, inUse, UseBidCommand, RemoveBidCommand));
 		}
