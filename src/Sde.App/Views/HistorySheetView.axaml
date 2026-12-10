@@ -36,6 +36,7 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <c:SheetFooter IsDone="True" />
+    <c:SheetFooter IsDone="True" LeadingText="Save Snapshot As…" LeadingCommand="{Binding SaveSnapshotCommand}" IsLeadingVisible="{Binding HasSnapshot}"
+                   LeadingAutomationName="Save Final snapshot as a JSON file" />
   </StackPanel>
 </UserControl>

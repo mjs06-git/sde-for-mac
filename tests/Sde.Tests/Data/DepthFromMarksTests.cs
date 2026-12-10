@@ -110,4 +110,22 @@ public class DepthFromMarksTests
 		Assert.Contains("wse.tif", row.Estimate.Note);
 		Assert.Contains("outside the grid", Assert.Single(rows, r => r.AssessmentID == outside.Assessment.AssessmentID).Skipped);
 	}
+
+	[Fact]
+	public void ManyStructures_AreEstimatedInParallel_WithTheSameRowsInTheSameOrder()
+	{
+		using TempDatabase t = new TempDatabase();
+		List<Guid> ids = new();
+		for (int i = 0; i < DepthFromMarks.ParallelThreshold + 10; i++)
+		{
+			ids.Add(Placed(t, "NAVD88", 740m).Assessment.AssessmentID);
+		}
+		HighWaterMark[] marks = { Mark(50, 742.5m), Mark(-50, 743.5m) };
+		List<DepthRow> many = DepthFromMarks.Propose(t.Store, ids, marks);
+		List<DepthRow> one = DepthFromMarks.Propose(t.Store, ids.Take(3).ToList(), marks);
+
+		Assert.Equal(t.Store.LoadAssessments(ids).Select(f => f.Assessment.AssessmentID), many.Select(r => r.AssessmentID));
+		Assert.All(many, r => Assert.Equal(743m, r.Proposal.FloodElevationFt));
+		Assert.Equal(one.Select(r => r.AssessmentID), many.Where(r => one.Any(o => o.AssessmentID == r.AssessmentID)).Select(r => r.AssessmentID));
+	}
 }

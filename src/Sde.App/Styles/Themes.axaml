@@ -376,7 +376,7 @@
             <TextBlock Text="{TemplateBinding LineText}" IsVisible="{TemplateBinding HasPercent}" TextWrapping="Wrap" Margin="0,3,0,0"
                        FontSize="{DynamicResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
             <c:StaffGauge Name="HeroGauge" OnDark="True" ShowLabels="True" TrackThickness="10" Margin="0,16,0,0"
-                          Value="{TemplateBinding Value}" IsEmpty="{TemplateBinding HasPercent, Converter={x:Static BoolConverters.Not}}" />
+                          Value="{TemplateBinding Value}" Threshold="{TemplateBinding Threshold}" IsEmpty="{TemplateBinding HasPercent, Converter={x:Static BoolConverters.Not}}" />
             <TextBlock Text="{TemplateBinding Hint}" IsVisible="{TemplateBinding ShowHint}" TextWrapping="Wrap" Margin="0,12,0,0"
                        FontSize="{DynamicResource FontSizeFootnote}" Foreground="{DynamicResource TextOnHeroSecondary}" />
           </StackPanel>

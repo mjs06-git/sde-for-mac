@@ -18,14 +18,19 @@ public sealed record CompareChoice(Guid Id, string Label)
 /// <summary>One side's result at the top of the comparison: the figure, the determination and the gauge.</summary>
 public sealed class CompareSideViewModel
 {
-	public CompareSideViewModel(AssessmentFile file, string label)
+	public CompareSideViewModel(AssessmentFile file, string label, MethodsSettings methods = null)
 	{
+		methods ??= new MethodsSettings();
+		Threshold = (double)methods.SubstantialPercent;
 		File = file;
 		Label = label;
-		State = CaseFileViewModel.StateOf(file.Assessment);
+		State = CaseFileViewModel.StateOf(file.Assessment, methods.SubstantialPercent, methods.ClosePercent);
 	}
 
 	public AssessmentFile File { get; }
+
+	/// <summary>The substantial damage line the gauge draws.</summary>
+	public double Threshold { get; }
 
 	/// <summary>"Inspected Sep 21, 2026".</summary>
 	public string Label { get; }
@@ -40,11 +45,11 @@ public sealed class CompareSideViewModel
 
 	public double Value => HasPercent ? (double)Math.Clamp(File.Assessment.PercentDamage ?? 0m, 0m, 100m) : 0;
 
-	public string Verdict => File.Assessment.DamageMessage ?? "Data Entry Incomplete";
+	public string Verdict => ResultLine.Verdict(File.Assessment.DamageMessage, State) ?? "Data Entry Incomplete";
 
 	public bool IsSubstantial => State == ResultState.Substantial;
 
-	public string LineText => HasPercent ? ResultLine.Describe(Value) : "";
+	public string LineText => HasPercent ? ResultLine.Describe(Value, Threshold) : "";
 }
 
 /// <summary>One field of the comparison: its label as the editor shows it, and both values.</summary>
@@ -197,8 +202,9 @@ public sealed partial class CompareAssessmentsSheetViewModel : SheetViewModel
 		{
 			return;
 		}
-		LeftSide = new CompareSideViewModel(a, Inspected(a));
-		RightSide = new CompareSideViewModel(b, Inspected(b));
+		MethodsSettings methods = _app.Store.GetMethods();
+		LeftSide = new CompareSideViewModel(a, Inspected(a), methods);
+		RightSide = new CompareSideViewModel(b, Inspected(b), methods);
 		if (LeftSide.Percent is decimal lp && RightSide.Percent is decimal rp)
 		{
 			decimal gap = Math.Round(rp - lp, 1);

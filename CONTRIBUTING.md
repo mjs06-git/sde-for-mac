@@ -18,6 +18,18 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
   [RELEASING.md](docs/RELEASING.md).
 - The UI tests render the real windows off-screen. On macOS they refresh `docs/screenshots/`; restore those files
   unless your change is meant to alter the UI.
+- The image regression tests (`tests/Sde.App.Tests/SnapshotTests.cs`) compare renders of Structures, the editor's
+  Result step, Review, Summary, the Bulk Edit sheet and the component gallery with the PNGs in
+  `tests/Sde.App.Tests/Baselines/`, in light, dark, high contrast, Compact, Larger Text and the 1100 by 680 minimum
+  window. They run on macOS only, because Skia draws text differently on Linux. A failed comparison saves the new
+  render under `sde-snapshot-failures` in the temporary folder (`$TMPDIR`). When your change is meant to alter the UI,
+  write new baselines, look at every changed PNG, and commit them with the change:
+
+  ```bash
+  SDE_ACCEPT_SNAPSHOTS=1 dotnet test tests/Sde.App.Tests --filter "FullyQualifiedName~SnapshotTests"
+  ```
+
+  Debug builds open the component gallery on its own with `dotnet run --project src/Sde.App -- --gallery`.
 - Tests must not touch your own SDE folder. Each test process sets `SDE_HOME` and `HOME` to a scratch folder
   (`tests/Sde.TestSupport/TestHome.cs`), and `IsolationTests` checks this. Preserve that isolation in new test projects;
   they get it from `tests/Directory.Build.props`.
@@ -43,7 +55,10 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
 - Export.json, the `.mdb` import and the SDE_n folders must stay exactly as FEMA's SDE writes and reads them. New
   information goes in the Mac-only tables (`src/Sde.Data/Schema.sql`), which are never exported.
   To change one, add the table or column to `Schema.sql`: opening an older database adds what it lacks. A new column
-  can't be a key, and needs a default to be `NOT NULL`. Columns are never renamed or removed.
+  can't be a key, and needs a default to be `NOT NULL`. Columns are never renamed or removed. To move or rewrite data,
+  which running `Schema.sql` again can't do, add a numbered step to `SdeDatabase.Migrations` and raise
+  `MacSchemaVersion` to its number. It runs once, after `Schema.sql`, in the same transaction, and the app backs the
+  database up first.
 - A database written by this version must still open in the previous release.
 - Do not add behavior specific to one city, county, state agency or software vendor. Put such details in a profile or
   a user-created setting instead.

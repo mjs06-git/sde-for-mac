@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ComponentGalleryView"
+             Background="{DynamicResource BgApp}">
+  <!-- The shared controls in their states, on one page, for the snapshot tests and for checking a style change by eye.
+       Only Debug builds open it, started with the gallery argument (App.axaml.cs); the app never shows it. -->
+  <Grid ColumnDefinitions="*,*" ColumnSpacing="20" Margin="24">
+    <StackPanel Spacing="16">
+      <Border Classes="sideCard">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardTitle" Text="Buttons" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Content="Default" />
+            <Button Classes="accent" Content="Accent" />
+            <Button Classes="destructive" Content="Destructive" />
+            <Button Classes="danger" Content="Danger" />
+            <Button Classes="ghost" Content="Ghost" />
+            <Button Classes="link" Content="Link" />
+          </WrapPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Content="Disabled" IsEnabled="False" />
+            <Button Classes="accent" Content="Accent disabled" IsEnabled="False" />
+            <Button Classes="sm" Content="Small" />
+            <Button Classes="lg" Content="Large" />
+            <Button Classes="icon" AutomationProperties.Name="Add" ToolTip.Tip="Add">
+              <c:Icon Kind="Plus" Size="14" />
+            </Button>
+            <DropDownButton Content="Menu" />
+            <DropDownButton Classes="accent" Content="Accent menu" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="sideCard">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardTitle" Text="Fields" />
+          <WrapPanel ItemSpacing="16" LineSpacing="8">
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Empty" />
+              <TextBox PlaceholderText="Placeholder" AutomationProperties.Name="Empty" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Filled" />
+              <TextBox Text="123 River Street" AutomationProperties.Name="Filled" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Disabled" />
+              <TextBox Text="Locked" IsEnabled="False" AutomationProperties.Name="Disabled" />
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Required" />
+              <TextBox AutomationProperties.Name="Required" />
+              <DockPanel Classes="issueLine required">
+                <c:Icon DockPanel.Dock="Left" Kind="WarningCircle" />
+                <TextBlock Classes="issue required" Text="Required" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Recommended" />
+              <TextBox AutomationProperties.Name="Recommended" />
+              <DockPanel Classes="issueLine recommended">
+                <c:Icon DockPanel.Dock="Left" Kind="WarningCircle" />
+                <TextBlock Classes="issue recommended" Text="Recommended" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Classes="field">
+              <TextBlock Classes="fieldLabel" Text="Pop-up menu" />
+              <ComboBox SelectedIndex="0" AutomationProperties.Name="Pop-up menu">
+                <ComboBoxItem Content="Single Family Residence" />
+              </ComboBox>
+            </StackPanel>
+          </WrapPanel>
+          <WrapPanel ItemSpacing="16" LineSpacing="8">
+            <CheckBox Content="Checked" IsChecked="True" />
+            <CheckBox Content="Unchecked" />
+            <CheckBox Content="Disabled" IsEnabled="False" />
+            <RadioButton GroupName="Gallery" Content="Chosen" IsChecked="True" />
+            <RadioButton GroupName="Gallery" Content="Not chosen" />
+            <ToggleSwitch IsChecked="True" AutomationProperties.Name="On" />
+            <ToggleSwitch AutomationProperties.Name="Off" />
+          </WrapPanel>
+          <ListBox Classes="segmented" SelectedIndex="0" HorizontalAlignment="Left" AutomationProperties.Name="Segmented">
+            <ListBoxItem Content="Queue" />
+            <ListBoxItem Content="Checks" />
+          </ListBox>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="sideCard">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="cardTitle" Text="Chips" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="chip" Content="0" />
+            <Button Classes="chip" Content="50" />
+            <Button Classes="chip" Content="100" />
+            <Button Classes="chip" AutomationProperties.Name="Showing Pinned. Show all structures">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Pinned" VerticalAlignment="Center" />
+                <c:Icon Kind="Close" Size="10" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Border Classes="filterChip">
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="filterChipLabel" AutomationProperties.Name="Change the status filter">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Classes="filterChipTitle" Text="Status:" VerticalAlignment="Center" />
+                    <TextBlock Text="Draft" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Border Classes="chipDivider" />
+                <Button Classes="filterChipRemove" AutomationProperties.Name="Remove the status filter">
+                  <c:Icon Kind="Close" Size="10" />
+                </Button>
+              </StackPanel>
+            </Border>
+          </WrapPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <c:Badge Text="Neutral" />
+            <c:Badge Text="Accent" Tone="Accent" />
+            <c:Badge Text="Success" Tone="Success" />
+            <c:Badge Text="Warning" Tone="Warning" />
+            <c:Badge Text="Danger" Tone="Danger" />
+            <c:Badge Text="Info" Tone="Info" />
+            <c:Badge Text="Violet" Tone="Violet" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <StackPanel Grid.Column="1" Spacing="16">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <c:ResultHero Label="Percent damaged" PercentText="75.0%" HasPercent="True" Verdict="Substantially Damaged" IsSubstantial="True"
+                      LineText="25 points above the 50% line" Value="75" />
+        <c:ResultHero Grid.Column="1" Title="48 Mill Creek Street" Subtitle="Single Family Residence" PercentText="42.0%" HasPercent="True"
+                      Verdict="Not Substantially Damaged" LineText="8 points below the 50% line" Value="42" />
+      </Grid>
+      <c:ResultHero Label="Percent damaged" Verdict="Data Entry Incomplete" Hint="Enter the damage by element to see a result." ShowHint="True" />
+
+      <Border Classes="sideCard">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="cardTitle" Text="Staff gauge" />
+          <c:StaffGauge Value="20" ShowLabels="True" />
+          <c:StaffGauge Value="45" ShowLabels="True" />
+          <c:StaffGauge Value="75" ShowLabels="True" />
+          <c:StaffGauge IsEmpty="True" ShowLabels="True" />
+          <WrapPanel ItemSpacing="16">
+            <c:StaffGauge Value="20" IsMini="True" Width="80" />
+            <c:StaffGauge Value="45" IsMini="True" Width="80" />
+            <c:StaffGauge Value="75" IsMini="True" Width="80" />
+            <c:StaffGauge IsEmpty="True" IsMini="True" Width="80" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="sideCard">
+        <c:EmptyState Title="No Structures" Text="Add one to get started.">
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Classes="primary" Content="New Structure" />
+            <Button Content="Open Sample Database" />
+          </StackPanel>
+        </c:EmptyState>
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -43,16 +43,26 @@ public sealed class HistoryRowViewModel(EditHistoryRecord row)
 }
 
 /// <summary>Who changed what on an assessment, and when.</summary>
-public sealed class HistorySheetViewModel : SheetViewModel
+public sealed partial class HistorySheetViewModel : SheetViewModel
 {
 	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
-	public HistorySheetViewModel(string address, IEnumerable<EditHistoryRecord> rows)
+	private readonly Func<Task> _saveSnapshot;
+
+	/// <summary>With <paramref name="saveSnapshot"/>, the sheet offers Save Snapshot As… (null when no Final snapshot is kept).</summary>
+	public HistorySheetViewModel(string address, IEnumerable<EditHistoryRecord> rows, Func<Task> saveSnapshot = null)
 		: base("History of " + address)
 	{
 		Rows = rows.Select(r => new HistoryRowViewModel(r)).ToList();
+		_saveSnapshot = saveSnapshot;
 	}
+
+	public bool HasSnapshot => _saveSnapshot != null;
+
+	/// <summary>Writes the latest Final snapshot to a JSON file for an auditor.</summary>
+	[RelayCommand(CanExecute = nameof(HasSnapshot))]
+	private Task SaveSnapshot() => _saveSnapshot();
 
 	public IReadOnlyList<HistoryRowViewModel> Rows { get; }
 

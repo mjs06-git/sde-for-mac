@@ -59,19 +59,19 @@ public sealed class AssessmentValidator
 			case 3:
 				if (obj != null && a.DateofInspection.HasValue)
 				{
-					flag = Convert.ToDateTime(obj).Date > a.DateofInspection.Value.Date;
+					flag = Convert.ToDateTime(obj, CultureInfo.CurrentCulture).Date > a.DateofInspection.Value.Date;
 				}
 				break;
 			case 4:
 				if (obj != null)
 				{
-					flag = Convert.ToDateTime(obj) > todayDate;
+					flag = Convert.ToDateTime(obj, CultureInfo.CurrentCulture) > todayDate;
 				}
 				break;
 			case 5:
 				if (p.StateID > 0 && checkLatLong)
 				{
-					double lat = Convert.ToDouble(obj);
+					double lat = Convert.ToDouble(obj, CultureInfo.CurrentCulture);
 					if (lat > 0.0)
 					{
 						flag = LatitudeOutsideState(lat, p.StateID.Value);
@@ -81,7 +81,7 @@ public sealed class AssessmentValidator
 			case 6:
 				if (p.StateID > 0 && checkLatLong)
 				{
-					double lon = Convert.ToDouble(obj);
+					double lon = Convert.ToDouble(obj, CultureInfo.CurrentCulture);
 					if (lon < 0.0)
 					{
 						flag = LongitudeOutsideState(lon, p.StateID.Value);
@@ -89,7 +89,7 @@ public sealed class AssessmentValidator
 				}
 				break;
 			case 7:
-				flag = obj != null && Convert.ToDouble(obj) <= rule.Threshold;
+				flag = obj != null && Convert.ToDouble(obj, CultureInfo.CurrentCulture) <= rule.Threshold;
 				break;
 			case 8:
 				if (a.CauseofDamageID is LookupIds.CauseFlood or LookupIds.CauseFloodAndWind)
@@ -101,7 +101,7 @@ public sealed class AssessmentValidator
 			case 10:
 				if (a.CauseofDamageID is LookupIds.CauseFlood or LookupIds.CauseFloodAndWind)
 				{
-					flag = obj == null || (a.DepthOfFloodAboveFFE.HasValue && Convert.ToDecimal(obj) < a.DepthOfFloodAboveFFE.Value);
+					flag = obj == null || (a.DepthOfFloodAboveFFE.HasValue && Convert.ToDecimal(obj, CultureInfo.CurrentCulture) < a.DepthOfFloodAboveFFE.Value);
 				}
 				break;
 			case 11:
@@ -123,12 +123,12 @@ public sealed class AssessmentValidator
 				}
 				break;
 			case 14:
-				flag = obj != null && a.DateDamageOccurred.HasValue && Convert.ToDateTime(obj) < a.DateDamageOccurred.Value;
+				flag = obj != null && a.DateDamageOccurred.HasValue && Convert.ToDateTime(obj, CultureInfo.CurrentCulture) < a.DateDamageOccurred.Value;
 				break;
 			case 15:
 				if (!a.PhysicalDamage)
 				{
-					flag = obj == null || Convert.ToDecimal(obj) == 0m;
+					flag = obj == null || Convert.ToDecimal(obj, CultureInfo.CurrentCulture) == 0m;
 				}
 				break;
 			}
@@ -167,7 +167,7 @@ public sealed class AssessmentValidator
 	private static bool IsBlank(object value) => value == null || (value is string s ? s.Length == 0 : string.IsNullOrEmpty(value.ToString()));
 
 	// Original: Convert.ToInt32(value) > 0 (so 0.4 counts as not > 0, as it did in SDE).
-	private static bool NotGreaterThanZero(object value) => IsBlank(value) || Convert.ToInt32(value) <= 0;
+	private static bool NotGreaterThanZero(object value) => IsBlank(value) || Convert.ToInt32(value, CultureInfo.CurrentCulture) <= 0;
 
 	/// <summary>PinColor is e.g. "1, Red, #7FFF0000".</summary>
 	private static IssueSeverity Severity(string pinColor) =>

@@ -66,7 +66,7 @@
     <Expander Header="Options for marks" IsVisible="{Binding !IsGrid}" HorizontalAlignment="Stretch">
       <Grid ColumnDefinitions="Auto,110,Auto,90,Auto,90" ColumnSpacing="10">
         <TextBlock Classes="fieldLabel" Text="Search radius (m)" VerticalAlignment="Center" />
-        <NumericUpDown Grid.Column="1" Value="{Binding RadiusMeters}" Minimum="50" Maximum="10000" Increment="100" FormatString="0" AutomationProperties.Name="Search radius in metres" />
+        <NumericUpDown Grid.Column="1" Value="{Binding RadiusMeters}" Minimum="50" Maximum="10000" Increment="100" FormatString="0" AutomationProperties.Name="Search radius in meters" />
         <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Nearest marks" VerticalAlignment="Center" />
         <NumericUpDown Grid.Column="3" Value="{Binding NearestCount}" Minimum="1" Maximum="20" Increment="1" FormatString="0" AutomationProperties.Name="Nearest marks to use" />
         <TextBlock Grid.Column="4" Classes="fieldLabel" Text="Worst quality (1 to 6)" VerticalAlignment="Center" />
@@ -79,6 +79,19 @@
     <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasStoredMarks}">
       <TextBlock Classes="secondary" Text="{Binding StoredMarksText}" TextWrapping="Wrap" VerticalAlignment="Center" />
       <Button Content="Remove Stored Marks" Command="{Binding RemoveStoredMarksCommand}" />
+    </StackPanel>
+
+    <!-- Each mark tried against the others -->
+    <StackPanel Spacing="4" IsVisible="{Binding HasCheck}">
+      <TextBlock Classes="fieldLabel" Text="Check the marks" />
+      <TextBlock Classes="secondary" Text="{Binding CheckSummary}" TextWrapping="Wrap" />
+      <ItemsControl ItemsSource="{Binding DisagreeingMarks}" AutomationProperties.Name="Marks that disagree with their neighbors">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="muted" Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
 
     <Border Classes="sheetTable" IsVisible="{Binding HasRows}">

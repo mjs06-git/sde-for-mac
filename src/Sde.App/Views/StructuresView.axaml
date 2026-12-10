@@ -21,6 +21,7 @@
                       <Separator />
                       <MenuItem Header="Look Up Flood Data Online…" Command="{Binding LookUpFloodDataCommand}" ToolTip.Tip="Census geocoder coordinates and FEMA NFHL flood zones, for you to review" />
                       <MenuItem Header="Flood Depth from High-Water Marks…" Command="{Binding FloodDepthCommand}" ToolTip.Tip="A file of marks, USGS marks for an event, or a water-surface grid, for you to review" />
+                      <MenuItem Header="Apply Cost Data…" Command="{Binding ApplyCostDataCommand}" ToolTip.Tip="A cost data set from Settings: base costs for the checked structures, or the whole list (for example one event), with a preview first" />
                     </MenuFlyout>
                   </DropDownButton.Flyout>
                 </DropDownButton>
@@ -385,7 +386,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="cellFigure" Text="{Binding PercentText}"
                                  app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.PercentForegroundKey}}" />
-                      <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" IsEmpty="{Binding !HasPercent}" />
+                      <c:StaffGauge Grid.Column="1" Classes="cellGauge" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" IsEmpty="{Binding !HasPercent}" />
                     </Grid>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -428,7 +429,7 @@
             <c:ResultHero Name="InspectorHero" DataContext="{Binding SelectedDetail}" x:DataType="vm:StructureDetail"
                           Title="{Binding Row.Address}" Subtitle="{Binding Kind}" PercentText="{Binding Row.PercentText}" HasPercent="{Binding Row.HasPercent}"
                           Verdict="{Binding Row.Result}" IsSubstantial="{Binding Row.State, Converter={x:Static app:Converters.IsSubstantial}}"
-                          LineText="{Binding LineText}" Value="{Binding PercentValue}" />
+                          LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" />
 
             <Border Classes="sideCard">
               <StackPanel Spacing="16">

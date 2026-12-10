@@ -10,6 +10,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <RootNamespace>Sde.Calculation</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Calculations.cs is a verbatim port of FEMA's decompiled code, proven by parity tests, so analyzer findings there are suppressed rather than fixed. -->
+    <NoWarn>$(NoWarn);CA1304;CA1305;CA1311;CA1822;CA1829;CA1862</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

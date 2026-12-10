@@ -77,9 +77,10 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 		_app = app;
 		Dictionary<Guid, int> order = assessmentIds.Select((id, i) => (id, i)).GroupBy(x => x.id).ToDictionary(g => g.Key, g => g.First().i);
 		List<string> leftOut = new();
+		decimal substantialPercent = app.Store.GetMethods().SubstantialPercent;
 		foreach (AssessmentFile f in app.Store.LoadAssessments(assessmentIds).OrderBy(f => order[f.Assessment.AssessmentID]))
 		{
-			string kind = LetterKinds.For(f.Assessment);
+			string kind = LetterKinds.For(f.Assessment, substantialPercent);
 			if (kind == null)
 			{
 				leftOut.Add(AssessmentEditorViewModel.Address(f.Property, app.Store.Reference, "(no address)"));
@@ -217,6 +218,7 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 		}
 		Dictionary<string, string> templateFor = Kinds.ToDictionary(k => k.Kind, k => Path.Combine(TemplatesFolder, k.Template));
 		Dictionary<Guid, AssessmentStatusRecord> statuses = _app.Store.GetStatuses();
+		decimal substantialPercent = _app.Store.GetMethods().SubstantialPercent;
 		List<LetterItem> items = _letters.Select(l => new LetterItem
 		{
 			Address = AssessmentEditorViewModel.Address(l.File.Property, _app.Store.Reference, "No address"),
@@ -226,7 +228,7 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 			Fields = LetterFields.For(l.File, _app.Store.Reference, new LetterContext
 			{
 				CommunityName = sender.CommunityName, OfficeName = sender.OfficeName, OfficeAddress = sender.OfficeAddress, OfficePhone = sender.OfficePhone,
-				OfficeEmail = sender.OfficeEmail, OfficialName = sender.OfficialName, OfficialTitle = sender.OfficialTitle,
+				OfficeEmail = sender.OfficeEmail, OfficialName = sender.OfficialName, OfficialTitle = sender.OfficialTitle, SubstantialPercent = substantialPercent,
 				Status = AssessmentStatuses.Label(statuses.TryGetValue(l.File.Assessment.AssessmentID, out AssessmentStatusRecord st) ? st.Value : AssessmentStatus.Draft),
 			}),
 		}).ToList();

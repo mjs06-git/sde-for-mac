@@ -216,6 +216,7 @@ public class EditorBehaviourTests
 		Assert.Contains(e.MarginLines, l => l.StartsWith("Repair cost of $", StringComparison.Ordinal));
 		Assert.Contains(e.MarginLines, l => l.StartsWith("Building value of $", StringComparison.Ordinal));
 		Assert.Contains(e.MarginLines, l => l.Contains("% or more (now "));
+		Assert.True(e.MarginLines.Count(l => l.Contains("% or more (now ")) <= 3);
 	}
 
 	[AvaloniaFact]

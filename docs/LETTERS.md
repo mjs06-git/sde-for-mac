@@ -98,8 +98,9 @@ When no mailing address is entered, the mailing fields use the structure's addre
 | InspectorName | A. Inspector |
 | CauseOfDamage | Flood |
 | PercentDamaged | 52.3% |
-| DamageDetermination | Substantially Damaged (FEMA's result, as stored) |
+| DamageDetermination | Substantially Damaged, judged by the threshold below (FEMA's result as stored when it is 50%) |
 | DeterminationWording | "is substantially damaged", "is not substantially damaged", or "has not yet been determined to be substantially damaged or not" |
+| DamageThreshold | 50%, or the community's own threshold from **Settings > Methods** |
 | BuildingValue, BuildingValueBasis | $110,000.00 / Computed Actual Cash Value |
 | RepairCost, RepairCostBasis | $57,530.00 / Computed Damages |
 | Status | The review status, e.g. Final |

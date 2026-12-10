@@ -255,4 +255,45 @@ public class HighWaterMarksTests
 			Directory.Delete(folder, recursive: true);
 		}
 	}
+
+	[Fact]
+	public void Check_EstimatesEachMarkFromTheOthers_AndFlagsTheOneThatDisagrees()
+	{
+		HighWaterMark[] marks =
+		{
+			Mark(0, 742m, id: "a"), Mark(100, 742m, id: "b"), Mark(-100, 742m, id: "c"), Mark(0, 745m, datum: "NGVD29", eastMetres: 5000, id: "far away"),
+			Mark(0, 746m, eastMetres: 100, id: "bad"),
+		};
+		HighWaterMarkCheck check = HighWaterMarks.Check(marks);
+
+		Assert.Equal(4, check.Checked);   // the NGVD29 mark has nothing within the radius
+		HighWaterMarkCheckRow bad = Assert.Single(check.Rows, r => r.Mark.Id == "bad");
+		Assert.True(bad.Disagrees);
+		Assert.Equal(-4m, Math.Round(bad.Miss.Value));   // never its own 746 ft: the others say about 742
+		Assert.DoesNotContain(bad.Used, u => u.Mark.Id == "bad");
+		Assert.False(Assert.Single(check.Rows, r => r.Mark.Id == "far away").CouldEstimate);
+		Assert.Equal("bad", check.Rows.OrderByDescending(r => Math.Abs(r.Miss ?? 0)).First().Mark.Id);   // it also drags its neighbors off a little
+		Assert.Equal(check.Rows.Where(r => r.Miss != null).Average(r => Math.Abs(r.Miss.Value)), check.MeanAbsoluteMissFt);
+	}
+
+	[Fact]
+	public void Check_WithOneMark_HasNothingToCheck()
+	{
+		HighWaterMarkCheck check = HighWaterMarks.Check(new[] { Mark(0, 742m) });
+		Assert.Equal(0, check.Checked);
+		Assert.Null(check.MeanAbsoluteMissFt);
+		Assert.False(Assert.Single(check.Rows).CouldEstimate);
+	}
+
+	[Fact]
+	public void Check_WithThousandsOfMarks_UsesTheIndexAndIsQuick()
+	{
+		Random rnd = new Random(7);
+		List<HighWaterMark> marks = Enumerable.Range(0, 5000).Select(_ => Mark(rnd.NextDouble() * 20000, 740m + rnd.Next(3), eastMetres: rnd.NextDouble() * 20000)).ToList();
+		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+		HighWaterMarkCheck check = HighWaterMarks.Check(marks);
+		Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
+		Assert.Equal(5000, check.Rows.Count);
+		Assert.True(check.Checked > 4000);
+	}
 }

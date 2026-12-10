@@ -59,6 +59,9 @@
     <StackPanel Classes="pageToolbar">
       <Button Content="What If…" Command="{Binding WhatIfCommand}" IsEnabled="{Binding HasAnything}"
               ToolTip.Tip="Try a change on every assessment here and see which determinations would flip. Nothing is saved." />
+      <Button Content="Recalculate…" Command="{Binding RecalculateCommand}" IsEnabled="{Binding HasAnything}"
+              AutomationProperties.Name="Recalculate event"
+              ToolTip.Tip="Recalculate every assessment here and see which stored values would change, after cost data or the threshold changed. Nothing is saved until you apply it." />
       <DropDownButton Content="Export" IsEnabled="{Binding HasAnything}" AutomationProperties.Name="Export"
                       ToolTip.Tip="The event summary PDF and files for GIS">
         <DropDownButton.Flyout>

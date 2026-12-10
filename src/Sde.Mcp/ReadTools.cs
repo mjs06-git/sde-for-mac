@@ -39,6 +39,7 @@ public sealed partial class ReadTools(SdeMcpContext sde)
 	{
 		sde.RequireDatabase();
 		SdeStore store = sde.Reader;
+		MethodsSettings methods = store.GetMethods();
 		HashSet<Guid> inEvent = Lookups.OptionalEvent(store, @event) is EventRecord chosen ? store.AssessmentsInEvent(chosen.EventID) : null;
 		AssessmentStatus? wantStatus = null;
 		if (!string.IsNullOrWhiteSpace(status))
@@ -93,7 +94,7 @@ public sealed partial class ReadTools(SdeMcpContext sde)
 			{
 				return false;
 			}
-			DeterminationClass state = s.AssessmentID == null ? DeterminationClass.Incomplete : Determinations.Classify(s.DamageMessage, s.PercentDamage);
+			DeterminationClass state = s.AssessmentID == null ? DeterminationClass.Incomplete : Determinations.Classify(s.DamageMessage, s.PercentDamage, methods.SubstantialPercent, methods.ClosePercent);
 			bool hasPercent = state is DeterminationClass.Substantial or DeterminationClass.Close or DeterminationClass.NotSubstantial;
 			if (wantResult != null && wantResult != state switch
 			{
@@ -125,7 +126,7 @@ public sealed partial class ReadTools(SdeMcpContext sde)
 		HashSet<Guid> pageLocated = located ?? store.GetPropertyIdsWithCoordinates(pageRows.Select(s => s.PropertyID));
 		List<StructureItem> items = pageRows.Select(s =>
 		{
-			DeterminationClass state = Determinations.Classify(s.DamageMessage, s.PercentDamage);
+			DeterminationClass state = Determinations.Classify(s.DamageMessage, s.PercentDamage, methods.SubstantialPercent, methods.ClosePercent);
 			bool hasPercent = s.AssessmentID != null && state is DeterminationClass.Substantial or DeterminationClass.Close or DeterminationClass.NotSubstantial;
 			return new StructureItem(s.AssessmentID?.ToString(), s.PropertyID.ToString(), string.IsNullOrWhiteSpace(s.Address) ? "(no address)" : s.Address,
 				Blank(s.City), Blank(Describe.Shorten(s.Owner, 120)), Blank(s.ParcelNumber), Describe.StructureType(s.StructureTypeID),

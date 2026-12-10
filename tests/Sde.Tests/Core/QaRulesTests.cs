@@ -344,7 +344,7 @@ public class QaRulesTests
 		QaFinding f = Assert.Single(Of(Check(files), QaRuleIds.DepthVsNeighbours));
 		Assert.Equal(odd.Assessment.AssessmentID, f.ObjectId);
 		Assert.Equal("748", f.Detail);
-		Assert.Equal("The flood elevation is 748.0 ft, but 5 neighbours within 300 m have about 742.5 ft.", f.Message);
+		Assert.Equal("The flood elevation is 748.0 ft, but 5 neighbors within 300 m have about 742.5 ft.", f.Message);
 		Assert.Equal("Assessment.DepthOfFlood", f.FieldKey);
 	}
 

@@ -19,6 +19,7 @@ public sealed class BackupRowViewModel(BackupInfo backup)
 			"opened" => "made when the database was opened",
 			"quit" => "made on quitting",
 			"before restore" => "made before a restore",
+			BackupService.BeforeUpgradeReason => "made before a new version of SDE updated the database",
 			_ => Backup.Reason,
 		});
 }
