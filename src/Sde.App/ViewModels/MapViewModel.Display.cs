@@ -191,10 +191,10 @@ public sealed partial class MapViewModel
 	[RelayCommand]
 	private Task ExportWaterSurface() => ExportWaterSurfaceAsync();
 
-	/// <summary>Exports with <paramref name="options"/> (search radius, nearest marks, worst quality); the defaults when null, as the map's own surface uses.</summary>
+	/// <summary>Exports with <paramref name="options"/> (search radius, nearest marks, worst quality); the database's Methods settings when null, as the map's own surface uses.</summary>
 	public async Task ExportWaterSurfaceAsync(HighWaterMarkOptions options = null)
 	{
-		options ??= new HighWaterMarkOptions();
+		options ??= _app.Store.GetMethods().Marks;
 		IReadOnlyList<HighWaterMark> marks = _app.HighWaterMarks.Marks;
 		if (marks.Count == 0)
 		{

@@ -54,8 +54,10 @@ public sealed partial class RecalculateSheetViewModel : SheetViewModel
 	{
 		AssessmentCalculator calculator = _app.Store.Calculator;
 		ReferenceData reference = _app.Store.Reference;
+		MethodsSettings methods = _app.Store.GetMethods();
 		JobOutcome<IReadOnlyList<RecalculationRow>> outcome = await _app.Jobs.RunAsync("Recalculating",
-			(progress, ct) => EventRecalculation.Preview(_app.Store.LoadAssessments(_assessmentIds), calculator, reference), "Couldn't recalculate");
+			(progress, ct) => EventRecalculation.Preview(_app.Store.LoadAssessments(_assessmentIds), calculator, reference, methods.SubstantialPercent, methods.ClosePercent),
+			"Couldn't recalculate");
 		if (!outcome.Completed)
 		{
 			return;
@@ -81,7 +83,8 @@ public sealed partial class RecalculateSheetViewModel : SheetViewModel
 		string left = skipped == 0 ? "" : $" {Count(skipped)} that would change {(skipped == 1 ? "is" : "are")} Final, have had a letter sent or {(skipped == 1 ? "is" : "are")} checked out, and will be skipped.";
 		ResultText = Rows.Count == 0
 			? $"Nothing would change among {Count(_assessmentIds.Count)}.{left} Nothing was saved."
-			: $"{Count(Rows.Count)} of {_assessmentIds.Count:N0} would change.{left} Nothing is saved until you choose Apply.";
+			: $"{Count(Rows.Count)} of {_assessmentIds.Count:N0} would change.{left} Determinations use this database's "
+				+ $"{methods.SubstantialPercent.ToString("0.##", CultureInfo.InvariantCulture)}% threshold. Nothing is saved until you choose Apply.";
 	}
 
 	[RelayCommand(CanExecute = nameof(HasChanges))]

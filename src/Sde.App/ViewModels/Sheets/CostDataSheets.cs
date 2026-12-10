@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
+using Sde.Core.Assessments;
 using Sde.Core.Costs;
 using Sde.Data;
 
@@ -128,13 +129,13 @@ public sealed partial class ImportCostDataSheetViewModel : SheetViewModel
 }
 
 /// <summary>One assessment in the apply sheet's list.</summary>
-public sealed class CostDataRowViewModel(CostDataPreviewRow row, string address)
+public sealed class CostDataRowViewModel(CostDataPreviewRow row, string address, string threshold)
 {
 	public string Address { get; } = address;
 
 	public bool Skipped => row.Outcome is CostApplyOutcome.Locked or CostApplyOutcome.NoMatch;
 
-	public bool Crosses => row.CrossesFifty;
+	public bool Crosses => row.Crosses;
 
 	public string BaseCostText => Skipped ? CostDataText.Money(row.OldBaseCost) : $"{CostDataText.Money(row.OldBaseCost)} to {CostDataText.Money(row.NewBaseCost)}";
 
@@ -145,7 +146,7 @@ public sealed class CostDataRowViewModel(CostDataPreviewRow row, string address)
 		CostApplyOutcome.Locked => "Final, Letter sent or checked out: left alone",
 		CostApplyOutcome.NoMatch => "No row fits this structure: left alone",
 		CostApplyOutcome.NoChange => "Already has these values",
-		_ => row.CrossesFifty ? (row.NewPercent >= 50m ? "Crosses 50%: now substantially damaged" : "Crosses 50%: no longer substantially damaged") : "",
+		_ => row.Crosses ? $"Crosses {threshold}: {(row.NewClass == DeterminationClass.Substantial ? "now" : "no longer")} substantially damaged" : "",
 	};
 
 	public bool HasNote => Note.Length > 0;
@@ -217,14 +218,16 @@ public sealed partial class ApplyCostDataSheetViewModel : SheetViewModel
 			return;
 		}
 		_preview = _app.Store.PreviewCostData(_ids, value.SetID);
-		foreach (CostDataPreviewRow r in _preview.Rows.OrderByDescending(r => r.CrossesFifty).ThenBy(r => r.Outcome).Take(MaxRowsShown))
+		string threshold = _preview.SubstantialPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+		foreach (CostDataPreviewRow r in _preview.Rows.OrderByDescending(r => r.Crosses).ThenBy(r => r.Outcome).Take(MaxRowsShown))
 		{
-			Rows.Add(new CostDataRowViewModel(r, AssessmentEditorViewModel.Address(r.Property, _app.Store.Reference)));
+			Rows.Add(new CostDataRowViewModel(r, AssessmentEditorViewModel.Address(r.Property, _app.Store.Reference), threshold));
 		}
 		Summary = $"{_preview.Changing:N0} will change. {_preview.Unchanged:N0} already have these values. {_preview.NoMatch:N0} have no matching row."
 			+ (_preview.Locked == 0 ? "" : $" {_preview.Locked:N0} Final, Letter sent or checked out will be skipped.")
 			+ (_preview.Rows.Count > MaxRowsShown ? $" The list shows the first {MaxRowsShown:N0}." : "");
-		CrossingText = _preview.Crossing == 0 ? "No results cross 50%." : $"{_preview.Crossing:N0} result{(_preview.Crossing == 1 ? "" : "s")} cross{(_preview.Crossing == 1 ? "es" : "")} 50%.";
+		CrossingText = _preview.Crossing == 0 ? $"No results cross this database's {threshold} threshold."
+			: $"{_preview.Crossing:N0} result{(_preview.Crossing == 1 ? "" : "s")} cross{(_preview.Crossing == 1 ? "es" : "")} this database's {threshold} threshold.";
 	}
 
 	[RelayCommand(CanExecute = nameof(CanApply))]

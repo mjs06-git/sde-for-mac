@@ -660,7 +660,8 @@ assessments at once.
    with any problem is not imported; fix it and choose it again. Then give the set a name, a year, a source and, if
    it has one, a geographic factor.
 3. Check the structures, or show one event, and choose **Change ▾ > Apply Cost Data…**. Pick the set. SDE shows each
-   assessment's base cost and percent damaged before and after, and how many results cross 50%. Nothing is saved yet.
+   assessment's base cost and percent damaged before and after, and how many results cross the database's threshold
+   (50% unless **Settings > Methods** sets a lower one). Nothing is saved yet.
 4. Choose **Apply Cost Data**. Each assessment gets the most specific row that fits its building (a residence type or
    use counts more than the number of stories), the set's name and date as its cost data, and the set's geographic
    factor if it has one. Assessments are recalculated.
@@ -995,9 +996,9 @@ threshold, before and after. Nothing is saved.
 
 **Recalculate…** in the toolbar runs every assessment the summary counts through the calculation again, for when cost
 data, reference data or the threshold may have changed. It lists the assessments whose stored values would change,
-with percent damaged and the result before and after and the fields that change. Nothing is saved until you choose
-**Apply**, which saves them as one entry in each assessment's history. Final and Letter sent assessments, and ones
-checked out in a work package, are skipped and counted.
+with percent damaged and the result before and after (by the database's threshold) and the fields that change.
+Nothing is saved until you choose **Apply**, which saves them as one entry in each assessment's history. Final and
+Letter sent assessments, and ones checked out in a work package, are skipped and counted.
 
 ![The summary](screenshots/57-dashboard.png)
 
