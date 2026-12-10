@@ -110,7 +110,7 @@ public sealed class DatabaseLease : IDisposable
 	{
 		try
 		{
-			Flock(_file.SafeFileHandle.DangerousGetHandle().ToInt32(), LockRelease);
+			_ = Flock(_file.SafeFileHandle.DangerousGetHandle().ToInt32(), LockRelease);
 		}
 		catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or ObjectDisposedException)
 		{

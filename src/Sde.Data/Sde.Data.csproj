@@ -9,6 +9,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <RootNamespace>Sde.Data</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- CA2101: the libc link() P/Invoke relies on the default UTF-8 marshaling on macOS; the rule targets Windows ANSI. -->
+    <NoWarn>$(NoWarn);CA2101</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

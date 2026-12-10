@@ -135,6 +135,7 @@
     <DataTemplate DataType="sh:ImprovementsSheetViewModel"><v:ImprovementsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:AppealSheetViewModel"><v:AppealSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ScenarioSheetViewModel"><v:ScenarioSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:RecalculateSheetViewModel"><v:RecalculateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
@@ -157,6 +158,8 @@
     <!-- Field data sheets (photos, online look-up) -->
     <DataTemplate DataType="sh:AutoFillSheetViewModel"><v:AutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkAutoFillSheetViewModel"><v:BulkAutoFillSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ApplyCostDataSheetViewModel"><v:ApplyCostDataSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ImportCostDataSheetViewModel"><v:ImportCostDataSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoFolderSheetViewModel"><v:PhotoFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:RestoreBackupSheetViewModel"><v:RestoreBackupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>
@@ -364,13 +367,14 @@
           button (above an assessment), the title and the database; on the right the view switch, New and search.
         -->
         <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <Button Classes="icon toolbar showSidebar" IsVisible="{Binding !IsSidebarVisible}" Command="{Binding ToggleSidebarCommand}"
+          <!-- The title gives up width, ending in an ellipsis, only when the toolbar needs it after the search box has narrowed -->
+          <c:TitleBandPanel>
+            <DockPanel HorizontalSpacing="6" VerticalAlignment="Center">
+              <Button DockPanel.Dock="Left" Classes="icon toolbar showSidebar" IsVisible="{Binding !IsSidebarVisible}" Command="{Binding ToggleSidebarCommand}"
                       AutomationProperties.Name="Show sidebar" ToolTip.Tip="Show Sidebar (⌃⌘S)">
                 <c:Icon Kind="Sidebar" Size="18" />
               </Button>
-              <Button Classes="icon toolbar" Name="BackButton" IsVisible="{Binding HasPageParent}" Command="{Binding GoToParentCommand}"
+              <Button DockPanel.Dock="Left" Classes="icon toolbar" Name="BackButton" IsVisible="{Binding HasPageParent}" Command="{Binding GoToParentCommand}"
                       AutomationProperties.Name="{Binding PageParent, StringFormat='Back to {0}'}" ToolTip.Tip="{Binding PageParent, StringFormat='Back to {0}'}">
                 <c:Icon Kind="CaretLeft" Size="16" />
               </Button>
@@ -378,8 +382,9 @@
                 <TextBlock Classes="toolbarTitle" Text="{Binding PageTitle}" TextTrimming="CharacterEllipsis" Name="PageTitleText" />
                 <TextBlock Classes="toolbarSubtitle" Text="{Binding WindowSubtitle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            </DockPanel>
+            <!-- The actions (always full width), then the search box (it narrows first, from 220 down to 120) -->
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <!-- The open assessment's actions: save state, status, steps, comments, assessments, reports, more -->
               <Panel IsVisible="{Binding IsEditorPage}">
                 <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
@@ -508,14 +513,14 @@
                   </MenuFlyout>
                 </DropDownButton.Flyout>
               </DropDownButton>
-              <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
-                       IsVisible="{Binding IsListPage}" AutomationProperties.Name="Search structures">
-                <TextBox.InnerLeftContent>
-                  <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
-                </TextBox.InnerLeftContent>
-              </TextBox>
             </StackPanel>
-          </Grid>
+            <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
+                     IsVisible="{Binding IsListPage}" VerticalAlignment="Center" AutomationProperties.Name="Search structures">
+              <TextBox.InnerLeftContent>
+                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+          </c:TitleBandPanel>
         </Border>
 
         <!-- The bright content panel the frame wraps (its top-left corner rounded while the sidebar shows) -->

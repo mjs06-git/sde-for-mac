@@ -87,6 +87,11 @@ public sealed partial class SdeStore
 		BumpVersion(c, tx, assessmentId, VersionKind.Assessment);
 		string label = reopening ? "Reopened: " + next.Reason : "Status: " + AssessmentStatuses.Label(status);
 		WriteEvent(c, tx, propertyId.Value, assessmentId, label, ctx, "Status", AssessmentStatuses.Label(current.Value), AssessmentStatuses.Label(status));
+		if (status == AssessmentStatus.Final)
+		{
+			KeepFinalSnapshot(c, tx, propertyId.Value, assessmentId, ctx);
+		}
+		ApplyDeadlineRuleForAssessment(c, tx, assessmentId, ctx);
 		return next;
 	}
 

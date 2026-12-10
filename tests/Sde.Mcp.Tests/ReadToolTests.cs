@@ -72,6 +72,27 @@ public sealed class ReadToolTests
 	}
 
 	[Fact]
+	public async Task Find_structures_uses_the_databases_substantial_damage_threshold()
+	{
+		await using McpSession s = await McpSession.StartAsync();
+		AssessmentFile ranch = SampleCases.RanchFlood(s.Store);
+		// A contractor's estimate of 45% of the building's value (the calculator then stores 45% and "Not Substantially Damaged").
+		ranch.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
+		ranch.Assessment.ContractorEstimate = Math.Round(ranch.Assessment.ComputedActualCashValue!.Value * 0.45m, 2);
+		s.Store.SaveAssessment(ranch);
+		Assert.Equal("Not Substantially Damaged", s.Store.LoadAssessment(ranch.Id()).Assessment.DamageMessage);
+		Assert.Equal(0, (await s.CallOkAsync("find_structures", new { result = "Substantial" })).Int("total"));
+
+		s.Store.SetMethods(new MethodsSettings { SubstantialPercent = 40m, ClosePercent = 30m });
+		JsonElement found = await s.CallOkAsync("find_structures", new { result = "Substantial" });
+		Assert.Equal("Substantial", Assert.Single(found.List("items")).Str("result"));
+		JsonElement result = (await s.CallOkAsync("get_assessment", new { assessmentId = ranch.Id().ToString() })).GetProperty("result");
+		Assert.Equal("Substantial", result.Str("result"));
+		Assert.Equal("Not Substantially Damaged", result.Str("determination"));   // FEMA's stored wording
+		Assert.Equal(40m, result.Dec("thresholdPercent"));
+	}
+
+	[Fact]
 	public async Task Find_structures_filters_and_pages()
 	{
 		await using McpSession s = await McpSession.StartAsync();

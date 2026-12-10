@@ -285,7 +285,21 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	public bool HasPercent => State is ResultState.Substantial or ResultState.Close or ResultState.NotSubstantial;
 
 	/// <summary>Where the result stands against the line, in words, under the staff gauge ("25 points above the 50% line").</summary>
-	public string LineText => HasPercent ? ResultLine.Describe(PercentValue) : "";
+	public string LineText => HasPercent ? ResultLine.Describe(PercentValue, Threshold) : "";
+
+	// This database's limits (Settings, then Methods), read when the editor opens and again when anything is saved.
+	private MethodsSettings _methods;
+
+	/// <summary>The substantial damage line the result gauge draws.</summary>
+	public double Threshold => (double)(_methods ??= _app.Store.GetMethods()).SubstantialPercent;
+
+	/// <summary>Reads the limits again and redraws the result (they were changed in Settings).</summary>
+	public void RefreshMethods()
+	{
+		_methods = _app.Store.GetMethods();
+		OnPropertyChanged(nameof(Threshold));
+		UpdateResultPanel();
+	}
 
 	[ObservableProperty]
 	public partial string Determination { get; set; }
@@ -703,8 +717,9 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			_ => null,
 		};
 		decimal pct = a.PercentDamage ?? 0m;
+		MethodsSettings methods = _methods ??= _app.Store.GetMethods();
 		Determination = a.DamageMessage;
-		WhyLines = ResultExplainer.Explain(Result, a, Reference);
+		WhyLines = ResultExplainer.Explain(Result, a, Reference, methods.SubstantialPercent);
 		if (a.PhysicalDamage)
 		{
 			State = ResultState.Undetermined;
@@ -725,15 +740,17 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			PercentText = pct.ToString("0.0") + "%";
 			PercentValue = (double)Math.Clamp(pct, 0m, 100m);
-			State = pct >= 50m ? ResultState.Substantial : pct >= 40m ? ResultState.Close : ResultState.NotSubstantial;
+			State = CaseFileViewModel.StateOf(a, methods.SubstantialPercent, methods.ClosePercent);
+			string line = methods.SubstantialPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+			Determination = ResultLine.Verdict(a.DamageMessage, State);
 			StateHint = State switch
 			{
-				ResultState.Substantial => "50% or more: NFIP substantial damage requirements apply.",
-				ResultState.Close => "Within 10 points of the 50% threshold. Double-check the inputs.",
-				_ => "Below the 50% threshold.",
+				ResultState.Substantial => line + " or more: NFIP substantial damage requirements apply.",
+				ResultState.Close => $"Within {(methods.SubstantialPercent - methods.ClosePercent).ToString("0.##", CultureInfo.InvariantCulture)} points of the {line} threshold. Double-check the inputs.",
+				_ => $"Below the {line} threshold.",
 			};
 		}
-		MarginLines = State == ResultState.Close ? DescribeMargin(MarginAnalysis.Analyze(File, _calculator)) : Array.Empty<string>();
+		MarginLines = State == ResultState.Close ? DescribeMargin(MarginAnalysis.Analyze(File, _calculator, methods.SubstantialPercent)) : Array.Empty<string>();
 	}
 
 	/// <summary>"Repair cost of $58,000 or more (now $52,410)": amounts rounded so the rounded figure still crosses.</summary>
@@ -753,11 +770,18 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			lines.Add($"Building value of {Math.Floor(value).ToString("C0", us)} or less (now {m.BuildingValue.ToString("C0", us)})");
 		}
-		foreach (ElementMargin e in m.Elements.Where(e => e.SubstantialFrom is decimal))
+		// The elements that need the smallest change come first; a long list would push the rest of the panel away.
+		const int shown = 3;
+		List<ElementMargin> enough = m.Elements.Where(e => e.SubstantialFrom is decimal).OrderBy(e => e.SubstantialFrom.Value - e.PercentDamaged).ToList();
+		foreach (ElementMargin e in enough.Take(shown))
 		{
 			lines.Add($"{e.Name} damaged {e.SubstantialFrom.Value.ToString("0.##", us)}% or more (now {e.PercentDamaged.ToString("0.##", us)}%)");
 		}
-		if (m.Elements.Length > 0 && m.Elements.All(e => e.SubstantialFrom == null))
+		if (enough.Count > shown)
+		{
+			lines.Add($"{enough.Count - shown} other elements could each do it on their own.");
+		}
+		if (m.Elements.Length > 0 && enough.Count == 0)
 		{
 			lines.Add("No single element's damage is enough on its own.");
 		}
@@ -1382,7 +1406,31 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	{
 		Save();
 		IEnumerable<EditHistoryRecord> rows = IsDraft ? Enumerable.Empty<EditHistoryRecord>() : _app.Store.GetHistory(Assessment.AssessmentID);
-		_ = _app.Sheets.ShowAsync(new HistorySheetViewModel(Title, rows));
+		bool hasSnapshot = !IsDraft && _app.Store.GetFinalSnapshots(Assessment.AssessmentID).Count > 0;
+		_ = _app.Sheets.ShowAsync(new HistorySheetViewModel(Title, rows, hasSnapshot ? SaveFinalSnapshot : null));
+	}
+
+	/// <summary>Save Snapshot As…: the latest Final snapshot (input, result with its trace, versions) as one JSON file.</summary>
+	private async Task SaveFinalSnapshot()
+	{
+		FinalSnapshotRecord snapshot = _app.Store.GetFinalSnapshots(Assessment.AssessmentID).LastOrDefault();
+		if (snapshot == null)
+		{
+			return;
+		}
+		string path = await _app.Dialogs.SaveFileAsync("Save the Final snapshot", "Final snapshot " + snapshot.CreatedOn.ToString("yyyy-MM-dd") + ".json", "JSON file", "json");
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+		try
+		{
+			await System.IO.File.WriteAllTextAsync(path, snapshot.ToAuditJson());
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_app.Errors.Show("Couldn't save the snapshot", ex);
+		}
 	}
 
 	// ───────────── Undo ─────────────

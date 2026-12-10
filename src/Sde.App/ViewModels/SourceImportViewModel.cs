@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.Core;
+using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Interop;
 
@@ -181,7 +182,7 @@ public sealed partial class SourceValueRowViewModel : ObservableObject
 }
 
 /// <summary>One record as it would be imported.</summary>
-public sealed partial class SourcePreviewRowViewModel(ImportRow row, ReferenceData reference) : ObservableObject
+public sealed partial class SourcePreviewRowViewModel(ImportRow row, ReferenceData reference, MethodsSettings methods = null) : ObservableObject
 {
 	public ImportRow Row { get; } = row;
 
@@ -220,10 +221,9 @@ public sealed partial class SourcePreviewRowViewModel(ImportRow row, ReferenceDa
 	/// <summary>A structures import has no assessment, so no result.</summary>
 	public bool IsStructureOnly => Row.File == null && Row.Property != null;
 
-	public ResultState State => !Row.CanImport || Row.DamageMessage is null or "Data Entry Incomplete" ? ResultState.Incomplete
-		: Row.DamageMessage is "Substantially Damaged" or "Not Substantially Damaged"
-			? (Row.PercentDamage >= 50m ? ResultState.Substantial : Row.PercentDamage >= 40m ? ResultState.Close : ResultState.NotSubstantial)
-		: ResultState.Undetermined;
+	public ResultState State => !Row.CanImport ? ResultState.Incomplete
+		: CaseFileViewModel.StateOf(new AssessmentRecord { DamageMessage = Row.DamageMessage, PercentDamage = Row.PercentDamage },
+			methods?.SubstantialPercent ?? Determinations.DefaultSubstantialPercent, methods?.ClosePercent ?? Determinations.DefaultClosePercent);
 
 	public string Result => IsStructureOnly && Row.CanImport ? "Structure only"
 		: !Row.CanImport ? "–"
@@ -1024,9 +1024,11 @@ public sealed partial class SourceImportViewModel : ViewModelBase
 		SourceShaped shaped = _shaped;
 		IsBusy = true;
 		SourcePreview preview;
+		MethodsSettings methods;
 		try
 		{
-			preview = await Task.Run(() => SourceImport.Preview(shaped, profile, _app.Store, cancel.Token), cancel.Token);
+			// The threshold is read here too, so a database closed while this waited fails inside the catch below.
+			(preview, methods) = await Task.Run(() => (SourceImport.Preview(shaped, profile, _app.Store, cancel.Token), _app.Store.GetMethods()), cancel.Token);
 		}
 		catch (OperationCanceledException)
 		{
@@ -1049,17 +1051,17 @@ public sealed partial class SourceImportViewModel : ViewModelBase
 			return; // a newer preview is on its way
 		}
 		IsBusy = false;
-		ShowPreview(preview);
+		ShowPreview(preview, methods);
 	}
 
-	private void ShowPreview(SourcePreview preview)
+	private void ShowPreview(SourcePreview preview, MethodsSettings methods)
 	{
 		_preview = preview;
 		ReferenceData reference = _app.Store.Reference;
 		PreviewRows.Clear();
 		foreach (ImportRow r in preview.Rows.Take(MaxPreviewRows))
 		{
-			SourcePreviewRowViewModel vm = new SourcePreviewRowViewModel(r, reference);
+			SourcePreviewRowViewModel vm = new SourcePreviewRowViewModel(r, reference, methods);
 			vm.PropertyChanged += (_, e) =>
 			{
 				if (e.PropertyName == nameof(SourcePreviewRowViewModel.Include))

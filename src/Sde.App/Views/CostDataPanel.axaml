@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sde.App.ViewModels"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.CostDataPanel"
+             x:DataType="vm:CostDataViewModel">
+  <!-- Settings, Cost data: the sets of base costs this database has -->
+  <Border Classes="card">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="h3" Text="Your cost data sets" />
+          <TextBlock Classes="secondary" TextWrapping="Wrap"
+                     Text="Base costs per sq ft your community brings, as a CSV file. Apply one from Structures, then Change. SDE includes no cost data." />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="primary" Command="{Binding ImportCommand}" VerticalAlignment="Top" AutomationProperties.Name="Import a cost data set from a CSV file">
+          <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="Plus" Size="12" /><TextBlock Text="Import CSV…" /></StackPanel>
+        </Button>
+      </Grid>
+      <TextBlock Classes="medium" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <c:EmptyState IsVisible="{Binding !HasSets}" Title="No Cost Data Sets" Padding="12" ToolTip.Tip="Import a CSV file to start" />
+      <ItemsControl ItemsSource="{Binding Sets}" IsVisible="{Binding HasSets}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CostDataSetRowViewModel">
+            <Border Classes="settingsRow">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="medium" Text="{Binding Name}" />
+                  <TextBlock Classes="sm secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="danger" Content="Delete…" Command="{Binding Delete}" CommandParameter="{Binding}"
+                        VerticalAlignment="Center" AutomationProperties.Name="{Binding DeleteName}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

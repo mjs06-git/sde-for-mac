@@ -30,7 +30,7 @@ internal static class AssessmentReader
 		return new AssessmentDetails(database, file.Assessment.AssessmentID.ToString(), file.Property.PropertyID.ToString(),
 			Describe.Address(file.Property, r), Describe.StructureType(file.Property.StructureTypeID),
 			AssessmentStatuses.Label(status.Value), status.IsLocked, status.ChangedBy, status.ChangedOn,
-			Describe.Result(file.Assessment), file.Attachments.Count(x => x.Active), file.Assessment.LastUpdate,
+			Describe.Result(file.Assessment, store.GetMethods()), file.Attachments.Count(x => x.Active), file.Assessment.LastUpdate,
 			steps, Describe.Elements(file));
 	}
 }

@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ImportCostDataSheetView"
+             x:DataType="sh:ImportCostDataSheetViewModel">
+  <!-- Import a cost data set: its name, year, source and region factor, and the file's problems by row -->
+  <StackPanel Spacing="16">
+    <TextBlock Classes="medium" Text="{Binding FileName}" />
+    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+    <Border Classes="sheetTable" IsVisible="{Binding HasProblems}">
+      <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Problems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="sheetTableRow">
+                <TextBlock Classes="issue required" Text="{Binding}" TextWrapping="Wrap" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+      <TextBlock Classes="fieldLabel" Text="Name" />
+      <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Year" />
+      <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Geographic factor (optional)"
+                 ToolTip.Tip="Set on each assessment as its geographic adjustment. Leave blank to keep what each assessment has." />
+      <TextBox Grid.Row="1" Text="{Binding Name}" AutomationProperties.Name="Cost data set name" />
+      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Year}" PlaceholderText="2026" AutomationProperties.Name="Year of the cost data" />
+      <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Factor}" PlaceholderText="1.00" AutomationProperties.Name="Geographic factor" />
+    </Grid>
+    <StackPanel Classes="field">
+      <TextBlock Classes="fieldLabel" Text="Source" />
+      <TextBox Text="{Binding Source}" PlaceholderText="For example: County cost schedule" AutomationProperties.Name="Where the cost data came from" />
+    </StackPanel>
+    <TextBlock Classes="danger" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
+    <c:SheetFooter PrimaryText="Import" PrimaryCommand="{Binding SaveCommand}" />
+  </StackPanel>
+</UserControl>

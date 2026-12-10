@@ -20,6 +20,9 @@ public sealed class MapAnalysisInputs
 	/// <summary>The high-water marks to draw the water surface from, or null for no surface.</summary>
 	public IReadOnlyList<HighWaterMark> SurfaceMarks { get; init; }
 
+	/// <summary>How the surface is estimated from the marks (the database's Methods settings).</summary>
+	public HighWaterMarkOptions SurfaceOptions { get; init; }
+
 	/// <summary>True when any analysis layer is on (otherwise nothing is ever worked out).</summary>
 	public bool AnyOn => Display != StructureDisplay.Markers || SurfaceMarks != null;
 }
@@ -234,7 +237,7 @@ public sealed class MapAnalysisRunner
 				token.ThrowIfCancellationRequested();
 				MapRasterOverlay heatMap = heat ? MapAnalysis.Heat(inputs.Points, inputs.HeatByDamage, minX, minY, maxX, maxY, width, height, ramp, maxAlpha) : null;
 				token.ThrowIfCancellationRequested();
-				MapSurfaceResult water = surface ? MapAnalysis.Surface(inputs.SurfaceMarks, minX, minY, maxX, maxY, width, height, classColours, surfaceOpacity) : null;
+				MapSurfaceResult water = surface ? MapAnalysis.Surface(inputs.SurfaceMarks, minX, minY, maxX, maxY, width, height, classColours, surfaceOpacity, inputs.SurfaceOptions) : null;
 				token.ThrowIfCancellationRequested();
 				_ui.Post(() => Finish(generation, inputs, cluster ? resolution : double.NaN, clusters, heat, heatMap, surface, water));
 			}

@@ -206,7 +206,7 @@ public class OutputsUiTests
 		ScenarioFlip flip = Assert.Single(sheet.Flips);
 		Assert.Equal("123 River Street", flip.Address);
 		Assert.EndsWith("Not substantial", flip.Change);
-		Assert.StartsWith("1 of 1 assessments would change", sheet.ResultText);
+		Assert.Equal("1 of 1 assessments would change: 1 would no longer be substantial. Nothing was saved.", sheet.ResultText);
 		Assert.Equal(saved, ui.Store.LoadAssessment(ranch.Assessment.AssessmentID).Assessment.LastUpdate);
 	}
 
@@ -333,6 +333,28 @@ public class OutputsUiTests
 		Assert.Equal(ranch.Assessment.PercentDamage, stored.Assessment.PercentDamage);
 		Assert.Equal(ranch.Assessment.DamageMessage, stored.Assessment.DamageMessage);
 		AssertNoBindingErrors();
+	}
+
+	[AvaloniaFact]
+	public void Settings_DeadlineRules_SaveAndRecalculate()
+	{
+		using UiSession ui = new UiSession();
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.ReportsAndLetters);
+		OutputSettingsViewModel o = ui.Main.Settings.Outputs;
+		Assert.Equal(3, o.DeadlineRows.Count);
+		Assert.All(o.DeadlineRows, r => Assert.False(r.Enabled));
+		DeadlineRuleRow opened = o.DeadlineRows.Single(r => r.Title.Contains("opened"));
+		opened.Amount = 2m;
+		opened.UnitIndex = 1;
+		opened.Enabled = true;
+		DeadlineRule saved = ui.Store.GetDeadlineRules().Single(r => r.Trigger == DeadlineTriggers.CaseOpened);
+		Assert.True(saved.Enabled);
+		Assert.Equal((2, "Months"), (saved.Amount, saved.Unit));
+		o.RecalculateDeadlinesCommand.Execute(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("No case needed"));
+		ui.Pump();
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 	}
 
 	[AvaloniaFact]
