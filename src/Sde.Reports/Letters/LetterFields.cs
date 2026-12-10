@@ -38,6 +38,9 @@ public sealed class LetterContext
 	/// <summary>The assessment's review status, e.g. "Final".</summary>
 	public string Status { get; init; }
 
+	/// <summary>The database's substantial-damage threshold (<c>SdeStore.GetMethods()</c>); the NFIP's 50 by default.</summary>
+	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
+
 	/// <summary>The improvement project, for a substantial improvement letter.</summary>
 	public ImprovementProjectRecord Project { get; init; }
 
@@ -64,7 +67,7 @@ public sealed class LetterContext
 /// <item><term>PropertyAddress, PropertyCity, PropertyState, PropertyZip, PropertyCityStateZip, ParcelNumber</term><description>The damaged or improved structure.</description></item>
 /// <item><term>FloodZone, FIRMPanel, BFE</term><description>Flood map information.</description></item>
 /// <item><term>DamageDate, InspectionDate, InspectorName, CauseOfDamage</term><description>The assessment.</description></item>
-/// <item><term>PercentDamaged, DamageDetermination, DeterminationWording</term><description>FEMA's result as stored, e.g. "52.3%", "Substantially Damaged", "is substantially damaged".</description></item>
+/// <item><term>PercentDamaged, DamageDetermination, DeterminationWording, DamageThreshold</term><description>The result, e.g. "52.3%", "Substantially Damaged", "is substantially damaged", judged by the threshold "50%" (the NFIP's) or the community's own (Settings, Methods).</description></item>
 /// <item><term>BuildingValue, BuildingValueBasis, RepairCost, RepairCostBasis</term><description>The amounts and bases behind the percentage.</description></item>
 /// <item><term>Status</term><description>The review status.</description></item>
 /// <item><term>ProjectDescription, PermitNumber, ProjectDate, ImprovementCost, MarketValue, ImprovementPercent, SIThreshold, LookbackPeriod, SIDetermination, SIDeterminationWording</term><description>Substantial improvement.</description></item>
@@ -86,7 +89,7 @@ public static class LetterFields
 		"PropertyAddress", "PropertyCity", "PropertyState", "PropertyZip", "PropertyCityStateZip", "ParcelNumber",
 		"FloodZone", "FIRMPanel", "BFE",
 		"DamageDate", "InspectionDate", "InspectorName", "CauseOfDamage",
-		"PercentDamaged", "DamageDetermination", "DeterminationWording",
+		"PercentDamaged", "DamageDetermination", "DeterminationWording", "DamageThreshold",
 		"BuildingValue", "BuildingValueBasis", "RepairCost", "RepairCostBasis",
 		"Status",
 		"ProjectDescription", "PermitNumber", "ProjectDate", "ImprovementCost", "MarketValue", "ImprovementPercent",
@@ -111,7 +114,7 @@ public static class LetterFields
 		ArgumentNullException.ThrowIfNull(reference);
 		context ??= new LetterContext();
 		AssessmentRecord a = assessment ?? new AssessmentRecord();
-		AssessmentView v = new AssessmentView(new AssessmentFile { Property = property, Assessment = a }, reference);
+		AssessmentView v = new AssessmentView(new AssessmentFile { Property = property, Assessment = a }, reference, context.SubstantialPercent);
 		PropertyRecord p = property;
 		Dictionary<string, string> f = new(StringComparer.OrdinalIgnoreCase);
 
@@ -157,7 +160,8 @@ public static class LetterFields
 			? a.CauseOfDamageDescription.Trim()
 			: v.Name(a.CauseofDamageID);
 		f["PercentDamaged"] = Fmt.Percent1(a.PercentDamage);
-		f["DamageDetermination"] = v.DamageMessage;
+		f["DamageDetermination"] = v.DeterminationText;
+		f["DamageThreshold"] = v.ThresholdText;
 		f["DeterminationWording"] = v.Determination switch
 		{
 			Determination.Substantial => "is substantially damaged",

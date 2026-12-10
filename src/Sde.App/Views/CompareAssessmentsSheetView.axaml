@@ -13,7 +13,7 @@
                 AutomationProperties.Name="Second assessment" />
       <c:ResultHero Grid.Row="1" Name="LeftResult" DataContext="{Binding LeftSide}" x:DataType="sh:CompareSideViewModel"
                     Label="{Binding Label}" PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
-                    IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding Value}" />
+                    IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding Value}" Threshold="{Binding Threshold}" />
       <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Spacing="2" Name="Difference"
                   AutomationProperties.Name="{Binding DifferenceNote, StringFormat='Difference: {0}'}">
         <TextBlock Classes="differenceFigure" Text="{Binding DifferenceText}" Name="DifferenceFigure" />
@@ -21,7 +21,7 @@
       </StackPanel>
       <c:ResultHero Grid.Row="1" Grid.Column="2" Name="RightResult" DataContext="{Binding RightSide}" x:DataType="sh:CompareSideViewModel"
                     Label="{Binding Label}" PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
-                    IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding Value}" />
+                    IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding Value}" Threshold="{Binding Threshold}" />
     </Grid>
 
     <Grid ColumnDefinitions="*,Auto">

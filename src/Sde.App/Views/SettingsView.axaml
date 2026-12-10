@@ -349,6 +349,12 @@
           <!-- Depth tables -->
           <Panel IsVisible="{Binding IsDepthTables}"><v:DepthTablesPanel DataContext="{Binding DepthTables}" /></Panel>
 
+          <!-- Cost data -->
+          <Panel IsVisible="{Binding IsCostData}"><v:CostDataPanel DataContext="{Binding CostData}" /></Panel>
+
+          <!-- Methods -->
+          <Panel IsVisible="{Binding IsMethods}"><v:MethodsPanel DataContext="{Binding Methods}" /></Panel>
+
           <!-- Backups -->
           <StackPanel Spacing="20" IsVisible="{Binding IsBackups}">
             <Border Classes="card settings">

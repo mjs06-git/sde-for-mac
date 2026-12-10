@@ -60,10 +60,12 @@ public sealed partial class TeamRowViewModel(TeamRecord team, TeamProgress progr
 public sealed partial class AssignmentRowViewModel : ObservableObject
 {
 	private readonly Action<AssignmentRowViewModel, string> _setStatus;
+	private readonly MethodsSettings _methods;
 	private bool _loading;
 
-	public AssignmentRowViewModel(FieldKitStop stop, string mapsLink, Action<AssignmentRowViewModel, string> setStatus)
+	public AssignmentRowViewModel(FieldKitStop stop, string mapsLink, Action<AssignmentRowViewModel, string> setStatus, MethodsSettings methods = null)
 	{
+		_methods = methods ?? new MethodsSettings();
 		Stop = stop;
 		MapsLink = mapsLink;
 		_setStatus = setStatus;
@@ -85,11 +87,11 @@ public sealed partial class AssignmentRowViewModel : ObservableObject
 		}
 	}
 
-	public string Result => Stop.Latest?.AssessmentID == null ? "Not assessed yet" : Stop.Latest.DamageMessage ?? "Data Entry Incomplete";
+	public string Result => Stop.Latest?.AssessmentID == null ? "Not assessed yet" : ResultLine.Verdict(Stop.Latest.DamageMessage, State) ?? "Data Entry Incomplete";
 
 	/// <summary>The result's dot, as on Structures and Review (the rule lives in <see cref="Determinations"/>).</summary>
 	public ResultState State => Stop.Latest?.AssessmentID == null ? ResultState.Incomplete
-		: Determinations.Classify(Stop.Latest.DamageMessage, Stop.Latest.PercentDamage) switch
+		: Determinations.Classify(Stop.Latest.DamageMessage, Stop.Latest.PercentDamage, _methods.SubstantialPercent, _methods.ClosePercent) switch
 		{
 			DeterminationClass.Substantial => ResultState.Substantial,
 			DeterminationClass.Close => ResultState.Close,
@@ -249,12 +251,13 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		if (SelectedTeam != null)
 		{
 			ReferenceData reference = _app.Store.Reference;
+			MethodsSettings methods = _app.Store.GetMethods();
 			List<FieldKitStop> stops = FieldKit.Stops(_app.Store, SelectedTeam.Team.TeamID, EventId);
 			List<AssignmentRowViewModel> rows = new List<AssignmentRowViewModel>(stops.Count);
 			for (int i = 0; i < stops.Count; i++)
 			{
 				FieldKitStop stop = stops[i];
-				AssignmentRowViewModel row = new AssignmentRowViewModel(stop, FieldKit.MapsLink(stop.Property, reference), SetStatus);
+				AssignmentRowViewModel row = new AssignmentRowViewModel(stop, FieldKit.MapsLink(stop.Property, reference), SetStatus, methods);
 				row.PropertyChanged += OnStopChanged;
 				rows.Add(row);
 			}
@@ -341,12 +344,52 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		{
 			return;
 		}
-		RoutePlan plan = RouteOrder.Plan(Stops.Select(s => new RouteStop(s.Stop.Assignment.AssignmentID, (double?)s.Stop.Property.Latitude, (double?)s.Stop.Property.Longitude, s.Address)));
+		RoutePlan plan = RouteOrder.Plan(Stops.Select(s => new RouteStop(s.Stop.Assignment.AssignmentID, (double?)s.Stop.Property.Latitude, (double?)s.Stop.Property.Longitude, s.Address)), budget: RouteOrder.InteractiveBudget);
 		_app.Store.SaveRouteOrder(plan.Stops.Select(s => s.Id).ToList());
 		LoadStops();
 		double miles = plan.Meters / 1609.344;
 		Message = $"Route ordered: about {miles.ToString(miles < 10 ? "0.0" : "0", CultureInfo.InvariantCulture)} miles in a straight line."
 			+ (plan.WithoutPosition > 0 ? $" {plan.WithoutPosition} without coordinates {(plan.WithoutPosition == 1 ? "is" : "are")} at the end." : "");
+	}
+
+	/// <summary>
+	/// Shares the checked structures, or when none is checked the event's unassigned ones, between the teams chosen in
+	/// the sheet; each team gets a compact group and an ordered route.
+	/// </summary>
+	[RelayCommand]
+	private async Task SplitAmongTeams()
+	{
+		if (Teams.Count == 0)
+		{
+			_app.Dialogs.Notify("No teams", "Make a team first.");
+			return;
+		}
+		List<RouteStop> stops;
+		string source;
+		if (HasChecked)
+		{
+			stops = Stops.Where(s => s.IsChecked)
+				.Select(s => new RouteStop(s.Stop.Property.PropertyID, (double?)s.Stop.Property.Latitude, (double?)s.Stop.Property.Longitude, s.Address)).ToList();
+			source = stops.Count == 1 ? "1 checked structure" : $"{stops.Count:N0} checked structures";
+		}
+		else
+		{
+			HashSet<Guid> taken = _app.Store.GetAssignments().Where(a => a.EventID == EventId).Select(a => a.PropertyID).ToHashSet();
+			HashSet<Guid> inEvent = EventId is Guid ev ? _app.Store.PropertiesInEvent(ev) : null;
+			stops = _app.Store.GetProperties().Where(p => !taken.Contains(p.PropertyID) && (inEvent == null || inEvent.Contains(p.PropertyID)))
+				.Select(p => new RouteStop(p.PropertyID, (double?)p.Latitude, (double?)p.Longitude, $"{p.StreetNumber} {p.StreetName}".Trim())).ToList();
+			source = stops.Count == 1 ? "1 unassigned structure" : $"{stops.Count:N0} unassigned structures";
+		}
+		if (stops.Count == 0)
+		{
+			_app.Dialogs.Notify("Nothing to split", "Check structures on the route, or leave none checked to split the unassigned ones.");
+			return;
+		}
+		if (await _app.Sheets.ShowAsync(new SplitTeamsSheetViewModel(_app, stops, EventId, source)) is string done)
+		{
+			Reload();
+			Message = done;
+		}
 	}
 
 	[RelayCommand(CanExecute = nameof(HasTeam))]

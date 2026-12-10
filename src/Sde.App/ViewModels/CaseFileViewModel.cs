@@ -6,6 +6,7 @@ using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
+using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Improvements;
 using Sde.Data;
@@ -88,13 +89,18 @@ public sealed class CaseFileEntryViewModel
 /// <summary>One assessment in the case file's Assessments card: event, date, status, percent with its gauge and result.</summary>
 public sealed class CaseFileAssessmentRowViewModel
 {
-	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, bool isLatest, IRelayCommand<CaseFileAssessmentRowViewModel> open)
+	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, bool isLatest, IRelayCommand<CaseFileAssessmentRowViewModel> open, MethodsSettings methods = null)
 	{
+		methods ??= new MethodsSettings();
 		Source = a;
 		IsLatest = isLatest;
 		Open = open;
-		State = CaseFileViewModel.StateOf(a.Assessment);
+		State = CaseFileViewModel.StateOf(a.Assessment, methods.SubstantialPercent, methods.ClosePercent);
+		Threshold = (double)methods.SubstantialPercent;
 	}
+
+	/// <summary>The substantial damage line the row's gauge draws.</summary>
+	public double Threshold { get; }
 
 	public CaseFileAssessment Source { get; }
 
@@ -127,7 +133,7 @@ public sealed class CaseFileAssessmentRowViewModel
 
 	public double PercentValue => HasPercent ? (double)Math.Clamp(Source.Assessment.PercentDamage ?? 0m, 0m, 100m) : 0;
 
-	public string Result => Source.Assessment.DamageMessage ?? "Data Entry Incomplete";
+	public string Result => ResultLine.Verdict(Source.Assessment.DamageMessage, State) ?? "Data Entry Incomplete";
 
 	public string AccessibleName => string.Join(", ", EventText, DateText, StatusText, HasPercent ? PercentText + " damaged" : null, Result);
 }
@@ -225,7 +231,12 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 
 	public bool HasLatest => Latest != null;
 
-	public ResultState LatestState => StateOf(Latest?.Assessment);
+	private MethodsSettings _methods = new MethodsSettings();
+
+	public ResultState LatestState => StateOf(Latest?.Assessment, _methods.SubstantialPercent, _methods.ClosePercent);
+
+	/// <summary>The substantial damage line the hero's gauge draws.</summary>
+	public double Threshold => (double)_methods.SubstantialPercent;
 
 	public bool HasPercent => LatestState is not (ResultState.Incomplete or ResultState.Undetermined);
 
@@ -233,11 +244,11 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 
 	public double PercentValue => HasPercent ? (double)Math.Clamp(Latest.Assessment.PercentDamage ?? 0m, 0m, 100m) : 0;
 
-	public string Verdict => Latest == null ? "No assessment" : Latest.Assessment.DamageMessage ?? "Data Entry Incomplete";
+	public string Verdict => Latest == null ? "No assessment" : ResultLine.Verdict(Latest.Assessment.DamageMessage, LatestState) ?? "Data Entry Incomplete";
 
 	public bool IsSubstantial => LatestState == ResultState.Substantial;
 
-	public string LineText => HasPercent ? ResultLine.Describe(PercentValue) : "";
+	public string LineText => HasPercent ? ResultLine.Describe(PercentValue, Threshold) : "";
 
 	/// <summary>"Inspected Sep 21, 2026 · September flood · Final", under the gauge.</summary>
 	public string LatestText => Latest == null ? "" : string.Join(" · ", new[]
@@ -394,7 +405,8 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	private void Apply(CaseFile file)
 	{
 		File = file;
-		Assessments = file.Assessments.Select(a => new CaseFileAssessmentRowViewModel(a, a == file.Latest, OpenAssessmentCommand)).ToList();
+		_methods = _app.Store.GetMethods();
+		Assessments = file.Assessments.Select(a => new CaseFileAssessmentRowViewModel(a, a == file.Latest, OpenAssessmentCommand, _methods)).ToList();
 		Compliance = file.ComplianceCases.Select(c => c.Case).Select(c => new CaseFileLine(
 			Join(" · ", c.Kind, c.Path == null ? "Path not chosen" : CompliancePaths.Label(c.Path)),
 			Join(" · ", c.PermitNumber == null ? null : "Permit " + c.PermitNumber, c.Deadline is DateTime d ? "Deadline " + Date(d) : null),
@@ -441,8 +453,8 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	}
 
 	/// <summary>How the result is coloured, by the rule in <see cref="Determinations"/>.</summary>
-	public static ResultState StateOf(Sde.Core.Records.AssessmentRecord a) => a == null ? ResultState.Incomplete
-		: Determinations.Classify(a.DamageMessage, a.PercentDamage) switch
+	public static ResultState StateOf(Sde.Core.Records.AssessmentRecord a, decimal substantialPercent = Determinations.DefaultSubstantialPercent, decimal closePercent = Determinations.DefaultClosePercent) => a == null ? ResultState.Incomplete
+		: Determinations.Classify(a.DamageMessage, a.PercentDamage, substantialPercent, closePercent) switch
 		{
 			DeterminationClass.Substantial => ResultState.Substantial,
 			DeterminationClass.Close => ResultState.Close,
@@ -497,7 +509,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	[RelayCommand]
 	private async Task Print()
 	{
-		if (await _app.Sheets.ShowAsync(new PrintCaseFileSheetViewModel(EditCount)) is not CaseFileReportOptions options)
+		if (await _app.Sheets.ShowAsync(new PrintCaseFileSheetViewModel(EditCount, _methods.SubstantialPercent)) is not CaseFileReportOptions options)
 		{
 			return;
 		}

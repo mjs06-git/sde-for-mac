@@ -37,12 +37,14 @@ public sealed partial class MainViewModel
 			await Task.Run(() =>
 			{
 				// Print in the order the user sees (the store returns them in database order).
+				Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
 				Dictionary<Guid, int> order = assessmentIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
 				List<AssessmentFile> files = _app.Store.LoadAssessments(assessmentIds).OrderBy(f => order[f.Assessment.AssessmentID]).ToList();
 				ReportRequest request = new ReportRequest
 				{
 					Kind = reportKind,
 					Assessments = files,
+					SubstantialPercent = methods.SubstantialPercent,
 					IncludePhotos = !noPhotos,
 					IncludeExplanation = explained,
 					PhotosFolder = _app.Store.AttachmentsFolder,

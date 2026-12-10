@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,6 +23,14 @@ public sealed class SdeDatabase
 	/// tables never stops an older version from opening it.
 	/// </summary>
 	public const int MacSchemaVersion = 4;
+
+	/// <summary>
+	/// Changes Schema.sql can't make by running again: moving or rewriting data, rebuilding a table. Each runs once, in
+	/// order, on a database whose MacSchemaVersion is below its number, in the same transaction as Schema.sql and after it,
+	/// so it can use the newest tables and columns. Number a step one above the last and raise <see cref="MacSchemaVersion"/>
+	/// to it. Adding a table, column or index needs no step: put it in Schema.sql.
+	/// </summary>
+	internal static readonly Migration[] Migrations = [];
 
 	/// <summary>The per-database setting holding <see cref="DatabaseId"/>.</summary>
 	public const string DatabaseIdKey = "DatabaseId";
@@ -126,12 +135,20 @@ public sealed class SdeDatabase
 		"sde.sqlite");
 
 	/// <summary>Opens an existing database, or creates and seeds a new one.</summary>
-	public static SdeDatabase OpenOrCreate(string path)
+	/// <param name="beforeUpgrade">See <see cref="Open(string, Action{SdeDatabase})"/>.</param>
+	public static SdeDatabase OpenOrCreate(string path, Action<SdeDatabase> beforeUpgrade = null)
 	{
-		return File.Exists(path) ? Open(path) : Create(path);
+		return File.Exists(path) ? Open(path, beforeUpgrade) : Create(path);
 	}
 
-	public static SdeDatabase Open(string path)
+	/// <summary>Opens an existing database, first bringing its tables up to this version's (see <see cref="EnsureSchema"/>).</summary>
+	/// <param name="beforeUpgrade">
+	/// Called before the tables are changed, and only when they will be: the app backs the database up there, so an
+	/// upgrade that goes wrong can be undone from Restore.
+	/// </param>
+	public static SdeDatabase Open(string path, Action<SdeDatabase> beforeUpgrade = null) => Open(path, beforeUpgrade, Migrations);
+
+	internal static SdeDatabase Open(string path, Action<SdeDatabase> beforeUpgrade, IReadOnlyList<Migration> migrations)
 	{
 		if (!File.Exists(path))
 		{
@@ -145,7 +162,7 @@ public sealed class SdeDatabase
 		{
 			throw new InvalidOperationException($"{path} was created by a newer version of this app (schema {version}).");
 		}
-		EnsureSchema(c);
+		EnsureSchema(c, db, beforeUpgrade, migrations);
 		return db;
 	}
 
@@ -165,20 +182,28 @@ public sealed class SdeDatabase
 	/// <summary>
 	/// Adds tables and columns introduced after a database was created: <see cref="AddMissingColumns"/> adds the columns a
 	/// table gained since, then Schema.sql runs again. Every statement in it is CREATE … IF NOT EXISTS, so it only adds the
-	/// tables and indexes that are missing. FEMA's tables never gain columns. Runs only when the database's MacSchemaVersion is older than this
-	/// version's, or the same but made from a different Schema.sql (a new index or column), so opening an up-to-date
-	/// database doesn't write to it. A database made by a newer version is left alone.
+	/// tables and indexes that are missing. FEMA's tables never gain columns. Then the <see cref="Migrations"/> the
+	/// database hasn't had run, all in one transaction, so a step that fails leaves the database as it was. Runs only when
+	/// the database's MacSchemaVersion is older than this version's, or the same but made from a different Schema.sql (a
+	/// new index or column), so opening an up-to-date database doesn't write to it. A database made by a newer version is
+	/// left alone.
 	/// </summary>
-	private static void EnsureSchema(SqliteConnection c)
+	private static void EnsureSchema(SqliteConnection c, SdeDatabase db, Action<SdeDatabase> beforeUpgrade, IReadOnlyList<Migration> migrations)
 	{
 		if (!NeedsSchemaUpdate(c))
 		{
 			return;
 		}
+		beforeUpgrade?.Invoke(db);
 		using SqliteTransaction tx = c.BeginTransaction(deferred: false);
+		int from = StoredMacSchemaVersion(c, tx);
 		// Columns first: Schema.sql's indexes may name a column an older table doesn't have yet.
 		AddMissingColumns(c, tx);
 		c.Execute(SchemaSql, transaction: tx);
+		foreach (Migration step in migrations.Where(m => m.Version > from && m.Version <= MacSchemaVersion).OrderBy(m => m.Version))
+		{
+			step.Run(c, tx);
+		}
 		WriteMacSchemaVersion(c, tx);
 		tx.Commit();
 	}
@@ -243,10 +268,14 @@ public sealed class SdeDatabase
 	private static bool NeedsSchemaUpdate(SqliteConnection c)
 	{
 		bool hasInfo = c.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaInfo'") > 0;
-		int mac = hasInfo ? c.ExecuteScalar<int?>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'MacSchemaVersion'") ?? 1 : 1;
+		int mac = hasInfo ? StoredMacSchemaVersion(c, null) : 1;
 		string hash = hasInfo ? c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'") : null;
 		return mac < MacSchemaVersion || (mac == MacSchemaVersion && hash != SchemaHash);
 	}
+
+	/// <summary>The database's MacSchemaVersion; versions before 2.0 didn't record one, so 1.</summary>
+	private static int StoredMacSchemaVersion(SqliteConnection c, IDbTransaction tx) =>
+		c.ExecuteScalar<int?>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'MacSchemaVersion'", transaction: tx) ?? 1;
 
 	/// <summary>
 	/// True when opening <paramref name="path"/> would update its tables first (it was last opened by an older version).
@@ -262,7 +291,7 @@ public sealed class SdeDatabase
 	private static void WriteMacSchemaVersion(SqliteConnection c, IDbTransaction tx)
 	{
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('MacSchemaVersion', @v) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
-			new { v = MacSchemaVersion.ToString() }, tx);
+			new { v = MacSchemaVersion.ToString(CultureInfo.InvariantCulture) }, tx);
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('MacSchemaHash', @h) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
 			new { h = SchemaHash }, tx);
 		c.Execute("INSERT INTO MacSetting (Key, Value) VALUES (@key, @value) ON CONFLICT(Key) DO NOTHING",
@@ -295,7 +324,7 @@ public sealed class SdeDatabase
 			CsvTableLoader.Load(c, tx, table, csv);
 		}
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('SchemaVersion', @v), ('CreatedUtc', @t), ('Source', 'FEMA SDE 3.0.0 reference data')",
-			new { v = SchemaVersion.ToString(), t = DateTime.UtcNow.ToString("o") }, tx);
+			new { v = SchemaVersion.ToString(CultureInfo.InvariantCulture), t = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) }, tx);
 		WriteMacSchemaVersion(c, tx);
 		tx.Commit();
 		return db;
@@ -372,3 +401,9 @@ public sealed class SdeDatabase
 		return r.ReadToEnd();
 	}
 }
+
+/// <summary>
+/// One numbered step of <see cref="SdeDatabase.Migrations"/>. Like everything in Schema.sql, it must leave the database
+/// readable by the previous release (CONTRIBUTING.md), which never runs it.
+/// </summary>
+internal sealed record Migration(int Version, string Name, Action<SqliteConnection, IDbTransaction> Run);

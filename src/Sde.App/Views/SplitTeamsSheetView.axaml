@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.SplitTeamsSheetView"
+             x:DataType="sh:SplitTeamsSheetViewModel">
+  <!-- The teams to use, with what each would get -->
+  <StackPanel Spacing="16">
+    <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+    <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Teams to use">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="sh:SplitTeamRow">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" Margin="0,2">
+            <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Name}" AutomationProperties.Name="{Binding CheckName}" />
+            <TextBlock Grid.Column="1" Classes="num" Text="{Binding CountText}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding RouteText}" VerticalAlignment="Center" MinWidth="110" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Border Classes="subtle" IsVisible="{Binding HasProblem}">
+      <TextBlock Classes="issue required" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+    </Border>
+    <c:SheetFooter PrimaryText="Assign" PrimaryCommand="{Binding AssignCommand}" IsPrimaryDefault="False"
+                   PrimaryToolTip="A structure already on another team for this event moves to the new team. Each team's route is put in order." />
+  </StackPanel>
+</UserControl>

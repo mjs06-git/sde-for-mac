@@ -392,12 +392,13 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	/// </summary>
 	private List<Guid> MissingCases(List<ComplianceCaseRecord> allCases)
 	{
+		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
 		HashSet<Guid> withCase = allCases.Where(c => c.Kind != "SI").Select(c => c.PropertyID).ToHashSet();
 		return _app.Store.ListStructures()
 			.Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID) && !withCase.Contains(s.PropertyID))
 			.GroupBy(s => s.PropertyID)
 			.Select(g => g.OrderByDescending(s => s.DateofInspection).ThenByDescending(s => s.LastUpdate).First())
-			.Where(s => Determinations.Classify(s.DamageMessage, s.PercentDamage) == DeterminationClass.Substantial)
+			.Where(s => Determinations.Classify(s.DamageMessage, s.PercentDamage, methods.SubstantialPercent, methods.ClosePercent) == DeterminationClass.Substantial)
 			.Select(s => s.AssessmentID!.Value)
 			.ToList();
 	}

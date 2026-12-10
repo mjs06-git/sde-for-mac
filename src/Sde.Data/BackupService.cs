@@ -34,6 +34,9 @@ public sealed class BackupService
 
 	public const string FolderName = "Backups";
 
+	/// <summary>The reason given to the backup taken before a database is upgraded for a new version.</summary>
+	public const string BeforeUpgradeReason = "before upgrade";
+
 	private const string Stamp = "yyyy-MM-dd HHmmss";
 
 	private readonly SdeDatabase _database;

@@ -55,4 +55,24 @@ public class DeterminationTests
 		string[] labels = Enum.GetValues<DeterminationClass>().Select(Determinations.Label).ToArray();
 		Assert.Equal(labels.Length, labels.Distinct().Count());
 	}
+
+	[Fact]
+	public void AtTheNfipsFiftyPercent_TheCalculatorsMessageDecides_EvenWhenTheStoredPercentRoundsUpTo50()
+	{
+		// FEMA compares the unrounded result: 49.96% is "Not Substantially Damaged" but is stored as 50.0.
+		AssessmentRecord a = new AssessmentRecord { PercentDamage = 50.0m, DamageMessage = Determinations.NotSubstantialMessage };
+		Assert.Equal(DeterminationClass.Close, Determinations.Classify(a));
+	}
+
+	[Theory]
+	[InlineData(45.0, "Not Substantially Damaged", DeterminationClass.Substantial)]
+	[InlineData(39.9, "Not Substantially Damaged", DeterminationClass.Close)]
+	[InlineData(29.9, "Not Substantially Damaged", DeterminationClass.NotSubstantial)]
+	[InlineData(55.0, "Substantially Damaged", DeterminationClass.Substantial)]
+	[InlineData(45.0, "Data Entry Incomplete", DeterminationClass.Incomplete)]
+	public void ACommunityThreshold_JudgesTheStoredPercent(double percent, string message, DeterminationClass expected)
+	{
+		AssessmentRecord a = new AssessmentRecord { PercentDamage = (decimal)percent, DamageMessage = message };
+		Assert.Equal(expected, Determinations.Classify(a, 40m, 30m));
+	}
 }

@@ -172,10 +172,8 @@ public sealed class QaOptions
 	/// <summary>A stored flood lookup made farther than this from where the structure is now is stale, and isn't used.</summary>
 	public double FloodLookupMoveMeters { get; init; } = 25;
 
-	/// <summary>The "close to the threshold" band, in percent damaged (inclusive).</summary>
-	public decimal NearThresholdLow { get; init; } = 45m;
-
-	public decimal NearThresholdHigh { get; init; } = 55m;
+	/// <summary>"Close to the threshold" means within this many points of the substantial threshold, either side (inclusive).</summary>
+	public decimal NearThresholdMargin { get; init; } = 5m;
 }
 
 /// <summary>
@@ -184,6 +182,9 @@ public sealed class QaOptions
 /// </summary>
 public sealed record QaInput
 {
+	/// <summary>The substantial-damage threshold the "close to the threshold" check looks around (the database's own).</summary>
+	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
+
 	/// <summary>The assessments to check (each with its structure). Structure checks look at the structures among them.</summary>
 	public IReadOnlyList<AssessmentFile> Assessments { get; init; } = Array.Empty<AssessmentFile>();
 

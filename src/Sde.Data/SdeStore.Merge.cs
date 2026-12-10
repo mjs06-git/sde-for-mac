@@ -110,6 +110,8 @@ public sealed class MergeRefusedException : InvalidOperationException
 /// </summary>
 public sealed partial class SdeStore
 {
+	private static readonly string[] ShapeKey = { "ShapeID" };
+
 	/// <summary>Structure fields the damage calculation reads (AssessmentCalculator.BuildInput); a blank one counts as 0 there.</summary>
 	private static readonly HashSet<string> CalculationFields = new(StringComparer.Ordinal)
 	{
@@ -230,7 +232,7 @@ public sealed partial class SdeStore
 			}
 			if (plan.MoveShapes)
 			{
-				RepointRows(c, tx, log, "Shapes", new[] { "ShapeID" }, "PropertyID", "PropertyID = @from", merge, keep);
+				RepointRows(c, tx, log, "Shapes", ShapeKey, "PropertyID", "PropertyID = @from", merge, keep);
 			}
 			Dictionary<string, object> keepKey = new Dictionary<string, object> { ["PropertyID"] = keep };
 			foreach (string column in plan.FillColumns)
@@ -364,9 +366,9 @@ public sealed partial class SdeStore
 	{
 		public MergePreview Preview { get; init; }
 
-		public IDictionary<string, object> KeepRow { get; set; }
+		public Dictionary<string, object> KeepRow { get; set; }
 
-		public IDictionary<string, object> MergeRow { get; set; }
+		public Dictionary<string, object> MergeRow { get; set; }
 
 		public List<string> FillColumns { get; } = new();
 
@@ -575,7 +577,7 @@ public sealed partial class SdeStore
 	}
 
 	/// <summary>Counts what moves, and the rows that can't simply be put together.</summary>
-	private void PlanRelatedRows(IDbConnection c, IDbTransaction tx, MergePlan plan, Guid keepId, Guid mergeId)
+	private static void PlanRelatedRows(IDbConnection c, IDbTransaction tx, MergePlan plan, Guid keepId, Guid mergeId)
 	{
 		MergePreview pv = plan.Preview;
 		object args = new { keepId, mergeId };
@@ -908,7 +910,7 @@ public sealed partial class SdeStore
 	}
 
 	/// <summary>A row exactly as stored: long, double, string, byte[] or null for each column.</summary>
-	private static IDictionary<string, object> RawRow(IDbConnection c, IDbTransaction tx, string table, IReadOnlyDictionary<string, object> key)
+	private static Dictionary<string, object> RawRow(IDbConnection c, IDbTransaction tx, string table, IReadOnlyDictionary<string, object> key)
 	{
 		(string where, DynamicParameters args) = KeyFilter(key);
 		IDictionary<string, object> row = c.Query($"SELECT * FROM {TableMap<MacSettingRecord>.Q(table)} WHERE {where}", args, tx).Cast<IDictionary<string, object>>().SingleOrDefault();

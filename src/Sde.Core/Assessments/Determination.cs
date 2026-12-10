@@ -41,6 +41,9 @@ public static class Determinations
 	/// whether there is a percentage to look at at all: no message (null) or "Data Entry Incomplete" is Incomplete, any message
 	/// other than the two determinations (an undetermined-damage reason) is Undetermined, and for the two determinations
 	/// the percentage is compared with the thresholds (at or above is in the class, so 40 is Close and 50 is Substantial).
+	/// At the NFIP's 50% the calculator's own message decides Substantial, as FEMA's SDE does: it compares the unrounded
+	/// result, so 49.96% (stored as 50.0) is not substantially damaged. A community's lower threshold is compared with
+	/// the stored percentage, the one people see.
 	/// </summary>
 	public static DeterminationClass Classify(AssessmentRecord assessment, decimal substantialPercent = DefaultSubstantialPercent, decimal closePercent = DefaultClosePercent)
 	{
@@ -62,7 +65,7 @@ public static class Determinations
 		{
 			return DeterminationClass.Undetermined;
 		}
-		if (percentDamage >= substantialPercent)
+		if (substantialPercent == DefaultSubstantialPercent ? damageMessage == SubstantialMessage : percentDamage >= substantialPercent)
 		{
 			return DeterminationClass.Substantial;
 		}

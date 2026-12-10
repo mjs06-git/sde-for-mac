@@ -334,7 +334,7 @@ public sealed class AppServices
 			StartWatching(Store);
 			IsSample = Store.GetSetting<bool>(SampleDatabase.SettingKey);
 			Tidy(Store);
-			Store.UserName = UserName;
+			Store.UserName = UserName; Store.AppVersion = AppVersion.Running;
 			Scope.Restore(Store);
 			HighWaterMarks.LoadStored(Store, Scope.EventId);
 			// Keep everything a test or training session writes next to its database.
@@ -460,9 +460,9 @@ public sealed class AppServices
 	/// <summary>Opens (or creates) a database and makes it the one SDE opens next time. Throws if the file isn't an SDE database.</summary>
 	public void Open(string path)
 	{
-		SdeStore store = new SdeStore(SdeDatabase.OpenOrCreate(path));
+		SdeStore store = new SdeStore(SdeDatabase.OpenOrCreate(path, BackUpBeforeUpgrade));
 		Tidy(store);
-		store.UserName = UserName;
+		store.UserName = UserName; store.AppVersion = AppVersion.Running;
 		string previous = Store?.Database.FilePath;
 		bool previousWasSample = IsSample;
 		if (Store != null)
@@ -527,7 +527,7 @@ public sealed class AppServices
 	{
 		Settings.YourName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 		Settings.Save();
-		Store.UserName = UserName;
+		Store.UserName = UserName; Store.AppVersion = AppVersion.Running;
 	}
 
 	/// <summary>The Mac account's full name ("id -F"), or the short user name elsewhere.</summary>
@@ -553,6 +553,24 @@ public sealed class AppServices
 		}
 		return Environment.UserName;
 	});
+
+	/// <summary>
+	/// Backs up a database that opening is about to upgrade for this version, so an upgrade that goes wrong can be undone
+	/// from Restore. When the backup fails, that is said and logged and the upgrade goes ahead: it runs in one
+	/// transaction, so it can't stop half done, and refusing would leave the database unopenable here.
+	/// </summary>
+	private void BackUpBeforeUpgrade(SdeDatabase db)
+	{
+		try
+		{
+			new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).BackUp(BackupService.BeforeUpgradeReason);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+		{
+			AppLog.Write("Couldn't back up before upgrading " + db.FilePath + ": " + ex);
+			Dialogs.Notify("No Backup Before Updating", $"SDE couldn't back up {Path.GetFileName(db.FilePath)} before updating it for this version ({ex.Message}). The update went ahead.", isError: true);
+		}
+	}
 
 	/// <summary>
 	/// The chosen backups folder, or null (beside the database) when none is chosen or it isn't there now, such as a

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Built-in .NET SDK analyzers for every project. Only Sde.Core, Sde.Data and Sde.Calculation treat warnings as errors (see their csproj files). -->
+  <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+  </PropertyGroup>
+</Project>
