@@ -163,7 +163,7 @@ public static class DepthFromMarks
 			proposals[i] = HighWaterMarks.Propose(estimates[i], p, offsetOf[i]);
 			if (!proposals[i].CanApply)
 			{
-				skipped[i] = proposals[i].Notes.FirstOrDefault() ?? estimates[i].Note ?? "No estimate.";
+				skipped[i] = (proposals[i].Notes.Count > 0 ? proposals[i].Notes[0] : null) ?? estimates[i].Note ?? "No estimate.";
 			}
 		}
 		List<int> todo = Enumerable.Range(0, files.Count).Where(i => skipped[i] == null).ToList();
