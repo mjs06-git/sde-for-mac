@@ -189,6 +189,28 @@ public class OutputsUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task WhatIf_ListsTheStructuresThatWouldFlip_AndSavesNothing()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile ranch = SampleCases.RanchFlood(ui.Store);
+		DateTime? saved = ui.Store.LoadAssessment(ranch.Assessment.AssessmentID).Assessment.LastUpdate;
+		ScenarioSheetViewModel sheet = new ScenarioSheetViewModel(ui.Services, new[] { ranch.Assessment.AssessmentID });
+
+		await sheet.RunCommand.ExecuteAsync(null);
+		Assert.Empty(sheet.Flips);
+		sheet.Change = ScenarioSheetViewModel.Changes[2];
+		Assert.Equal(10m, sheet.Amount);
+		sheet.Amount = 100m;
+		await sheet.RunCommand.ExecuteAsync(null);
+
+		ScenarioFlip flip = Assert.Single(sheet.Flips);
+		Assert.Equal("123 River Street", flip.Address);
+		Assert.EndsWith("Not substantial", flip.Change);
+		Assert.StartsWith("1 of 1 assessments would change", sheet.ResultText);
+		Assert.Equal(saved, ui.Store.LoadAssessment(ranch.Assessment.AssessmentID).Assessment.LastUpdate);
+	}
+
+	[AvaloniaFact]
 	public async Task Appeal_BidWhatIfMatchesTheEngine_AndUsingABidReopensFirst()
 	{
 		BindingErrors.Instance.Messages.Clear();

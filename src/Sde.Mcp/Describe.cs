@@ -1,6 +1,7 @@
 using System.Globalization;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Core.Records;
 using Sde.Data;
 
@@ -33,11 +34,39 @@ internal static class Describe
 	};
 
 	/// <summary>An assessment's result in a few words (the rule the Structures list uses).</summary>
-	public static ResultSummary Result(AssessmentRecord a) => new ResultSummary(
-		HasPercent(a.DamageMessage, a.PercentDamage) ? a.PercentDamage : null,
-		a.DamageMessage ?? Determinations.IncompleteMessage,
-		Determinations.Label(Determinations.Classify(a)),
+	public static ResultSummary Result(AssessmentRecord a) => Result(a.DamageMessage, a.PercentDamage);
+
+	public static ResultSummary Result(string damageMessage, decimal? percent) => new ResultSummary(
+		HasPercent(damageMessage, percent) ? percent : null,
+		damageMessage ?? Determinations.IncompleteMessage,
+		Determinations.Label(Determinations.Classify(damageMessage, percent)),
 		Determinations.DefaultSubstantialPercent);
+
+	/// <summary>
+	/// explain_result: a fresh calculation of <paramref name="file"/> (nothing is saved or changed), its numbers, and
+	/// <see cref="ResultExplainer"/>'s steps in plain English.
+	/// </summary>
+	public static ResultExplanation Explanation(SdeStore store, AssessmentFile file, string database, string status)
+	{
+		ReferenceData r = store.Reference;
+		AssessmentRecord a = file.Assessment;
+		CalculationResult result = store.Calculator.Calculate(file);
+		List<AdjustmentLine> adjustments = result.Trace.Where(s => s.Kind == TraceStepKind.Adjustment)
+			.Select(s => new AdjustmentLine(s.Label, s.Inputs[0].Value, s.Inputs[1].Value, s.Value)).ToList();
+		ReplacementCostParts replacement = new ReplacementCostParts(a.BaseCost, file.Property.SquareFootage, a.GeographicAdjustment,
+			result.Step(TraceStepKind.BaseCost).Value, adjustments, result.TotalAdjustments, result.TotalReplacementCost, result.ReplacementCostSqFt);
+		DepreciationParts depreciation = new DepreciationParts(r.LookupName(a.DepreciationRatingID), a.DepreciationValue,
+			a.DepreciationRatingID == LookupIds.DepreciationOther ? Shorten(a.DepreciationExplanation) : null);
+		List<ElementDamage> elements = result.Elements.Select(e => new ElementDamage(e.Name, e.Percentage, e.ItemCost, e.PercentDamaged, e.DamagedValue)).ToList();
+		Amount building = new Amount(r.LookupName(a.ValueOfBuildingID) ?? "No building value basis chosen", result.BuildingValue);
+		Amount repair = new Amount(r.LookupName(a.CostOfRepairsID) ?? "No repair cost basis chosen", result.RepairCost);
+		string note = a.PercentDamage != result.PercentDamage || a.DamageMessage != result.DamageMessage
+			? $"The stored result ({Percent(a.PercentDamage)}, {a.DamageMessage ?? Determinations.IncompleteMessage}) differs from a fresh calculation, which this explanation uses. Opening the assessment in SDE and saving it updates the stored result."
+			: null;
+		return new ResultExplanation(database, a.AssessmentID.ToString(), Address(file.Property, r), status, Result(result.DamageMessage, result.PercentDamage),
+			Determinations.Classify(result.DamageMessage, result.PercentDamage) == DeterminationClass.Substantial, building, repair, replacement, depreciation,
+			result.ComputedActualCashValue, elements, result.ComputedDamages, ResultExplainer.Explain(result, a, r), note);
+	}
 
 	/// <summary>True when the result has a percentage worth showing (not incomplete or undetermined).</summary>
 	public static bool HasPercent(string damageMessage, decimal? percent) =>

@@ -152,7 +152,7 @@ public sealed partial class ReadTools(SdeMcpContext sde)
 	{
 		AssessmentFile file = sde.LoadAssessment(sde.Reader, assessmentId);
 		string status = AssessmentStatuses.Label(sde.Reader.GetStatus(file.Assessment.AssessmentID).Value);
-		return ResultExplainer.Explain(sde.Reader, file, sde.DatabasePath, status);
+		return Describe.Explanation(sde.Reader, file, sde.DatabasePath, status);
 	}
 
 	[McpServerTool(Name = "get_history", Title = "Read an assessment's history", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]

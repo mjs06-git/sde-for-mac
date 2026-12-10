@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Core.Events;
 using Sde.Data;
@@ -356,6 +357,14 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		{
 			Reload();
 		}
+	}
+
+	/// <summary>What If…: one hypothetical change to every assessment counted here. Nothing is saved.</summary>
+	[RelayCommand]
+	private async Task WhatIf()
+	{
+		Reload();
+		await _app.Sheets.ShowAsync(new ScenarioSheetViewModel(_app, _files.Select(f => f.Assessment.AssessmentID).ToList()));
 	}
 
 	// ───────────── Exports ─────────────

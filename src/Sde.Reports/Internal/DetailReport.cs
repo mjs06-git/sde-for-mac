@@ -1,5 +1,8 @@
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
+using Sde.Core;
+using Sde.Core.Assessments;
+using Sde.Core.Calculation;
 using Sde.Core.Records;
 
 namespace Sde.Reports.Internal;
@@ -13,14 +16,35 @@ namespace Sde.Reports.Internal;
 /// </summary>
 internal static class DetailReport
 {
-	public static void Build(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed)
+	/// <param name="explainWith">When set, each assessment gets a "Why This Number" page, worked out with this reference data.</param>
+	public static void Build(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed, ReferenceData explainWith = null)
 	{
+		AssessmentCalculator calculator = explainWith == null ? null : new AssessmentCalculator(explainWith);
 		foreach (AssessmentView v in items)
 		{
 			string name = v.IsResidential ? "Residential Detail Report" : "Non-Residential Detail Report";
 			Section sec = Kit.NewSection(doc, landscape: false, name, printed, footerCenter: v.StreetAddress, restartPageNumbers: true);
 			Body(sec, v, photos, includePhotos);
+			if (calculator != null)
+			{
+				WhyThisNumber(sec, v, calculator, explainWith);
+			}
 		}
+	}
+
+	/// <summary>The calculation's steps in plain English (<see cref="ResultExplainer"/>), on a page of their own.</summary>
+	private static void WhyThisNumber(Section sec, AssessmentView v, AssessmentCalculator calculator, ReferenceData reference)
+	{
+		sec.AddPageBreak();
+		Table t = Kit.NewTable(sec, new[] { 7.3 });
+		Kit.TitleCell(t.AddRow(), 0, 1, "Why This Number");
+		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference))
+		{
+			Row row = t.AddRow();
+			row.TopPadding = Unit.FromPoint(3);
+			Kit.ValueCell(row.Cells[0], line, rule: false);
+		}
+		Kit.Note(sec, "Worked out again from the assessment's inputs with FEMA's calculation when this report was made.");
 	}
 
 	private static void Body(Section sec, AssessmentView v, PhotoLibrary photos, bool includePhotos)

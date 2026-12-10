@@ -76,7 +76,7 @@ public static class ReportGenerator
 				SummaryReport.Build(doc, items, photos, request.IncludePhotos, printed);
 				break;
 			case ReportKind.Detail:
-				DetailReport.Build(doc, items, photos, request.IncludePhotos, printed);
+				DetailReport.Build(doc, items, photos, request.IncludePhotos, printed, request.IncludeExplanation ? reference : null);
 				break;
 			case ReportKind.PercentDamaged:
 				ListReports.BuildPercentDamaged(doc, items, photos, request.IncludePhotos, printed);

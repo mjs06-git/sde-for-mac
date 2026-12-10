@@ -134,6 +134,7 @@
     <DataTemplate DataType="sh:ComplianceCaseSheetViewModel"><v:ComplianceCaseSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ImprovementsSheetViewModel"><v:ImprovementsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:AppealSheetViewModel"><v:AppealSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ScenarioSheetViewModel"><v:ScenarioSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
@@ -437,6 +438,7 @@
                         <MenuItem Header="Summary Report, No Photos" Command="{Binding PrintCommand}" CommandParameter="Summary-NoPhotos" />
                         <MenuItem Header="Detailed Report" Command="{Binding PrintCommand}" CommandParameter="Detail" />
                         <MenuItem Header="Detailed Report, No Photos" Command="{Binding PrintCommand}" CommandParameter="Detail-NoPhotos" />
+                        <MenuItem Header="Detailed Report with Why This Number" Command="{Binding PrintCommand}" CommandParameter="Detail-Explained" />
                       </MenuFlyout>
                     </DropDownButton.Flyout>
                   </DropDownButton>
