@@ -1407,7 +1407,31 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	{
 		Save();
 		IEnumerable<EditHistoryRecord> rows = IsDraft ? Enumerable.Empty<EditHistoryRecord>() : _app.Store.GetHistory(Assessment.AssessmentID);
-		_ = _app.Sheets.ShowAsync(new HistorySheetViewModel(Title, rows));
+		bool hasSnapshot = !IsDraft && _app.Store.GetFinalSnapshots(Assessment.AssessmentID).Count > 0;
+		_ = _app.Sheets.ShowAsync(new HistorySheetViewModel(Title, rows, hasSnapshot ? SaveFinalSnapshot : null));
+	}
+
+	/// <summary>Save Snapshot As…: the latest Final snapshot (input, result with its trace, versions) as one JSON file.</summary>
+	private async Task SaveFinalSnapshot()
+	{
+		FinalSnapshotRecord snapshot = _app.Store.GetFinalSnapshots(Assessment.AssessmentID).LastOrDefault();
+		if (snapshot == null)
+		{
+			return;
+		}
+		string path = await _app.Dialogs.SaveFileAsync("Save the Final snapshot", "Final snapshot " + snapshot.CreatedOn.ToString("yyyy-MM-dd") + ".json", "JSON file", "json");
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+		try
+		{
+			await System.IO.File.WriteAllTextAsync(path, snapshot.ToAuditJson());
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_app.Errors.Show("Couldn't save the snapshot", ex);
+		}
 	}
 
 	// ───────────── Undo ─────────────

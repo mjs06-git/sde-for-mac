@@ -197,6 +197,54 @@ public sealed class EditHistoryRecord
 	[NotMapped] public bool IsEvent => Field == null;
 }
 
+/// <summary>What an assessment was when it was made Final, kept for audit (see <see cref="SdeStore.GetFinalSnapshots"/>).</summary>
+[Table("FinalSnapshot")]
+public sealed class FinalSnapshotRecord
+{
+	[Key, AutoIncrement] public long SnapshotID { get; set; }
+
+	public Guid AssessmentID { get; set; }
+
+	public DateTime CreatedOn { get; set; }
+
+	public string CreatedBy { get; set; }
+
+	public string AppVersion { get; set; }
+
+	/// <summary>SHA-256 of FEMA's element tables as embedded in the calculation engine.</summary>
+	public string TablesHash { get; set; }
+
+	/// <summary>The assessment file the calculation ran on, as JSON.</summary>
+	public string Input { get; set; }
+
+	/// <summary>The values the assessment held when it was made Final (percent damaged, damage message, money fields), as JSON.</summary>
+	public string StoredResult { get; set; }
+
+	/// <summary>A fresh calculation of <see cref="Input"/> with its trace, as JSON.</summary>
+	public string Result { get; set; }
+
+	/// <summary>False when the stored values differ from the fresh calculation (reference data changed since the last save).</summary>
+	public bool ResultsAgree { get; set; }
+
+	/// <summary>One JSON document for an auditor: who and when, the versions, the input and the result.</summary>
+	public string ToAuditJson() => new Newtonsoft.Json.Linq.JObject
+	{
+		["assessmentId"] = AssessmentID.ToString("D"),
+		["madeFinalOn"] = CreatedOn.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
+		["madeFinalBy"] = CreatedBy,
+		["appVersion"] = AppVersion,
+		["elementTablesSha256"] = TablesHash,
+		["input"] = Raw(Input),
+		["storedResult"] = Raw(StoredResult),
+		["recalculatedResult"] = Raw(Result),
+		["storedAndRecalculatedAgree"] = ResultsAgree,
+	}.ToString(Newtonsoft.Json.Formatting.Indented);
+
+	/// <summary>The stored JSON as a tree, with dates left as the text they were saved as.</summary>
+	private static Newtonsoft.Json.Linq.JToken Raw(string json) =>
+		Newtonsoft.Json.JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JToken>(json, new Newtonsoft.Json.JsonSerializerSettings { DateParseHandling = Newtonsoft.Json.DateParseHandling.None });
+}
+
 /// <summary>A per-database setting stored as JSON (MacSetting table).</summary>
 [Table("MacSetting")]
 public sealed class MacSettingRecord

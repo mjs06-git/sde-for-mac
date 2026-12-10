@@ -4,6 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Maps;
 using Sde.Core.Depth;
+using Sde.Gis;
+using Sde.Gis.Analysis;
+using Sde.Gis.Raster;
 
 namespace Sde.App.ViewModels;
 
@@ -179,6 +182,47 @@ public sealed partial class MapViewModel
 			}
 			AnalysisChanged?.Invoke();
 		};
+	}
+
+	/// <summary>
+	/// Export Water Surface as GeoTIFF…: the surface of the loaded marks over their area plus the search radius (about
+	/// 30 m cells, at most 1,000 a side), as elevations in feet, not depths. Cells with no estimate are no-data.
+	/// </summary>
+	[RelayCommand]
+	private Task ExportWaterSurface() => ExportWaterSurfaceAsync();
+
+	/// <summary>Exports with <paramref name="options"/> (search radius, nearest marks, worst quality); the defaults when null, as the map's own surface uses.</summary>
+	public async Task ExportWaterSurfaceAsync(HighWaterMarkOptions options = null)
+	{
+		options ??= new HighWaterMarkOptions();
+		IReadOnlyList<HighWaterMark> marks = _app.HighWaterMarks.Marks;
+		if (marks.Count == 0)
+		{
+			Message = "Load high-water marks in the Depth tool first.";
+			return;
+		}
+		string path = await _app.Dialogs.SaveFileAsync("Save the water surface as a GeoTIFF", "Water surface.tif", "GeoTIFF", "tif");
+		if (string.IsNullOrEmpty(path))
+		{
+			return;
+		}
+		const double MetersPerDegree = 111320.0;
+		double cosLat = Math.Max(0.1, Math.Cos(marks.Average(m => m.Latitude) * Math.PI / 180));
+		double padLat = options.RadiusMeters / MetersPerDegree;
+		double padLon = padLat / cosLat;
+		double west = marks.Min(m => m.Longitude) - padLon, east = marks.Max(m => m.Longitude) + padLon;
+		double south = marks.Min(m => m.Latitude) - padLat, north = marks.Max(m => m.Latitude) + padLat;
+		int w = (int)Math.Clamp(Math.Ceiling((east - west) * MetersPerDegree * cosLat / 30), 1, 1000);
+		int h = (int)Math.Clamp(Math.Ceiling((north - south) * MetersPerDegree / 30), 1, 1000);
+		try
+		{
+			GeoTiffWriter.Write(path, DepthSurface.Compute(marks, west, south, east, north, w, h, options));
+			Message = $"Saved the water surface as {Path.GetFileName(path)}. Its values are elevations in feet, not depths.";
+		}
+		catch (Exception ex) when (ex is GisException or IOException or UnauthorizedAccessException)
+		{
+			_app.Dialogs.Notify("Couldn't save the GeoTIFF", ex.Message, isError: true);
+		}
 	}
 
 	partial void OnDisplayChanged(StructureDisplay value) => AnalysisChanged?.Invoke();
