@@ -1073,6 +1073,14 @@ SDE submission 2026-10-08 1430/
 
 ![The submission folder panel](screenshots/39-structures-submission.png)
 
+### Leaving out owner details
+Tick **Leave out owner details** in the Reports and Export menus on Structures, on the Submission Folder panel, or beside
+**Export to Excel…** on Import & Export. The choice applies to the PDF reports, the Excel export, the list exports and the
+submission folder's results.csv, and SDE remembers it for the database. The owner's name, the mailing address and the
+phone numbers are left out (blank cells in Excel, no owner column in the lists, no owner lines in the reports), and the
+structure's own address stays. Owner letters, the FEMA package and the GIS files are not affected (GIS files have their own
+**Include Owner Names** choice).
+
 ### Other exports
 - **Excel**: **Export ▾ > Excel…** on Structures, or **Import & Export > Export > Excel > Export to Excel…**: every assessment
   as one row, with the same 218 columns as FEMA's *Export to Excel*.

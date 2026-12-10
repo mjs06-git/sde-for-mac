@@ -37,6 +37,8 @@
                       <Separator />
                       <MenuItem Header="Percent Damaged List" Command="{Binding PrintCommand}" CommandParameter="PercentDamaged" />
                       <MenuItem Header="Community Report" Command="{Binding PrintCommand}" CommandParameter="Community" />
+                      <Separator />
+                      <MenuItem Header="Leave out owner details" ToggleType="CheckBox" IsChecked="{Binding Privacy.LeaveOutOwnerDetails, Mode=TwoWay}" ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
                     </MenuFlyout>
                   </DropDownButton.Flyout>
                 </DropDownButton>
@@ -49,6 +51,7 @@
                       <Separator />
                       <MenuItem Header="This List to CSV…" Command="{Binding ExportListToCsvCommand}" ToolTip.Tip="The rows and columns shown here, as they are" />
                       <MenuItem Header="This List to Excel…" Command="{Binding ExportListToExcelCommand}" ToolTip.Tip="The rows and columns shown here, as they are" />
+                      <MenuItem Header="Leave out owner details" ToggleType="CheckBox" IsChecked="{Binding Privacy.LeaveOutOwnerDetails, Mode=TwoWay}" ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
                       <Separator />
                       <MenuItem Header="Submission Folder…" Command="{Binding OpenSubmissionCommand}" ToolTip.Tip="Reports and the FEMA package in one folder" />
                       <MenuItem Header="Work Package for the Field…" Command="{Binding WorkPackageCommand}" ToolTip.Tip="Take these assessments to a Mac in the field and bring them back" />

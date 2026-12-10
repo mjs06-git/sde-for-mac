@@ -406,7 +406,10 @@ internal static class Kit
 		Paragraph meta = a.AddParagraph();
 		meta.Format.SpaceBefore = 6;
 		meta.Style = Theme.LabelStyle;
-		AddMeta(meta, "Owner", v.OwnerName);
+		if (!v.OwnerLeftOut)
+		{
+			AddMeta(meta, "Owner", v.OwnerName);
+		}
 		AddMeta(meta, "NFIP Community", Fmt.Join(" ", v.P.NFIPCID, v.P.NFIPCommunityName));
 		AddMeta(meta, "Date of Assessment", Fmt.Date(v.A.DateofInspection));
 

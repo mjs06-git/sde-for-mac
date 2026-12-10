@@ -189,8 +189,12 @@
                 <Border Classes="actionRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <TextBlock Classes="rowLabel" Text="Excel" ToolTip.Tip="One row per assessment, in SDE's 218 columns" />
-                    <Button Grid.Column="1" Content="Export to Excel…" Command="{Binding ExportExcelCommand}"
-                            ToolTip.Tip="One row per assessment, in SDE's 218 columns" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                      <CheckBox Content="Leave out owner details" IsChecked="{Binding Privacy.LeaveOutOwnerDetails}" Name="ExcelLeaveOutOwnerDetails"
+                                ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
+                      <Button Content="Export to Excel…" Command="{Binding ExportExcelCommand}"
+                              ToolTip.Tip="One row per assessment, in SDE's 218 columns" />
+                    </StackPanel>
                   </Grid>
                 </Border>
                 <Border Classes="actionRow">

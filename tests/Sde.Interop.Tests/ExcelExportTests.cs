@@ -112,6 +112,28 @@ public class ExcelExportTests
 	}
 
 	[Fact]
+	public void Rows_LeaveOutOwnerDetails_BlanksOwnerAndMailingCells_AndKeepsTheStructureAddress()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		f.Property.MailingStreetName = "Hill";
+		f.Property.MailingCity = "Exampleville";
+		f.Property.PhoneNumber = "(555) 555-0142";
+		List<string> headers = ExcelExport.Headers.ToList();
+		IReadOnlyList<string> on = ExcelExport.Rows(new[] { f }, t.Store.Reference, leaveOutOwnerDetails: true).Single();
+		IReadOnlyList<string> off = ExcelExport.Rows(new[] { f }, t.Store.Reference).Single();
+		Assert.Equal(headers.Count, on.Count);
+		Assert.NotEqual("", off[headers.IndexOf("Structure Owner Last Name")]);
+		foreach (string h in headers.Where(h => h.Contains("Owner") || h.StartsWith("Mailing") || h.EndsWith("Phone") || h == "Structure Main Phone" || h == "Structure Cell Phone")
+			.Where(h => h != "Inspector Phone Number"))
+		{
+			Assert.Equal("", on[headers.IndexOf(h)]);
+		}
+		Assert.Equal(off[headers.IndexOf("Structure Street Name")], on[headers.IndexOf("Structure Street Name")]);
+		Assert.NotEqual("", on[headers.IndexOf("Structure Street Name")]);
+	}
+
+	[Fact]
 	public void Rows_ZeroMoneyIsBlank_NegativeInParentheses()
 	{
 		using TempDatabase t = new TempDatabase();

@@ -13,6 +13,9 @@ public sealed partial class SdeStore
 	/// <summary>The MacSetting key: true (the default) when GIS files start without owners' names.</summary>
 	public const string GisLeaveOutOwnerNamesKey = "Gis.LeaveOutOwnerNames";
 
+	/// <summary>The MacSetting key: true when the Excel export, the lists and the reports leave out owner details.</summary>
+	public const string ExportsLeaveOutOwnerDetailsKey = "Exports.LeaveOutOwnerDetails";
+
 	/// <summary>The id of the map's background ("usgs-topo"), or null when none has been chosen yet.</summary>
 	public string GetMapBasemapId() => GetMapLayers().FirstOrDefault(r => r.SourceKind == MapLayerKinds.Basemap)?.Source;
 
@@ -39,4 +42,9 @@ public sealed partial class SdeStore
 	public bool GetGisLeaveOutOwnerNames() => GetSetting(GisLeaveOutOwnerNamesKey, true);
 
 	public void SetGisLeaveOutOwnerNames(bool leaveOut) => SetSetting(GisLeaveOutOwnerNamesKey, leaveOut);
+
+	/// <summary>True when the Excel export, the lists and the reports start without the owner's details (off by default, so they print as they always did).</summary>
+	public bool GetExportsLeaveOutOwnerDetails() => GetSetting(ExportsLeaveOutOwnerDetailsKey, false);
+
+	public void SetExportsLeaveOutOwnerDetails(bool leaveOut) => SetSetting(ExportsLeaveOutOwnerDetailsKey, leaveOut);
 }

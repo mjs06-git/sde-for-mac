@@ -70,6 +70,21 @@ public sealed class PropertyRecord
 	public string Datum { get; set; }
 	public string CommunityInformation { get; set; }
 	public DateTime? LastUpdate { get; set; }
+
+	/// <summary>
+	/// A copy without the owner's details: owner name, the whole mailing address with its name, phone and care-of, and the structure's
+	/// phone numbers. The structure's own address stays.
+	/// </summary>
+	public PropertyRecord WithoutOwnerDetails()
+	{
+		PropertyRecord p = (PropertyRecord)MemberwiseClone();
+		p.OwnerFirstName = p.OwnerLastName = null;
+		p.MailingOwnerFirstName = p.MailingOwnerLastName = p.MailingStreetName = p.MailingStreetNumber = null;
+		p.MailingStreetSuffixID = p.MailingStateID = p.MailingCountyID = null;
+		p.MailingZipCode = p.MailingCity = p.MailingPhoneNumber = p.MailingCareOf = null;
+		p.PhoneNumber = p.CellPhone = null;
+		return p;
+	}
 }
 
 /// <summary>One damage inspection of a property after an event (DAL AssessmentModel).</summary>

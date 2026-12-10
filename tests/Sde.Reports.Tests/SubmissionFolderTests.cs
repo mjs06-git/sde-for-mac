@@ -100,6 +100,17 @@ public class SubmissionFolderTests : IDisposable
 	}
 
 	[Fact]
+	public void LeaveOutOwnerDetails_DropsTheOwnerFromResultsCsv()
+	{
+		var s = Sample();
+		SubmissionResult result = SubmissionFolder.Write(Store, Ids(s.Ranch), Out, new SubmissionOptions { GeneratedOn = At, LeaveOutOwnerDetails = true });
+		string csv = File.ReadAllText(Path.Combine(result.Folder, "results.csv"));
+		Assert.DoesNotContain("Owner", csv.Split('\n')[0]);
+		Assert.DoesNotContain(s.Ranch.Property.OwnerFirstName + " " + s.Ranch.Property.OwnerLastName, csv);
+		Assert.Contains("123 River Street", csv);
+	}
+
+	[Fact]
 	public void ResultsCsv_HasOneRowPerAssessment_WithWhatTheReportsPrint()
 	{
 		var s = Sample();

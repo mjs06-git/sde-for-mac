@@ -24,13 +24,14 @@ internal static class ListReports
 	{
 		const string name = "SDE Structure and Percent Damage Report";
 		Section sec = Kit.NewSection(doc, landscape: true, name, printed, null, restartPageNumbers: false);
+		string who = items.Count > 0 && items[0].OwnerLeftOut ? "Structure Address" : "Owner Name";
 		List<Column> cols = includePhotos
-			? new() { new("Assessment Date", 1.15), new("Owner Name", 1.9), new("City & State", 1.8), new("County/Parish", 1.5), new("Percent Damaged", 1.55, ParagraphAlignment.Right), new("", PhotoWidth + 0.15, ParagraphAlignment.Right) }
-			: new() { new("Assessment Date", 1.3), new("Owner Name", 2.8), new("City & State", 2.5), new("County/Parish", 1.8), new("Percent Damaged", 1.6, ParagraphAlignment.Right) };
+			? new() { new("Assessment Date", 1.15), new(who, 1.9), new("City & State", 1.8), new("County/Parish", 1.5), new("Percent Damaged", 1.55, ParagraphAlignment.Right), new("", PhotoWidth + 0.15, ParagraphAlignment.Right) }
+			: new() { new("Assessment Date", 1.3), new(who, 2.8), new("City & State", 2.5), new("County/Parish", 1.8), new("Percent Damaged", 1.6, ParagraphAlignment.Right) };
 		Render(sec, name, items, cols, (row, v) =>
 		{
 			Kit.ValueCell(row.Cells[0], Fmt.Date(v.A.DateofInspection), rule: false);
-			Kit.ValueCell(row.Cells[1], v.OwnerName, rule: false);
+			Kit.ValueCell(row.Cells[1], v.OwnerLeftOut ? v.StreetAddress : v.OwnerName, rule: false);
 			Kit.ValueCell(row.Cells[2], Fmt.Join(", ", v.City, v.State), rule: false);
 			Kit.ValueCell(row.Cells[3], v.County, rule: false);
 			Percent(row.Cells[4], v);
@@ -46,12 +47,13 @@ internal static class ListReports
 	{
 		const string name = "SDE Community Report";
 		Section sec = Kit.NewSection(doc, landscape: true, name, printed, null, restartPageNumbers: false);
+		string who = items.Count > 0 && items[0].OwnerLeftOut ? "Structure Address" : "Owner Name";
 		List<Column> cols = includePhotos
-			? new() { new("Owner Name", 1.4), new("Assessment Date", 0.85), new("Type of Structure", 1.1), new("Basis for Value of Structure", 1.45), new("Basis for Cost of Repairs", 1.3), new("Computed Actual Cash Value", 1.0, ParagraphAlignment.Right), new("Percent Damaged", 1.2, ParagraphAlignment.Right), new("", 1.7, ParagraphAlignment.Right) }
-			: new() { new("Owner Name", 1.85), new("Assessment Date", 1.0), new("Type of Structure", 1.5), new("Basis for Value of Structure", 1.7), new("Basis for Cost of Repairs", 1.6), new("Computed Actual Cash Value", 1.15, ParagraphAlignment.Right), new("Percent Damaged", 1.2, ParagraphAlignment.Right) };
+			? new() { new(who, 1.4), new("Assessment Date", 0.85), new("Type of Structure", 1.1), new("Basis for Value of Structure", 1.45), new("Basis for Cost of Repairs", 1.3), new("Computed Actual Cash Value", 1.0, ParagraphAlignment.Right), new("Percent Damaged", 1.2, ParagraphAlignment.Right), new("", 1.7, ParagraphAlignment.Right) }
+			: new() { new(who, 1.85), new("Assessment Date", 1.0), new("Type of Structure", 1.5), new("Basis for Value of Structure", 1.7), new("Basis for Cost of Repairs", 1.6), new("Computed Actual Cash Value", 1.15, ParagraphAlignment.Right), new("Percent Damaged", 1.2, ParagraphAlignment.Right) };
 		Render(sec, name, items, cols, (row, v) =>
 		{
-			Kit.ValueCell(row.Cells[0], v.OwnerName, rule: false);
+			Kit.ValueCell(row.Cells[0], v.OwnerLeftOut ? v.StreetAddress : v.OwnerName, rule: false);
 			Kit.ValueCell(row.Cells[1], Fmt.Date(v.A.DateofInspection), rule: false);
 			Kit.ValueCell(row.Cells[2], v.TypeOfStructure, rule: false);
 			Basis(row.Cells[3], v.ValueOfBuilding, v.BasisValue);

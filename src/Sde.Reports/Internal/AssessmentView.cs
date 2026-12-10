@@ -36,6 +36,9 @@ internal sealed class AssessmentView
 
 	public AssessmentFile File { get; }
 
+	/// <summary>True when the owner's details were left out of <see cref="File"/>; the reports then drop their owner lines.</summary>
+	public bool OwnerLeftOut { get; init; }
+
 	/// <summary>The substantial-damage threshold the result is judged by.</summary>
 	public decimal SubstantialPercent { get; }
 	public PropertyRecord P { get; }

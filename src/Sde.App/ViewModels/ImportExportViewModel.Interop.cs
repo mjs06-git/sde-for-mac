@@ -68,6 +68,9 @@ public sealed partial class ImportExportViewModel
 
 	// ───────────── Excel ─────────────
 
+	/// <summary>Leave out owner details: shared with the lists, the reports and the Submission folder.</summary>
+	public Sde.App.Services.ExportPrivacy Privacy => _app.ExportPrivacy;
+
 	[RelayCommand]
 	private Task ExportExcel() => ExportExcelAsync(_app.Scope.ExportIds(_app.Store));
 
@@ -85,7 +88,7 @@ public sealed partial class ImportExportViewModel
 		{
 			List<AssessmentFile> files = assessmentIds == null ? _app.Store.LoadAllAssessments() : _app.Store.LoadAssessments(assessmentIds);
 			count = files.Count;
-			ExcelExport.Write(files, _app.Store.Reference, path);
+			ExcelExport.Write(files, _app.Store.Reference, path, _app.ExportPrivacy.LeaveOutOwnerDetails);
 		});
 		if (ok)
 		{

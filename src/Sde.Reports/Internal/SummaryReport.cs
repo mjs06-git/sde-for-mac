@@ -36,7 +36,7 @@ internal static class SummaryReport
 			new Field("State", v.State),
 			new Field("Zip", v.Zip),
 			new Field("Phone", v.P.PhoneNumber),
-		}, 1.05, 2.45);
+		}.Where(f => !v.OwnerLeftOut || f.Label is not ("Owner's Name" or "Phone")).ToArray(), 1.05, 2.45);
 		Panel structure = new Panel("Structure Information", new[]
 		{
 			new Field("Year of Construction", v.P.YearOfConstruction?.ToString()),
