@@ -30,6 +30,15 @@ public partial class App : Application
 
 	public override void OnFrameworkInitializationCompleted()
 	{
+#if DEBUG
+		// "--gallery": the component gallery alone, for checking the shared controls by eye.
+		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { Args: { } args } gallery && args.Contains("--gallery"))
+		{
+			gallery.MainWindow = new Avalonia.Controls.Window { Title = "Component gallery", Width = 1200, Height = 860, Content = new ComponentGalleryView() };
+			base.OnFrameworkInitializationCompleted();
+			return;
+		}
+#endif
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
 			MainWindow window = new MainWindow();
