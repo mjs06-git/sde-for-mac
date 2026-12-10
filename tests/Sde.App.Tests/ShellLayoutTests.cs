@@ -33,6 +33,34 @@ public class ShellLayoutTests
 	private static T Named<T>(UiSession ui, string name) where T : Control =>
 		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
+	/// <summary>
+	/// At the 1100 px minimum window the search box narrows so the title band's toolbar stays inside the window, with the
+	/// usual and the larger text; at the usual window size it is full width.
+	/// </summary>
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void TheSearchBox_NarrowsToKeepTheToolbarInTheWindow(bool largerText)
+	{
+		try
+		{
+			Appearance.SetLargerText(Application.Current!, largerText);
+			using UiSession ui = new UiSession(width: 1100, height: 680);
+			TextBox search = Named<TextBox>(ui, "SearchBox");
+			double right = search.TranslatePoint(new Point(search.Bounds.Width, 0), ui.Window)!.Value.X;
+			Assert.True(right <= ui.Window.Bounds.Width - 16, $"The search box ends at {right} in a 1100 px window");
+			Assert.InRange(search.Bounds.Width, 120, 219);
+
+			ui.Window.Width = 1440;
+			ui.Pump();
+			Assert.Equal(220, search.Bounds.Width);
+		}
+		finally
+		{
+			Appearance.SetLargerText(Application.Current!, false);
+		}
+	}
+
 	/// <summary>The sidebar's sections, top to bottom as the window shows them (only those with rows).</summary>
 	private static List<string> ShownSections(UiSession ui) =>
 		ui.Window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("sourceHeader") && t.IsEffectivelyVisible)
