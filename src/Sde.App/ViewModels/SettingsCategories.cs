@@ -15,6 +15,7 @@ public enum SettingsCategory
 	MapAndGis,
 	DepthTables,
 	CostData,
+	Methods,
 	Backups,
 	About,
 }
@@ -46,6 +47,7 @@ public sealed partial class SettingsViewModel
 		new SettingsCategoryItem(SettingsCategory.MapAndGis, "Map & GIS", "Map", "The map's background and layers, and files for GIS.", "map basemap background tiles offline cache gis geopackage shapefile layers"),
 		new SettingsCategoryItem(SettingsCategory.DepthTables, "Depth tables", "Flood", "Your community's depth-damage tables, for suggested damage values.", "depth damage table flood"),
 		new SettingsCategoryItem(SettingsCategory.CostData, "Cost data", "Report", "Base costs per sq ft your community brings, to apply to many assessments at once.", "cost data base cost per square foot geographic factor region csv import"),
+		new SettingsCategoryItem(SettingsCategory.Methods, "Methods", "Sliders", "Limits for the quality checks and flood estimates.", "near threshold duplicate distance value per square foot high-water marks radius nearest marks qa review limits"),
 		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases.", "backup restore database move copy folder file keep recently deleted trash days"),
 		new SettingsCategoryItem(SettingsCategory.About, "About", "Info", "The version, what's new, and where to find help.", "version update help manual"),
 	};
@@ -53,7 +55,7 @@ public sealed partial class SettingsViewModel
 	/// <summary>The category showing. General when the page opens.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsAppearance), nameof(IsAbout), nameof(IsDefaults), nameof(IsReportsAndLetters), nameof(IsOnlineServices), nameof(IsPhoneForm),
-		nameof(IsAiAssistants), nameof(IsMapAndGis), nameof(IsDepthTables), nameof(IsCostData), nameof(IsBackups), nameof(ShownCategory))]
+		nameof(IsAiAssistants), nameof(IsMapAndGis), nameof(IsDepthTables), nameof(IsCostData), nameof(IsMethods), nameof(IsBackups), nameof(ShownCategory))]
 	public partial SettingsCategoryItem SelectedCategory { get; set; }
 
 	/// <summary>What's typed in the search field above the categories; the list shows only the categories it matches.</summary>
@@ -132,6 +134,8 @@ public sealed partial class SettingsViewModel
 	public bool IsDepthTables => Showing(SettingsCategory.DepthTables);
 
 	public bool IsCostData => Showing(SettingsCategory.CostData);
+
+	public bool IsMethods => Showing(SettingsCategory.Methods);
 
 	public bool IsBackups => Showing(SettingsCategory.Backups);
 

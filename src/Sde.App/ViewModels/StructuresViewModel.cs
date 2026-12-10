@@ -17,6 +17,15 @@ public sealed partial class StructureRowViewModel(StructureSummary s, ReferenceD
 {
 	public StructureSummary Summary { get; } = s;
 
+	/// <summary>This database's substantial damage line, which classifies the row (Settings, then Methods).</summary>
+	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
+
+	/// <summary>This database's Close line.</summary>
+	public decimal ClosePercent { get; init; } = Determinations.DefaultClosePercent;
+
+	/// <summary>The substantial damage line the gauges draw.</summary>
+	public double Threshold => (double)SubstantialPercent;
+
 	public Guid? AssessmentID => Summary.AssessmentID;
 
 	public string Address => string.IsNullOrWhiteSpace(Summary.Address) ? "(no address)" : Summary.Address;
@@ -54,7 +63,7 @@ public sealed partial class StructureRowViewModel(StructureSummary s, ReferenceD
 
 	/// <summary>The tile this row counts toward; the rule lives in <see cref="Determinations"/>.</summary>
 	public ResultState State => _state ??= Summary.AssessmentID == null ? ResultState.Incomplete
-		: Determinations.Classify(Summary.DamageMessage, Summary.PercentDamage) switch
+		: Determinations.Classify(Summary.DamageMessage, Summary.PercentDamage, SubstantialPercent, ClosePercent) switch
 		{
 			DeterminationClass.Substantial => ResultState.Substantial,
 			DeterminationClass.Close => ResultState.Close,
@@ -76,7 +85,7 @@ public sealed partial class StructureRowViewModel(StructureSummary s, ReferenceD
 	/// <summary>The percent damaged for the staff gauge in the Damaged column (0 when there is no result).</summary>
 	public double PercentValue => HasPercent ? (double)(Summary.PercentDamage ?? 0m) : 0;
 
-	public string Result => Summary.AssessmentID == null ? "No assessment" : Summary.DamageMessage ?? "Data Entry Incomplete";
+	public string Result => Summary.AssessmentID == null ? "No assessment" : ResultLine.Verdict(Summary.DamageMessage, State) ?? "Data Entry Incomplete";
 
 	[ObservableProperty]
 	public partial bool IsChecked { get; set; }
@@ -121,7 +130,9 @@ public sealed class StructureDetail
 	public double PercentValue => Row.HasPercent ? (double)Math.Clamp(Row.Summary.PercentDamage ?? 0m, 0m, 100m) : 0;
 
 	/// <summary>Where the result stands against the line, in words ("25 points above the 50% line"); empty with no result.</summary>
-	public string LineText => Row.HasPercent ? ResultLine.Describe((double)(Row.Summary.PercentDamage ?? 0m)) : "";
+	public string LineText => Row.HasPercent ? ResultLine.Describe((double)(Row.Summary.PercentDamage ?? 0m), Threshold) : "";
+
+	public double Threshold => Row.Threshold;
 
 	public static StructureDetail Read(SdeStore store, StructureRowViewModel row)
 	{
@@ -495,12 +506,15 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		HashSet<Guid> checkedIds = _all.Where(r => r.IsChecked && r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToHashSet();
 		ReferenceData reference = _app.Store.Reference;
+		MethodsSettings methods = _app.Store.GetMethods();
 		Everything = _app.Store.ListStructures();
 		ILookup<Guid, TagViewModel> tags = ReadTags();
 		// The event chosen in the sidebar limits the list to its assessments.
 		_all = Everything.Where(s => _app.Scope.Includes(s.AssessmentID))
 			.Select(s => new StructureRowViewModel(s, reference)
 			{
+				SubstantialPercent = methods.SubstantialPercent,
+				ClosePercent = methods.ClosePercent,
 				IsChecked = s.AssessmentID is Guid id && checkedIds.Contains(id),
 				Tags = tags[s.PropertyID].ToList(),
 			}).ToList();

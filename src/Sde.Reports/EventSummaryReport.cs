@@ -2,8 +2,11 @@ using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
+using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Depth;
 using Sde.Core.Events;
+using Sde.Core.Quality;
 using Sde.Reports.Internal;
 using SkiaSharp;
 using Column = Sde.Reports.Internal.Column;
@@ -27,6 +30,9 @@ public sealed class EventSummaryOptions
 
 	/// <summary>How many streets the table lists.</summary>
 	public int TopStreets { get; init; } = 8;
+
+	/// <summary>When set, the report ends with a Methods section listing these limits and the fixed values behind them.</summary>
+	public MethodsSettings Methods { get; init; }
 }
 
 /// <summary>
@@ -139,7 +145,68 @@ public static class EventSummaryReport
 
 		Picture(sec, s, o);
 		Kit.Note(sec, "Building value and repair cost add up only the assessments that have an amount. Results use the percentages in the table above.", 6);
+		if (o.Methods != null)
+		{
+			MethodsSection(sec, s, o.Methods);
+		}
 		return doc;
+	}
+
+	/// <summary>The Methods appendix: the limits in use (changed ones marked), then the values no setting changes.</summary>
+	private static void MethodsSection(Section sec, EventSummary s, MethodsSettings m)
+	{
+		QaOptions q = m.Qa ?? new QaOptions();
+		QaOptions dq = new QaOptions();
+		HighWaterMarkOptions h = m.Marks ?? new HighWaterMarkOptions();
+		HighWaterMarkOptions dh = new HighWaterMarkOptions();
+		static string V(double v) => v.ToString("0.##", Us);
+		static string D(decimal v) => v.ToString("0.##", Us);
+		static string Mark<T>(string text, T value, T standard) where T : IEquatable<T> => value.Equals(standard) ? text : text + " (changed)";
+		Column[] columns = { new Column("Setting", 5.0), new Column("Value", 2.3, ParagraphAlignment.Right) };
+
+		sec.AddPageBreak();
+		Paragraph heading = sec.AddParagraph("Methods");
+		heading.Format.Font.Size = 14;
+		heading.Format.Font.Bold = true;
+		heading.Format.Font.Color = Theme.Accent;
+		Kit.Note(sec, "The limits below are this database's own settings, not FEMA's. Values that differ from the app's defaults are marked (changed).", 3);
+		Kit.Gap(sec, 8);
+
+		Kit.Data(sec, "Result classes used in this summary", columns, new[]
+		{
+			new[] { "Substantially damaged at or above (percent damaged)", Mark(Pct(m.SubstantialPercent), m.SubstantialPercent, Determinations.DefaultSubstantialPercent) },
+			new[] { "Shown as Close from (percent damaged)", Mark(Pct(m.ClosePercent), m.ClosePercent, Determinations.DefaultClosePercent) },
+		});
+		Kit.Gap(sec, 8);
+		Kit.Data(sec, "Quality checks", columns, new[]
+		{
+			new[] { "Same building if closer than (meters)", Mark(V(q.DuplicateDistanceMeters), q.DuplicateDistanceMeters, dq.DuplicateDistanceMeters) },
+			new[] { "Assessments needed for the value per square foot check", Mark(q.MinimumForValueCheck.ToString(Us), q.MinimumForValueCheck, dq.MinimumForValueCheck) },
+			new[] { "Value per square foot outlier limit (deviations from the median)", Mark(V(q.MadLimit), q.MadLimit, dq.MadLimit) },
+			new[] { "Neighbor radius for flood elevations (meters)", Mark(V(q.NeighbourRadiusMeters), q.NeighbourRadiusMeters, dq.NeighbourRadiusMeters) },
+			new[] { "Neighbors needed for the flood elevation check", Mark(q.MinimumNeighbours.ToString(Us), q.MinimumNeighbours, dq.MinimumNeighbours) },
+			new[] { "Flood elevation versus neighbors (feet)", Mark(D(q.NeighbourToleranceFt), q.NeighbourToleranceFt, dq.NeighbourToleranceFt) },
+			new[] { "Flood elevation versus high-water marks (feet)", Mark(D(q.HighWaterMarkToleranceFt), q.HighWaterMarkToleranceFt, dq.HighWaterMarkToleranceFt) },
+			new[] { "Flood lookup is stale if the structure moved (meters)", Mark(V(q.FloodLookupMoveMeters), q.FloodLookupMoveMeters, dq.FloodLookupMoveMeters) },
+			new[] { "Close to the threshold: within this many points of it", Mark(D(q.NearThresholdMargin), q.NearThresholdMargin, dq.NearThresholdMargin) },
+		});
+		Kit.Gap(sec, 8);
+		Kit.Data(sec, "Estimates from high-water marks", columns, new[]
+		{
+			new[] { "Nearest marks used", Mark(h.NearestCount.ToString(Us), h.NearestCount, dh.NearestCount) },
+			new[] { "Farthest mark used (meters)", Mark(V(h.RadiusMeters), h.RadiusMeters, dh.RadiusMeters) },
+			new[] { "Distance weighting power", Mark(V(h.Power), h.Power, dh.Power) },
+			new[] { "Worst mark rating used (1 best, 6 unknown)", Mark(h.WorstQuality.ToString(Us), h.WorstQuality, dh.WorstQuality) },
+		});
+		Kit.Gap(sec, 8);
+		Kit.Data(sec, "Fixed values (no setting changes these)", columns, new[]
+		{
+			new[] { "Mark weight by USGS quality rating 1, 2, 3, 4, 5", "1.0, 0.8, 0.6, 0.4, 0.2" },
+			new[] { "Mark weight when unrated", "0.5" },
+			new[] { "Within this distance a mark counts as at the structure (meters)", V(HighWaterMarks.MinimumDistanceMeters) },
+		});
+		Kit.Note(sec, "Estimate confidence is high with at least 3 marks, the nearest within 200 m and all within 1 ft of each other. It is low with 1 mark, the nearest beyond 500 m, a spread over 2 ft, or no datum. Otherwise it is medium. Marks in different datums are never mixed.", 6);
+		Kit.Note(sec, "The percent damaged and FEMA's 50% message come from FEMA's own calculation, unchanged.", 4);
 	}
 
 	private static string Rule(DeterminationClass c, EventSummary s) => c switch

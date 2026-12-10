@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Data;
 using Dapper;
 using Newtonsoft.Json;
@@ -158,7 +159,7 @@ public sealed partial class SdeStore
 				Kind = nameof(DeletedKind.Assessment),
 				PropertyID = a.PropertyID,
 				AssessmentID = assessmentId,
-				Label = AddressLabel(p) + (a.DateofInspection is DateTime d ? ", inspected " + d.ToString("MMM d, yyyy") : ""),
+				Label = AddressLabel(p) + (a.DateofInspection is DateTime d ? ", inspected " + d.ToString("MMM d, yyyy", CultureInfo.CurrentCulture) : ""),
 				DeletedOn = now,
 				DeletedBy = ctx.User ?? UserName,
 				PurgeAfter = now.AddDays(TrashKeepDays(c, tx)),

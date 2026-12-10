@@ -72,7 +72,7 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 			Describe.History(h.Field, h.OldValue, r), Describe.History(h.Field, h.NewValue, r))).ToList();
 		log.LogInformation("update_fields on {Assessment} by {User}: {Count} field(s) changed (batch {Batch})", id, ctx.User, changed.Count, ctx.BatchId);
 		return new UpdateFieldsResult(sde.DatabasePath, id.ToString(), Describe.Address(saved.Property, r), changed.Count == 0 ? null : ctx.BatchId,
-			changed, Describe.Result(saved.Assessment), changed.Count == 0 ? "Nothing changed: the fields already had these values." : null);
+			changed, Describe.Result(saved.Assessment, store.GetMethods()), changed.Count == 0 ? "Nothing changed: the fields already had these values." : null);
 	}
 
 	[McpServerTool(Name = "set_status", Title = "Set an assessment's status", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]

@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using Sde.Core;
 using Sde.Data.Infrastructure;
 
 namespace Sde.Data;
@@ -43,6 +44,15 @@ public sealed partial class SdeStore
 		}
 		TableMap<MacSettingRecord>.Upsert(c, new MacSettingRecord { Key = key, Value = JsonConvert.SerializeObject(value) }, tx);
 	});
+
+	/// <summary>The MacSetting key of <see cref="GetMethods"/>.</summary>
+	public const string MethodsKey = "Methods.Settings";
+
+	/// <summary>The limits this database's quality checks and high-water-mark estimates use (the defaults until changed).</summary>
+	public MethodsSettings GetMethods() => (GetSetting<MethodsSettings>(MethodsKey) ?? new MethodsSettings()).Checked();
+
+	/// <summary>Saves the limits for the quality checks and estimates; null puts the defaults back.</summary>
+	public void SetMethods(MethodsSettings methods) => SetSetting(MethodsKey, methods);
 
 	/// <summary>The MacSetting key of the community's logo for PDF reports (a PNG or JPEG, as base64).</summary>
 	public const string ReportLogoKey = "Reports.Logo";

@@ -197,8 +197,9 @@ public sealed partial class DashboardViewModel : ViewModelBase
 			ids = inEvent.Select(r => r.AssessmentID!.Value).ToList();
 		}
 		_files = _app.Store.LoadAssessmentHeaders(ids);
+		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
 		Summary = EventSummary.Build(_files, _app.Scope.IsAll ? _app.Store.GetProperties() : null, Title, _app.Store.Reference,
-			details: _app.Scope.Event?.ToDetails());
+			methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails());
 		Show(Summary);
 		if (inEvent != null)
 		{
@@ -381,7 +382,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 			return;
 		}
 		EventSummary summary = Summary;
-		EventSummaryOptions options = new EventSummaryOptions { Title = Title };
+		EventSummaryOptions options = new EventSummaryOptions { Title = Title, Methods = _app.Store.GetMethods() };
 		JobOutcome<bool> result = await _app.Jobs.RunAsync("Writing the event summary", (progress, ct) =>
 		{
 			EventSummaryReport.RenderToFile(summary, options, path);

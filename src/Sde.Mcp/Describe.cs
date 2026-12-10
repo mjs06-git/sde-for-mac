@@ -34,13 +34,18 @@ internal static class Describe
 	};
 
 	/// <summary>An assessment's result in a few words (the rule the Structures list uses).</summary>
-	public static ResultSummary Result(AssessmentRecord a) => Result(a.DamageMessage, a.PercentDamage);
+	public static ResultSummary Result(AssessmentRecord a, MethodsSettings methods = null) => Result(a.DamageMessage, a.PercentDamage, methods);
 
-	public static ResultSummary Result(string damageMessage, decimal? percent) => new ResultSummary(
-		HasPercent(damageMessage, percent) ? percent : null,
-		damageMessage ?? Determinations.IncompleteMessage,
-		Determinations.Label(Determinations.Classify(damageMessage, percent)),
-		Determinations.DefaultSubstantialPercent);
+	/// <summary>The result judged by the database's threshold (<paramref name="methods"/>; the NFIP's 50% when null).</summary>
+	public static ResultSummary Result(string damageMessage, decimal? percent, MethodsSettings methods = null)
+	{
+		methods ??= new MethodsSettings();
+		return new ResultSummary(
+			HasPercent(damageMessage, percent) ? percent : null,
+			damageMessage ?? Determinations.IncompleteMessage,
+			Determinations.Label(Determinations.Classify(damageMessage, percent, methods.SubstantialPercent, methods.ClosePercent)),
+			methods.SubstantialPercent);
+	}
 
 	/// <summary>
 	/// explain_result: a fresh calculation of <paramref name="file"/> (nothing is saved or changed), its numbers, and
@@ -51,6 +56,7 @@ internal static class Describe
 		ReferenceData r = store.Reference;
 		AssessmentRecord a = file.Assessment;
 		CalculationResult result = store.Calculator.Calculate(file);
+		MethodsSettings methods = store.GetMethods();
 		List<AdjustmentLine> adjustments = result.Trace.Where(s => s.Kind == TraceStepKind.Adjustment)
 			.Select(s => new AdjustmentLine(s.Label, s.Inputs[0].Value, s.Inputs[1].Value, s.Value)).ToList();
 		ReplacementCostParts replacement = new ReplacementCostParts(a.BaseCost, file.Property.SquareFootage, a.GeographicAdjustment,
@@ -63,9 +69,10 @@ internal static class Describe
 		string note = a.PercentDamage != result.PercentDamage || a.DamageMessage != result.DamageMessage
 			? $"The stored result ({Percent(a.PercentDamage)}, {a.DamageMessage ?? Determinations.IncompleteMessage}) differs from a fresh calculation, which this explanation uses. Opening the assessment in SDE and saving it updates the stored result."
 			: null;
-		return new ResultExplanation(database, a.AssessmentID.ToString(), Address(file.Property, r), status, Result(result.DamageMessage, result.PercentDamage),
-			Determinations.Classify(result.DamageMessage, result.PercentDamage) == DeterminationClass.Substantial, building, repair, replacement, depreciation,
-			result.ComputedActualCashValue, elements, result.ComputedDamages, ResultExplainer.Explain(result, a, r), note);
+		return new ResultExplanation(database, a.AssessmentID.ToString(), Address(file.Property, r), status, Result(result.DamageMessage, result.PercentDamage, methods),
+			Determinations.Classify(result.DamageMessage, result.PercentDamage, methods.SubstantialPercent, methods.ClosePercent) == DeterminationClass.Substantial,
+			building, repair, replacement, depreciation, result.ComputedActualCashValue, elements, result.ComputedDamages,
+			ResultExplainer.Explain(result, a, r, methods.SubstantialPercent), note);
 	}
 
 	/// <summary>True when the result has a percentage worth showing (not incomplete or undetermined).</summary>

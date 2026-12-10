@@ -24,6 +24,8 @@ public sealed class EcFieldProposal
 /// </summary>
 public static class ElevationCertificateMapping
 {
+	private static readonly char[] ZoneSeparators = { ',', '/', '&', ';' };
+
 	/// <summary>The changes the certificate suggests. Nothing is changed until the caller applies them.</summary>
 	public static EcFieldProposal ToFieldChanges(ElevationCertificateValues ec, ReferenceData reference)
 	{
@@ -67,7 +69,7 @@ public static class ElevationCertificateMapping
 		bool isAo = false;
 		if (!string.IsNullOrEmpty(zone))
 		{
-			string[] zones = zone.Split(new[] { ',', '/', '&', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+			string[] zones = zone.Split(ZoneSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 			if (zones.Length > 1 || zone.Contains(" and ", StringComparison.OrdinalIgnoreCase))
 			{
 				p.Notes.Add($"B8 lists more than one zone ({zone}). Choose the FIRM zone by hand.");

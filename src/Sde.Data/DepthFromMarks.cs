@@ -52,7 +52,7 @@ public static class DepthFromMarks
 		HighWaterMarkOptions options = null, decimal? datumOffsetFt = null)
 	{
 		ArgumentNullException.ThrowIfNull(marks);
-		HighWaterMarkIndex index = HighWaterMarks.Index(marks, options);
+		HighWaterMarkIndex index = HighWaterMarks.Index(marks, options ?? store.GetMethods().Marks);
 		return Build(store, assessmentIds, index.Estimate, datumOffsetFt);
 	}
 
@@ -73,7 +73,7 @@ public static class DepthFromMarks
 		}
 		Dictionary<Guid, Guid> eventOf = store.GetEventMemberships();
 		Dictionary<Guid, decimal?> offsets = store.GetEvents().ToDictionary(e => e.EventID, e => e.DatumOffsetFt);
-		return QaEstimates(files, marks, eventOf, offsets, options);
+		return QaEstimates(files, marks, eventOf, offsets, options ?? store.GetMethods().Marks);
 	}
 
 	internal static Dictionary<Guid, decimal> QaEstimates(IReadOnlyList<AssessmentFile> files, IReadOnlyList<HighWaterMark> marks,
@@ -147,7 +147,7 @@ public static class DepthFromMarks
 				proposal = HighWaterMarks.Propose(estimate, f.Property, datumOffsetFt ?? EventOffset(store, f.Assessment.AssessmentID, eventOf ??= store.GetEventMemberships(), offsets));
 				if (!proposal.CanApply)
 				{
-					skipped = proposal.Notes.FirstOrDefault() ?? estimate.Note ?? "No estimate.";
+					skipped = (proposal.Notes.Count > 0 ? proposal.Notes[0] : null) ?? estimate.Note ?? "No estimate.";
 				}
 			}
 			rows.Add(new DepthRow
