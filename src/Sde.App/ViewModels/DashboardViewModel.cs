@@ -368,6 +368,16 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		await _app.Sheets.ShowAsync(new ScenarioSheetViewModel(_app, _files.Select(f => f.Assessment.AssessmentID).ToList()));
 	}
 
+	/// <summary>Recalculate…: what a fresh calculation would change on every assessment counted here, saved only on Apply.</summary>
+	[RelayCommand]
+	private async Task Recalculate()
+	{
+		Reload();
+		RecalculateSheetViewModel sheet = new RecalculateSheetViewModel(_app, _files.Select(f => f.Assessment.AssessmentID).ToList());
+		await sheet.PreviewAsync();
+		await _app.Sheets.ShowAsync(sheet);
+	}
+
 	// ───────────── Exports ─────────────
 
 	/// <summary>The one-page PDF for officials, then opened in Preview.</summary>

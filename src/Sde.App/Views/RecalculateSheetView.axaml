@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:app="using:Sde.App"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.RecalculateSheetView"
+             x:DataType="sh:RecalculateSheetViewModel">
+  <!-- Summary, then Recalculate Event…: what a fresh calculation would change, listed before anything is saved. -->
+  <StackPanel Spacing="16">
+    <TextBlock Classes="secondary" TextWrapping="Wrap"
+               Text="Every assessment the Summary page counts was recalculated in memory. These are the ones whose stored values would change. Apply saves them as one batch in each assessment's history." />
+    <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" />
+    <Border Classes="sheetTable" IsVisible="{Binding Rows.Count, Converter={x:Static app:Converters.IsPositive}}">
+      <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sh:RecalculateRow">
+              <Border Classes="sheetTableRow" Padding="14,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel>
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding Fields}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Change}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <c:SheetFooter CancelText="Done" PrimaryText="Apply" PrimaryCommand="{Binding ApplyCommand}" IsPrimaryDefault="False" />
+  </StackPanel>
+</UserControl>
