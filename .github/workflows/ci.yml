@@ -84,11 +84,19 @@ jobs:
       - name: Build
         run: dotnet build Sde.sln --configuration Release --no-restore
 
-      # Line coverage is collected once, on Linux, and kept with the test results (Cobertura XML).
+      # Line coverage is collected once, on Linux, and kept with the test results (Cobertura XML). Tests marked
+      # Category=Slow (the 50,000-structure scale test, the answer-key sweeps) are left to local runs.
       - name: Test
         run: >-
           dotnet test Sde.sln --configuration Release --no-build --logger "trx" --results-directory TestResults
+          --filter "Category!=Slow"
           ${{ runner.os == 'Linux' && '--collect:"XPlat Code Coverage"' || '' }}
+
+      # Fails when merged line coverage drops below the floor: 91.72% when it was set (2026-12-10, on macOS). Raise it as
+      # coverage grows. Sde.App.Tests writes no coverage report, so the app's own code isn't counted.
+      - name: Check line coverage
+        if: runner.os == 'Linux'
+        run: python3 tools/coverage_floor.py TestResults 91
 
       # A snapshot test that fails saves its render in the temporary folder (SnapshotTests); keep those with the results.
       - name: Collect failed snapshot renders

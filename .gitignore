@@ -11,3 +11,6 @@ out/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# BenchmarkDotNet results (the baseline numbers are in docs/TEST-REPORT.md)
+BenchmarkDotNet.Artifacts/
