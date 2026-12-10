@@ -747,6 +747,13 @@ leaves your Mac. SDE doesn't change any values until you confirm them.
 2. Choose **Change ▾ > Look Up Flood Data Online…**. SDE looks them up a few at a time.
 3. Review the results, tick the ones you want and click **Apply Checked Values**.
 
+**Addresses that fit several places.** When an address fits more than one place, such as the same street address in
+two towns, the Census geocoder sends them all. SDE then holds the first for review instead of filling it in. It shows
+the address you entered, the address Census matched and how many places fit, with **Accept** or **Skip** for each.
+Nothing is applied until you accept it, and adding the town, state or ZIP code usually leaves one place. In the
+many-structures review you can click **Accept All Matches**. Flood data is looked up after the coordinates are saved,
+so run the look-up again once you have accepted a match.
+
 **Check before you rely on it.** The NFHL is FEMA's online flood map. It can differ from the effective FIRM your
 community has adopted (for example while a map revision is pending), so confirm against the effective FIRM.
 

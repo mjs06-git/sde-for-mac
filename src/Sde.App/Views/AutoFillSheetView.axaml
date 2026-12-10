@@ -18,6 +18,26 @@
       <TextBlock Classes="issue required" Text="{Binding ErrorText}" TextWrapping="Wrap" />
     </Border>
 
+    <Border Classes="subtle" IsVisible="{Binding HasReview}">
+      <ContentControl Content="{Binding Review}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="sh:GeocodeReviewViewModel">
+            <StackPanel Spacing="6">
+  <TextBlock Classes="semibold" Text="{Binding Kind}" />
+  <TextBlock Text="{Binding InputAddress, StringFormat='You entered: {0}'}" TextWrapping="Wrap" />
+  <TextBlock Text="{Binding MatchedAddress, StringFormat='Census matched: {0}'}" TextWrapping="Wrap" />
+  <TextBlock Classes="secondary" Text="{Binding Coordinates, StringFormat='Coordinates: {0}'}" />
+  <StackPanel Orientation="Horizontal" Spacing="8">
+    <Button Content="Accept" Command="{Binding AcceptCommand}" AutomationProperties.Name="{Binding AcceptLabel}" />
+    <Button Content="Skip" Command="{Binding SkipCommand}" AutomationProperties.Name="{Binding SkipLabel}" />
+    <TextBlock Classes="muted" Text="{Binding StateText}" VerticalAlignment="Center" />
+  </StackPanel>
+</StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Border>
+
     <StackPanel Spacing="12" IsVisible="{Binding HasRows}">
       <Border Classes="sheetTable">
         <DockPanel>

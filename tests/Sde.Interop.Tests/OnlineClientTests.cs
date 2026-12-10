@@ -26,6 +26,36 @@ public class OnlineClientTests
 		Assert.Contains("format=json", url);
 	}
 
+	private static string OneMatch(string extra) =>
+		"{\"result\":{\"addressMatches\":[{" + extra + "\"coordinates\":{\"x\":-77.0,\"y\":38.9},\"matchedAddress\":\"1 1ST ST NE, WASHINGTON, DC, 20004\"}]}}";
+
+	[Theory]
+	[InlineData("\"matchIndicator\":\"Match\",\"matchType\":\"Exact\",", "Match", "Exact", true)]
+	[InlineData("\"matchIndicator\":\"Match\",\"matchType\":\"Non_Exact\",", "Match", "Non_Exact", false)]
+	[InlineData("\"matchIndicator\":\"Tie\",", "Tie", null, false)]
+	[InlineData("", null, null, true)]
+	public async Task Geocode_KeepsMatchIndicatorAndType(string extra, string indicator, string type, bool exact)
+	{
+		FakeHandler handler = new FakeHandler((r, ct) => Task.FromResult(FakeHandler.Json(OneMatch(extra))));
+		GeocodeMatch match = await Geocoder(handler).GeocodeAsync("1 First St NE", CancellationToken.None);
+
+		Assert.Equal((indicator, type, exact), (match.MatchIndicator, match.MatchType, match.IsExact));
+	}
+
+	[Theory]
+	[InlineData(-77.0005, 38.9005, 1, true)] // about 70 m away: the same place
+	[InlineData(-72.5056, 42.1599, 2, false)] // another Springfield: a tie
+	public async Task Geocode_SeveralMatchesFarApart_AreATie(double x, double y, int places, bool exact)
+	{
+		string json = "{\"result\":{\"addressMatches\":[{\"coordinates\":{\"x\":-77.0,\"y\":38.9},\"matchedAddress\":\"100 MAIN ST, A\"},"
+			+ "{\"coordinates\":{\"x\":" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"y\":" + y.ToString(System.Globalization.CultureInfo.InvariantCulture) + "},\"matchedAddress\":\"100 MAIN ST, B\"}]}}";
+		FakeHandler handler = new FakeHandler((r, ct) => Task.FromResult(FakeHandler.Json(json)));
+		GeocodeMatch match = await Geocoder(handler).GeocodeAsync("100 Main St, Springfield", CancellationToken.None);
+
+		Assert.Equal((places, exact), (match.Places, match.IsExact));
+		Assert.Equal(exact ? null : "Tie", match.MatchIndicator);
+	}
+
 	[Fact]
 	public async Task Geocode_NoMatches_ReturnsNull()
 	{
