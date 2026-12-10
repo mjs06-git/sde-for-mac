@@ -753,11 +753,18 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			lines.Add($"Building value of {Math.Floor(value).ToString("C0", us)} or less (now {m.BuildingValue.ToString("C0", us)})");
 		}
-		foreach (ElementMargin e in m.Elements.Where(e => e.SubstantialFrom is decimal))
+		// The elements that need the smallest change come first; a long list would push the rest of the panel away.
+		const int shown = 3;
+		List<ElementMargin> enough = m.Elements.Where(e => e.SubstantialFrom is decimal).OrderBy(e => e.SubstantialFrom.Value - e.PercentDamaged).ToList();
+		foreach (ElementMargin e in enough.Take(shown))
 		{
 			lines.Add($"{e.Name} damaged {e.SubstantialFrom.Value.ToString("0.##", us)}% or more (now {e.PercentDamaged.ToString("0.##", us)}%)");
 		}
-		if (m.Elements.Length > 0 && m.Elements.All(e => e.SubstantialFrom == null))
+		if (enough.Count > shown)
+		{
+			lines.Add($"{enough.Count - shown} other elements could each do it on their own.");
+		}
+		if (m.Elements.Length > 0 && enough.Count == 0)
 		{
 			lines.Add("No single element's damage is enough on its own.");
 		}

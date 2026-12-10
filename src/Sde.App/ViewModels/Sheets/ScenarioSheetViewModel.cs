@@ -99,10 +99,16 @@ public sealed partial class ScenarioSheetViewModel : SheetViewModel
 			Flips.Add(new ScenarioFlip(AssessmentEditorViewModel.Address(row.File.Property, _app.Store.Reference, "(no address)"),
 				Describe(row.Before) + " → " + Describe(row.After)));
 		}
-		int becomeSubstantial = rows.Count(r => r.Flips && r.IsSubstantial);
+		int up = rows.Count(r => r.Flips && r.IsSubstantial);
+		int down = Flips.Count - up;
+		string how = string.Join(" and ", new[]
+		{
+			up > 0 ? $"{up:N0} would become substantial" : null,
+			down > 0 ? $"{down:N0} would no longer be substantial" : null,
+		}.Where(s => s != null));
 		ResultText = Flips.Count == 0
 			? $"No determination would change among {rows.Count:N0} assessments. Nothing was saved."
-			: $"{Flips.Count:N0} of {rows.Count:N0} assessments would change: {becomeSubstantial:N0} would become substantial and {Flips.Count - becomeSubstantial:N0} would no longer be. Nothing was saved.";
+			: $"{Flips.Count:N0} of {rows.Count:N0} assessments would change: {how}. Nothing was saved.";
 	}
 
 	private static string Describe(CalculationResult r) =>
