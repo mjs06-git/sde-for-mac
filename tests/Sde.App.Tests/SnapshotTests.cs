@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -23,11 +24,22 @@ namespace Sde.App.Tests;
 /// </summary>
 public class SnapshotTests
 {
-	/// <summary>How far one color channel (0 to 255) may drift before the pixel counts as changed.</summary>
-	private const int ChannelTolerance = 2;
+	/// <summary>
+	/// The two limits a render must keep to. They come from the macOS CI runner, which draws glyph edges a little
+	/// differently from a newer Mac: up to 0.18% of the pixels move by more than 2 (out of 255), at most 251 pixels move by
+	/// more than 16, and none by more than 64. A color token shifted by 5 still moves over 0.5% of the pixels in some view,
+	/// and a clear change moves thousands of pixels by more than 16.
+	/// </summary>
+	private const int SmallMove = 2;
 
-	/// <summary>How many changed pixels a render may have and still match (anti-aliasing noise between Macs).</summary>
-	private const int AllowedChangedPixels = 200;
+	/// <summary>The share of the pixels that may move by more than <see cref="SmallMove"/>.</summary>
+	private const double SmallMoveShare = 0.0035;
+
+	/// <summary>A move this big is more than anti-aliasing noise.</summary>
+	private const int LargeMove = 16;
+
+	/// <summary>How many pixels may move by more than <see cref="LargeMove"/>.</summary>
+	private const int LargeMovePixels = 600;
 
 	private static readonly string BaselineFolder = Path.Combine(TestPaths.Root, "tests", "Sde.App.Tests", "Baselines");
 
@@ -168,47 +180,55 @@ public class SnapshotTests
 		}
 		ReadOnlySpan<byte> a = actual.GetPixelSpan();
 		ReadOnlySpan<byte> e = expected.GetPixelSpan();
-		int changed = 0;
+		int small = 0;
+		int large = 0;
 		int largest = 0;
-		// How many changed pixels moved by more than 8, 16, 32 and 64: how big a difference is, to tell noise from a change.
-		int[] over = new int[4];
 		for (int i = 0; i + 3 < a.Length; i += 4)
 		{
-			int delta = Math.Max(Math.Max(Math.Abs(a[i] - e[i]), Math.Abs(a[i + 1] - e[i + 1])), Math.Max(Math.Abs(a[i + 2] - e[i + 2]), Math.Abs(a[i + 3] - e[i + 3])));
-			if (delta > ChannelTolerance)
-			{
-				changed++;
-				largest = Math.Max(largest, delta);
-				for (int k = 0; k < over.Length; k++)
-				{
-					over[k] += delta > 8 << k ? 1 : 0;
-				}
-			}
+			int move = Math.Max(Math.Max(Math.Abs(a[i] - e[i]), Math.Abs(a[i + 1] - e[i + 1])), Math.Max(Math.Abs(a[i + 2] - e[i + 2]), Math.Abs(a[i + 3] - e[i + 3])));
+			small += move > SmallMove ? 1 : 0;
+			large += move > LargeMove ? 1 : 0;
+			largest = Math.Max(largest, move);
 		}
-		return changed > AllowedChangedPixels
-			? $"{changed} pixels changed (at most {AllowedChangedPixels} may; over 8: {over[0]}, 16: {over[1]}, 32: {over[2]}, 64: {over[3]}; largest {largest})"
+		double share = (double)small / (actual.Width * actual.Height);
+		return share > SmallMoveShare || large > LargeMovePixels
+			? string.Create(CultureInfo.InvariantCulture,
+				$"{share * 100:0.00}% of the pixels moved by more than {SmallMove} (at most {SmallMoveShare * 100:0.00}% may) and {large} by more than {LargeMove} (at most {LargeMovePixels} may); the largest move is {largest}")
 			: null;
 	}
 
-	/// <summary>The comparison itself: noise within the tolerances matches, a changed block of color does not.</summary>
+	/// <summary>
+	/// The comparison itself: glyph-edge noise matches; a faint shift over an area, a strong change in a small spot and a
+	/// different size do not.
+	/// </summary>
 	[Fact]
 	public void TheComparison_IgnoresNoise_AndCatchesAChange()
 	{
-		using SKBitmap expected = new SKBitmap(100, 100);
+		using SKBitmap expected = new SKBitmap(500, 400);
 		expected.Erase(new SKColor(240, 244, 248));
 		using SKBitmap noisy = expected.Copy();
-		noisy.SetPixel(10, 10, new SKColor(0, 0, 0));
-		noisy.SetPixel(20, 20, new SKColor(244, 248, 252));
+		for (int x = 0; x < 300; x++)
+		{
+			noisy.SetPixel(x, x % 7, new SKColor(200, 204, 208));
+		}
 		Assert.Null(Difference(noisy, expected));
 
-		using SKBitmap changed = expected.Copy();
-		using (SKCanvas canvas = new SKCanvas(changed))
-		{
-			canvas.DrawRect(0, 0, 20, 20, new SKPaint { Color = new SKColor(23, 105, 194) });
-		}
-		Assert.Contains("400 pixels changed", Difference(changed, expected));
+		using SKBitmap faint = expected.Copy();
+		Fill(faint, 100, new SKColor(235, 239, 243));
+		Assert.StartsWith("5.00% of the pixels moved by more than 2", Difference(faint, expected));
 
-		using SKBitmap larger = new SKBitmap(100, 120);
-		Assert.Contains("baseline is 100×100", Difference(larger, expected));
+		using SKBitmap spot = expected.Copy();
+		Fill(spot, 25, new SKColor(23, 105, 194));
+		Assert.Contains("and 625 by more than 16", Difference(spot, expected));
+
+		using SKBitmap larger = new SKBitmap(500, 420);
+		Assert.Contains("baseline is 500×400", Difference(larger, expected));
+	}
+
+	private static void Fill(SKBitmap bitmap, int size, SKColor color)
+	{
+		using SKCanvas canvas = new SKCanvas(bitmap);
+		using SKPaint paint = new SKPaint { Color = color };
+		canvas.DrawRect(0, 0, size, size, paint);
 	}
 }
