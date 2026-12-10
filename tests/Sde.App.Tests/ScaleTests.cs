@@ -1,10 +1,7 @@
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using Avalonia.Headless.XUnit;
 using Sde.App.ViewModels.Editor;
 using Sde.Core.Assessments;
-using Sde.Core.Exchange;
-using Sde.Data;
 
 namespace Sde.App.Tests;
 
@@ -15,66 +12,67 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ScaleTests
 {
-	/// <summary>Fills the database with <paramref name="count"/> copies of the sample ranch (new IDs, different street numbers), via an import.</summary>
-	private static void Populate(SdeStore store, int count)
-	{
-		SampleCases.RanchFlood(store);
-		ExchangeService x = new ExchangeService(store);
-		string one = SdeExchangeFolder.Serialize(x.ReadDataset());
-		Regex guid = new Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-		SdeDataset all = new SdeDataset();
-		for (int i = 1; i < count; i++)
-		{
-			Dictionary<string, string> ids = new();
-			SdeDataset copy = SdeExchangeFolder.Deserialize(guid.Replace(one, m => ids.TryGetValue(m.Value, out string g) ? g : ids[m.Value] = Guid.NewGuid().ToString()));
-			copy.Properties[0].StreetNumber = (1000 + i).ToString();
-			copy.ElementPercentages.ForEach(e => e.UserDamage = (i * 7 + e.CalcID * 13) % 21 * 5);
-			all.Properties.AddRange(copy.Properties);
-			all.Assessments.AddRange(copy.Assessments);
-			all.ElementPercentages.AddRange(copy.ElementPercentages);
-			all.CostAdjustments.AddRange(copy.CostAdjustments);
-			all.AdditionalAdjustments.AddRange(copy.AdditionalAdjustments);
-		}
-		x.Import(all, null, ExistingRecordAction.Skip);
-	}
-
-	[AvaloniaFact]
-	public void AThousandStructures_ListLoadsSearchesAndOpensQuickly()
+	/// <summary>
+	/// Loads the Structures list for <paramref name="count"/> structures, searches it and opens an assessment. Each bound is
+	/// about ten times the time measured on an M-series Mac; GitHub's macOS runner is about five times slower.
+	/// </summary>
+	private static void ListLoadsSearchesAndOpens(int count, TimeSpan loadBound, TimeSpan searchBound, TimeSpan openBound, string snapshot = null)
 	{
 		using UiSession ui = new UiSession();
-		Populate(ui.Store, 1000);
+		Community.Populate(ui.Store, count);
 
 		Stopwatch sw = Stopwatch.StartNew();
 		ui.Services.RaiseDataChanged();
 		ui.Pump();
 		TimeSpan load = sw.Elapsed;
-		Assert.Equal(1000, ui.Main.Structures.Rows.Count);
-		// About 0.65 s on an M-series Mac; GitHub's macOS runner is about five times slower and reached 3.07 s.
-		Assert.True(load < TimeSpan.FromSeconds(6), $"list load {load.TotalMilliseconds:0} ms");
+		Assert.Equal(count, ui.Main.Structures.Rows.Count);
+		Assert.True(load < loadBound, $"list load {load.TotalMilliseconds:0} ms");
 
 		sw.Restart();
 		ui.Main.Structures.Search = "1234 River";
 		ui.Pump();
 		TimeSpan search = sw.Elapsed;
-		Assert.Single(ui.Main.Structures.Rows);
-		Assert.True(search < TimeSpan.FromSeconds(1), $"search {search.TotalMilliseconds:0} ms");
+		// The search matches inside addresses, so 11234 River matches too.
+		Assert.Equal(Enumerable.Range(1001, count - 1).Count(n => n.ToString().EndsWith("1234")), ui.Main.Structures.Rows.Count);
+		Assert.True(search < searchBound, $"search {search.TotalMilliseconds:0} ms");
 		ui.Main.Structures.Search = "";
 		ui.Pump();
-		ui.Snapshot("02-structures-1000");
+		if (snapshot != null)
+		{
+			ui.Snapshot(snapshot);
+		}
 
 		sw.Restart();
-		ui.Main.OpenAssessment(ui.Main.Structures.Rows[500].AssessmentID!.Value);
+		ui.Main.OpenAssessment(ui.Main.Structures.Rows[count / 2].AssessmentID!.Value);
 		ui.Pump();
 		Assert.NotNull(ui.Main.Editor);
-		Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2), $"open {sw.Elapsed.TotalMilliseconds:0} ms");
-		TestContext.Current.TestOutputHelper?.WriteLine($"1,000 structures: list {load.TotalMilliseconds:0} ms, search {search.TotalMilliseconds:0} ms, open {sw.Elapsed.TotalMilliseconds:0} ms");
+		Assert.True(sw.Elapsed < openBound, $"open {sw.Elapsed.TotalMilliseconds:0} ms");
+		TestContext.Current.TestOutputHelper?.WriteLine($"{count:N0} structures: list {load.TotalMilliseconds:0} ms, search {search.TotalMilliseconds:0} ms, open {sw.Elapsed.TotalMilliseconds:0} ms");
 	}
+
+	[AvaloniaFact]
+	public void AThousandStructures_ListLoadsSearchesAndOpensQuickly() =>
+		// About 0.65 s on an M-series Mac; GitHub's macOS runner is about five times slower and reached 3.07 s.
+		ListLoadsSearchesAndOpens(1000, TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), "02-structures-1000");
+
+	/// <summary>12 s in all on an M-series Mac, most of it filling the database.</summary>
+	[AvaloniaFact]
+	public void TenThousandStructures_ListLoadsSearchesAndOpens() =>
+		// List 0.83 s, search 40 ms, open 0.57 s on an M-series Mac.
+		ListLoadsSearchesAndOpens(10_000, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
+
+	/// <summary>56 s in all on an M-series Mac, too slow for every CI run: <c>--filter "Category!=Slow"</c> leaves it out.</summary>
+	[AvaloniaFact]
+	[Trait("Category", "Slow")]
+	public void FiftyThousandStructures_ListLoadsSearchesAndOpens() =>
+		// List 1.25 s, search 52 ms, open 0.48 s on an M-series Mac.
+		ListLoadsSearchesAndOpens(50_000, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5));
 
 	[AvaloniaFact]
 	public async Task ReviewPage_ShowsLoadingWhileItReads_ThenFillsTheQueue()
 	{
 		using UiSession ui = new UiSession();
-		Populate(ui.Store, 50);
+		Community.Populate(ui.Store, 50);
 		ui.Main.ShowCommand.Execute(ViewModels.Page.Review);
 		Assert.True(ui.Main.Review.IsLoading);
 		await ui.Main.Review.ReloadAsync(); // a newer load: the first stands down, this one fills the page
