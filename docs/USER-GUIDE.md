@@ -1417,6 +1417,12 @@ archive the event when it's over.
   also work with FEMA's SDE. Choose **Keep mine**, **Replace mine** or **Keep both** to decide what happens to
   structures present in both databases.
 - Don't open the same database file from two Macs at once, for example on a shared network drive.
+  If you do, SDE tries to notice. While a database is open, each Mac leaves a small file beside it (named like the
+  database, ending in `.mac-` and a code) and updates it every 30 seconds. When another Mac's file was updated in the
+  last minute, SDE names that Mac and says when it was last seen, because two Macs saving to one database on a shared
+  folder can lose or damage work. Opening asks you to choose **Open Anyway** or **Cancel**. After that, SDE tells you
+  once. A Mac that quit without closing, or lost its connection, stops counting after a minute. These files are not
+  part of the database and are never exported, so you can delete any that are left behind.
 - For inspectors in the field, use the [phone form](#15-the-phone-form).
 
 ### Share your setup

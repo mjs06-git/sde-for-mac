@@ -485,6 +485,61 @@ public sealed class AppServices
 	/// <summary>Notices saves made to the open database by other programs (polled by <see cref="Changes"/>).</summary>
 	public ChangeWatcher Watcher { get; private set; }
 
+	/// <summary>This Mac's heartbeat for the open database, which another Mac sharing the folder can see (see <see cref="MacHeartbeat"/>).</summary>
+	private MacHeartbeat _heartbeat;
+
+	private Avalonia.Threading.DispatcherTimer _heartbeatTimer;
+
+	/// <summary>Other Macs already warned about, as "database|machine", so each warning comes once.</summary>
+	private readonly HashSet<string> _warnedMacs = new HashSet<string>();
+
+	/// <summary>
+	/// Before opening <paramref name="path"/> by choice: when another Mac has it open, asks whether to open it anyway.
+	/// False means the person chose Cancel.
+	/// </summary>
+	public async Task<bool> ConfirmOpenAsync(string path)
+	{
+		MacPresence other = MacHeartbeat.OtherMac(path);
+		if (other == null)
+		{
+			return true;
+		}
+		bool open = await Dialogs.ConfirmAsync("Another Mac Has This Database Open", MacHeartbeat.Warning(other, DateTime.UtcNow), "Open Anyway");
+		if (open)
+		{
+			_warnedMacs.Add(Path.GetFullPath(path) + "|" + other.MachineId);
+		}
+		return open;
+	}
+
+	private void BeatHeartbeat(bool background)
+	{
+		MacHeartbeat heartbeat = _heartbeat;
+		if (heartbeat == null)
+		{
+			return;
+		}
+		if (!background)
+		{
+			WarnAbout(heartbeat, heartbeat.Beat());
+			return;
+		}
+		// The write may wait on a slow share, so it stays off the window's thread.
+		Task.Run(heartbeat.Beat).ContinueWith(t => Avalonia.Threading.Dispatcher.UIThread.Post(() => WarnAbout(heartbeat, t.Result)), TaskContinuationOptions.OnlyOnRanToCompletion);
+	}
+
+	/// <summary>A notice, once for each other Mac, that it has the open database open too.</summary>
+	private void WarnAbout(MacHeartbeat heartbeat, MacPresence other)
+	{
+		if (other == null || heartbeat != _heartbeat || !_warnedMacs.Add(Path.GetFullPath(Store.Database.FilePath) + "|" + other.MachineId))
+		{
+			return;
+		}
+		Dialogs.Notify("Another Mac Has This Database Open", MacHeartbeat.Warning(other, DateTime.UtcNow), isError: true);
+	}
+
+	private void OnHeartbeatTick(object sender, EventArgs e) => BeatHeartbeat(background: true);
+
 	/// <summary>Tells the window about saves made by other programs while it is active.</summary>
 	public ExternalChangeMonitor Changes { get; }
 
@@ -913,6 +968,13 @@ public sealed class AppServices
 		Lease?.Dispose();
 		Lease = DatabaseLease.TryShared(store.Database.LockPath);
 		Watcher = new ChangeWatcher(store.Database);
+		_heartbeat?.Dispose();
+		_heartbeat = new MacHeartbeat(store.Database.FilePath, UserName, AppVersion.Running);
+		BeatHeartbeat(background: false);
+		_heartbeatTimer ??= new Avalonia.Threading.DispatcherTimer { Interval = MacHeartbeat.Interval };
+		_heartbeatTimer.Tick -= OnHeartbeatTick;
+		_heartbeatTimer.Tick += OnHeartbeatTick;
+		_heartbeatTimer.Start();
 	}
 
 	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
@@ -924,6 +986,9 @@ public sealed class AppServices
 		Watcher = null;
 		Lease?.Dispose();
 		Lease = null;
+		_heartbeatTimer?.Stop();
+		_heartbeat?.Dispose();
+		_heartbeat = null;
 		if (Store != null)
 		{
 			Optimize(Store.Database);

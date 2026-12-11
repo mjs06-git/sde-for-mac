@@ -415,7 +415,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 	private async Task OpenDatabase()
 	{
 		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Open an SDE database", false, "SDE database", "*.sqlite");
-		if (files.Count == 1)
+		if (files.Count == 1 && await _app.ConfirmOpenAsync(files[0]))
 		{
 			OpenPath(files[0]);
 		}
@@ -423,14 +423,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
 	/// <summary>File, then Open Recent.</summary>
 	[RelayCommand]
-	private void OpenRecent(string path)
+	private async Task OpenRecent(string path)
 	{
 		if (!File.Exists(path))
 		{
 			_app.Dialogs.Notify("Not found", $"\"{Path.GetFileName(path)}\" isn't there any more. It may have been moved or deleted.", isError: true);
 			return;
 		}
-		OpenPath(path);
+		if (await _app.ConfirmOpenAsync(path))
+		{
+			OpenPath(path);
+		}
 	}
 
 	private void OpenPath(string path)
