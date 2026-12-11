@@ -298,6 +298,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Work package for the field…", "Upload", null, _main.Structures.WorkPackageCommand, keywords: "check out offline sdework");
 		yield return Command("New event…", "Event", null, _main.NewEventCommand, keywords: "disaster flood dr");
 		yield return Command("Manage events…", "Event", null, _main.ManageEventsCommand, keywords: "disaster rename delete");
+		yield return Command("Archive event…", "Event", null, _main.ArchiveEventCommand, keywords: "disaster save copy database close out");
 		yield return Command("Open database…", "FolderOpen", "⌘O", settings.OpenDatabaseCommand);
 		yield return Command("New database…", "Database", null, settings.NewDatabaseCommand);
 		yield return Command("Move or copy database…", "Copy", null, _main.DatabaseSwitcher.MoveOrCopyCommand, keywords: "backup");

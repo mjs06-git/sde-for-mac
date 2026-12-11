@@ -230,6 +230,27 @@ event association. SDE remembers the selected event for each database. Cumulativ
 
 ![The event summary](screenshots/88-dashboard-event.png)
 
+#### Archive an event
+When an event is finished, save it as its own database file. Choose **Event > Archive Event…** (or search for **Archive
+event** with ⌘K), pick the event, and choose where to save the file. The file is an ordinary SDE database. It holds the
+event's assessments and their structures, photos and documents, and everything SDE keeps only for itself: edit history,
+quality checks, review comments, letters, status, appeals, compliance entries, tags, flood look-ups and high-water marks. It
+also holds the reference data, thresholds, methods, cost data and tax factors, so it opens on its own and gives the same
+results. Open it with **File > Open Database…** like any other.
+
+A structure that also has assessments outside the event is copied into the archive and stays in this database. Photos
+and documents are copied into the **attachments** and **documents** folders beside the archive file, so keep them
+together.
+
+SDE writes the archive under a temporary name, checks it, compares what is in it with what the event holds, and gives it
+its real name only when everything matches. The notice afterward lists how many assessments, structures, photos,
+documents and history rows it holds. **Stop** cancels the job and leaves no file. Nothing in this database changes.
+
+To clear the event out as well, check **Move these assessments to Recently Deleted after archiving**. It is off by default.
+SDE moves them only after the archive has been written and checked. Final and Letter sent assessments, and ones checked out
+in a work package, can't be deleted, so they stay and the notice says so. Structures stay too. Restore the assessments
+from **Recently Deleted** within 30 days if you change your mind.
+
 ---
 
 ## 3. Adding structures
