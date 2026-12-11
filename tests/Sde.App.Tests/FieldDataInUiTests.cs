@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Avalonia.Headless.XUnit;
+using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
@@ -208,5 +210,60 @@ public class FieldDataInUiTests
 		ui.Store.SaveHighWaterMarks(flood.EventID, kept.Marks, "File: marks.csv");
 		ui.Services.Open(ui.Store.Database.FilePath);
 		Assert.Equal(("marks.csv", 2), (ui.Services.HighWaterMarks.Source, ui.Services.HighWaterMarks.Marks.Count));
+	}
+
+	[AvaloniaFact]
+	public async Task ACertificateFolder_IsMatchedByAddress_ReviewedAndImportedInOneBatch()
+	{
+		using UiSession ui = WithSamples();
+		string folder = Path.Combine(ui.Folder, "certificates");
+		Directory.CreateDirectory(folder);
+		Dictionary<string, string> mine = EcTestForms.FilledValues();
+		mine["headerBuildingStreetAddress"] = "123 River Street";
+		mine["headerZIP"] = ui.Store.GetProperties().Single(p => p.StreetNumber == "123").ZipCode;   // the sample's own ZIP
+		Dictionary<string, string> theirs = EcTestForms.FilledValues();
+		theirs["headerBuildingStreetAddress"] = "900 Nowhere Lane";
+		File.WriteAllBytes(Path.Combine(folder, "a-river.pdf"), EcTestForms.Xfa(EcTestForms.Datasets(mine)));
+		File.WriteAllBytes(Path.Combine(folder, "b-nowhere.pdf"), EcTestForms.Xfa(EcTestForms.Datasets(theirs)));
+		File.WriteAllBytes(Path.Combine(folder, "c-scan.pdf"), EcTestForms.Plain());
+		File.WriteAllText(Path.Combine(folder, "d-broken.pdf"), "not a pdf");
+
+		ui.Main.ShowCommand.Execute(Page.ImportExport);
+		ui.Dialogs.Answers.Enqueue(folder);
+		Task start = ui.Main.ImportExport.ImportCertificateFolderCommand.ExecuteAsync(null);
+		Stopwatch clock = Stopwatch.StartNew();
+		while (ui.Main.Sheets.Current is not EcFolderSheetViewModel)
+		{
+			Assert.True(clock.ElapsedMilliseconds < 15000, "Timed out waiting for the review sheet.");
+			ui.Pump();
+			await Task.Delay(10);
+		}
+		EcFolderSheetViewModel sheet = (EcFolderSheetViewModel)ui.Main.Sheets.Current;
+		Assert.Equal(new[] { "a-river.pdf", "b-nowhere.pdf", "c-scan.pdf", "d-broken.pdf" }, sheet.Rows.Select(r => r.FileName));
+		EcFolderRowViewModel river = sheet.Rows[0];
+		Assert.Equal("123 River Street", river.Structure);
+		Assert.True(river.IsChecked);
+		Assert.True(river.ChangeCount > 0);
+		Assert.Contains(river.Details, d => d.StartsWith("Base flood elevation", StringComparison.Ordinal));
+		Assert.All(sheet.Rows.Skip(1), r =>
+		{
+			Assert.False(r.CanInclude);
+			Assert.False(r.IsChecked);
+			Assert.NotNull(r.Reason);
+		});
+		Assert.Contains("No structure", sheet.Rows[1].Reason);
+		Assert.Contains("1 matched", sheet.Summary);
+		ui.Pump();
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		await sheet.ImportCommand.ExecuteAsync(null);
+		await start;
+		Assert.Null(ui.Main.Sheets.Current);
+		Guid id = ui.Store.LoadAllAssessments().Single(a => a.Property.StreetNumber == "123").Assessment.AssessmentID;
+		Assert.Equal(742.5m, ui.Store.LoadAssessment(id).Property.BFE);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Elevation certificates imported: Imported 1 certificate;", StringComparison.Ordinal));
+		string batch = ui.Store.GetHistory(id).First(h => h.Via == SaveVia.EcImport && h.Field != null).BatchId;
+		ui.Store.RevertBatch(batch);
+		Assert.NotEqual(742.5m, ui.Store.LoadAssessment(id).Property.BFE);
 	}
 }

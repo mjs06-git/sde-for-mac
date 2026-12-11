@@ -258,6 +258,24 @@
             </StackPanel>
           </Border>
 
+          <Border Classes="dataCard" Name="CertificatesCard">
+            <StackPanel>
+              <DockPanel Classes="cardHead">
+                <c:Icon Classes="cardIcon" Kind="FolderOpen" />
+                <TextBlock Classes="cardHeading" Text="Elevation certificates" />
+              </DockPanel>
+              <StackPanel Classes="actionRows">
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="A folder of certificates for many structures" ToolTip.Tip="Matched by the address in section A2. You see every match first." />
+                    <Button Grid.Column="1" Content="Import a Folder of Elevation Certificates…" Command="{Binding ImportCertificateFolderCommand}"
+                            ToolTip.Tip="Matched by the address in section A2. You see every match first." />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
           <Border Classes="dataCard" Name="WorkPackagesCard">
             <StackPanel>
               <DockPanel Classes="cardHead">
