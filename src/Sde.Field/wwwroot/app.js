@@ -7,6 +7,12 @@
 
   function $(id) { return document.getElementById(id); }
 
+  // Over HTTPS (the Mac's opt-in mode) the "not encrypted" notice would be wrong.
+  if (location.protocol === "https:") {
+    var notice = document.querySelector(".notice");
+    if (notice) { notice.parentNode.removeChild(notice); }
+  }
+
   function el(tag, attrs, children) {
     var e = document.createElement(tag);
     if (attrs) {

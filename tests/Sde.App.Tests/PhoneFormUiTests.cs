@@ -56,6 +56,56 @@ public class PhoneFormUiTests
 		Assert.Null(phone.QrCode);
 	}
 
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task PhoneForm_InHttpsMode_ShowsTheProfileAndFingerprint_AndRemembersItsPort(bool dark)
+	{
+		using UiSession ui = new UiSession(dark ? Avalonia.Styling.ThemeVariant.Dark : null, height: 1600);
+		PhoneFormService phone = ui.Services.PhoneForm;
+		phone.Options = new FieldServerOptions { BindAddress = IPAddress.Loopback };
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(ViewModels.SettingsCategory.PhoneForm);
+		Assert.False(phone.UseHttps);
+		phone.UseHttps = true;
+		ui.Pump();
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		await phone.StartCommand.ExecuteAsync(null);
+		ui.Pump();
+		try
+		{
+			Assert.StartsWith("https://127.0.0.1:", phone.Address);
+			Assert.StartsWith("http://127.0.0.1:", phone.ProfileAddress);
+			Assert.NotNull(phone.ProfileQrCode);
+			Assert.Matches(@"^([0-9A-F]{2}:){31}[0-9A-F]{2}$", phone.Fingerprint);
+			Assert.True(phone.HasCertificateNotice); // the first start made the certificate
+			Assert.True(File.Exists(phone.AuthorityPath));
+			Assert.Equal(new Uri(phone.Address).Port, ui.Services.Settings.PhonePort);
+			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		}
+		finally
+		{
+			await phone.StopCommand.ExecuteAsync(null);
+			ui.Pump();
+		}
+		Assert.Null(phone.ProfileQrCode);
+		Assert.Null(phone.Fingerprint);
+
+		// The next start uses the same certificate authority and, with the port free, the same port.
+		int port = ui.Services.Settings.PhonePort;
+		await phone.StartCommand.ExecuteAsync(null);
+		try
+		{
+			Assert.False(phone.HasCertificateNotice);
+			Assert.Equal(port, new Uri(phone.Address).Port);
+		}
+		finally
+		{
+			await phone.StopCommand.ExecuteAsync(null);
+		}
+	}
+
 	[AvaloniaFact]
 	public async Task OpeningAnotherDatabase_StopsThePhoneForm_AndEndsEverySession()
 	{

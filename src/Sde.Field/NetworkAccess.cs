@@ -92,6 +92,25 @@ public static class NetworkAccess
 		return found.OrderByDescending(f => f.Rank).Select(f => f.Address).FirstOrDefault();
 	}
 
+	/// <summary>True when nothing is listening on <paramref name="port"/> at <paramref name="address"/> right now.</summary>
+	internal static bool IsPortFree(IPAddress address, int port)
+	{
+		TcpListener listener = new TcpListener(address, port);
+		try
+		{
+			listener.Start();
+			return true;
+		}
+		catch (SocketException)
+		{
+			return false;
+		}
+		finally
+		{
+			listener.Stop();
+		}
+	}
+
 	/// <summary>A TCP port that is free on <paramref name="address"/> right now.</summary>
 	internal static int FreePort(IPAddress address)
 	{
