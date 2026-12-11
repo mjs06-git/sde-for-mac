@@ -57,6 +57,13 @@ when you quit SDE, or automatically after 12 hours. The card shows how long is l
    fill in the fields; each one is saved when you leave it ("Saved on the Mac"). Use **Add photo** to take or choose a
    photo.
 
+   Each stop, in My assignments and in search results, has a **Navigate** link beside it. It opens directions in Apple
+   Maps on an iPhone or iPad and in Google Maps elsewhere, to the structure's position when it has one and otherwise to
+   its address. The first time the phone saves anything to a structure that is on a team's list as Assigned, the Mac
+   marks that stop **Visited** (history says "Visited from the phone"). Done and Skipped stay as they are. When a
+   structure is still Assigned on two lists (two events), the phone can't tell which is its team's, so neither changes;
+   mark those on the Mac.
+
 <p>
   <img src="screenshots/90-phone-find.png" alt="My assignments on the phone" width="260">
   <img src="screenshots/91-phone-edit.png" alt="An assessment open on the phone, with its result and status" width="260">
@@ -75,6 +82,21 @@ the Mac with **Revoke**, which signs it out immediately.
 An assessment that is **Final** or **Letter sent** can be read on the phone but not changed; the phone says so, and it
 can be reopened on the Mac. To look at the structure again, tap **Start another assessment** at the bottom of the page.
 
+### Rule checks
+
+Under a field, a tinted box shows what the Mac's checks say about it: FEMA's validation rules (the editor's red and
+yellow pins) and the quality checks that look at one assessment, run on the saved assessment after every save. They are
+advice and never stop a save, and they look different from the plain red text the phone shows when a value can't be
+stored. **Fix** (red) is a required rule or a quality error; **Check** (amber) is a recommended rule or a quality
+warning. A check that is about no field the phone shows, such as "There are no photos", is listed in the **To check**
+card under the result. The same message on one field is shown once.
+
+The database's quality settings apply: thresholds, and findings someone set aside on the Mac stay hidden. The checks that
+compare structures (same parcel, address or location, unusual value or flood elevation) and the photo checks need the
+whole database or the photo files, so the phone doesn't run them. FEMA's green "suggested" rules and the quality notes
+are left out, as the Mac keeps them out of its To check list. A required rule can name a field the phone doesn't show for
+this structure; it then appears in the **To check** card. Each save adds about 4 ms on the Mac (three small reads).
+
 ### Status
 
 The **Status** card sets **Draft** or **Reviewed**, the two statuses before a determination is made. The Mac has no
@@ -90,8 +112,32 @@ the same structure, as **New assessment for this structure** does on the Mac. It
 owner and building details are the structure's and are shared. The list above the button shows each assessment of the
 structure; tap one to open it.
 
+Before you add a photo you can mark the water line on it. Under **Mark the water line**, drag across the photo where the
+water reached (drag again to redo it, or tap **Clear the line**). The two sliders place the line without dragging, and
+the optional label can say, for example, "Water line 3 ft 2 in". The line is saved on the Mac in the same markup format
+the Mac's photo markup uses, so it shows in reports like one drawn there. The phone only marks a photo as it adds it;
+changing or removing marks on a photo already added is done on the Mac. If the browser can't show the photo (HEIC in
+Chrome, for example), the step is hidden and the line can be drawn on the Mac.
+
 Photos can be JPEG, PNG or HEIC, up to 25 MB each. HEIC photos (the iPhone's default format) are converted to JPEG on the
-Mac, as when photos are added on the Mac.
+Mac, as when photos are added on the Mac. Before a JPEG is sent, the phone shrinks it to 2560 pixels on its long edge
+(about 85% quality) when it is larger than that or over 3 MB, and keeps its date taken, position and the rest of its
+Exif data, which the Mac's checks read. A photo that isn't a JPEG, or can't be shrunk, is sent as it was taken.
+
+### When the signal drops
+
+Changes to an open assessment (fields, damage, costs, status and photos) are saved on the phone first and sent to the Mac
+one at a time, in the order you made them. If the Mac can't be reached, or it is busy, they wait and the page says, for
+example, "3 changes waiting for the Mac. They send when this phone reconnects." The phone tries again when it is back
+online, when you return to the page, and every 15 seconds. When the queue is empty the page says "Saved on the Mac." A
+change the Mac refuses (for example a locked assessment) is dropped and its reason is shown beside the field.
+
+Adding a structure and starting an assessment need the Mac to answer first, so they are not queued; the page says it
+can't reach the Mac. Each queued photo carries an id, so a photo sent twice because the Mac's answer was lost is added
+once. The waiting changes are kept by the browser for that address, and the Mac picks a new port each time the phone
+form starts, so they survive a reload or a closed tab only while the same phone form run is going. If the phone form is
+stopped and started again, pair the phone again and redo anything still waiting. A browser with no storage (some private
+tabs) keeps the queue only while the page stays open.
 
 ## Security
 

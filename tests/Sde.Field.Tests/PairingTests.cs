@@ -11,6 +11,20 @@ public class PairingTests
 	private PairingManager NewManager() => new PairingManager(() => _now);
 
 	[Fact]
+	public void UploadId_ReservedWhileAdding_RememberedOnceAdded_ForgottenWhenNot()
+	{
+		PairingManager m = NewManager();
+		PairedPhone phone = m.PairWithToken(m.Current.Token, "Test Inspector", "192.168.1.30").Phone;
+		Assert.Null(phone.BeginUpload("a"));      // new: reserved
+		Assert.False(phone.BeginUpload("a"));     // a retry while the first is still being added
+		phone.EndUpload("a", added: true);
+		Assert.True(phone.BeginUpload("a"));      // a retry after it was added
+		Assert.Null(phone.BeginUpload("b"));
+		phone.EndUpload("b", added: false);
+		Assert.Null(phone.BeginUpload("b"));      // not added, so a retry may add it
+	}
+
+	[Fact]
 	public void Token_WorksOnce()
 	{
 		PairingManager m = NewManager();

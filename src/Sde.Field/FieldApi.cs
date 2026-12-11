@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
 
@@ -21,7 +22,7 @@ public sealed record LookupsDto(IReadOnlyList<string> Steps, IReadOnlyList<Field
 
 /// <summary>A search result.</summary>
 public sealed record StructureDto(Guid PropertyId, Guid? AssessmentId, string Address, string City, string Owner, string Parcel,
-	string RecordId, string StructureType, string Result);
+	string RecordId, string StructureType, string Result, double? Latitude = null, double? Longitude = null);
 
 /// <summary>A field team the phone can choose (no member names or phone numbers).</summary>
 public sealed record TeamDto(Guid TeamId, string Name, string Color);
@@ -59,7 +60,14 @@ public sealed record AssessmentDto(Guid AssessmentId, Guid PropertyId, string Ad
 	string LockedMessage, string Result, decimal? PercentDamage, string DamageMessage, int PhotoCount, IReadOnlyList<StepDto> Steps,
 	string StatusValue, IReadOnlyList<OptionDto> StatusChoices, string StatusNote, bool DamageUndetermined, IReadOnlyList<ElementDto> Elements,
 	IReadOnlyList<CostAdjustmentDto> CostAdjustments, IReadOnlyList<AdditionalAdjustmentDto> AdditionalAdjustments, TotalsDto Totals,
-	IReadOnlyList<SiblingDto> Assessments);
+	IReadOnlyList<SiblingDto> Assessments, IReadOnlyList<IssueDto> Issues);
+
+/// <summary>
+/// One advisory rule check (FEMA's validation rules or the Mac's quality checks). <see cref="Key"/> is the phone field it is
+/// about, or null when the phone shows no such field. <see cref="Severity"/> is "error" or "warning". Issues never block a
+/// save, and they are not the refusal text the server sends when a value can't be stored.
+/// </summary>
+public sealed record IssueDto(string Key, string Severity, string Message);
 
 /// <summary>A change sent by the phone: a field key and its new value as text (empty or null clears it).</summary>
 public sealed record ChangeDto(string Key, string Value);
@@ -145,7 +153,7 @@ public static class FieldApi
 	{
 		string[] words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		List<StructureSummary> structures = store.ListStructures();
-		List<StructureDto> results = new List<StructureDto>(Math.Min(MaxResults, structures.Count));
+		List<StructureSummary> results = new List<StructureSummary>(Math.Min(MaxResults, structures.Count));
 		// A field worksheet's code (typed, or read from its QR code) finds its structure first.
 		AssignmentRecord coded = words.Length == 0 ? null : store.FindAssignmentByCode(query);
 		Guid codedPropertyId = coded?.PropertyID ?? Guid.Empty;
@@ -155,7 +163,7 @@ public static class FieldApi
 			{
 				if (structures[i].PropertyID == codedPropertyId)
 				{
-					results.Add(Dto(structures[i]));
+					results.Add(structures[i]);
 					break;
 				}
 			}
@@ -169,10 +177,10 @@ public static class FieldApi
 			}
 			if (MatchesAllWords(s, words))
 			{
-				results.Add(Dto(s));
+				results.Add(s);
 			}
 		}
-		return results;
+		return Dtos(store, results);
 	}
 
 	private static bool MatchesAllWords(StructureSummary s, string[] words)
@@ -194,8 +202,20 @@ public static class FieldApi
 		return true;
 	}
 
-	private static StructureDto Dto(StructureSummary s) => new StructureDto(s.PropertyID, s.AssessmentID, Blank(s.Address, "(no address)"), s.City, s.Owner,
-		s.ParcelNumber, s.ExternalId, TypeName(s.StructureTypeID), ResultText(s.PercentDamage, s.DamageMessage));
+	/// <summary>
+	/// The structures as the phone shows them. Positions are read for just these (at most a search's 50, or one team's list),
+	/// not with the whole list, so a database with thousands of structures lists as fast as before.
+	/// </summary>
+	private static List<StructureDto> Dtos(SdeStore store, IReadOnlyList<StructureSummary> structures)
+	{
+		Dictionary<Guid, PropertyRecord> positions = store.GetPropertyPositions(structures.Select(s => s.PropertyID));
+		return structures.Select(s => Dto(s, positions.GetValueOrDefault(s.PropertyID))).ToList();
+	}
+
+	private static StructureDto Dto(StructureSummary s, PropertyRecord position) => new StructureDto(s.PropertyID, s.AssessmentID, Blank(s.Address, "(no address)"), s.City, s.Owner,
+		s.ParcelNumber, s.ExternalId, TypeName(s.StructureTypeID), ResultText(s.PercentDamage, s.DamageMessage),
+		position != null && Sde.Core.Geo.GeoMath.IsPosition(position.Latitude, position.Longitude) ? (double?)position.Latitude : null,
+		position != null && Sde.Core.Geo.GeoMath.IsPosition(position.Latitude, position.Longitude) ? (double?)position.Longitude : null);
 
 	/// <summary>The active field teams, by name.</summary>
 	public static IReadOnlyList<TeamDto> Teams(SdeStore store) =>
@@ -209,16 +229,10 @@ public static class FieldApi
 		{
 			structures.TryAdd(s.PropertyID, s);
 		}
-		List<AssignmentDto> list = new();
-		foreach (AssignmentRecord a in store.GetAssignments(teamId))
-		{
-			if (structures.TryGetValue(a.PropertyID, out StructureSummary s))
-			{
-				list.Add(new AssignmentDto(a.AssignmentID, a.ShortCode, a.RouteOrder, a.Status,
-					a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Dto(s)));
-			}
-		}
-		return list;
+		List<AssignmentRecord> stops = store.GetAssignments(teamId).Where(a => structures.ContainsKey(a.PropertyID)).ToList();
+		Dictionary<Guid, PropertyRecord> positions = store.GetPropertyPositions(stops.Select(a => a.PropertyID));
+		return stops.Select(a => new AssignmentDto(a.AssignmentID, a.ShortCode, a.RouteOrder, a.Status,
+			a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Dto(structures[a.PropertyID], positions.GetValueOrDefault(a.PropertyID)))).ToList();
 	}
 
 	public static AssessmentDto Describe(SdeStore store, AssessmentFile file)
@@ -258,7 +272,58 @@ public static class FieldApi
 		return new AssessmentDto(a.AssessmentID, p.PropertyID, Blank(address, "(no address)"), TypeName(p.StructureTypeID),
 			AssessmentStatuses.Label(status.Value), locked != null, locked, ResultText(a.PercentDamage, a.DamageMessage),
 			GaugePercent(a), a.DamageMessage ?? "", file.Attachments.Count, steps, status.Value.ToString(), choices, note, a.PhysicalDamage,
-			elements, costs, extras, totals, Siblings(store, p.PropertyID, a.AssessmentID, status));
+			elements, costs, extras, totals, Siblings(store, p.PropertyID, a.AssessmentID, status), Issues(store, file));
+	}
+
+	private static readonly ConditionalWeakTable<ReferenceData, AssessmentValidator> Validators = new ConditionalWeakTable<ReferenceData, AssessmentValidator>();
+
+	/// <summary>
+	/// The rule checks on the file as it is now, as the Mac runs them: FEMA's validation rules (<see cref="AssessmentValidator"/>,
+	/// with the "Lat/Long Validation" preference) and the quality checks that look at one assessment, with the database's
+	/// thresholds and the findings someone set aside left out. Required rules and quality errors are "error"; recommended
+	/// rules and quality warnings are "warning". FEMA's suggested (owner and mailing) rules and quality notes are left out,
+	/// as the Mac keeps them out of its To Check list. The checks that compare structures (same parcel, address, location,
+	/// unusual value or flood elevation) need the whole database, so they are not run here. A field the phone doesn't show
+	/// for this structure has a null key. Identical messages on one field are listed once (FEMA has two rules for Base cost).
+	/// </summary>
+	private static IReadOnlyList<IssueDto> Issues(SdeStore store, AssessmentFile file)
+	{
+		List<IssueDto> list = new List<IssueDto>();
+		AssessmentValidator validator = Validators.GetValue(store.Reference, static r => new AssessmentValidator(r));
+		foreach (ValidationIssue i in validator.Validate(file, store.GetPreferences().LatLong))
+		{
+			if (i.Severity != IssueSeverity.Suggested)
+			{
+				AddIssue(list, file, i.Model == "Property" ? FieldModel.Property : FieldModel.Assessment, i.ControlName,
+					i.Severity == IssueSeverity.Required ? "error" : "warning", i.Message);
+			}
+		}
+		MethodsSettings methods = store.GetMethods();
+		QaInput input = new QaInput
+		{
+			Assessments = new[] { file }, Reference = store.Reference, Options = methods.Qa, SubstantialPercent = methods.SubstantialPercent,
+			Dismissals = store.GetQaDismissals(),
+		};
+		foreach (QaFinding f in QaRules.Check(input))
+		{
+			if (!f.IsDismissed && f.Severity != QaSeverity.Info && f.ObjectId == file.Assessment.AssessmentID && QaRules.Rule(f.RuleId) is { Pairwise: false })
+			{
+				FieldInfo field = FieldCatalog.Get(f.FieldKey);
+				AddIssue(list, file, field?.Model ?? FieldModel.Assessment, field?.Member, f.Severity == QaSeverity.Error ? "error" : "warning", f.Message);
+			}
+		}
+		return list;
+	}
+
+	private static void AddIssue(List<IssueDto> list, AssessmentFile file, FieldModel model, string member, string severity, string message)
+	{
+		FieldInfo field = FieldCatalog.Find(model, member);
+		string key = field != null && field.AppliesTo(file) ? field.Key : null;
+		string text = message?.Trim();
+		if (!string.IsNullOrEmpty(text) && !list.Any(x => x.Key == key && x.Message == text))
+		{
+			list.Add(new IssueDto(key, severity, text));
+		}
 	}
 
 	/// <summary>

@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  var state = { assessment: null, saving: Promise.resolve(), pairToken: null };
+  var state = { assessment: null, pairToken: null };
 
   function $(id) { return document.getElementById(id); }
 
@@ -39,16 +39,21 @@
   }
 
   // Every call: same-origin cookie; changes also carry X-SDE: 1 (the server refuses them without it).
-  function api(method, path, body, isForm) {
+  // timeoutMs (optional) gives up on a request that hangs when the signal goes, so the send queue can try again.
+  function api(method, path, body, isForm, timeoutMs) {
     var headers = { "Accept": "application/json" };
     if (method !== "GET") { headers["X-SDE"] = "1"; }
     if (body && !isForm) { headers["Content-Type"] = "application/json"; }
+    var abort = timeoutMs && window.AbortController ? new AbortController() : null;
+    var timer = abort ? setTimeout(function () { abort.abort(); }, timeoutMs) : null;
     return fetch(path, {
       method: method,
       headers: headers,
       credentials: "same-origin",
+      signal: abort ? abort.signal : undefined,
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined
     }).then(function (res) {
+      clearTimeout(timer);
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.status === 401 && path !== "/api/pair") {
           showPair(null, data.error);
@@ -56,6 +61,7 @@
         return { ok: res.ok, status: res.status, data: data };
       });
     }, function () {
+      clearTimeout(timer);
       return { ok: false, status: 0, data: { error: "Can't reach the Mac. Check that this phone is on the same Wi-Fi and the phone form is still running." } };
     });
   }
@@ -99,6 +105,7 @@
     show("find");
     teams();
     search("");
+    flush();   // anything left in the send queue goes now
   }
 
   // ───────── My assignments ─────────
@@ -155,7 +162,30 @@
       el("span", { className: "meta", text: meta || s.structureType })
     ]);
     b.addEventListener("click", function () { openStructure(s); });
-    return el("li", null, [b]);
+    var nav = navigateLink(s);
+    return el("li", nav ? { className: "has-nav" } : null, [b, nav]);
+  }
+
+  // A link to directions, separate from the button that opens the structure: Apple Maps on an iPhone or iPad,
+  // Google Maps elsewhere. The position is used when there is one, otherwise the address text; no link with neither.
+  function isApple() {
+    var ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  function navigateLink(s) {
+    var where = null;
+    if (typeof s.latitude === "number" && typeof s.longitude === "number") {
+      where = s.latitude + "," + s.longitude;
+    } else if (s.address && s.address !== "(no address)") {
+      where = [s.address, s.city].filter(function (x) { return x; }).join(", ");
+    }
+    if (!where) { return null; }
+    var q = encodeURIComponent(where).replace(/%2C/g, ",");
+    var href = isApple() ? "https://maps.apple.com/?daddr=" + q
+      : "https://www.google.com/maps/dir/?api=1&destination=" + q;
+    return el("a", { className: "navigate", href: href, target: "_blank", rel: "noopener noreferrer",
+      "aria-label": "Navigate to " + s.address, text: "Navigate" });
   }
 
   function search(q) {
@@ -225,6 +255,7 @@
   $("back").addEventListener("click", function () {
     state.assessment = null;
     show("find");
+    assignments($("team").value);
     search($("search").value.trim());
   });
 
@@ -252,7 +283,7 @@
     $("locked").textContent = a.locked ? a.lockedMessage : "";
     $("photo-count").textContent = a.photoCount === 1 ? "1 photo" : a.photoCount + " photos";
     Array.prototype.forEach.call($("photo-form").elements, function (c) { c.disabled = a.locked; });
-    if (fresh) { $("save-status").textContent = ""; }
+    if (fresh) { $("save-status").textContent = waiting > 0 ? waitingText(waiting) : ""; }
 
     if (!fresh && previous && keysOf(previous) === keysOf(a)) {
       // Same fields: only refresh values the person isn't typing in.
@@ -277,9 +308,44 @@
       refreshCosts(a);
       refreshElements(a);
     }
+    refreshIssues(a);
     renderStatus(a);
     renderOthers(a, fresh);
     show("edit");
+  }
+
+  // ───────── Rule checks (advisory: they never block a save) ─────────
+
+  function issueNode(i) {
+    return el("p", { className: "field-issue " + i.severity }, [
+      el("span", { className: "issue-kind", text: i.severity === "error" ? "Fix: " : "Check: " }),
+      document.createTextNode(i.message)
+    ]);
+  }
+
+  // Fills a container with issues, only when they changed, so the page isn't redrawn under the person's finger.
+  function fillIssues(box, list) {
+    var sig = list.map(function (i) { return i.severity + ":" + i.message; }).join("\n");
+    if (box.getAttribute("data-sig") === sig) { return; }
+    box.setAttribute("data-sig", sig);
+    box.textContent = "";
+    list.forEach(function (i) { box.appendChild(issueNode(i)); });
+  }
+
+  function refreshIssues(a) {
+    var byKey = {}, loose = [];
+    (a.issues || []).forEach(function (i) {
+      var box = i.key ? $(fieldId(i.key) + "-issues") : null;
+      if (box) { (byKey[i.key] = byKey[i.key] || []).push(i); } else { loose.push(i); }
+    });
+    a.steps.forEach(function (s) {
+      s.fields.forEach(function (f) {
+        var box = $(fieldId(f.key) + "-issues");
+        if (box) { fillIssues(box, byKey[f.key] || []); }
+      });
+    });
+    fillIssues($("issues-list"), loose);
+    $("issues-card").hidden = loose.length === 0;
   }
 
   // ───────── Numbers and money ─────────
@@ -632,8 +698,10 @@
     input.setAttribute("data-key", f.key);
     input.disabled = locked;
     var error = el("p", { className: "field-error", id: id + "-error", hidden: true });
-    input.setAttribute("aria-describedby", error.id);
+    var issues = el("div", { className: "field-issues", id: id + "-issues" });
+    input.setAttribute("aria-describedby", error.id + " " + issues.id);
     wrap.appendChild(error);
+    wrap.appendChild(issues);
     input.addEventListener("change", function () { save(f.key, readValue(input)); });
     setValue(f, input);
     return wrap;
@@ -666,25 +734,156 @@
     send("changes", { changes: [{ key: key, value: value }] }, fieldId(key));
   }
 
-  // Saves run one after another, in the order they were made. errorId is where a refusal is shown (null: the page's message).
-  function send(what, body, errorId) {
-    var id = state.assessment.assessmentId;
-    $("save-status").textContent = "Saving…";
-    state.saving = state.saving.then(function () {
-      return api("POST", "/api/assessments/" + id + "/" + what, body).then(function (r) {
-        if (!state.assessment || state.assessment.assessmentId !== id) { return; }
-        if (!r.ok) {
-          $("save-status").textContent = "";
-          showError(errorId, r.data.error || "Not saved.");
-          if (r.status === 409) { reload(id); }
-          return;
-        }
-        showError(errorId, "");
-        renderAssessment(r.data, false);
-        $("save-status").textContent = "Saved on the Mac.";
+  // ───────── The send queue ─────────
+  // Every save against an existing assessment is queued first (IndexedDB, or memory when the browser has none), then sent
+  // one at a time in the order made. A dropped signal leaves it queued and it is tried again; any other refusal drops it
+  // and shows the error. IndexedDB is scoped to this address and port, and the Mac picks a new port each time the phone
+  // form starts, so a queue only survives a reload while the same run is going.
+
+  var memoryQueue = [];
+  var dbPromise = null;
+  var seqCounter = 0;
+  var waiting = 0;
+  var pumping = false, again = false, retryTimer = null;
+
+  function nextSeq() { seqCounter = (seqCounter + 1) % 1000; return Date.now() * 1000 + seqCounter; }
+
+  function openDb() {
+    if (!dbPromise) {
+      dbPromise = new Promise(function (resolve) {
+        try {
+          var open = window.indexedDB.open("sde-phone", 1);
+          open.onupgradeneeded = function () { open.result.createObjectStore("queue", { keyPath: "seq" }); };
+          open.onsuccess = function () { resolve(open.result); };
+          open.onerror = open.onblocked = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      });
+    }
+    return dbPromise;
+  }
+
+  // Runs fn(store) in one transaction; resolves with the request's result, or null when there is no database.
+  function inStore(mode, fn) {
+    return openDb().then(function (db) {
+      if (!db) { return null; }
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction("queue", mode);
+        var req = fn(t.objectStore("queue"));
+        t.oncomplete = function () { resolve(req.result); };
+        t.onerror = t.onabort = function () { reject(t.error); };
       });
     });
   }
+
+  function bySeq(a, b) { return a.seq - b.seq; }
+
+  function queueAll() {
+    return inStore("readonly", function (s) { return s.getAll(); }).then(function (rows) {
+      return (rows || []).concat(memoryQueue).sort(bySeq);
+    }, function () { return memoryQueue.slice().sort(bySeq); });
+  }
+
+  function queueAdd(entry) {
+    return inStore("readwrite", function (s) { return s.put(entry); }).then(function (r) {
+      if (r === null) { memoryQueue.push(entry); }
+    }, function () { memoryQueue.push(entry); });
+  }
+
+  function queueRemove(seq) {
+    memoryQueue = memoryQueue.filter(function (e) { return e.seq !== seq; });
+    return inStore("readwrite", function (s) { return s.delete(seq); }).then(function () { }, function () { });
+  }
+
+  function waitingText(n) {
+    return n === 1
+      ? "1 change waiting for the Mac. It sends when this phone reconnects."
+      : n + " changes waiting for the Mac. They send when this phone reconnects.";
+  }
+
+  function newId() {
+    var c = window.crypto;
+    if (c && c.randomUUID) { try { return c.randomUUID(); } catch (e) { } }   // needs a secure context; this page is plain HTTP
+    var b = new Uint8Array(16), hex = "";
+    if (c && c.getRandomValues) { c.getRandomValues(b); } else { for (var i = 0; i < 16; i++) { b[i] = Math.floor(Math.random() * 256); } }
+    for (var j = 0; j < 16; j++) { hex += (b[j] < 16 ? "0" : "") + b[j].toString(16); }
+    return hex;
+  }
+
+  // Queues a save and starts sending. errorId is where a refusal is shown (null: the page's message).
+  function send(what, body, errorId) {
+    var id = state.assessment.assessmentId;
+    $("save-status").textContent = "Saving…";
+    queueAdd({ seq: nextSeq(), assessmentId: id, what: what, body: body, errorId: errorId }).then(flush);
+  }
+
+  function request(e) {
+    var path = "/api/assessments/" + e.assessmentId + "/" + e.what;
+    if (e.what !== "photos") { return api("POST", path, e.body, false, 30000); }
+    var data = new FormData();
+    data.append("photo", e.blob, e.fileName);
+    data.append("description", e.description || "");
+    data.append("uploadId", e.uploadId);
+    if (e.markup) { data.append("markup", e.markup); }
+    return api("POST", path, data, true, 180000);
+  }
+
+  // Sends what is queued, oldest first, stopping at the first thing that can't be sent yet.
+  function flush() {
+    if (pumping) { again = true; return; }
+    pumping = true;
+    clearTimeout(retryTimer);
+    step().then(null, function () { }).then(function () {
+      pumping = false;
+      if (again) { again = false; flush(); }
+    });
+  }
+
+  function step() {
+    return queueAll().then(function (list) {
+      waiting = list.length;
+      if (list.length === 0) { return; }
+      var e = list[0];
+      return request(e).then(function (r) {
+        if (r.status === 401) { return; }   // paired() resumes the queue once this phone pairs again
+        if (r.status === 0 || r.status === 429 || r.status === 503) {
+          if (state.assessment) { $("save-status").textContent = waitingText(list.length); }
+          retryTimer = setTimeout(flush, 15000);
+          return;
+        }
+        return queueRemove(e.seq).then(function () {
+          waiting = list.length - 1;
+          var more = list.slice(1).some(function (o) { return o.assessmentId === e.assessmentId; });
+          delivered(e, r, waiting, more);
+          return step();
+        });
+      });
+    });
+  }
+
+  function delivered(e, r, remaining, more) {
+    var here = state.assessment && state.assessment.assessmentId === e.assessmentId;
+    var status = remaining > 0 ? "Saving…" : "";
+    if (r.ok) {
+      if (here) {
+        showError(e.errorId, "");
+        if (e.what === "photos") {
+          state.assessment.photoCount = r.data.photoCount;
+          $("photo-count").textContent = r.data.photoCount === 1 ? "1 photo" : r.data.photoCount + " photos";
+        } else if (!more) {
+          renderAssessment(r.data, false);   // later saves are still on their way, so their values aren't overwritten yet
+        }
+      }
+      if (remaining === 0) { status = e.what === "photos" ? "Photo added on the Mac." : "Saved on the Mac."; }
+    } else {
+      var text = r.data.error || (e.what === "photos" ? "The photo wasn't added." : "Not saved.");
+      if (here) { showError(e.what === "photos" ? null : e.errorId, text); } else { message(text); }
+      if (r.status === 409 && here) { reload(e.assessmentId); }
+    }
+    if (state.assessment) { $("save-status").textContent = status; }
+  }
+
+  window.addEventListener("online", flush);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { flush(); } });
 
   function showError(errorId, text) {
     if (errorId) { fieldError(errorId, text); } else { message(text); }
@@ -694,26 +893,296 @@
     api("GET", "/api/assessments/" + id).then(function (r) { if (r.ok) { renderAssessment(r.data, false); } });
   }
 
+  // ───────── Photos ─────────
+
+  var maxEdge = 2560, bigFile = 3 * 1024 * 1024;
+
+  function readBytes(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(new Uint8Array(reader.result)); };
+      reader.onerror = function () { reject(reader.error); };
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  // The JPEG's APP1 Exif segment (marker, length and all), or null. Its date taken and GPS position are what the Mac checks.
+  function findExif(bytes) {
+    var p = 2;
+    while (p + 4 <= bytes.length && bytes[p] === 0xFF) {
+      var marker = bytes[p + 1];
+      if (marker === 0xDA || marker === 0xD9) { return null; }
+      var len = bytes[p + 2] * 256 + bytes[p + 3];
+      if (len < 2 || p + 2 + len > bytes.length) { return null; }
+      if (marker === 0xE1 && len >= 8 && bytes[p + 4] === 0x45 && bytes[p + 5] === 0x78 && bytes[p + 6] === 0x69 &&
+          bytes[p + 7] === 0x66 && bytes[p + 8] === 0 && bytes[p + 9] === 0) {
+        return bytes.slice(p, p + 2 + len);
+      }
+      p += 2 + len;
+    }
+    return null;
+  }
+
+  // Sets IFD0's Orientation (0x0112) to 1 in a copy of the segment: the new pixels are already upright. Throws when the
+  // segment isn't laid out as expected, so the caller sends the original photo.
+  function uprightExif(seg) {
+    var tiff = 10;   // marker 2 + length 2 + "Exif\0\0" 6
+    var view = new DataView(seg.buffer, seg.byteOffset, seg.byteLength);
+    var order = String.fromCharCode(seg[tiff], seg[tiff + 1]);
+    if (order !== "II" && order !== "MM") { throw new Error("byte order"); }
+    var little = order === "II";
+    if (view.getUint16(tiff + 2, little) !== 42) { throw new Error("tiff"); }
+    var ifd = tiff + view.getUint32(tiff + 4, little);
+    var count = view.getUint16(ifd, little);
+    for (var i = 0; i < count; i++) {
+      var entry = ifd + 2 + i * 12;
+      if (entry + 12 > seg.length) { throw new Error("ifd"); }
+      if (view.getUint16(entry, little) === 0x0112) {
+        view.setUint16(entry + 8, 1, little);
+        return seg;
+      }
+    }
+    return seg;   // no Orientation tag: nothing to turn
+  }
+
+  function decode(file) {
+    // "from-image" so the pixels come out upright; a browser that doesn't know it throws, and the original is sent.
+    return window.createImageBitmap(file, { imageOrientation: "from-image" });
+  }
+
+  // Resolves with a smaller JPEG (Exif kept) or the original file when it is small enough, isn't a JPEG, or anything fails.
+  function shrink(file) {
+    if (file.type !== "image/jpeg" || !window.createImageBitmap) { return Promise.resolve(file); }
+    var original = null, exif = null, bitmap = null;
+    return readBytes(file).then(function (bytes) {
+      if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) { throw new Error("not a JPEG"); }
+      original = bytes;
+      var seg = findExif(bytes);
+      exif = seg ? uprightExif(seg) : null;
+      return decode(file);
+    }).then(function (b) {
+      bitmap = b;
+      var longEdge = Math.max(b.width, b.height);
+      if (longEdge <= maxEdge && file.size <= bigFile) { throw new Error("small enough"); }
+      var scale = Math.min(1, maxEdge / longEdge);
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(b.width * scale));
+      canvas.height = Math.max(1, Math.round(b.height * scale));
+      canvas.getContext("2d").drawImage(b, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) { if (blob) { resolve(blob); } else { reject(new Error("encode")); } }, "image/jpeg", 0.85);
+      });
+    }).then(function (blob) {
+      if (!exif) { return blob.size < file.size ? blob : file; }
+      return readBytes(blob).then(function (made) {
+        if (made[0] !== 0xFF || made[1] !== 0xD8) { throw new Error("encode"); }
+        var out = new Blob([made.subarray(0, 2), exif, made.subarray(2)], { type: "image/jpeg" });
+        return out.size < file.size ? out : file;
+      });
+    }).then(function (out) {
+      if (bitmap.close) { bitmap.close(); }
+      return out;
+    }, function () {
+      if (bitmap && bitmap.close) { bitmap.close(); }
+      return file;
+    });
+  }
+
+  // ───────── Water line on a photo ─────────
+  // The person drags a line across the photo (or uses the two sliders). Its ends are fractions of the photo's width and
+  // height, measured on the same photo the upload sends (shrunk and upright), in the Mac's PhotoMarkup format.
+
+  var svgNs = "http://www.w3.org/2000/svg", waterColor = "#1565C0", labelMax = 200, minLine = 0.01;
+  var mark = { prepared: null, url: null, line: null, ready: false };
+  var markEls = {};
+  var drag = null;
+
+  function svg(tag, attrs) {
+    var e = document.createElementNS(svgNs, tag);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  function round4(v) { return Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000; }
+
+  function buildMarkStep() {
+    var box = markEls.box = el("div", { className: "mark-box", role: "group", "aria-label": "Photo to mark", "aria-describedby": "mark-help" });
+    markEls.img = el("img", { alt: "The photo you chose", draggable: "false" });
+    markEls.overlay = svg("svg", { "class": "mark-overlay", viewBox: "0 0 1 1", preserveAspectRatio: "none", "aria-hidden": "true" });
+    markEls.halo = svg("line", { "class": "mark-halo", "vector-effect": "non-scaling-stroke" });
+    markEls.line = svg("line", { "class": "mark-line", "vector-effect": "non-scaling-stroke" });
+    markEls.overlay.appendChild(markEls.halo);
+    markEls.overlay.appendChild(markEls.line);
+    markEls.dots = [el("span", { className: "mark-dot" }), el("span", { className: "mark-dot" })];
+    box.appendChild(markEls.img);
+    box.appendChild(markEls.overlay);
+    markEls.dots.forEach(function (d) { box.appendChild(d); });
+
+    markEls.left = el("input", { id: "mark-left", type: "range", min: "0", max: "100", step: "1", value: "50" });
+    markEls.right = el("input", { id: "mark-right", type: "range", min: "0", max: "100", step: "1", value: "50" });
+    markEls.label = el("input", { id: "mark-label", type: "text", maxlength: String(labelMax), placeholder: "Water line 3 ft 2 in", autocomplete: "off" });
+    markEls.clear = el("button", { type: "button", className: "secondary", text: "Clear the line" });
+    markEls.controls = el("div", { className: "mark-controls" }, [
+      el("label", { "for": "mark-left", text: "Left end of the line: how far down the photo" }), markEls.left,
+      el("label", { "for": "mark-right", text: "Right end of the line: how far down the photo" }), markEls.right,
+      el("label", { "for": "mark-label", text: "Label (optional)" }), markEls.label,
+      el("p", { className: "hint", text: "For example: Water line 3 ft 2 in." }),
+      markEls.clear
+    ]);
+    markEls.note = el("p", { className: "hint", hidden: true });
+    markEls.body = el("div", { hidden: true }, [
+      el("p", { id: "mark-help", className: "hint", text: "Optional. Drag across the photo where the water reached. Drag again to redo it. Or use the two sliders below to place the line without dragging." }),
+      box, markEls.controls
+    ]);
+    $("mark-step").appendChild(el("h4", { text: "Mark the water line" }));
+    $("mark-step").appendChild(markEls.note);
+    $("mark-step").appendChild(markEls.body);
+
+    box.addEventListener("pointerdown", onDown);
+    box.addEventListener("pointermove", onMove);
+    box.addEventListener("pointerup", onUp);
+    box.addEventListener("pointercancel", onCancel);
+    markEls.left.addEventListener("input", fromSliders);
+    markEls.right.addEventListener("input", fromSliders);
+    markEls.clear.addEventListener("click", function () { mark.line = null; drawLine(); });
+    markEls.img.addEventListener("load", function () { mark.ready = true; markEls.note.hidden = true; markEls.body.hidden = false; });
+    markEls.img.addEventListener("error", function () {
+      mark.ready = false;
+      markEls.body.hidden = true;
+      markEls.note.hidden = false;
+      markEls.note.textContent = "This browser can't show that photo, so the water line can't be drawn here. You can draw it on the Mac after the photo is added.";
+    });
+  }
+
+  function drawLine() {
+    var l = mark.line;
+    ["halo", "line"].forEach(function (k) {
+      if (l) {
+        markEls[k].setAttribute("x1", l.x1); markEls[k].setAttribute("y1", l.y1);
+        markEls[k].setAttribute("x2", l.x2); markEls[k].setAttribute("y2", l.y2);
+      }
+      markEls[k].style.display = l ? "" : "none";
+    });
+    markEls.dots.forEach(function (d, i) {
+      d.style.display = l ? "" : "none";
+      if (l) { d.style.left = (100 * (i ? l.x2 : l.x1)) + "%"; d.style.top = (100 * (i ? l.y2 : l.y1)) + "%"; }
+    });
+    var a = l ? Math.round(l.y1 * 100) : 50, b = l ? Math.round(l.y2 * 100) : 50;
+    markEls.left.value = a; markEls.right.value = b;
+    markEls.left.setAttribute("aria-valuetext", l ? a + " percent down from the top" : "No line yet");
+    markEls.right.setAttribute("aria-valuetext", l ? b + " percent down from the top" : "No line yet");
+    markEls.clear.disabled = !l;
+  }
+
+  // The sliders set how far down the line's left and right ends are; with no line yet, it starts level across the photo.
+  function fromSliders() {
+    var l = mark.line || { x1: 0.02, x2: 0.98, y1: 0, y2: 0 };
+    l.y1 = markEls.left.value / 100;
+    l.y2 = markEls.right.value / 100;
+    mark.line = l;
+    drawLine();
+  }
+
+  function pointIn(e) {
+    var r = markEls.img.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  }
+
+  function onDown(e) {
+    if (!mark.ready || (e.button != null && e.button > 0)) { return; }
+    e.preventDefault();
+    try { markEls.box.setPointerCapture(e.pointerId); } catch (x) { }
+    var p = pointIn(e);
+    drag = { id: e.pointerId, before: mark.line };
+    mark.line = { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+    drawLine();
+  }
+
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    var p = pointIn(e);
+    mark.line.x2 = p.x; mark.line.y2 = p.y;
+    drawLine();
+  }
+
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    onMove(e);
+    var l = mark.line, dx = l.x2 - l.x1, dy = l.y2 - l.y1;
+    if (Math.sqrt(dx * dx + dy * dy) < minLine) { mark.line = drag.before; }   // a tap, not a line
+    else if (l.x2 < l.x1) { mark.line = { x1: l.x2, y1: l.y2, x2: l.x1, y2: l.y1 }; }   // left end first
+    drag = null;
+    drawLine();
+  }
+
+  function onCancel(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    mark.line = drag.before;
+    drag = null;
+    drawLine();
+  }
+
+  function resetMark() {
+    if (mark.url) { URL.revokeObjectURL(mark.url); }
+    mark.url = null; mark.prepared = null; mark.line = null; mark.ready = false; drag = null;
+    markEls.label.value = "";
+    markEls.body.hidden = true;
+    markEls.note.hidden = true;
+    markEls.img.removeAttribute("src");
+    $("mark-step").hidden = true;
+    drawLine();
+  }
+
+  // After a photo is chosen: prepare the file the upload will send and show that one, so the marks fit its pixels.
+  function startMark(file) {
+    resetMark();
+    if (!file || !window.URL || !URL.createObjectURL) { return; }
+    $("mark-step").hidden = false;
+    var prepared = mark.prepared = { file: file, promise: shrink(file) };
+    prepared.promise.then(function (blob) {
+      if (mark.prepared !== prepared) { return; }
+      mark.url = URL.createObjectURL(blob);
+      markEls.img.src = mark.url;
+    });
+  }
+
+  function markupJson() {
+    var l = mark.line;
+    if (!l || !mark.ready) { return null; }
+    var words = markEls.label.value.trim();
+    return JSON.stringify({ Version: 1, Shapes: [{
+      Kind: "WaterLine", X1: round4(l.x1), Y1: round4(l.y1), X2: round4(l.x2), Y2: round4(l.y2),
+      Text: words ? words.slice(0, labelMax) : null, Color: waterColor, Width: 0.006
+    }] });
+  }
+
+  buildMarkStep();
+  drawLine();
+  $("photo").addEventListener("change", function () { startMark($("photo").files && $("photo").files[0]); });
+  $("photo-form").addEventListener("reset", resetMark);
+
   $("photo-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var input = $("photo");
     if (!input.files || input.files.length === 0) { message("Take or choose a photo first."); return; }
-    if (input.files[0].size > 25 * 1024 * 1024) { message("That photo is larger than 25 MB."); return; }
-    var data = new FormData();
-    data.append("photo", input.files[0]);
-    data.append("description", $("photo-description").value);
+    var file = input.files[0];
+    if (file.size > 25 * 1024 * 1024) { message("That photo is larger than 25 MB."); return; }
     var id = state.assessment.assessmentId;
-    var button = $("photo-form").querySelector("button");
+    var description = $("photo-description").value;
+    var markup = markupJson();
+    var button = $("photo-form").querySelector("button[type=submit]");
     button.disabled = true;
-    $("save-status").textContent = "Uploading photo…";
-    api("POST", "/api/assessments/" + id + "/photos", data, true).then(function (r) {
+    $("save-status").textContent = "Preparing photo…";
+    var ready = mark.prepared && mark.prepared.file === file ? mark.prepared.promise : shrink(file);
+    ready.then(function (blob) {
+      var name = file.name || "photo.jpg";
+      return queueAdd({ seq: nextSeq(), assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
+    }).then(function () {
       button.disabled = false;
-      if (!r.ok) { $("save-status").textContent = ""; message(r.data.error || "The photo wasn't added."); return; }
       message("");
       $("photo-form").reset();
-      state.assessment.photoCount = r.data.photoCount;
-      $("photo-count").textContent = r.data.photoCount === 1 ? "1 photo" : r.data.photoCount + " photos";
-      $("save-status").textContent = "Photo added on the Mac.";
+      $("save-status").textContent = "Uploading photo…";
+      flush();
     });
   });
 

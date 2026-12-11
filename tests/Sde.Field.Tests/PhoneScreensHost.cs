@@ -27,9 +27,10 @@ public class PhoneScreensHost
 		store.UserName = "Reviewer A";
 		AssessmentFile river = SampleCases.RanchFlood(store);
 		List<Guid> properties = new List<Guid> { river.Property.PropertyID };
-		foreach ((string number, string street) in new[] { ("48", "Mill Creek"), ("212", "Orchard"), ("9", "Bridge") })
+		// Made-up positions for two of the three (the third has none, so its Navigate link uses the address).
+		foreach ((string number, string street, decimal? lat, decimal? lon) in new[] { ("48", "Mill Creek", (decimal?)39.1031m, (decimal?)-84.512m), ("212", "Orchard", 39.1102m, -84.5033m), ("9", "Bridge", null, null) })
 		{
-			PropertyRecord p = store.SaveProperty(new PropertyRecord { StructureTypeID = 1, StreetNumber = number, StreetName = street, StreetSuffixID = river.Property.StreetSuffixID, City = river.Property.City, StateID = river.Property.StateID });
+			PropertyRecord p = store.SaveProperty(new PropertyRecord { StructureTypeID = 1, StreetNumber = number, StreetName = street, StreetSuffixID = river.Property.StreetSuffixID, City = river.Property.City, StateID = river.Property.StateID, Latitude = lat, Longitude = lon });
 			store.CreateAssessment(p.PropertyID, applyDefaults: false);
 			properties.Add(p.PropertyID);
 		}

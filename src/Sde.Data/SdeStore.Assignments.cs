@@ -221,6 +221,29 @@ public sealed partial class SdeStore
 		Database.InTransaction((c, tx) => c.Execute("UPDATE Assignment SET Status = @status WHERE AssignmentID = @assignmentId", new { status, assignmentId }, tx));
 	}
 
+	/// <summary>
+	/// A phone saved to this structure: marks its assignment Visited (history: "Visited from the phone"). Only an
+	/// Assigned one moves, so Done and Skipped stay. A structure can be on one list per event; with more than one still
+	/// Assigned the phone can't say whose it is, so none is touched. Returns whether one changed.
+	/// </summary>
+	public bool MarkVisitedFromPhone(Guid propertyId, SaveContext context = null) => Database.InTransaction((c, tx) =>
+	{
+		List<AssignmentRecord> open = TableMap<AssignmentRecord>.Select(c, "PropertyID = @propertyId AND Status = @assigned",
+			new { propertyId, assigned = AssignmentStatuses.Assigned }, tx).ToList();
+		if (open.Count != 1)
+		{
+			return false;
+		}
+		c.Execute("UPDATE Assignment SET Status = @visited WHERE AssignmentID = @id", new { visited = AssignmentStatuses.Visited, id = open[0].AssignmentID }, tx);
+		WriteEvent(c, tx, propertyId, null, "Visited from the phone", context ?? SaveContext.App);
+		return true;
+	});
+
+	/// <summary>Whether the structure has an assignment still Assigned (a cheap check before writing).</summary>
+	public bool HasAssignedStop(Guid propertyId) => Database.Read(c =>
+		TableMap<AssignmentRecord>.Select(c, "PropertyID = @propertyId AND Status = @assigned",
+			new { propertyId, assigned = AssignmentStatuses.Assigned }).Any());
+
 	/// <summary>Saves a team's route: the assignments in visiting order (others keep no place).</summary>
 	public void SaveRouteOrder(IReadOnlyList<Guid> assignmentIds) => Database.InTransaction((c, tx) =>
 	{
