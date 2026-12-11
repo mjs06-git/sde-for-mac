@@ -60,6 +60,60 @@ public sealed partial class ProposalRowViewModel : ObservableObject
 	public partial bool IsChecked { get; set; }
 }
 
+/// <summary>A non-exact or tied address match held for review: the address sent, the address Census matched, and Accept or Skip.</summary>
+public sealed partial class GeocodeReviewViewModel : ObservableObject
+{
+	public GeocodeReviewViewModel(GeocodeReview review, PropertyRecord property, ReferenceData reference)
+	{
+		InputAddress = review.InputAddress;
+		MatchedAddress = review.Match.MatchedAddress;
+		Kind = review.Match.Places > 1 ? $"Census found {review.Match.Places} places that fit this address; this is the first"
+			: string.Equals(review.Match.MatchIndicator, "Tie", StringComparison.OrdinalIgnoreCase) ? "Tie between several addresses" : "Non-exact match";
+		Rows = review.Proposals.Select(p => new ProposalRowViewModel(p, property, reference)).ToList();
+	}
+
+	public string InputAddress { get; }
+
+	public string MatchedAddress { get; }
+
+	public string Kind { get; }
+
+	public IReadOnlyList<ProposalRowViewModel> Rows { get; }
+
+	public string Coordinates => string.Join(", ", Rows.Select(r => r.ProposedText));
+
+	public string AcceptLabel => $"Accept {MatchedAddress} for {InputAddress}";
+
+	public string SkipLabel => $"Skip {MatchedAddress} for {InputAddress}";
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StateText))]
+	public partial bool Accepted { get; set; }
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(StateText))]
+	public partial bool Skipped { get; set; }
+
+	public string StateText => Accepted ? "Accepted" : Skipped ? "Skipped" : "Needs review";
+
+	/// <summary>The coordinates to apply: none until the match is accepted.</summary>
+	public IEnumerable<ProposalRowViewModel> Selected => Accepted ? Rows.Where(r => r.CanCheck) : Enumerable.Empty<ProposalRowViewModel>();
+
+	[RelayCommand]
+	private void Accept()
+	{
+		Accepted = true;
+		Skipped = false;
+	}
+
+	[RelayCommand]
+	private void Skip()
+	{
+		Accepted = false;
+		Skipped = true;
+	}
+}
+
 /// <summary>
 /// The editor's "Look up online": asks the Census geocoder (when the structure has an address but no coordinates) and
 /// FEMA's National Flood Hazard Layer, then shows each value next to what is entered now, with tick boxes. Nothing is
@@ -91,6 +145,13 @@ public sealed partial class AutoFillSheetViewModel : SheetViewModel
 	public string Address { get; }
 
 	public ObservableCollection<ProposalRowViewModel> Rows { get; } = new();
+
+	/// <summary>The held geocoder match waiting to be accepted or skipped, or null.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasReview))]
+	public partial GeocodeReviewViewModel Review { get; private set; }
+
+	public bool HasReview => Review != null;
 
 	/// <summary>Completes when the current look-up has finished (tests wait on it).</summary>
 	public Task Lookup { get; private set; } = Task.CompletedTask;
@@ -131,6 +192,7 @@ public sealed partial class AutoFillSheetViewModel : SheetViewModel
 		IsBusy = true;
 		ErrorText = null;
 		Rows.Clear();
+		Review = null;
 		OnPropertyChanged(nameof(HasRows));
 		StatusText = "Asking the online services…";
 		try
@@ -142,6 +204,11 @@ public sealed partial class AutoFillSheetViewModel : SheetViewModel
 				return;
 			}
 			_retrievedOn = result.RetrievedOn;
+			if (result.Review != null)
+			{
+				Review = new GeocodeReviewViewModel(result.Review, _property, _app.Store.Reference);
+				Review.PropertyChanged += (_, _) => ApplyCommand.NotifyCanExecuteChanged();
+			}
 			foreach (OnlineProposal p in result.Proposals)
 			{
 				ProposalRowViewModel row = new ProposalRowViewModel(p, _property, _app.Store.Reference);
@@ -186,14 +253,14 @@ public sealed partial class AutoFillSheetViewModel : SheetViewModel
 	[RelayCommand(CanExecute = nameof(CanApply))]
 	private void Apply()
 	{
-		List<ProposalRowViewModel> ticked = Rows.Where(r => r.IsChecked && r.CanCheck).ToList();
+		List<ProposalRowViewModel> ticked = Rows.Where(r => r.IsChecked && r.CanCheck).Concat(Review?.Selected ?? []).ToList();
 		Close(new AutoFillChoice(ticked.Select(r => r.Proposal.Value).ToList(),
 			ticked.Any(r => r.Proposal.Source == OnlineSource.FemaNfhl),
 			ticked.Any(r => r.Proposal.Source == OnlineSource.CensusGeocoder),
 			_retrievedOn));
 	}
 
-	private bool CanApply() => !IsBusy && Rows.Any(r => r.IsChecked && r.CanCheck);
+	private bool CanApply() => !IsBusy && (Rows.Any(r => r.IsChecked && r.CanCheck) || (Review?.Selected.Any() ?? false));
 }
 
 /// <summary>What the bulk look-up found for one structure.</summary>
@@ -206,6 +273,10 @@ public sealed partial class StructureProposalsViewModel : ObservableObject
 		RetrievedOn = result?.RetrievedOn ?? DateTime.UtcNow;
 		Message = error ?? result?.Note ?? (result == null || result.Proposals.Count == 0 ? "Nothing was found." : null);
 		IsError = error != null;
+		if (result?.Review != null)
+		{
+			Review = new GeocodeReviewViewModel(result.Review, property, reference);
+		}
 		if (result != null)
 		{
 			foreach (OnlineProposal p in result.Proposals)
@@ -229,6 +300,12 @@ public sealed partial class StructureProposalsViewModel : ObservableObject
 	public bool IsError { get; }
 
 	public ObservableCollection<ProposalRowViewModel> Rows { get; } = new();
+
+	/// <summary>A non-exact address match held until it is accepted, or null.</summary>
+	public GeocodeReviewViewModel Review { get; }
+
+	/// <summary>What would be applied: the ticked values, plus the held coordinates once accepted.</summary>
+	public List<ProposalRowViewModel> Selected => Rows.Where(r => r.IsChecked && r.CanCheck).Concat(Review?.Selected ?? []).ToList();
 }
 
 /// <summary>
@@ -248,7 +325,7 @@ public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 	{
 		_app = app;
 		Structures = structures;
-		foreach (ProposalRowViewModel r in structures.SelectMany(s => s.Rows))
+		foreach (ObservableObject r in structures.SelectMany(s => s.Rows).Cast<ObservableObject>().Concat(Reviews))
 		{
 			r.PropertyChanged += (_, _) =>
 			{
@@ -260,17 +337,33 @@ public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 
 	public IReadOnlyList<StructureProposalsViewModel> Structures { get; }
 
+	/// <summary>The non-exact address matches held for review, one per structure.</summary>
+	public IReadOnlyList<GeocodeReviewViewModel> Reviews => Structures.Where(s => s.Review != null).Select(s => s.Review).ToList();
+
+	public bool HasReviews => Reviews.Count > 0;
+
+	[RelayCommand]
+	private void AcceptAll()
+	{
+		foreach (GeocodeReviewViewModel r in Reviews)
+		{
+			r.AcceptCommand.Execute(null);
+		}
+	}
+
 	public string Caution => "The online flood map (NFHL) can differ from the effective FIRM your community adopted. Check the values against the FIRM before relying on them.";
 
 	public string Summary
 	{
 		get
 		{
-			int found = Structures.Count(s => s.Rows.Count > 0);
+			int found = Structures.Count(s => s.Rows.Count > 0 || s.Review != null);
 			int failed = Structures.Count(s => s.IsError);
-			int ticked = Structures.Sum(s => s.Rows.Count(r => r.IsChecked && r.CanCheck));
+			int ticked = Structures.Sum(s => s.Selected.Count);
+			int waiting = Reviews.Count(r => !r.Accepted && !r.Skipped);
 			string problems = failed == 0 ? "" : $" {failed} couldn't be looked up.";
-			return $"Values found for {found} of {Structures.Count} structure{(Structures.Count == 1 ? "" : "s")}.{problems} {ticked} checked to apply.";
+			string review = waiting == 0 ? "" : $" {waiting} address match{(waiting == 1 ? " isn't" : "es aren't")} exact and need{(waiting == 1 ? "s" : "")} review.";
+			return $"Values found for {found} of {Structures.Count} structure{(Structures.Count == 1 ? "" : "s")}.{problems}{review} {ticked} checked to apply.";
 		}
 	}
 
@@ -285,7 +378,7 @@ public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 	private void Apply()
 	{
 		List<(StructureProposalsViewModel Structure, List<ProposalRowViewModel> Rows)> chosen = Structures
-			.Select(s => (s, s.Rows.Where(r => r.IsChecked && r.CanCheck).ToList()))
+			.Select(s => (s, s.Selected))
 			.Where(x => x.Item2.Count > 0)
 			.ToList();
 		List<Guid> ids = chosen.Select(c => c.Structure.AssessmentId).ToList();
@@ -325,7 +418,7 @@ public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 		ResultText = $"Updated {changed} structure{(changed == 1 ? "" : "s")}." + (locked == 0 ? "" : $" {locked} Final {(locked == 1 ? "was" : "were")} left as {(locked == 1 ? "it was" : "they were")}.");
 	}
 
-	private bool CanApply() => !Applied && Structures.Any(s => s.Rows.Any(r => r.IsChecked && r.CanCheck));
+	private bool CanApply() => !Applied && Structures.Any(s => s.Selected.Count > 0);
 }
 
 /// <summary>One photo of a folder being matched to structures.</summary>

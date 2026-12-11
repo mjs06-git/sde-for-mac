@@ -7,8 +7,15 @@ namespace Sde.Interop.Online;
 /// <summary>Shared request handling for the online services: time limit, HTTP errors and bad JSON become <see cref="OnlineServiceException"/>.</summary>
 internal static class OnlineHttp
 {
-	/// <summary>Fetches a URL and parses the body as JSON. The caller owns the returned document.</summary>
-	public static async Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes = 0)
+	/// <summary>
+	/// Fetches a URL and parses the body as JSON, asking again (see <see cref="OnlineRetry"/>) when the service is busy or
+	/// the connection drops. The caller owns the returned document. <paramref name="retryDelay"/> is the wait before the
+	/// first retry (null for the default).
+	/// </summary>
+	public static Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes = 0, TimeSpan? retryDelay = null) =>
+		OnlineRetry.RunAsync(() => GetJsonOnceAsync(http, url, serviceName, timeout, ct, maxBytes), ct, retryDelay);
+
+	private static async Task<JsonDocument> GetJsonOnceAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes)
 	{
 		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
 		limit.CancelAfter(timeout);
@@ -33,6 +40,8 @@ internal static class OnlineHttp
 					$"GET {url} returned {(int)response.StatusCode} {response.ReasonPhrase}: {Truncate(body)}")
 				{
 					StatusCode = (int)response.StatusCode,
+					Transient = OnlineRetry.IsTransientStatus((int)response.StatusCode),
+					RetryAfter = OnlineRetry.RetryAfter(response.Headers),
 				};
 			}
 		}
@@ -40,13 +49,20 @@ internal static class OnlineHttp
 		{
 			throw new OnlineServiceException(
 				$"The {serviceName} didn't answer within {(int)Math.Ceiling(timeout.TotalSeconds)} seconds. Check the internet connection and try again.",
-				$"GET {url} timed out.", ex);
+				$"GET {url} timed out.", ex)
+			{
+				Transient = true,
+			};
 		}
 		catch (HttpRequestException ex)
 		{
 			throw new OnlineServiceException(
 				$"Couldn't reach the {serviceName}. Check the internet connection and try again.",
-				$"GET {url} failed: {ex.Message}", ex);
+				$"GET {url} failed: {ex.Message}", ex)
+			{
+				// No status means the request never got an answer (DNS, refused or dropped connection). A status (.NET 5+) means it did.
+				Transient = ex.StatusCode == null,
+			};
 		}
 
 		try
@@ -59,29 +75,6 @@ internal static class OnlineHttp
 			throw new OnlineServiceException(
 				$"The {serviceName} sent back something SDE couldn't read. Try again later.",
 				$"GET {url} returned invalid JSON: {Truncate(body)}", ex);
-		}
-	}
-
-	/// <summary>
-	/// <see cref="GetJsonAsync(HttpClient, string, string, TimeSpan, CancellationToken)"/>, asking again up to
-	/// <paramref name="retries"/> more times, <paramref name="retryDelay"/> apart, when the service answers 502, 503 or
-	/// 504 (a busy or restarting gateway, which usually passes).
-	/// </summary>
-	public static async Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int retries, TimeSpan retryDelay)
-	{
-		for (int attempt = 0; ; attempt++)
-		{
-			try
-			{
-				return await GetJsonAsync(http, url, serviceName, timeout, ct).ConfigureAwait(false);
-			}
-			catch (OnlineServiceException ex) when (ex.StatusCode is 502 or 503 or 504 && attempt < retries)
-			{
-				if (retryDelay > TimeSpan.Zero)
-				{
-					await Task.Delay(retryDelay, ct).ConfigureAwait(false);
-				}
-			}
 		}
 	}
 

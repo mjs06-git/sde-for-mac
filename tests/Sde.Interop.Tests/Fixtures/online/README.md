@@ -15,7 +15,7 @@ To verify the integration against live services, use a machine with internet acc
 
 | File | Shape |
 | --- | --- |
-| census-capitol-match.json | Geocoder answer with two address matches |
+| census-capitol-match.json | Geocoder answer with two address matches about 30 m apart (one place) |
 | census-no-match.json | Geocoder answer with no matches |
 | nfhl-zone-ae.json | Flood hazard zone layer: zone AE with a base flood elevation |
 | nfhl-zone-floodway.json | Zone AE, subtype FLOODWAY, BFE -9999 (none) |

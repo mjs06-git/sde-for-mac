@@ -22,7 +22,11 @@ public sealed record OnlineProposal(ProposedValue Value, OnlineSource Source);
 /// <param name="Proposals">Suggested values, coordinates first.</param>
 /// <param name="Note">Why something wasn't found (no address match, no mapped flood zone), or null.</param>
 /// <param name="RetrievedOn">When the services were asked (UTC).</param>
-public sealed record OnlineLookupResult(IReadOnlyList<OnlineProposal> Proposals, string Note, DateTime RetrievedOn);
+/// <param name="Review">A tie or non-exact address match held back for the person to accept or skip, or null.</param>
+public sealed record OnlineLookupResult(IReadOnlyList<OnlineProposal> Proposals, string Note, DateTime RetrievedOn, GeocodeReview Review = null);
+
+/// <summary>A geocoder match that isn't exact: the address that was sent, what Census matched, and the coordinates it would fill.</summary>
+public sealed record GeocodeReview(string InputAddress, GeocodeMatch Match, IReadOnlyList<OnlineProposal> Proposals);
 
 /// <summary>
 /// The online auto-fill for a structure: when it has an address but no coordinates, the Census geocoder first, then
@@ -70,6 +74,12 @@ public sealed class OnlineLookup
 			if (match == null)
 			{
 				return new OnlineLookupResult(proposals, $"The Census geocoder didn't find \"{address}\". Check the address, or enter the latitude and longitude.", asked);
+			}
+			if (!match.IsExact)
+			{
+				// Held for review: flood data at a guessed location would be misleading, so it waits until the match is accepted.
+				GeocodeReview review = new GeocodeReview(address, match, FloodInfoMapper.Propose(match).Select(p => new OnlineProposal(p, OnlineSource.CensusGeocoder)).ToList());
+				return new OnlineLookupResult(proposals, "The Census geocoder's match for this address isn't exact. Accept or skip it below; flood data is looked up once the coordinates are saved.", asked, review);
 			}
 			proposals.AddRange(FloodInfoMapper.Propose(match).Select(p => new OnlineProposal(p, OnlineSource.CensusGeocoder)));
 			latitude = match.Latitude;

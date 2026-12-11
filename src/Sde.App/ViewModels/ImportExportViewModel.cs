@@ -127,22 +127,26 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 			return;
 		}
 		ExchangeService x = new ExchangeService(_app.Store);
-		JobOutcome<(SdeDataset Data, string Written, IReadOnlyList<string> Missing)> outcome = await _app.Jobs.RunAsync("Exporting to SDE", (progress, ct) =>
+		JobOutcome<(SdeDataset Data, string Written, IReadOnlyList<string> Missing, PackageCheckResult Check)> outcome = await _app.Jobs.RunAsync("Exporting to SDE", (progress, ct) =>
 		{
 			SdeDataset data = assessmentIds == null ? x.ReadDataset() : x.ReadDataset(assessmentIds);
 			(string written, IReadOnlyList<string> missing) = x.Export(data, folder);
-			return (data, written, missing);
+			progress.Report(new JobProgress(0, data.Assessments.Count, "Checking the package"));
+			PackageCheckResult check = x.CheckPackage(written, data.Assessments.Select(a => a.AssessmentID).ToList(),
+				new Progress<(int Done, int Total)>(p => progress.Report(new JobProgress(p.Done, p.Total, "Checking the package"))));
+			return (data, written, missing, check);
 		}, "Couldn't export to SDE", canStop: false);
 		if (!outcome.Completed)
 		{
 			return;
 		}
-		(SdeDataset exported, string folderWritten, IReadOnlyList<string> missingPhotos) = outcome.Value;
+		(SdeDataset exported, string folderWritten, IReadOnlyList<string> missingPhotos, PackageCheckResult check) = outcome.Value;
 		_app.Settings.LastExportFolder = folder;
 		_app.Settings.Save();
 		LastResult = $"Exported {exported.Properties.Count} structures and {exported.Assessments.Count} assessments to {folderWritten}" +
-			(missingPhotos.Count > 0 ? $" ({missingPhotos.Count} photo files were missing)" : "");
-		_app.Dialogs.Notify("Export complete", LastResult);
+			(missingPhotos.Count > 0 ? $" ({missingPhotos.Count} photo files were missing)" : "")
+			+ "\n" + check.Summary + (check.IsClean ? "" : "\n" + string.Join("\n", check.Lines()));
+		_app.Dialogs.Notify(check.IsClean ? "Export complete" : "Export written, but the check found differences", LastResult, isError: !check.IsClean);
 		_app.Dialogs.Reveal(folderWritten);
 	}
 

@@ -408,6 +408,22 @@ public class StructuresPageTests
 	}
 
 	[AvaloniaFact]
+	public async Task ExportThisList_LeavesOutTheOwnerColumn_WhenOwnerDetailsAreLeftOut()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		s.Columns.Single(c => c.Key == "Owner").IsVisible = true;
+		Assert.Contains("Owner", s.ListExportHeaders());
+		s.Privacy.LeaveOutOwnerDetails = true;
+		Assert.DoesNotContain("Owner", s.ListExportHeaders());
+		string csv = Path.Combine(ui.Folder, "private.csv");
+		ui.Dialogs.Answers.Enqueue(csv);
+		await s.ExportListToCsvCommand.ExecuteAsync(null);
+		Assert.DoesNotContain("Owner", File.ReadAllLines(csv)[0]);
+		Assert.True(ui.Store.GetExportsLeaveOutOwnerDetails());
+	}
+
+	[AvaloniaFact]
 	public async Task SubmissionSheet_PassesTheAlsoIncludeChoices_AndShowsWarnings()
 	{
 		BindingErrors.Instance.Messages.Clear();

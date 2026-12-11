@@ -47,6 +47,7 @@ public sealed partial class MainViewModel
 					SubstantialPercent = methods.SubstantialPercent,
 					IncludePhotos = !noPhotos,
 					IncludeExplanation = explained,
+					LeaveOutOwnerDetails = _app.ExportPrivacy.LeaveOutOwnerDetails,
 					PhotosFolder = _app.Store.AttachmentsFolder,
 					// Photos print with their markup (water lines, arrows, labels); the photo files never change.
 					PhotoMarkups = noPhotos ? null : _app.Store.GetPhotoMarkups(assessmentIds),

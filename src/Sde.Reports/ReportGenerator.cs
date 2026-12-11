@@ -58,7 +58,7 @@ public static class ReportGenerator
 		DateTime printed = request.GeneratedOn ?? DateTime.Now;
 		List<AssessmentView> items = (request.Assessments ?? Array.Empty<AssessmentFile>())
 			.Where(f => f != null)
-			.Select(f => new AssessmentView(f, reference, request.SubstantialPercent))
+			.Select(f => new AssessmentView(request.LeaveOutOwnerDetails ? f.WithoutOwnerDetails() : f, reference, request.SubstantialPercent) { OwnerLeftOut = request.LeaveOutOwnerDetails })
 			.ToList();
 		PhotoLibrary photos = request.Photos ?? new PhotoLibrary(request.PhotosFolder, request.PhotoMarkups);
 		Document doc = Theme.NewDocument(Title(request.Kind), $"{items.Count} assessment(s)");

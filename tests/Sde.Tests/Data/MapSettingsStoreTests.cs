@@ -12,6 +12,7 @@ public class MapSettingsStoreTests
 		Assert.Null(t.Store.GetMapBasemapId());
 		Assert.False(t.Store.GetMapFloodZonesAtStart());
 		Assert.True(t.Store.GetGisLeaveOutOwnerNames());
+		Assert.False(t.Store.GetExportsLeaveOutOwnerDetails());
 	}
 
 	[Fact]
@@ -33,8 +34,10 @@ public class MapSettingsStoreTests
 		using TempDatabase t = new TempDatabase();
 		t.Store.SetMapFloodZonesAtStart(true);
 		t.Store.SetGisLeaveOutOwnerNames(false);
+		t.Store.SetExportsLeaveOutOwnerDetails(true);
 		SdeStore reopened = new SdeStore(SdeDatabase.Open(t.Database.FilePath));
 		Assert.True(reopened.GetMapFloodZonesAtStart());
 		Assert.False(reopened.GetGisLeaveOutOwnerNames());
+		Assert.True(reopened.GetExportsLeaveOutOwnerDetails());
 	}
 }

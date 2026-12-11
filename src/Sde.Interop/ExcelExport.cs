@@ -36,27 +36,31 @@ public static class ExcelExport
 	public static IReadOnlyList<string> Headers { get; } = Columns.Select(c => c.Header).ToList();
 
 	/// <summary>Writes the assessments to an .xlsx workbook (one sheet, bold frozen header row).</summary>
-	public static void Write(IEnumerable<AssessmentFile> assessments, ReferenceData reference, string xlsxPath)
+	public static void Write(IEnumerable<AssessmentFile> assessments, ReferenceData reference, string xlsxPath, bool leaveOutOwnerDetails = false)
 	{
 		using XLWorkbook wb = new XLWorkbook();
 		IXLWorksheet ws = wb.Worksheets.Add("Sheet1");
-		int[] longest = SheetWriter.WriteText(ws, Headers, StreamRows(assessments, reference));
+		int[] longest = SheetWriter.WriteText(ws, Headers, StreamRows(Strip(assessments, leaveOutOwnerDetails), reference));
 		SheetWriter.Finish(ws, Headers.Count, longestData: longest);
 		wb.SaveAs(xlsxPath);
 	}
 
 	/// <summary>The display text of every cell, one list per assessment, in <see cref="Headers"/> order.</summary>
-	public static List<IReadOnlyList<string>> Rows(IEnumerable<AssessmentFile> assessments, ReferenceData reference)
+	public static List<IReadOnlyList<string>> Rows(IEnumerable<AssessmentFile> assessments, ReferenceData reference, bool leaveOutOwnerDetails = false)
 	{
 		List<IReadOnlyList<string>> result = assessments is ICollection<AssessmentFile> coll
 			? new List<IReadOnlyList<string>>(coll.Count)
 			: new List<IReadOnlyList<string>>();
-		foreach (IReadOnlyList<string> row in StreamRows(assessments, reference))
+		foreach (IReadOnlyList<string> row in StreamRows(Strip(assessments, leaveOutOwnerDetails), reference))
 		{
 			result.Add(row);
 		}
 		return result;
 	}
+
+	/// <summary>With the owner's details left out their cells are blank; the 218 columns stay.</summary>
+	private static IEnumerable<AssessmentFile> Strip(IEnumerable<AssessmentFile> assessments, bool leaveOut) =>
+		leaveOut ? assessments.Select(f => f.WithoutOwnerDetails()) : assessments;
 
 	private static IEnumerable<IReadOnlyList<string>> StreamRows(IEnumerable<AssessmentFile> assessments, ReferenceData reference)
 	{

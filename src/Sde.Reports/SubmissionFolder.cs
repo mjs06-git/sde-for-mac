@@ -40,6 +40,9 @@ public sealed class SubmissionOptions
 	/// <summary>Also write each structure's case file into "Case files" (off by default).</summary>
 	public bool IncludeCaseFiles { get; init; }
 
+	/// <summary>Leave the owner's name, mailing address and phone numbers out of the reports and results.csv (off by default). Letters and the FEMA package are not changed.</summary>
+	public bool LeaveOutOwnerDetails { get; init; }
+
 	/// <summary>The time used in the folder name and printed on the reports (default: now).</summary>
 	public DateTime? GeneratedOn { get; init; }
 }
@@ -165,11 +168,12 @@ public static class SubmissionFolder
 			Step("FEMA SDE package (SDE_1)");
 			ExchangeService exchange = new ExchangeService(store);
 			SdeDataset data = exchange.ReadDataset(files.Select(f => f.Assessment.AssessmentID));
-			(_, IReadOnlyList<string> missing) = exchange.Export(data, folder);
+			(string package, IReadOnlyList<string> missing) = exchange.Export(data, folder);
+			PackageCheckResult packageCheck = exchange.CheckPackage(package, data.Assessments.Select(a => a.AssessmentID).ToList());
 			done++;
 
 			Step("results.csv");
-			ResultsCsv.Write(Path.Combine(folder, ResultsFile), files, links, names, store.Reference, store.GetMethods().SubstantialPercent);
+			ResultsCsv.Write(Path.Combine(folder, ResultsFile), files, links, names, store.Reference, store.GetMethods().SubstantialPercent, options.LeaveOutOwnerDetails);
 			done++;
 
 			if (options.IncludeMarkedUpCopies)
@@ -178,6 +182,11 @@ public static class SubmissionFolder
 			}
 
 			List<string> warnings = new();
+			if (!packageCheck.IsClean)
+			{
+				warnings.Add(packageCheck.Summary);
+				warnings.AddRange(packageCheck.Lines(5));
+			}
 			if (options.IncludeLetters)
 			{
 				Step("Letters");
@@ -234,6 +243,7 @@ public static class SubmissionFolder
 		GeneratedOn = now,
 		Photos = photos,
 		SubstantialPercent = store.GetMethods().SubstantialPercent,
+		LeaveOutOwnerDetails = options.LeaveOutOwnerDetails,
 	};
 
 	/// <summary>The markup of these assessments' photos, by file name.</summary>

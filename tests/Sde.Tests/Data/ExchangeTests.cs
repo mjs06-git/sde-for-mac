@@ -142,6 +142,50 @@ public class ExchangeTests
 	}
 
 	[Fact]
+	public void CheckPackage_CleanRoundTrip_Passes()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		ExchangeService x = new ExchangeService(t.Store);
+		(string folder, _) = x.Export(x.ReadDataset(), t.Folder);
+		PackageCheckResult r = x.CheckPackage(folder, new[] { f.Assessment.AssessmentID });
+		Assert.True(r.IsClean, string.Join("\n", r.Lines()));
+		Assert.Equal("Checked: all 1 assessment came back the same.", r.Summary);
+		Assert.True(Directory.Exists(folder));
+	}
+
+	[Fact]
+	public void CheckPackage_TamperedFolder_ReportsTheField()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		ExchangeService x = new ExchangeService(t.Store);
+		(string folder, _) = x.Export(x.ReadDataset(), t.Folder);
+		string path = Path.Combine(folder, "Export.json");
+		File.WriteAllText(path, File.ReadAllText(path).Replace("\"InspectorName\": \"Inspector A\"", "\"InspectorName\": \"Someone Else\""));
+		PackageCheckResult r = x.CheckPackage(folder, new[] { f.Assessment.AssessmentID });
+		PackageDifference d = Assert.Single(r.Differences);
+		Assert.Contains("Inspector", d.Field);
+		Assert.Equal("Inspector A", d.Written);
+		Assert.Equal("Someone Else", d.ReadBack);
+		Assert.True(File.Exists(path));
+	}
+
+	[Fact]
+	public void CheckPackage_ThatCannotRun_SaysSo_InsteadOfFailingTheExport()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		ExchangeService x = new ExchangeService(t.Store);
+		(string folder, _) = x.Export(x.ReadDataset(), t.Folder);
+		File.WriteAllText(Path.Combine(folder, "Export.json"), "{ not json");
+		PackageCheckResult r = x.CheckPackage(folder, new[] { f.Assessment.AssessmentID });
+		Assert.False(r.IsClean);
+		Assert.NotNull(r.Error);
+		Assert.StartsWith("The package was written, but it couldn't be checked:", r.Summary, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void Import_LegacySde2Folder_GivesClearMessage()
 	{
 		using TempDatabase t = new TempDatabase();

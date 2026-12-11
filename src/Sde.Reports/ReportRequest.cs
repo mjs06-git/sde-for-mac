@@ -40,6 +40,9 @@ public sealed class ReportRequest
 	/// <summary>The database's substantial-damage threshold (<c>SdeStore.GetMethods()</c>); the NFIP's 50 by default.</summary>
 	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
 
+	/// <summary>Leave out the owner's name, mailing address and phone numbers. The structure's own address stays.</summary>
+	public bool LeaveOutOwnerDetails { get; init; }
+
 	/// <summary>Prepared photos shared by several reports made in one go, so each photo is prepared once. Null: this report's own.</summary>
 	internal Internal.PhotoLibrary Photos { get; init; }
 }

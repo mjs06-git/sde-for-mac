@@ -747,6 +747,13 @@ leaves your Mac. SDE doesn't change any values until you confirm them.
 2. Choose **Change ▾ > Look Up Flood Data Online…**. SDE looks them up a few at a time.
 3. Review the results, tick the ones you want and click **Apply Checked Values**.
 
+**Addresses that fit several places.** When an address fits more than one place, such as the same street address in
+two towns, the Census geocoder sends them all. SDE then holds the first for review instead of filling it in. It shows
+the address you entered, the address Census matched and how many places fit, with **Accept** or **Skip** for each.
+Nothing is applied until you accept it, and adding the town, state or ZIP code usually leaves one place. In the
+many-structures review you can click **Accept All Matches**. Flood data is looked up after the coordinates are saved,
+so run the look-up again once you have accepted a match.
+
 **Check before you rely on it.** The NFHL is FEMA's online flood map. It can differ from the effective FIRM your
 community has adopted (for example while a map revision is pending), so confirm against the effective FIRM.
 
@@ -1044,6 +1051,10 @@ Damaged List** and the **Community Report**. They print in the list's order.
    [The Review page](#the-review-page)), it says how many and offers to show them on the Review page instead.
 3. Choose where to save. SDE writes an `SDE_n` folder with `Export.json` and the photos, exactly as FEMA's SDE writes
    it. FEMA's SDE 3.0 opens it with *Import SDE data*.
+4. After writing, SDE reads the folder back into a temporary database and compares it with your assessments. It says
+   "Checked: all 120 assessments came back the same", or lists each assessment, field, written value and read-back
+   value that differs. The folder is kept either way, and your own database is never touched. The submission folder
+   runs the same check on its SDE_1 package and lists any differences in its warnings.
 
 Information added by SDE for Mac, such as statuses, history, import links and letters, stays on your Mac and is not
 included in the FEMA package.
@@ -1068,6 +1079,14 @@ SDE submission 2026-10-08 1430/
 ```
 
 ![The submission folder panel](screenshots/39-structures-submission.png)
+
+### Leaving out owner details
+Tick **Leave out owner details** in the Reports and Export menus on Structures, on the Submission Folder panel, or beside
+**Export to Excel…** on Import & Export. The choice applies to the PDF reports, the Excel export, the list exports and the
+submission folder's results.csv, and SDE remembers it for the database. The owner's name, the mailing address and the
+phone numbers are left out (blank cells in Excel, no owner column in the lists, no owner lines in the reports), and the
+structure's own address stays. Owner letters, the FEMA package and the GIS files are not affected (GIS files have their own
+**Include Owner Names** choice).
 
 ### Other exports
 - **Excel**: **Export ▾ > Excel…** on Structures, or **Import & Export > Export > Excel > Export to Excel…**: every assessment

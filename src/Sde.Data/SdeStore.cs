@@ -211,7 +211,7 @@ public sealed partial class SdeStore
 		return file;
 	}
 
-	public AssessmentFile LoadAssessment(Guid assessmentId) => Database.Read(c => LoadAssessment(c, null, assessmentId));
+	public AssessmentFile LoadAssessment(Guid assessmentId) => LoadAssessments(new[] { assessmentId }).FirstOrDefault();
 
 	/// <summary>Loads only an assessment and its structure (no child rows), or null when it doesn't exist.</summary>
 	public AssessmentFile LoadAssessmentHeader(Guid assessmentId) => Database.Read(c =>

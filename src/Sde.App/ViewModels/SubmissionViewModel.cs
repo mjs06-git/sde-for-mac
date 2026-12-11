@@ -55,6 +55,9 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 	[ObservableProperty]
 	public partial bool IncludeCaseFiles { get; set; }
 
+	/// <summary>Leave out owner details: shared with the Excel export, the lists and the reports.</summary>
+	public Sde.App.Services.ExportPrivacy Privacy => app.ExportPrivacy;
+
 	/// <summary>The labels of the five extra options, for the panel's check boxes (sentence case, as the app's check boxes are).</summary>
 	public const string LettersLabel = "Owner letters";
 	public const string DocumentsLabel = "Documents kept with the structures";
@@ -207,6 +210,7 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 		IncludeComplianceReport = IncludeComplianceReport,
 		IncludeEventSummary = IncludeEventSummary,
 		IncludeCaseFiles = IncludeCaseFiles,
+		LeaveOutOwnerDetails = app.ExportPrivacy.LeaveOutOwnerDetails,
 	};
 
 	/// <summary>Stops writing (the partly written folder is removed), or closes the panel.</summary>

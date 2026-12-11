@@ -23,15 +23,16 @@ internal static class ResultsCsv
 	};
 
 	public static void Write(string path, IReadOnlyList<AssessmentFile> files, IReadOnlyDictionary<Guid, ExternalLinkRecord> links, IReadOnlyList<string> reportNames, ReferenceData reference,
-		decimal substantialPercent = Determinations.DefaultSubstantialPercent)
+		decimal substantialPercent = Determinations.DefaultSubstantialPercent, bool leaveOutOwnerDetails = false)
 	{
+		const int OwnerColumn = 8;
 		StringBuilder sb = new StringBuilder();
-		Line(sb, Headers);
+		Line(sb, leaveOutOwnerDetails ? Headers.Where((_, c) => c != OwnerColumn) : Headers);
 		for (int i = 0; i < files.Count; i++)
 		{
 			AssessmentView v = new AssessmentView(files[i], reference, substantialPercent);
 			links.TryGetValue(v.A.AssessmentID, out ExternalLinkRecord link);
-			Line(sb, new[]
+			IEnumerable<string> cells = new[]
 			{
 				link?.Source ?? "",
 				link?.RecordId ?? "",
@@ -53,7 +54,8 @@ internal static class ResultsCsv
 				v.DeterminationText,
 				Path.Combine(SubmissionFolder.ReportsFolder, reportNames[i]),
 				v.ThresholdText,
-			});
+			};
+			Line(sb, leaveOutOwnerDetails ? cells.Where((_, c) => c != OwnerColumn) : cells);
 		}
 		File.WriteAllText(path, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 	}

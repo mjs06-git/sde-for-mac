@@ -374,6 +374,11 @@ public sealed class AppServices
 	/// <summary>The event chosen in the sidebar, which scopes the pages to its assessments.</summary>
 	public EventScope Scope { get; } = new EventScope();
 
+	/// <summary>Whether the Excel export, the lists and the reports leave out owner details.</summary>
+	public ExportPrivacy ExportPrivacy => _exportPrivacy ??= new ExportPrivacy(() => Store);
+
+	private ExportPrivacy _exportPrivacy;
+
 	/// <summary>The quality checks, run in the background after changes (the sidebar's count of open findings).</summary>
 	public QualityMonitor Quality { get; }
 
@@ -472,6 +477,7 @@ public sealed class AppServices
 		if (Store != null)
 		{
 			DatabaseClosing?.Invoke();
+			Optimize(Store.Database);
 		}
 		Store = store;
 		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
@@ -520,6 +526,7 @@ public sealed class AppServices
 		Undo.Clear();
 		HighWaterMarks.Clear();
 		HighWaterMarks.LoadStored(store, Scope.EventId);
+		ExportPrivacy.Refresh();
 		DatabaseChanged?.Invoke();
 	}
 
@@ -734,6 +741,18 @@ public sealed class AppServices
 		Watcher = null;
 		Lease?.Dispose();
 		Lease = null;
+		if (Store != null)
+		{
+			Optimize(Store.Database);
+		}
+	}
+
+	private static void Optimize(SdeDatabase database)
+	{
+		if (!database.TryOptimize(out string error))
+		{
+			AppLog.Write("PRAGMA optimize skipped for " + database.FilePath + ": " + error);
+		}
 	}
 
 	/// <summary>On opening a database: removes what has been in Recently deleted past its time.</summary>

@@ -17,6 +17,18 @@ public sealed class AssessmentFile
 	/// <summary>Custom-field values for the assessment (ResultType "assessment").</summary>
 	public List<CustomFieldResultRecord> CustomFields { get; set; } = new();
 
+	/// <summary>This assessment with the owner's details left out (see <see cref="PropertyRecord.WithoutOwnerDetails"/>); the original is not changed.</summary>
+	public AssessmentFile WithoutOwnerDetails() => new()
+	{
+		Property = Property?.WithoutOwnerDetails(),
+		Assessment = Assessment,
+		CostAdjustments = CostAdjustments,
+		AdditionalAdjustments = AdditionalAdjustments,
+		ElementPercentages = ElementPercentages,
+		Attachments = Attachments,
+		CustomFields = CustomFields,
+	};
+
 	public bool IsResidential => Property?.StructureTypeID == 1;
 
 	/// <summary>

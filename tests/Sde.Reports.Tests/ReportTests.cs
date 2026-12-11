@@ -56,6 +56,33 @@ public sealed class ReportTests : IDisposable
 		Assert.DoesNotContain("Community threshold", Detail(50m));
 	}
 
+	[Theory]
+	[InlineData(ReportKind.Summary)]
+	[InlineData(ReportKind.Detail)]
+	[InlineData(ReportKind.PercentDamaged)]
+	[InlineData(ReportKind.Community)]
+	public void LeaveOutOwnerDetails_KeepsTheOwnerOffEveryReport_AndOffChangesNothing(ReportKind kind)
+	{
+		AssessmentFile f = Fixtures.Ranch(_db.Store);
+		string[] owner = { f.Property.OwnerLastName + ", " + f.Property.OwnerFirstName, "77 Hill", "c/o J. Example", "555-0142", "Mailing Address" };
+		string Text(bool leaveOut)
+		{
+			string path = Path.Combine(_out, $"owner-{kind}-{leaveOut}.pdf");
+			ReportGenerator.RenderToFile(new ReportRequest { Kind = kind, Assessments = new[] { f }, IncludePhotos = false, GeneratedOn = Printed, LeaveOutOwnerDetails = leaveOut }, _db.Store.Reference, path);
+			return Poppler.Text(path);
+		}
+
+		string on = Text(true), off = Text(false);
+		Assert.Contains("123 River Street", on);
+		Assert.Contains(f.Property.OwnerLastName + ", " + f.Property.OwnerFirstName, off);
+		foreach (string line in owner)
+		{
+			Assert.DoesNotContain(line, on);
+		}
+		Assert.Equal(off, Text(false));
+		Assert.Equal(f.Property.OwnerFirstName, _db.Store.LoadAssessment(f.Assessment.AssessmentID).Property.OwnerFirstName); // the record itself is untouched
+	}
+
 	public static TheoryData<ReportKind, bool, bool> AllCombinations()
 	{
 		TheoryData<ReportKind, bool, bool> data = new();

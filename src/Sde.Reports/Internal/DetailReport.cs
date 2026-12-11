@@ -71,8 +71,7 @@ internal static class DetailReport
 				new Field("Longitude", Fmt.Raw(p.Longitude)),
 			}, 1.25, 2.25));
 
-		Kit.Panels(sec,
-			new Panel("Structure Address", new[]
+		Panel structureAddress = new Panel("Structure Address", new[]
 			{
 				new Field("Owner's Name", v.OwnerName),
 				new Field("Street Address", v.StreetAddress),
@@ -81,8 +80,8 @@ internal static class DetailReport
 				new Field("State", v.State),
 				new Field("Zip", v.Zip),
 				new Field("Phone", p.PhoneNumber),
-			}, 1.25, 2.25),
-			new Panel("Mailing Address", new[]
+			}.Where(f => !v.OwnerLeftOut || f.Label is not ("Owner's Name" or "Phone")).ToArray(), 1.25, 2.25);
+		Panel mailingAddress = new Panel("Mailing Address", new[]
 			{
 				new Field("Owner's Name", v.MailingOwnerName),
 				new Field("Street Address", v.MailingStreetAddress),
@@ -92,7 +91,15 @@ internal static class DetailReport
 				new Field("Zip", Fmt.Zip(p.MailingZipCode)),
 				new Field("Phone", p.MailingPhoneNumber),
 				new Field("Care Of", p.MailingCareOf),
-			}, 1.25, 2.25));
+			}, 1.25, 2.25);
+		if (v.OwnerLeftOut)
+		{
+			Kit.Panels(sec, structureAddress);
+		}
+		else
+		{
+			Kit.Panels(sec, structureAddress, mailingAddress);
+		}
 
 		if (includePhotos)
 		{

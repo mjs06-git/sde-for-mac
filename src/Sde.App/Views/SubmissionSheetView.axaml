@@ -30,6 +30,8 @@
         <CheckBox Grid.Row="1" Grid.Column="1" Content="Event summary" IsChecked="{Binding Submission.IncludeEventSummary}" ToolTip.Tip="The event summary of these assessments" />
         <CheckBox Grid.Row="2" Content="Case files" IsChecked="{Binding Submission.IncludeCaseFiles}" ToolTip.Tip="Each structure's case file, in Case files" />
       </Grid>
+      <CheckBox Content="Leave out owner details" IsChecked="{Binding Submission.Privacy.LeaveOutOwnerDetails}" Name="LeaveOutOwnerDetails"
+                ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
     </StackPanel>
 
     <StackPanel Spacing="4" IsVisible="{Binding Submission.ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Avalonia.Headless.XUnit;
 using SkiaSharp;
 using Sde.App.ViewModels;
@@ -250,6 +251,38 @@ public class FieldDataUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task LookUpOnline_NonExactMatch_IsHeldUntilAccepted()
+	{
+		using UiSession ui = new UiSession();
+		FakeOnline online = new FakeOnline(uri => uri.Host.Contains("geocoding", StringComparison.Ordinal)
+			? (HttpStatusCode.OK, "{\"result\":{\"addressMatches\":[{\"matchIndicator\":\"Match\",\"matchType\":\"Non_Exact\",\"coordinates\":{\"x\":-77.0,\"y\":38.9},\"matchedAddress\":\"125 RIVER ST, EXAMPLEVILLE, OH, 43702\"}]}}")
+			: (HttpStatusCode.NotFound, "{}"));
+		ui.Services.HttpClientFactory = () => new HttpClient(online);
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		AssessmentEditorViewModel e = Open(ui, f);
+
+		Task lookUp = e.LookUpOnlineCommand.ExecuteAsync(null);
+		AutoFillSheetViewModel sheet = Assert.IsType<AutoFillSheetViewModel>(ui.Main.Sheets.Current);
+		await sheet.Lookup;
+		Assert.False(sheet.HasError);
+		Assert.Empty(sheet.Rows);
+		Assert.Single(online.Urls);                                  // no flood lookup at a guessed spot
+		GeocodeReviewViewModel review = sheet.Review;
+		Assert.Equal("125 RIVER ST, EXAMPLEVILLE, OH, 43702", review.MatchedAddress);
+		Assert.Contains("123 River Street", review.InputAddress);
+		Assert.False(sheet.ApplyCommand.CanExecute(null));           // not applied until accepted
+
+		review.SkipCommand.Execute(null);
+		Assert.False(sheet.ApplyCommand.CanExecute(null));
+		review.AcceptCommand.Execute(null);
+		Assert.True(sheet.ApplyCommand.CanExecute(null));
+		sheet.ApplyCommand.Execute(null);
+		await lookUp;
+		Assert.Equal(38.9m, e.Property.Latitude);
+		Assert.Equal(-77.0m, e.Property.Longitude);
+	}
+
+	[AvaloniaFact]
 	public async Task LookUpOnline_KeepsTheFloodMapsAnswer_EvenWhenNothingIsApplied()
 	{
 		using UiSession ui = new UiSession();
@@ -303,6 +336,36 @@ public class FieldDataUiTests
 		sheet.CancelCommand.Execute(null);
 		await lookUp;
 		Assert.Null(ui.Store.LoadAssessment(f.Assessment.AssessmentID).Property.Latitude);
+	}
+
+	[AvaloniaFact]
+	public async Task LookUpFloodData_NonExactMatch_WaitsForAcceptAll()
+	{
+		BindingErrors.Instance.Messages.Clear();
+		using UiSession ui = new UiSession();
+		ui.Services.HttpClientFactory = () => new HttpClient(new FakeOnline(uri => uri.Host.Contains("geocoding", StringComparison.Ordinal)
+			? (HttpStatusCode.OK, "{\"result\":{\"addressMatches\":[{\"matchType\":\"Non_Exact\",\"coordinates\":{\"x\":-77.0,\"y\":38.9},\"matchedAddress\":\"125 RIVER ST\"}]}}")
+			: (HttpStatusCode.NotFound, "{}")));
+		ScreenTourTests.AddSamples(ui.Store);
+		StructuresViewModel s = ui.Main.Structures;
+		s.Reload();
+		StructureRowViewModel ranch = s.Rows.First(r => r.Address.StartsWith("123"));
+		ranch.IsChecked = true;
+
+		Task lookUp = s.LookUpFloodDataCommand.ExecuteAsync(null);
+		await Until(ui, () => ui.Main.Sheets.Current is BulkAutoFillSheetViewModel);
+		BulkAutoFillSheetViewModel sheet = (BulkAutoFillSheetViewModel)ui.Main.Sheets.Current;
+		ui.Pump();
+		Assert.Single(sheet.Reviews);
+		Assert.Contains("need", sheet.Summary);
+		Assert.False(sheet.ApplyCommand.CanExecute(null));
+		sheet.AcceptAllCommand.Execute(null);
+		Assert.True(sheet.ApplyCommand.CanExecute(null));
+		sheet.ApplyCommand.Execute(null);
+		Assert.Equal(38.9m, ui.Store.LoadAssessment(ranch.AssessmentID!.Value).Property.Latitude);
+		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
+		sheet.CancelCommand.Execute(null);
+		await lookUp;
 	}
 
 	[AvaloniaFact]

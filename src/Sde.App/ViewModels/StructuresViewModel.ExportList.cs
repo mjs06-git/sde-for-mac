@@ -32,11 +32,15 @@ public sealed partial class StructuresViewModel
 		new ExportColumn("Result", "Result", r => r.Result),
 	};
 
+	/// <summary>Leave out owner details: shared with the Excel export, the reports and the Submission folder.</summary>
+	public Sde.App.Services.ExportPrivacy Privacy => _app.ExportPrivacy;
+
 	private static object OrNull(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
 	/// <summary>The columns shown, in the list's order (Structure, the optional ones chosen, Damaged and Result).</summary>
 	private IReadOnlyList<ExportColumn> ShownExportColumns() =>
-		ExportColumns.Where(c => c.Key is "Address" or "Damaged" or "Result" || IsColumnVisible(c.Key)).ToList();
+		ExportColumns.Where(c => c.Key is "Address" or "Damaged" or "Result" || IsColumnVisible(c.Key))
+			.Where(c => c.Key != "Owner" || !_app.ExportPrivacy.LeaveOutOwnerDetails).ToList();
 
 	/// <summary>The rows This List exports: the checked ones the list shows, or every one it shows when none is checked.</summary>
 	public IReadOnlyList<StructureRowViewModel> ListExportRows()
