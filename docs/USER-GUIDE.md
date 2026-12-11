@@ -1187,6 +1187,23 @@ In **Settings > Reports & letters**, under **Substantial improvement**:
 
 ![Substantial improvement](screenshots/65-si.png)
 
+### Add projects from a permit list
+If your permit system can export a list, you don't have to type each project.
+1. Go to **Import & Export**, open the **Import** tab and click **Import Permit List…** under **Other systems**. Choose
+   a .csv or Excel file.
+2. For each of **Permit number**, **Parcel number**, **Address**, **Date**, **Description** and **Cost**, choose the
+   column that holds it, or leave **(not imported)**. A permit needs a permit number, and a parcel number or an address
+   to find its structure. SDE remembers your choices for this database, so the next list needs no setup.
+3. Check the preview. Each permit is **Matched** to a structure, **Unmatched**, or already there. SDE looks for the
+   parcel number first, then the address. A permit that fits no structure, or more than one, is left out. SDE never
+   guesses. A cost or date it can't read is left blank, and the preview says so.
+4. Click **Add Permits**. Each one becomes a project on its structure, with the cost marked as coming from the permit
+   list. A structure that already has a project with the same permit number is skipped, so importing the same list
+   twice adds nothing.
+
+Edit history lists each added project under one import. It can't undo the batch. To remove a project, delete it in
+**⋯ > Improvements and SI…**.
+
 ---
 
 ## 13. Appeals and contractor bids

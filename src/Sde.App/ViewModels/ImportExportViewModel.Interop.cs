@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Interop;
 
@@ -244,6 +245,22 @@ public sealed partial class ImportExportViewModel
 			LastResult = $"Settings saved to {Path.GetFileName(path)}.";
 			_app.Dialogs.Notify("Settings exported", LastResult);
 			_app.Dialogs.Reveal(path);
+		}
+	}
+
+	/// <summary>Picks a permit list and opens the sheet that maps its columns and previews the permits.</summary>
+	[RelayCommand]
+	private async Task ImportPermitList()
+	{
+		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose a permit list", false, "Spreadsheet", "*.csv", "*.xlsx", "*.xlsm", "*.xls");
+		if (files.Count != 1)
+		{
+			return;
+		}
+		PermitImportSheetViewModel sheet = null;
+		if (await RunFileJob("Can't read that file", () => sheet = new PermitImportSheetViewModel(_app, files[0])))
+		{
+			await _app.Sheets.ShowAsync(sheet);
 		}
 	}
 

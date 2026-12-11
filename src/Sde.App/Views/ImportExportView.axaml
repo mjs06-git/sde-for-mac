@@ -133,6 +133,13 @@
                 <Border Classes="actionRow">
                   <v:EnterpriseImportView DataContext="{Binding Enterprise}" />
                 </Border>
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="Permits as improvement projects" ToolTip.Tip="A permit list (.xlsx, .csv). Each permit is matched to a structure by parcel number or address and added to its improvements. Importing the same list again adds nothing." />
+                    <Button Grid.Column="1" Content="Import Permit List…" Command="{Binding ImportPermitListCommand}"
+                            ToolTip.Tip="A permit list (.xlsx, .csv). Matched permits are added to Improvements; you check them first." />
+                  </Grid>
+                </Border>
               </StackPanel>
             </StackPanel>
           </Border>
