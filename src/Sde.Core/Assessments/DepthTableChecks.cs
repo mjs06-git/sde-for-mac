@@ -15,7 +15,7 @@ public static class DepthTableChecks
 	public const int MaxRows = 500;
 
 	/// <summary>The shallowest depth above the lowest floor a row may have, in feet (water below the floor is negative).</summary>
-	public const decimal MinDepthFt = -20m;
+	public const decimal MinDepthFt = -10m;
 
 	/// <summary>The deepest depth a row may have, in feet.</summary>
 	public const decimal MaxDepthFt = 100m;

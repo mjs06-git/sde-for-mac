@@ -109,7 +109,7 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasTable))]
-	[NotifyCanExecuteChangedFor(nameof(DeleteTableCommand), nameof(AddRowCommand))]
+	[NotifyCanExecuteChangedFor(nameof(DeleteTableCommand), nameof(AddRowCommand), nameof(ExportCsvCommand), nameof(ImportCsvCommand))]
 	public partial string SelectedName { get; set; }
 
 	public bool HasTable => _savedName != null;
@@ -213,6 +213,8 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 		OnPropertyChanged(nameof(HasTable));
 		DeleteTableCommand.NotifyCanExecuteChanged();
 		AddRowCommand.NotifyCanExecuteChanged();
+		ExportCsvCommand.NotifyCanExecuteChanged();
+		ImportCsvCommand.NotifyCanExecuteChanged();
 	}
 
 	private DepthRowViewModel NewRow(decimal? depth, IReadOnlyDictionary<string, decimal?> percents) =>
@@ -237,12 +239,7 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 		{
 			NameProblem = null;
 		}
-		DepthDamageTable table = new DepthDamageTable
-		{
-			Name = wanted,
-			BuildingType = BuildingType,
-			Rows = Rows.Where(r => r.Depth != null).Select(r => new DepthDamageRow { DepthFt = r.Depth.Value, Percents = r.Percents() }).ToList(),
-		};
+		DepthDamageTable table = CurrentTable(wanted);
 		try
 		{
 			string saved = _app.DepthTables.Save(table);
@@ -269,6 +266,88 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 		{
 			_app.Errors.Show("Couldn't save the depth table", ex);
 		}
+	}
+
+	/// <summary>The table as it is on screen (rows without a depth are left out).</summary>
+	private DepthDamageTable CurrentTable(string name) => new DepthDamageTable
+	{
+		Name = name,
+		BuildingType = BuildingType,
+		Rows = Rows.Where(r => r.Depth != null).Select(r => new DepthDamageRow { DepthFt = r.Depth.Value, Percents = r.Percents() }).ToList(),
+	};
+
+	/// <summary>Saves the table's rows as a CSV file for a spreadsheet (the layout is in the User Guide).</summary>
+	[RelayCommand(CanExecute = nameof(HasTable))]
+	private async Task ExportCsv()
+	{
+		string path = await _app.Dialogs.SaveFileAsync("Save the depth table as a CSV file", _savedName + ".csv", "CSV file", "csv");
+		if (path == null)
+		{
+			return;
+		}
+		try
+		{
+			File.WriteAllText(path, DepthTableCsv.Write(CurrentTable(_savedName), _app.Store.Reference));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_app.Errors.Show("Couldn't save the CSV file", ex);
+			return;
+		}
+		_app.Dialogs.Notify("Depth table saved", $"The rows of \"{_savedName}\" are in {Path.GetFileName(path)}.");
+		_app.Dialogs.Reveal(path);
+	}
+
+	/// <summary>
+	/// Replaces this table's rows with the rows of a CSV file. The table keeps its name and building type. A file with
+	/// any problem is refused, with the rows named, and nothing changes.
+	/// </summary>
+	[RelayCommand(CanExecute = nameof(HasTable))]
+	private async Task ImportCsv()
+	{
+		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose a depth table CSV file", false, "CSV file", "*.csv", "*.txt");
+		if (files.Count != 1)
+		{
+			return;
+		}
+		DepthCsvResult result;
+		try
+		{
+			if (new FileInfo(files[0]).Length > DepthTableCsv.MaxBytes)
+			{
+				_app.Dialogs.Notify("Can't import that file", $"It is larger than {DepthTableCsv.MaxBytes / 1024:N0} KB, which is too big for a depth table.", isError: true);
+				return;
+			}
+			result = DepthTableCsv.Read(File.ReadAllText(files[0]), BuildingType, _app.Store.Reference);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_app.Errors.Show("Couldn't read the CSV file", ex);
+			return;
+		}
+		if (result.Problems.Count > 0)
+		{
+			_app.Dialogs.Notify("Can't import that file", string.Join("\n", result.Problems.Take(8)) + (result.Problems.Count > 8 ? $"\nAnd {result.Problems.Count - 8:N0} more." : ""), isError: true);
+			return;
+		}
+		if (Rows.Count > 0 && !await _app.Dialogs.ConfirmAsync("Replace the rows?", $"The {Rows.Count:N0} row{(Rows.Count == 1 ? "" : "s")} of \"{_savedName}\" will be replaced by the {result.Rows.Count:N0} in the file.", "Replace", destructive: true))
+		{
+			return;
+		}
+		_loading = true;
+		try
+		{
+			Rows.Clear();
+			foreach (DepthDamageRow r in result.Rows)
+			{
+				Rows.Add(NewRow(r.DepthFt, r.Percents));
+			}
+		}
+		finally
+		{
+			_loading = false;
+		}
+		Save();
 	}
 
 	/// <summary>Starts a new, empty table (residential, one row at 0 ft).</summary>
