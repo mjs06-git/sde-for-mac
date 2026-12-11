@@ -7,13 +7,14 @@ using Sde.Data;
 namespace Sde.App.ViewModels.Sheets;
 
 /// <summary>One backup in the list.</summary>
-public sealed class BackupRowViewModel(BackupInfo backup)
+public sealed class BackupRowViewModel(BackupInfo backup, string where = null)
 {
 	public BackupInfo Backup { get; } = backup;
 
 	public string When => Backup.TakenOn.ToString("dddd, MMM d, yyyy 'at' h:mm tt");
 
 	public string Detail => $"{Backup.Structures} structure{(Backup.Structures == 1 ? "" : "s")} · {Backup.Assessments} assessment{(Backup.Assessments == 1 ? "" : "s")}"
+		+ (where == null ? "" : " · in the " + where)
 		+ (string.IsNullOrEmpty(Backup.Reason) ? "" : " · " + Backup.Reason switch
 		{
 			"opened" => "made when the database was opened",
@@ -36,9 +37,10 @@ public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 		: base("Restore from a backup")
 	{
 		_app = app;
-		foreach (BackupInfo b in app.Backups?.List(withCounts: true) ?? new List<BackupInfo>())
+		BackupService second = app.Backups?.Second;
+		foreach (BackupInfo b in (app.Backups?.List(withCounts: true) ?? new List<BackupInfo>()).Concat(second?.List(withCounts: true) ?? new List<BackupInfo>()).OrderByDescending(b => b.TakenOn))
 		{
-			Backups.Add(new BackupRowViewModel(b));
+			Backups.Add(new BackupRowViewModel(b, second == null ? null : app.Backups.IsInSecond(b) ? "second folder" : "backups folder"));
 		}
 		Selected = Backups.FirstOrDefault();
 	}

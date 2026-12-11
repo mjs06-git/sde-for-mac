@@ -247,6 +247,60 @@ public sealed partial class SettingsViewModel : ViewModelBase
 		OnPropertyChanged(nameof(HasChosenBackupFolder));
 	}
 
+	/// <summary>Where each backup is also copied (Settings, Backups), or that there is no second folder.</summary>
+	public string SecondBackupFolderText => _app.Settings.SecondBackupFolder ?? "None. Backups are only in the folder above.";
+
+	/// <summary>True when a second folder is chosen (so Remove shows).</summary>
+	public bool HasSecondBackupFolder => !string.IsNullOrEmpty(_app.Settings.SecondBackupFolder);
+
+	/// <summary>"Last copied Dec 9" or "Not available since Dec 2": how copying to the second folder is going.</summary>
+	public string SecondBackupStatus
+	{
+		get
+		{
+			string folder = _app.Settings.SecondBackupFolder;
+			if (folder == null || _app.Store == null)
+			{
+				return "";
+			}
+			_app.Settings.SecondBackups.TryGetValue(_app.Store.Database.DatabaseId.ToString(), out SecondBackupState state);
+			if (!Directory.Exists(folder))
+			{
+				DateTime? since = state?.UnavailableSince ?? state?.LastCopied;
+				return since == null ? "Not available" : $"Not available since {since:MMM d}";
+			}
+			return state?.LastCopied is DateTime copied ? $"Last copied {copied:MMM d}" : "Nothing copied yet";
+		}
+	}
+
+	/// <summary>What the last re-check of old backups found (Settings, Backups).</summary>
+	public string BackupCheckText => _app.Settings.LastBackupCheck is DateTime when
+		? $"{when:MMM d}: {_app.Settings.LastBackupCheckResult}"
+		: "Not yet. Old backups are checked in the background, once a day.";
+
+	/// <summary>Copies each backup to a second folder the user picks, such as an external disk or a cloud folder.</summary>
+	[RelayCommand]
+	private async Task ChooseSecondBackupFolder()
+	{
+		string folder = await _app.Dialogs.PickFolderAsync("Choose a second folder for backups");
+		if (folder != null)
+		{
+			SetSecondBackupFolder(folder);
+		}
+	}
+
+	/// <summary>Stops copying backups to a second folder. What is already there stays.</summary>
+	[RelayCommand]
+	private void RemoveSecondBackupFolder() => SetSecondBackupFolder(null);
+
+	private void SetSecondBackupFolder(string folder)
+	{
+		_app.SetSecondBackupFolder(folder);
+		OnPropertyChanged(nameof(SecondBackupFolderText));
+		OnPropertyChanged(nameof(HasSecondBackupFolder));
+		OnPropertyChanged(nameof(SecondBackupStatus));
+	}
+
 	/// <summary>How many automatic backups can be kept: the Backups to keep menu (with the current number if it's another).</summary>
 	public IReadOnlyList<ChoiceOption> BackupCountChoices => WithCurrent(new[] { 7, 14, 30, 60 }, _app.Settings.BackupsToKeep, n => $"{n} backups");
 

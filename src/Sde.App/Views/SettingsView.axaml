@@ -396,6 +396,28 @@
                 </Border>
                 <Border Classes="settingsRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="Every backup is also copied here, such as to an external disk or a cloud folder. If it isn't there, the main backup still goes ahead.">
+                    <StackPanel Spacing="1">
+                      <TextBlock Classes="medium" Text="Second backups folder" />
+                      <SelectableTextBlock Classes="sm secondary" Text="{Binding SecondBackupFolderText}" TextWrapping="Wrap" />
+                      <TextBlock Classes="sm secondary" Text="{Binding SecondBackupStatus}" IsVisible="{Binding HasSecondBackupFolder}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button Content="Remove" Command="{Binding RemoveSecondBackupFolderCommand}" IsVisible="{Binding HasSecondBackupFolder}"
+                              AutomationProperties.Name="Stop copying backups to the second folder" />
+                      <Button Content="Choose…" Command="{Binding ChooseSecondBackupFolderCommand}" AutomationProperties.Name="Choose the second backups folder" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="Backups not checked for a week are checked again in the background, at most once a day.">
+                    <TextBlock Classes="medium" Text="Last backup check" />
+                    <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding BackupCheckText}" TextWrapping="Wrap" MaxWidth="360" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
                         ToolTip.Tip="For every database on this Mac. After each new backup, the oldest beyond this number are removed.">
                     <TextBlock Classes="medium" Text="Backups to keep" VerticalAlignment="Center" />
                     <ComboBox Grid.Column="1" Name="BackupsToKeepChoice" ItemsSource="{Binding BackupCountChoices}" SelectedItem="{Binding BackupsToKeep}"

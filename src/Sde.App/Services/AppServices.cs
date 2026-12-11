@@ -33,6 +33,14 @@ public interface IDialogs
 	Task CopyTextAsync(string text) => Task.CompletedTask;
 }
 
+/// <summary>When a database's backups were last copied to the second folder, and since when the folder hasn't been there.</summary>
+public sealed class SecondBackupState
+{
+	public DateTime? LastCopied { get; set; }
+
+	public DateTime? UnavailableSince { get; set; }
+}
+
 /// <summary>Remembered between launches (~/Library/Application Support/SDE/app-settings.json).</summary>
 public sealed class AppSettings
 {
@@ -95,6 +103,20 @@ public sealed class AppSettings
 
 	/// <summary>The folder chosen for automatic backups (Settings, Backups), such as another disk; null keeps them beside each database.</summary>
 	public string BackupFolder { get; set; }
+
+	/// <summary>
+	/// A second folder every backup is also copied to (an external disk or a cloud folder), on this Mac only, so it is
+	/// here and not in the database. Null for none.
+	/// </summary>
+	public string SecondBackupFolder { get; set; }
+
+	/// <summary>How the copies to the second folder are going, for each database (keyed by its ID).</summary>
+	public Dictionary<string, SecondBackupState> SecondBackups { get; set; } = new();
+
+	/// <summary>When the old backups were last re-checked, and what was found (Settings, Backups). Checks run at most once a day.</summary>
+	public DateTime? LastBackupCheck { get; set; }
+
+	public string LastBackupCheckResult { get; set; }
 
 	/// <summary>Settings, This Mac: how many automatic backups of each database are kept (the oldest go after each new one).</summary>
 	public int BackupsToKeep { get; set; } = BackupService.DefaultKeep;
@@ -558,8 +580,9 @@ public sealed class AppServices
 			SampleReturnPath = previous;
 		}
 		// The sample is practice: no backups of it, and it isn't what SDE opens next time.
-		Backups = IsSample ? null : new BackupService(store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+		Backups = IsSample ? null : NewBackupService(store.Database);
 		BackupService backups = Backups;
+		ScheduleRecheck(backups);
 		OpeningBackup = backups == null ? Task.CompletedTask : Task.Run(() =>
 		{
 			try
@@ -643,7 +666,7 @@ public sealed class AppServices
 	{
 		try
 		{
-			new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).BackUp(BackupService.BeforeUpgradeReason);
+			NewBackupService(db).BackUp(BackupService.BeforeUpgradeReason);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
 		{
@@ -668,6 +691,97 @@ public sealed class AppServices
 		return null;
 	}
 
+	/// <summary>A backup service with this Mac's folders and Keep count, noting in Settings how copies to the second folder go.</summary>
+	private BackupService NewBackupService(SdeDatabase db)
+	{
+		BackupService service = new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep, secondFolder: Settings.SecondBackupFolder);
+		string id = db.DatabaseId.ToString();
+		service.SecondCopied = copied =>
+		{
+			if (!Settings.SecondBackups.TryGetValue(id, out SecondBackupState state))
+			{
+				state = Settings.SecondBackups[id] = new SecondBackupState();
+			}
+			if (copied)
+			{
+				state.LastCopied = DateTime.Now;
+				state.UnavailableSince = null;
+			}
+			else
+			{
+				state.UnavailableSince ??= DateTime.Now;
+			}
+			try
+			{
+				Settings.Save();
+			}
+			catch (IOException)
+			{
+			}
+		};
+		return service;
+	}
+
+	/// <summary>Copies every later backup to <paramref name="folder"/> as well; null stops that.</summary>
+	public void SetSecondBackupFolder(string folder)
+	{
+		Settings.SecondBackupFolder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+		Settings.Save();
+		if (Backups != null)
+		{
+			Backups = NewBackupService(Store.Database);
+		}
+	}
+
+	/// <summary>How long after launch the old backups are re-checked, so it never slows opening.</summary>
+	public static TimeSpan BackupRecheckDelay { get; set; } = TimeSpan.FromMinutes(2);
+
+	/// <summary>
+	/// Re-checks old backups (<see cref="BackupService.Recheck"/>) on a low-priority thread, at most once a day and a
+	/// little after launch. Says once, naming each, which backups failed.
+	/// </summary>
+	private void ScheduleRecheck(BackupService backups)
+	{
+		if (backups == null || Settings.LastBackupCheck?.Date == DateTime.Now.Date)
+		{
+			return;
+		}
+		Thread worker = new Thread(() =>
+		{
+			try
+			{
+				Thread.Sleep(BackupRecheckDelay);
+				RunRecheck(backups);
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				AppLog.Write("Couldn't re-check the backups", ex);
+			}
+		})
+		{ IsBackground = true, Priority = ThreadPriority.Lowest, Name = "Backup re-check" };
+		worker.Start();
+	}
+
+	/// <summary>Runs the re-check now, remembers what it found for Settings and reports new failures.</summary>
+	public void RunRecheck(BackupService backups)
+	{
+		BackupService.RecheckResult found = backups.Recheck(() => !ReferenceEquals(Backups, backups));
+		Settings.LastBackupCheck = DateTime.Now;
+		Settings.LastBackupCheckResult = found.AllProblems.Count == 0
+			? "All backups checked out."
+			: $"{found.AllProblems.Count} backup{(found.AllProblems.Count == 1 ? "" : "s")} failed: " + string.Join(", ", found.AllProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+		Settings.Save();
+		if (found.NewProblems.Count > 0)
+		{
+			string names = string.Join(", ", found.NewProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+			AppLog.Write("Old backups failed their check: " + names);
+			Avalonia.Threading.Dispatcher.UIThread.Post(() => Dialogs.Notify(
+				"A Backup Is Damaged",
+				$"SDE re-checked its old backups and found a problem in {names}. Don't restore it. Settings ▸ Backups ▸ Restore from Backup… lists the others.",
+				isError: true));
+		}
+	}
+
 	/// <summary>Sends this and every later database's automatic backups to <paramref name="folder"/>; null puts them beside each database again.</summary>
 	public void SetBackupFolder(string folder)
 	{
@@ -675,7 +789,7 @@ public sealed class AppServices
 		Settings.Save();
 		if (Backups != null)
 		{
-			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+			Backups = NewBackupService(Store.Database);
 		}
 	}
 
@@ -686,7 +800,7 @@ public sealed class AppServices
 		Settings.Save();
 		if (Backups != null)
 		{
-			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+			Backups = NewBackupService(Store.Database);
 		}
 	}
 
@@ -734,7 +848,7 @@ public sealed class AppServices
 		Watcher = null;
 		try
 		{
-			new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).Restore(backup, Lease);
+			NewBackupService(Store.Database).Restore(backup, Lease);
 		}
 		catch
 		{

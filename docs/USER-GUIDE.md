@@ -1353,6 +1353,18 @@ Choose…**. SDE makes a folder in it for each database. Each new backup there c
 are new since the last one. Backups made before stay where they were. If the disk isn't connected when SDE backs up, the
 backup goes beside the database and SDE says so. **Use Default** goes back to the folder beside the database.
 
+To keep a second copy of every backup, choose **Settings > Backups > Second backups folder > Choose…** and pick an
+external disk or a folder that syncs to the cloud. SDE makes a folder in it for each database and copies each backup
+there after the main backup is done. It keeps the same number of backups there as in the main folder. If the folder
+isn't there (the disk is unplugged, or the cloud folder isn't synced yet), SDE skips it and the main backup goes ahead as
+usual. **Settings > Backups** shows "Last copied" with the date, or "Not available since" with the date it was first
+missed. SDE catches up the next time it opens or quits. **Remove** stops the copying and leaves what is there.
+
+A backup can be damaged after it is made. About two minutes after SDE opens, and at most once a day, it checks every
+backup (in both folders) that hasn't been checked for a week. It works in the background and never while you save. If
+a backup fails, SDE tells you once and names it. **Settings > Backups > Last backup check** shows when it last ran and
+what it found. Don't restore a backup that failed.
+
 Before each backup, SDE checks the database for damage. If it finds any, SDE says so and keeps every backup until the
 problem is fixed, so the good ones from before aren't removed. Restore the last good one ([below](#restoring-a-backup)).
 SDE won't restore a backup that is itself damaged.
@@ -1370,7 +1382,7 @@ current state first, as in [Restoring a backup](#restoring-a-backup).
 ### Restoring a backup
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
-2. Pick the backup by its date and time.
+2. Pick the backup by its date and time. With a second folder, each backup says which folder it is in.
 3. SDE first backs up the current state (labeled *before restore*), so you can undo the restore. It then reopens the
    database.
 
