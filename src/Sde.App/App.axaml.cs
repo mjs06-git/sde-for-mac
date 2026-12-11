@@ -72,12 +72,18 @@ public partial class App : Application
 				services.Settings.Save();
 				services.BackUpOnQuit();
 			};
-			window.Closed += (_, _) => services.PhoneForm.StopForQuit();
+			// Marked as running until a clean quit; a marker left behind means the last session crashed.
+			bool crashed = services.Settings.BeginSession();
+			window.Closed += (_, _) =>
+			{
+				services.PhoneForm.StopForQuit();
+				services.Settings.EndSession();
+			};
 			desktop.MainWindow = window;
 			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
 			window.Opened += (_, _) =>
 			{
-				main.RestorePlace();
+				_ = main.RecoverFromCrashAsync(crashed);
 				_ = main.ShowWhatsNewIfUpdated();
 				_ = main.ShowWalkthroughIfFirstRun();
 			};

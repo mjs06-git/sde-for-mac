@@ -80,6 +80,34 @@ public sealed partial class SdeStore
 		WriteEvent(c, tx, p.PropertyID, null, "Improvement project deleted: " + Describe(p), context ?? SaveContext.App);
 	});
 
+	/// <summary>Every structure's improvement projects, for checking a list of permits against what is already saved.</summary>
+	public List<ImprovementProjectRecord> GetAllImprovementProjects() => Database.Read(c => TableMap<ImprovementProjectRecord>.Select(c, null).ToList());
+
+	/// <summary>
+	/// Adds many new projects in one transaction (each gets an ID and CreatedOn) and records each in its structure's
+	/// history as "Improvement project added", under one batch. Edit history can't revert these (it puts back
+	/// assessment and structure fields only); delete a project from the Improvements sheet instead.
+	/// </summary>
+	public int AddImprovementProjects(IReadOnlyCollection<ImprovementProjectRecord> projects, SaveContext context)
+	{
+		ArgumentNullException.ThrowIfNull(projects);
+		if (projects.Any(p => p.PropertyID == Guid.Empty))
+		{
+			throw new ArgumentException("An improvement project needs a structure.", nameof(projects));
+		}
+		Database.InTransaction((c, tx) =>
+		{
+			foreach (ImprovementProjectRecord project in projects)
+			{
+				project.ProjectID = Guid.NewGuid();
+				project.CreatedOn ??= Clock();
+				TableMap<ImprovementProjectRecord>.Upsert(c, project, tx);
+				WriteEvent(c, tx, project.PropertyID, null, "Improvement project added: " + Describe(project), context);
+			}
+		});
+		return projects.Count;
+	}
+
 	/// <summary>Records an SI determination (a new row each time; earlier ones are kept) and adds it to the structure's history.</summary>
 	public SIDeterminationRecord SaveSiDetermination(SIDeterminationRecord determination, SaveContext context = null)
 	{

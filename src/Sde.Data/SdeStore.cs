@@ -32,6 +32,12 @@ public sealed record StructureSummary(
 	string Status = null,
 	bool CheckedOut = false);
 
+/// <summary>Where the structure list stands: the newest save's sequence number, and a fingerprint of what the list shows that saves don't version.</summary>
+public sealed record ListMark(long Seq, string Inputs);
+
+/// <summary>The list rows of the structures saved since a <see cref="ListMark"/>, with the structures they belong to and the mark as of reading them.</summary>
+public sealed record StructureDelta(ListMark Mark, IReadOnlySet<Guid> Properties, List<StructureSummary> Rows);
+
 /// <summary>
 /// Everything the app reads and writes. Replaces FEMA's 25 DAL services and the parts of the BLL that called them.
 /// All SQL is parameterized; every multi-row save runs in one transaction.
@@ -528,32 +534,91 @@ public sealed partial class SdeStore
 	/// (the original's View/Search, decomp/BLL/BLL.Service/SearchViewService.cs). The external source and ID are the
 	/// record the assessment was imported from, otherwise the record the structure was last imported from.
 	/// </summary>
-	public List<StructureSummary> ListStructures()
-	{
-		const string sql = """
-			SELECT p.PropertyID, a.AssessmentID, p.StructureTypeID,
-			       TRIM(COALESCE(p.OwnerFirstName, '') || ' ' || COALESCE(p.OwnerLastName, '')) AS Owner,
-			       TRIM(COALESCE(p.StreetNumber, '') || ' ' || COALESCE(p.StreetName, '') || ' ' || COALESCE(s.LookupFieldName, '')) AS Address,
-			       p.City, p.NFIPCID, p.NFIPCommunityName, a.DateofInspection, a.InspectorName,
-			       a.PercentDamage, a.DamageMessage, COALESCE(a.LastUpdate, p.LastUpdate) AS LastUpdate,
-			       COALESCE(x.Source, l.Source) AS ExternalSource,
-			       COALESCE(x.RecordId, l.RecordId) AS ExternalId,
-			       p.StreetName, p.ZipCode, p.ParcelNumber, p.FIRMZone, st.Status,
-			       EXISTS (SELECT 1 FROM CheckOut co WHERE co.AssessmentID = a.AssessmentID) AS CheckedOut
-			FROM Property p
-			LEFT JOIN Assessment a ON a.PropertyID = p.PropertyID AND a.Active = 1
-			LEFT JOIN Lookup s ON s.LookupID = p.StreetSuffixID
-			LEFT JOIN ExternalLink x ON x.AssessmentID = a.AssessmentID
-			LEFT JOIN StructureLink l ON x.AssessmentID IS NULL AND l.rowid = (SELECT l2.rowid FROM StructureLink l2 WHERE l2.PropertyID = p.PropertyID ORDER BY l2.ImportedOn DESC LIMIT 1)
-			LEFT JOIN AssessmentStatus st ON st.AssessmentID = a.AssessmentID
-			WHERE p.Active = 1
-			ORDER BY COALESCE(a.LastUpdate, p.LastUpdate) DESC
-			""";
-		return Database.Read(c => c.Query<SummaryRow>(sql).Select(r => new StructureSummary(
+	public List<StructureSummary> ListStructures() => Database.Read(c => ReadStructures(c, "", null));
+
+	private const string StructureSelect = """
+		SELECT p.PropertyID, a.AssessmentID, p.StructureTypeID,
+		       TRIM(COALESCE(p.OwnerFirstName, '') || ' ' || COALESCE(p.OwnerLastName, '')) AS Owner,
+		       TRIM(COALESCE(p.StreetNumber, '') || ' ' || COALESCE(p.StreetName, '') || ' ' || COALESCE(s.LookupFieldName, '')) AS Address,
+		       p.City, p.NFIPCID, p.NFIPCommunityName, a.DateofInspection, a.InspectorName,
+		       a.PercentDamage, a.DamageMessage, COALESCE(a.LastUpdate, p.LastUpdate) AS LastUpdate,
+		       COALESCE(x.Source, l.Source) AS ExternalSource,
+		       COALESCE(x.RecordId, l.RecordId) AS ExternalId,
+		       p.StreetName, p.ZipCode, p.ParcelNumber, p.FIRMZone, st.Status,
+		       EXISTS (SELECT 1 FROM CheckOut co WHERE co.AssessmentID = a.AssessmentID) AS CheckedOut
+		FROM Property p
+		LEFT JOIN Assessment a ON a.PropertyID = p.PropertyID AND a.Active = 1
+		LEFT JOIN Lookup s ON s.LookupID = p.StreetSuffixID
+		LEFT JOIN ExternalLink x ON x.AssessmentID = a.AssessmentID
+		LEFT JOIN StructureLink l ON x.AssessmentID IS NULL AND l.rowid = (SELECT l2.rowid FROM StructureLink l2 WHERE l2.PropertyID = p.PropertyID ORDER BY l2.ImportedOn DESC LIMIT 1)
+		LEFT JOIN AssessmentStatus st ON st.AssessmentID = a.AssessmentID
+		WHERE p.Active = 1
+		""";
+
+	/// <summary>The list's rows (<see cref="StructureSelect"/>), newest first, narrowed by <paramref name="and"/> (empty, or "AND ...").</summary>
+	private static List<StructureSummary> ReadStructures(IDbConnection c, string and, object args) =>
+		c.Query<SummaryRow>($"{StructureSelect} {and} ORDER BY COALESCE(a.LastUpdate, p.LastUpdate) DESC", args).Select(r => new StructureSummary(
 			r.PropertyID, r.AssessmentID, r.StructureTypeID, r.Owner, r.Address, r.City, r.NFIPCID, r.NFIPCommunityName,
 			r.DateofInspection, r.InspectorName, r.PercentDamage is decimal pd ? JetScaling.WithScale(pd, 1) : null,
-			r.DamageMessage, r.LastUpdate, r.ExternalSource, r.ExternalId, r.StreetName, r.ZipCode, r.ParcelNumber, r.FIRMZone, r.Status, r.CheckedOut)).ToList());
-	}
+			r.DamageMessage, r.LastUpdate, r.ExternalSource, r.ExternalId, r.StreetName, r.ZipCode, r.ParcelNumber, r.FIRMZone, r.Status, r.CheckedOut)).ToList();
+
+	/// <summary>
+	/// Where the list stands: the newest <c>RowVersion.Seq</c> and a fingerprint of what the list shows but saves don't
+	/// version (check-outs, import links, tags). Read just before <see cref="ListStructures"/>, so a save that lands
+	/// in between is read again next time.
+	/// </summary>
+	public ListMark GetListMark() => Database.Read(ReadListMark);
+
+	private static readonly string[] ListInputQueries =
+	{
+		// A check-out or take-back doesn't version the assessment, so the check-outs themselves are listed.
+		"SELECT COUNT(*) || ',' || COALESCE(group_concat(AssessmentID), '') FROM (SELECT AssessmentID FROM CheckOut ORDER BY AssessmentID)",
+		// An import writes a link with the time of the import, even when the structure itself didn't change.
+		"SELECT COUNT(*) || ',' || COALESCE(MAX(ImportedOn), '') || ',' || TOTAL(length(Source) + length(RecordId)) FROM ExternalLink",
+		"SELECT COUNT(*) || ',' || COALESCE(MAX(ImportedOn), '') || ',' || TOTAL(length(Source) + length(RecordId)) FROM StructureLink",
+		"SELECT COUNT(*) || ',' || TOTAL(TagID * 31 + length(Name) + length(Colour) + COALESCE(SortOrder, 0)) FROM Tag",
+		"SELECT COUNT(*) || ',' || TOTAL(TagID + unicode(PropertyID) + 3 * unicode(substr(PropertyID, 2, 1)) + 7 * unicode(substr(PropertyID, 36, 1)) + 11 * unicode(substr(PropertyID, 20, 1))) FROM PropertyTag",
+	};
+
+	private static ListMark ReadListMark(IDbConnection c) => new ListMark(
+		c.ExecuteScalar<long?>("SELECT MAX(Seq) FROM RowVersion") ?? 0,
+		string.Join("|", ListInputQueries.Select(sql => c.ExecuteScalar<string>(sql))));
+
+	/// <summary>
+	/// The list rows of the structures saved since <paramref name="seq"/> (a <see cref="ListMark"/>'s Seq): every row
+	/// of those structures as <see cref="ListStructures"/> gives it, and which structures they are, so the caller can
+	/// replace its rows for them and drop the ones that are gone. Null when it can't be told what changed (a saved
+	/// assessment that no longer exists) or when more than <paramref name="limit"/> saves came in; read the whole
+	/// list then.
+	/// </summary>
+	public StructureDelta ListStructuresChangedSince(long seq, int limit) => Database.Read(c =>
+	{
+		ListMark mark = ReadListMark(c);
+		List<RowVersionRecord> saved = c.Query<RowVersionRecord>("SELECT ObjectID, Kind FROM RowVersion WHERE Seq > @seq", new { seq }).ToList();
+		if (saved.Count > limit)
+		{
+			return null;
+		}
+		HashSet<Guid> properties = saved.Where(v => v.Value == VersionKind.Property).Select(v => v.ObjectID).ToHashSet();
+		List<Guid> assessments = saved.Where(v => v.Value == VersionKind.Assessment).Select(v => v.ObjectID).ToList();
+		if (assessments.Count > 0)
+		{
+			Dictionary<Guid, Guid> owners = c.Query<(Guid AssessmentID, Guid PropertyID)>("SELECT AssessmentID, PropertyID FROM Assessment WHERE AssessmentID IN @ids", new { ids = IdText(assessments) })
+				.ToDictionary(a => a.AssessmentID, a => a.PropertyID);
+			// A saved assessment that is gone (deleted for good) leaves no way to find its structure.
+			if (assessments.Any(a => !owners.ContainsKey(a)))
+			{
+				return null;
+			}
+			properties.UnionWith(owners.Values);
+		}
+		List<StructureSummary> rows = new List<StructureSummary>();
+		if (properties.Count > 0)
+		{
+			rows = ReadStructures(c, "AND p.PropertyID IN @ids", new { ids = IdText(properties) });
+		}
+		return new StructureDelta(mark, properties, rows);
+	});
 
 	private sealed class SummaryRow
 	{

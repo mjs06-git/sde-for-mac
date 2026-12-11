@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ActivitySheetView"
+             x:DataType="sh:ActivitySheetViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Text="Every bulk edit, import, AI assistant call, depth apply and merge, newest first. Pick one to see what it changed." TextWrapping="Wrap" />
+    <TextBlock Classes="secondary" Text="Nothing has been changed in batches yet." IsVisible="{Binding !HasBatches}" />
+    <ListBox Classes="sheetList" ItemsSource="{Binding Batches}" SelectedItem="{Binding Selected}" MaxHeight="220" IsVisible="{Binding HasBatches}"
+             AutomationProperties.Name="Batches of changes">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="sh:BatchRowViewModel">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock Classes="medium" Text="{Binding Kind}" />
+              <TextBlock Classes="muted" Text="{Binding When}" />
+              <TextBlock Classes="muted" Text="{Binding Detail}" />
+            </StackPanel>
+            <c:Badge Grid.Column="1" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <Button Classes="link" Content="Show Older" Command="{Binding ShowMoreCommand}" IsVisible="{Binding HasMore}" HorizontalAlignment="Left" />
+    <ListBox Classes="sheetList" ItemsSource="{Binding Changes}" MaxHeight="200" IsVisible="{Binding HasBatches}"
+             AutomationProperties.Name="What the selected batch changed">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Classes="secondary" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <c:SheetFooter IsDone="True" LeadingText="Revert" LeadingCommand="{Binding RevertCommand}"
+                   LeadingToolTip="Puts back the values this batch changed. Anything changed again since is left as it is." />
+  </StackPanel>
+</UserControl>

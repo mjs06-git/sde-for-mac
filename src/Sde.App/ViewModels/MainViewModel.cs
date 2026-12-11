@@ -95,9 +95,16 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		app.DataChanged += () =>
 		{
 			// An assessment may have joined or left the chosen event, or the event itself changed.
-			app.Scope.Refresh(app.Store);
+			bool scopeMoved = app.Scope.Refresh(app.Store);
 			RefreshEvents();
-			Structures.Reload();
+			if (scopeMoved)
+			{
+				Structures.Reload();
+			}
+			else
+			{
+				Structures.Refresh();
+			}
 			ReloadOfficePages();
 			Editor?.RefreshMethods();
 			RefreshStatus();
@@ -725,6 +732,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 		if (page == Page.Structures)
 		{
+			// A whole read, not a refresh: the table takes up its selection again only when its rows are new objects.
 			Structures.Reload();
 		}
 		if (page == Page.CaseFile)
@@ -739,7 +747,15 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	/// <summary>Another program saved something: lists catch up, and so does the open assessment if it was one of them.</summary>
 	private void OnExternalChanges(ExternalChanges changes)
 	{
-		Structures.Reload();
+		// Saves from before v2.5 leave no versions to go by.
+		if (changes.Unversioned)
+		{
+			Structures.Reload();
+		}
+		else
+		{
+			Structures.Refresh();
+		}
 		RefreshStatus();
 		if (Map.IsActive)
 		{
@@ -846,6 +862,14 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		Editor?.Save();
 		_ = Sheets.ShowAsync(new RestoreBackupSheetViewModel(_app));
+	}
+
+	/// <summary>Edit, then Activity: every batch of changes, with Revert.</summary>
+	[RelayCommand]
+	private void ShowActivity()
+	{
+		Editor?.Save();
+		_ = Sheets.ShowAsync(new ActivitySheetViewModel(_app));
 	}
 
 	[RelayCommand]

@@ -108,7 +108,7 @@ public static class LatLongSpreadsheet
 	/// Reads an edited spreadsheet (.xlsx, or .csv) and compares it with the database. Nothing is saved.
 	/// Throws <see cref="FormatException"/> when the ID, Latitude and Longitude columns can't be found.
 	/// </summary>
-	public static List<LatLongRow> Read(SdeStore store, string xlsxPath)
+	public static List<LatLongRow> Read(SdeStore store, string xlsxPath, CancellationToken ct = default)
 	{
 		SourceTable table = SheetReader.Read(xlsxPath, null, firstRowIsHeader: true);
 		int idCol = FindColumn(table, c => c.Contains("Property", StringComparison.OrdinalIgnoreCase));
@@ -130,6 +130,7 @@ public static class LatLongSpreadsheet
 
 		foreach (SourceRow source in table.Rows)
 		{
+			ct.ThrowIfCancellationRequested();
 			string idText = source[idCol].Trim();
 			Guid? id = Guid.TryParse(idText, out Guid g) ? g : null;
 			properties.TryGetValue(id ?? Guid.Empty, out PropertyRecord p);
@@ -188,8 +189,12 @@ public static class LatLongSpreadsheet
 		return rows;
 	}
 
-	/// <summary>Saves the coordinates of the selected, valid rows in one transaction; returns how many structures were updated.</summary>
-	public static int Apply(SdeStore store, IEnumerable<LatLongRow> rows)
+	/// <summary>
+	/// Saves the coordinates of the selected, valid rows in one transaction; returns how many structures were updated.
+	/// It only changes structures, which have no status or check-out. Cancelling is honored until the save starts
+	/// (<see cref="OperationCanceledException"/>, nothing written); the save itself is one transaction.
+	/// </summary>
+	public static int Apply(SdeStore store, IEnumerable<LatLongRow> rows, CancellationToken ct = default)
 	{
 		List<LatLongRow> selected = rows.Where(r => r.Selected && r.IsValid && r.PropertyID != null).ToList();
 		if (selected.Count == 0)
@@ -200,6 +205,7 @@ public static class LatLongSpreadsheet
 		List<PropertyRecord> changed = new List<PropertyRecord>(selected.Count);
 		foreach (LatLongRow row in selected)
 		{
+			ct.ThrowIfCancellationRequested();
 			if (!byId.TryGetValue(row.PropertyID.Value, out PropertyRecord p))
 			{
 				continue;
@@ -210,6 +216,7 @@ public static class LatLongSpreadsheet
 		}
 		if (changed.Count > 0)
 		{
+			ct.ThrowIfCancellationRequested();
 			store.SaveProperties(changed);
 		}
 		return changed.Count;

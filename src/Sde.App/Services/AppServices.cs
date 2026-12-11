@@ -33,6 +33,14 @@ public interface IDialogs
 	Task CopyTextAsync(string text) => Task.CompletedTask;
 }
 
+/// <summary>When a database's backups were last copied to the second folder, and since when the folder hasn't been there.</summary>
+public sealed class SecondBackupState
+{
+	public DateTime? LastCopied { get; set; }
+
+	public DateTime? UnavailableSince { get; set; }
+}
+
 /// <summary>Remembered between launches (~/Library/Application Support/SDE/app-settings.json).</summary>
 public sealed class AppSettings
 {
@@ -95,6 +103,20 @@ public sealed class AppSettings
 
 	/// <summary>The folder chosen for automatic backups (Settings, Backups), such as another disk; null keeps them beside each database.</summary>
 	public string BackupFolder { get; set; }
+
+	/// <summary>
+	/// A second folder every backup is also copied to (an external disk or a cloud folder), on this Mac only, so it is
+	/// here and not in the database. Null for none.
+	/// </summary>
+	public string SecondBackupFolder { get; set; }
+
+	/// <summary>How the copies to the second folder are going, for each database (keyed by its ID).</summary>
+	public Dictionary<string, SecondBackupState> SecondBackups { get; set; } = new();
+
+	/// <summary>When the old backups were last re-checked, and what was found (Settings, Backups). Checks run at most once a day.</summary>
+	public DateTime? LastBackupCheck { get; set; }
+
+	public string LastBackupCheckResult { get; set; }
 
 	/// <summary>Settings, This Mac: how many automatic backups of each database are kept (the oldest go after each new one).</summary>
 	public int BackupsToKeep { get; set; } = BackupService.DefaultKeep;
@@ -206,9 +228,67 @@ public sealed class AppSettings
 	/// </summary>
 	public static AppSettings Load(string path)
 	{
-		AppSettings settings = Read(path) ?? Read(path + ".bak") ?? new AppSettings();
+		AppSettings settings = Read(path);
+		SettingsSource source = SettingsSource.File;
+		if (settings == null)
+		{
+			// A missing file with no ".bak" is a first run, not a fallback.
+			bool existed = File.Exists(path);
+			settings = Read(path + ".bak");
+			source = settings != null ? SettingsSource.BackupCopy : existed ? SettingsSource.Defaults : SettingsSource.File;
+			settings ??= new AppSettings();
+		}
 		settings._path = path;
+		settings.Source = source;
 		return settings;
+	}
+
+	/// <summary>Where these settings were read from. Not saved.</summary>
+	[JsonIgnore]
+	public SettingsSource Source { get; private set; }
+
+	/// <summary>A notice for the person when the settings file couldn't be read (see <see cref="Source"/>), or null when it could.</summary>
+	[JsonIgnore]
+	public string FallbackNotice => Source switch
+	{
+		SettingsSource.BackupCopy => "SDE couldn't read its settings file, so it used the copy from the last save. Check that your recent databases and options are as you left them.",
+		SettingsSource.Defaults => "SDE couldn't read its settings file, so it started with the defaults. Check your database, your name for edit history and your options in Settings.",
+		_ => null,
+	};
+
+	/// <summary>The marker file that says a session is running; see <see cref="BeginSession"/>.</summary>
+	private string SessionMarker => (_path ?? FilePath) + ".running";
+
+	/// <summary>
+	/// Marks this session as running. Returns true when the marker was already there, which means the last session never
+	/// reached a clean quit (it crashed, was force quit or lost power). <see cref="EndSession"/> removes it on quitting.
+	/// </summary>
+	public bool BeginSession()
+	{
+		bool crashed = File.Exists(SessionMarker);
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(SessionMarker)!);
+			File.WriteAllText(SessionMarker, DateTimeOffset.Now.ToString("o"));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't mark the session as running", ex);
+		}
+		return crashed;
+	}
+
+	/// <summary>A clean quit: removes the running marker.</summary>
+	public void EndSession()
+	{
+		try
+		{
+			File.Delete(SessionMarker);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't clear the running marker", ex);
+		}
 	}
 
 	/// <summary>The settings in one file, or null when it is missing, cut short or can't be read.</summary>
@@ -262,6 +342,17 @@ public sealed class AppSettings
 			}
 		}
 	}
+}
+
+/// <summary>Which file the app settings came from at launch.</summary>
+public enum SettingsSource
+{
+	/// <summary>The settings file itself (or none yet: a first run).</summary>
+	File,
+	/// <summary>The settings file was unreadable, so the copy kept by the last save was used.</summary>
+	BackupCopy,
+	/// <summary>The settings file was unreadable and there was no copy, so the defaults were used.</summary>
+	Defaults,
 }
 
 /// <summary>
@@ -394,6 +485,61 @@ public sealed class AppServices
 	/// <summary>Notices saves made to the open database by other programs (polled by <see cref="Changes"/>).</summary>
 	public ChangeWatcher Watcher { get; private set; }
 
+	/// <summary>This Mac's heartbeat for the open database, which another Mac sharing the folder can see (see <see cref="MacHeartbeat"/>).</summary>
+	private MacHeartbeat _heartbeat;
+
+	private Avalonia.Threading.DispatcherTimer _heartbeatTimer;
+
+	/// <summary>Other Macs already warned about, as "database|machine", so each warning comes once.</summary>
+	private readonly HashSet<string> _warnedMacs = new HashSet<string>();
+
+	/// <summary>
+	/// Before opening <paramref name="path"/> by choice: when another Mac has it open, asks whether to open it anyway.
+	/// False means the person chose Cancel.
+	/// </summary>
+	public async Task<bool> ConfirmOpenAsync(string path)
+	{
+		MacPresence other = MacHeartbeat.OtherMac(path);
+		if (other == null)
+		{
+			return true;
+		}
+		bool open = await Dialogs.ConfirmAsync("Another Mac Has This Database Open", MacHeartbeat.Warning(other, DateTime.UtcNow), "Open Anyway");
+		if (open)
+		{
+			_warnedMacs.Add(Path.GetFullPath(path) + "|" + other.MachineId);
+		}
+		return open;
+	}
+
+	private void BeatHeartbeat(bool background)
+	{
+		MacHeartbeat heartbeat = _heartbeat;
+		if (heartbeat == null)
+		{
+			return;
+		}
+		if (!background)
+		{
+			WarnAbout(heartbeat, heartbeat.Beat());
+			return;
+		}
+		// The write may wait on a slow share, so it stays off the window's thread.
+		Task.Run(heartbeat.Beat).ContinueWith(t => Avalonia.Threading.Dispatcher.UIThread.Post(() => WarnAbout(heartbeat, t.Result)), TaskContinuationOptions.OnlyOnRanToCompletion);
+	}
+
+	/// <summary>A notice, once for each other Mac, that it has the open database open too.</summary>
+	private void WarnAbout(MacHeartbeat heartbeat, MacPresence other)
+	{
+		if (other == null || heartbeat != _heartbeat || !_warnedMacs.Add(Path.GetFullPath(Store.Database.FilePath) + "|" + other.MachineId))
+		{
+			return;
+		}
+		Dialogs.Notify("Another Mac Has This Database Open", MacHeartbeat.Warning(other, DateTime.UtcNow), isError: true);
+	}
+
+	private void OnHeartbeatTick(object sender, EventArgs e) => BeatHeartbeat(background: true);
+
 	/// <summary>Tells the window about saves made by other programs while it is active.</summary>
 	public ExternalChangeMonitor Changes { get; }
 
@@ -439,6 +585,9 @@ public sealed class AppServices
 
 	/// <summary>The community's depth-damage tables (files, like import profiles; SDE ships none).</summary>
 	public DepthTables DepthTables { get; }
+
+	/// <summary>Community profile export and import over the open database, the depth tables and the letter templates folder (made fresh each time: the database can change).</summary>
+	public CommunityProfileService CommunityProfiles => new CommunityProfileService(Store, DepthTables, ViewModels.LetterTemplateLocation.Folder(this), () => Backups);
 
 	/// <summary>
 	/// The HTTP client the online look-ups (Census geocoder, FEMA flood map) use. Tests replace it with one whose
@@ -489,8 +638,9 @@ public sealed class AppServices
 			SampleReturnPath = previous;
 		}
 		// The sample is practice: no backups of it, and it isn't what SDE opens next time.
-		Backups = IsSample ? null : new BackupService(store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+		Backups = IsSample ? null : NewBackupService(store.Database);
 		BackupService backups = Backups;
+		ScheduleRecheck(backups);
 		OpeningBackup = backups == null ? Task.CompletedTask : Task.Run(() =>
 		{
 			try
@@ -574,7 +724,7 @@ public sealed class AppServices
 	{
 		try
 		{
-			new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).BackUp(BackupService.BeforeUpgradeReason);
+			NewBackupService(db).BackUp(BackupService.BeforeUpgradeReason);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
 		{
@@ -599,6 +749,97 @@ public sealed class AppServices
 		return null;
 	}
 
+	/// <summary>A backup service with this Mac's folders and Keep count, noting in Settings how copies to the second folder go.</summary>
+	private BackupService NewBackupService(SdeDatabase db)
+	{
+		BackupService service = new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep, secondFolder: Settings.SecondBackupFolder);
+		string id = db.DatabaseId.ToString();
+		service.SecondCopied = copied =>
+		{
+			if (!Settings.SecondBackups.TryGetValue(id, out SecondBackupState state))
+			{
+				state = Settings.SecondBackups[id] = new SecondBackupState();
+			}
+			if (copied)
+			{
+				state.LastCopied = DateTime.Now;
+				state.UnavailableSince = null;
+			}
+			else
+			{
+				state.UnavailableSince ??= DateTime.Now;
+			}
+			try
+			{
+				Settings.Save();
+			}
+			catch (IOException)
+			{
+			}
+		};
+		return service;
+	}
+
+	/// <summary>Copies every later backup to <paramref name="folder"/> as well; null stops that.</summary>
+	public void SetSecondBackupFolder(string folder)
+	{
+		Settings.SecondBackupFolder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+		Settings.Save();
+		if (Backups != null)
+		{
+			Backups = NewBackupService(Store.Database);
+		}
+	}
+
+	/// <summary>How long after launch the old backups are re-checked, so it never slows opening.</summary>
+	public static TimeSpan BackupRecheckDelay { get; set; } = TimeSpan.FromMinutes(2);
+
+	/// <summary>
+	/// Re-checks old backups (<see cref="BackupService.Recheck"/>) on a low-priority thread, at most once a day and a
+	/// little after launch. Says once, naming each, which backups failed.
+	/// </summary>
+	private void ScheduleRecheck(BackupService backups)
+	{
+		if (backups == null || Settings.LastBackupCheck?.Date == DateTime.Now.Date)
+		{
+			return;
+		}
+		Thread worker = new Thread(() =>
+		{
+			try
+			{
+				Thread.Sleep(BackupRecheckDelay);
+				RunRecheck(backups);
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				AppLog.Write("Couldn't re-check the backups", ex);
+			}
+		})
+		{ IsBackground = true, Priority = ThreadPriority.Lowest, Name = "Backup re-check" };
+		worker.Start();
+	}
+
+	/// <summary>Runs the re-check now, remembers what it found for Settings and reports new failures.</summary>
+	public void RunRecheck(BackupService backups)
+	{
+		BackupService.RecheckResult found = backups.Recheck(() => !ReferenceEquals(Backups, backups));
+		Settings.LastBackupCheck = DateTime.Now;
+		Settings.LastBackupCheckResult = found.AllProblems.Count == 0
+			? "All backups checked out."
+			: $"{found.AllProblems.Count} backup{(found.AllProblems.Count == 1 ? "" : "s")} failed: " + string.Join(", ", found.AllProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+		Settings.Save();
+		if (found.NewProblems.Count > 0)
+		{
+			string names = string.Join(", ", found.NewProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+			AppLog.Write("Old backups failed their check: " + names);
+			Avalonia.Threading.Dispatcher.UIThread.Post(() => Dialogs.Notify(
+				"A Backup Is Damaged",
+				$"SDE re-checked its old backups and found a problem in {names}. Don't restore it. Settings ▸ Backups ▸ Restore from Backup… lists the others.",
+				isError: true));
+		}
+	}
+
 	/// <summary>Sends this and every later database's automatic backups to <paramref name="folder"/>; null puts them beside each database again.</summary>
 	public void SetBackupFolder(string folder)
 	{
@@ -606,7 +847,7 @@ public sealed class AppServices
 		Settings.Save();
 		if (Backups != null)
 		{
-			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+			Backups = NewBackupService(Store.Database);
 		}
 	}
 
@@ -617,7 +858,7 @@ public sealed class AppServices
 		Settings.Save();
 		if (Backups != null)
 		{
-			Backups = new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep);
+			Backups = NewBackupService(Store.Database);
 		}
 	}
 
@@ -665,7 +906,7 @@ public sealed class AppServices
 		Watcher = null;
 		try
 		{
-			new BackupService(Store.Database, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep).Restore(backup, Lease);
+			NewBackupService(Store.Database).Restore(backup, Lease);
 		}
 		catch
 		{
@@ -730,6 +971,13 @@ public sealed class AppServices
 		Lease?.Dispose();
 		Lease = DatabaseLease.TryShared(store.Database.LockPath);
 		Watcher = new ChangeWatcher(store.Database);
+		_heartbeat?.Dispose();
+		_heartbeat = new MacHeartbeat(store.Database.FilePath, UserName, AppVersion.Running);
+		BeatHeartbeat(background: false);
+		_heartbeatTimer ??= new Avalonia.Threading.DispatcherTimer { Interval = MacHeartbeat.Interval };
+		_heartbeatTimer.Tick -= OnHeartbeatTick;
+		_heartbeatTimer.Tick += OnHeartbeatTick;
+		_heartbeatTimer.Start();
 	}
 
 	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
@@ -741,6 +989,9 @@ public sealed class AppServices
 		Watcher = null;
 		Lease?.Dispose();
 		Lease = null;
+		_heartbeatTimer?.Stop();
+		_heartbeat?.Dispose();
+		_heartbeat = null;
 		if (Store != null)
 		{
 			Optimize(Store.Database);

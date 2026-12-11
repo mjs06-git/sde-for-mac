@@ -136,8 +136,12 @@ After an update, SDE shows **What's New** once. **Help > What's New in SDE** and
 
 **Help > Check for Updates…** asks GitHub whether a newer version is published. It runs only when you choose it, never
 by itself. It sends a request for the latest release with the app's name and version, and nothing about you or your
-data. If there is a newer version, **Open the Download Page** opens its page in your browser. SDE downloads and installs
-nothing itself.
+data. If there is a newer version, **Download and Verify** saves the zip for your Mac in your Downloads folder, checks
+it against the release's SHA256SUMS, and shows it in Finder. If the check fails, SDE deletes the file and says why.
+**Open the Download Page** opens the release in your browser instead. SDE never unzips or installs an update: unzip it
+yourself and move SDE to Applications. If macOS says it can't check SDE for malicious software, open System Settings,
+choose Privacy & Security, scroll to Security and choose Open Anyway. On macOS 14 and earlier you can Control-click SDE
+and choose Open instead.
 
 ---
 
@@ -226,6 +230,27 @@ event association. SDE remembers the selected event for each database. Cumulativ
 
 ![The event summary](screenshots/88-dashboard-event.png)
 
+#### Archive an event
+When an event is finished, save it as its own database file. Choose **Event > Archive Event…** (or search for **Archive
+event** with ⌘K), pick the event, and choose where to save the file. The file is an ordinary SDE database. It holds the
+event's assessments and their structures, photos and documents, and everything SDE keeps only for itself: edit history,
+quality checks, review comments, letters, status, appeals, compliance entries, tags, flood look-ups and high-water marks. It
+also holds the reference data, thresholds, methods, cost data and tax factors, so it opens on its own and gives the same
+results. Open it with **File > Open Database…** like any other.
+
+A structure that also has assessments outside the event is copied into the archive and stays in this database. Photos
+and documents are copied into the **attachments** and **documents** folders beside the archive file, so keep them
+together.
+
+SDE writes the archive under a temporary name, checks it, compares what is in it with what the event holds, and gives it
+its real name only when everything matches. The notice afterward lists how many assessments, structures, photos,
+documents and history rows it holds. **Stop** cancels the job and leaves no file. Nothing in this database changes.
+
+To clear the event out as well, check **Move these assessments to Recently Deleted after archiving**. It is off by default.
+SDE moves them only after the archive has been written and checked. Final and Letter sent assessments, and ones checked out
+in a work package, can't be deleted, so they stay and the notice says so. Structures stay too. Restore the assessments
+from **Recently Deleted** within 30 days if you change your mind.
+
 ---
 
 ## 3. Adding structures
@@ -263,7 +288,8 @@ FEMA's SDE 3.0 or by SDE for Mac), a folder from the older **SDE 2.x**, and FEMA
    - **Keep mine (skip it)**,
    - **Replace mine with the imported one**, or
    - **Keep both (import a copy)**.
-5. Click **Import Checked**.
+5. Click **Import Checked**. A progress bar shows while it runs. **Stop** cancels it and nothing is imported. Assessments
+   that are Final, Letter sent or checked out to another Mac are not replaced, and the result says so.
 
 ![The import preview](screenshots/32-import-preview.png)
 
@@ -311,7 +337,7 @@ instead.
    has the column names**.
 3. Match columns to fields, or pick a **Saved mapping**.
 4. Click **Create Checked Structures**. SDE warns about rows that look like a structure already in the database (same
-   parcel or address).
+   parcel or address). **Stop** cancels the import if you click it before the structures start to be saved.
 
 ### 3.5 Adding coordinates
 Structures need a latitude and longitude to appear on the map and in GIS files. Add coordinates in any of these ways:
@@ -322,7 +348,7 @@ Structures need a latitude and longitude to appear on the map and in GIS files. 
 - Add them in bulk with a spreadsheet:
   1. **Import & Export > Field Work > Coordinates > Save Coordinates Spreadsheet…**
   2. Fill in the **Latitude** and **Longitude** columns, by hand or with a geocoder.
-  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**.
+  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**. **Stop** cancels a long read.
   4. Untick anything wrong and click **Save Checked Coordinates**.
 
 ---
@@ -587,6 +613,19 @@ result with each step of the calculation, the app version, and a fingerprint of 
 earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
 auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
 
+### Activity
+**Edit > Activity…** (or ⌘K, then "Activity") lists every batch of changes, newest first: bulk edits, imports, depth
+applies, merges and calls by AI assistants, with who made it, when, and how many assessments and changes it touched.
+Pick one to see each change, then click **Revert** to put the values back. SDE asks first, then says how many it put
+back. Values changed again since are left as they are, and Final, Letter sent and checked-out assessments are skipped,
+so a batch with any of those left stays on the list with Revert until they are put back. A batch that is fully put back
+shows **Reverted**.
+
+Revert puts back changed values only. Assessments or structures an import created, photos and statuses stay as they
+are, and the note under the list says so. A batch that changed nothing Revert can put back has no Revert button, and
+the note says why. Undoing a merge puts both structures back as they were, and is refused if either was changed since.
+The list shows the newest 100 batches; **Show Older** adds 100 more.
+
 ### Undo and redo
 In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
 square-footage shapes included.
@@ -774,6 +813,22 @@ values from the certificate and click **Save**. Either way, SDE keeps the PDF wi
 changes in history as an EC import.
 
 ![Elevation certificate](screenshots/64b-elevation-certificate.png)
+
+#### A folder of certificates
+To import many certificates at once, go to **Import & Export**, open the **Field Work** tab and click **Import a Folder
+of Elevation Certificates…**. Choose the folder. SDE reads every PDF in it (you can stop it) and matches each one to a
+structure by the address in section A2.
+
+The review sheet has one row per file with the **Address read**, the **Structure** it matched, how many values would
+change and a box. Open **Proposed changes** on a row to see them. A file that matches one structure is checked if it
+would change something. A file that matches several structures lets you choose one from the list. A file with no match,
+no address, or no readable form data (a scan, a copy printed to PDF, a damaged file) is listed with the reason and can't
+be checked. Import those one at a time from the assessment. If two files are for the same structure, the second starts
+unchecked.
+
+Click **Import Checked Certificates**. Final, Letter sent and checked-out assessments are skipped, and SDE says how many.
+All the changes are one EC import in history, so **Revert** puts the values back. It leaves the PDFs with the
+structures; remove one from the structure's documents if you don't want it.
 
 ### Flood depth from high-water marks
 SDE can estimate flood depth at each structure from the water-surface elevation.
@@ -1095,6 +1150,33 @@ structure's own address stays. Owner letters, the FEMA package and the GIS files
   percent damaged.
 - **GIS**: GeoPackage and GeoJSON from the [summary](#the-summary).
 
+### Changing an Excel export and bringing it back
+You can fix many values in Excel and bring them back in. Export to Excel as usual, change cells in the sheet, then choose
+**Import & Export > Import > Other systems > Import Edited Excel Export…**. Choosing the same file in **Import Inspections
+or Parcels** does the same, because SDE recognizes its own export by its column headers.
+
+SDE matches each row to its assessment by the **AssessmentID** column and nothing else, so don't change that column, and
+rows you add by hand are reported as not in the database. Before anything is saved you see every change as an assessment,
+a field, the old value and the new value, with counts of the assessments that have nothing new, the ones that are Final,
+Letter sent or checked out (skipped), and the rows whose ID isn't in this database. A cell that can't be used (a date in
+the wrong form, a choice that isn't on the list, a number with too many decimals) is listed and keeps its current value.
+The values must be ones the editor would accept: the same list of choices, the same limits.
+
+**Import Changes** saves everything as one batch in edit history. **Undo This Import** puts it back.
+
+What comes back is the 79 columns that fill a field you can edit: the structure's address, owner and mailing details,
+building choices, the inspection details, flood zone, cost and depreciation inputs and the value and repair choices.
+Everything else is listed as "not imported", each with its reason:
+- Results that SDE works out (replacement cost, computed damages, percent damaged, the determination message, tax value).
+- Cost adjustments, additional adjustments and damage elements, which are changed in the editor.
+- Photos, total square footage (it comes from the shapes) and the two ID columns.
+
+Only cells you changed are read. Numbers that Excel shows rounded (money to the cent) are never written back as rounded.
+
+If you exported with **Leave out owner details**, the owner and mailing columns are blank. SDE sees that the whole group
+is blank, says so in the preview and does not import it, so no owner is erased. In a normal export, clearing an owner cell
+is a change like any other and the preview shows it.
+
 ---
 
 ## 11. Owner letters
@@ -1185,6 +1267,23 @@ In **Settings > Reports & letters**, under **Substantial improvement**:
    ([chapter 11](#11-owner-letters)).
 
 ![Substantial improvement](screenshots/65-si.png)
+
+### Add projects from a permit list
+If your permit system can export a list, you don't have to type each project.
+1. Go to **Import & Export**, open the **Import** tab and click **Import Permit List…** under **Other systems**. Choose
+   a .csv or Excel file.
+2. For each of **Permit number**, **Parcel number**, **Address**, **Date**, **Description** and **Cost**, choose the
+   column that holds it, or leave **(not imported)**. A permit needs a permit number, and a parcel number or an address
+   to find its structure. SDE remembers your choices for this database, so the next list needs no setup.
+3. Check the preview. Each permit is **Matched** to a structure, **Unmatched**, or already there. SDE looks for the
+   parcel number first, then the address. A permit that fits no structure, or more than one, is left out. SDE never
+   guesses. A cost or date it can't read is left blank, and the preview says so.
+4. Click **Add Permits**. Each one becomes a project on its structure, with the cost marked as coming from the permit
+   list. A structure that already has a project with the same permit number is skipped, so importing the same list
+   twice adds nothing.
+
+Edit history lists each added project under one import. It can't undo the batch. To remove a project, delete it in
+**⋯ > Improvements and SI…**.
 
 ---
 
@@ -1302,6 +1401,18 @@ Choose…**. SDE makes a folder in it for each database. Each new backup there c
 are new since the last one. Backups made before stay where they were. If the disk isn't connected when SDE backs up, the
 backup goes beside the database and SDE says so. **Use Default** goes back to the folder beside the database.
 
+To keep a second copy of every backup, choose **Settings > Backups > Second backups folder > Choose…** and pick an
+external disk or a folder that syncs to the cloud. SDE makes a folder in it for each database and copies each backup
+there after the main backup is done. It keeps the same number of backups there as in the main folder. If the folder
+isn't there (the disk is unplugged, or the cloud folder isn't synced yet), SDE skips it and the main backup goes ahead as
+usual. **Settings > Backups** shows "Last copied" with the date, or "Not available since" with the date it was first
+missed. SDE catches up the next time it opens or quits. **Remove** stops the copying and leaves what is there.
+
+A backup can be damaged after it is made. About two minutes after SDE opens, and at most once a day, it checks every
+backup (in both folders) that hasn't been checked for a week. It works in the background and never while you save. If
+a backup fails, SDE tells you once and names it. **Settings > Backups > Last backup check** shows when it last ran and
+what it found. Don't restore a backup that failed.
+
 Before each backup, SDE checks the database for damage. If it finds any, SDE says so and keeps every backup until the
 problem is fixed, so the good ones from before aren't removed. Restore the last good one ([below](#restoring-a-backup)).
 SDE won't restore a backup that is itself damaged.
@@ -1310,10 +1421,31 @@ Keep the database in a folder on the Mac. iCloud Drive (including Desktop and Do
 Dropbox, OneDrive, Google Drive and network drives can damage a database while it is open, and SDE warns when you open
 one there. To share, use **Import & Export** or [work packages](#work-packages-assessing-on-another-mac-without-a-connection).
 
+### Checking the database
+Choose **File > Check Database** to check the open database for damage at any time. SDE runs SQLite's full integrity
+check in the background and says **No problems found**, or lists the first few problems. If there are problems, SDE
+offers the newest backup that passes its own check. Nothing is restored unless you choose **Restore**; SDE backs up the
+current state first, as in [Restoring a backup](#restoring-a-backup).
+
+### Storage
+**Settings > Backups > Storage** shows what the database file, photos, documents, map layers and backups take up, with
+the number of files in each. Backups are counted by their database and layers copies only, because their photos and
+documents are links to the same files.
+
+**Find Unused Files…** lists photo and document files that nothing in the database uses, with their total size. This
+includes files left behind by an interrupted import. A photo in Recently Deleted counts as used. After you confirm, the
+files go to the Mac's Trash, so you can put them back. Nothing moves without that list.
+
+**Shrink Photos…** saves JPEG photos longer than the size you choose (4,000, 3,000 or 2,000 pixels) again at a smaller
+size. It tells you how many photos and about how much space that saves, then backs up first. That backup keeps the
+full-size photos until it is removed. The date, location and markup of each photo stay. A photo that would not get
+smaller is left as it is. PNG and other non-JPEG files are never changed (SDE already stores HEIC photos as JPEG). Press
+**Stop** at any time: each photo is either as it was or fully replaced.
+
 ### Restoring a backup
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
-2. Pick the backup by its date and time.
+2. Pick the backup by its date and time. With a second folder, each backup says which folder it is in.
 3. SDE first backs up the current state (labeled *before restore*), so you can undo the restore. It then reopens the
    database.
 
@@ -1333,6 +1465,12 @@ archive the event when it's over.
   also work with FEMA's SDE. Choose **Keep mine**, **Replace mine** or **Keep both** to decide what happens to
   structures present in both databases.
 - Don't open the same database file from two Macs at once, for example on a shared network drive.
+  If you do, SDE tries to notice. While a database is open, each Mac leaves a small file beside it (named like the
+  database, ending in `.mac-` and a code) and updates it every 30 seconds. When another Mac's file was updated in the
+  last minute, SDE names that Mac and says when it was last seen, because two Macs saving to one database on a shared
+  folder can lose or damage work. Opening asks you to choose **Open Anyway** or **Cancel**. After that, SDE tells you
+  once. A Mac that quit without closing, or lost its connection, stops counting after a minute. These files are not
+  part of the database and are never exported, so you can delete any that are left behind.
 - For inspectors in the field, use the [phone form](#15-the-phone-form).
 
 ### Share your setup
@@ -1350,6 +1488,61 @@ The file is FEMA's user-settings format, so it also works with FEMA's SDE.
 the import page, **Show Profiles in Finder** lets you send one to a colleague, and **Use a Profile Someone Shared…**
 adds one.
 
+### Share a community profile
+A community profile is one file that carries your community's setup to another Mac, so a colleague doesn't set up each
+page by hand. It is for SDE for Mac only. FEMA's SDE can't read it, so use the settings file above when you need that.
+The file ends in `.sdeprofile`. It can hold any of these sections:
+
+| Section | What it carries |
+|---|---|
+| Thresholds and methods | The substantial damage threshold, the Close line, and the limits for the quality checks and high-water-mark estimates (**Settings > Methods**) |
+| Depth tables | Every table in **Settings > Depth tables** |
+| Cost data sets | Each set and its rows (**Settings > Cost data**) |
+| Tax factors | The factor for each damage year |
+| Saved views | The views in the **Views** menu on **Structures** |
+| Letter templates | The Word files in your **Letter Templates** folder, copied into the profile itself |
+
+To save one:
+1. Click **Export Community Profile…** on **Import & Export > Export**, under **Your setup**.
+2. All sections are checked. Uncheck any you don't want to share, then click **Save Profile…**.
+
+To bring one in:
+1. Click **Import Community Profile…** on **Import & Export > Import**, under **Settings file**, and pick the file.
+2. SDE reads the whole file first. If anything in it is out of range, too large or damaged, SDE says what and changes
+   nothing. A file saved by a newer SDE is refused with a message to update.
+3. The sheet lists each section in the file with what it would replace on your Mac, for example *Replaces 3 tables (…)
+   with 4 (…)*. Check the sections you want.
+4. Click **Import Sections**. SDE backs up your database first (labeled *before profile import*), then replaces each
+   checked section. A section replaces yours, it isn't added to it, so a section with nothing in the file empties yours.
+
+Depth tables and letter templates are files on your Mac rather than part of the database. The ones an import replaces
+aren't deleted. SDE moves them into a folder named *Replaced* and the date, inside the same folder, so you can put them back.
+Letter templates inside a profile can hold up to 50 files of 5 MB each, and the whole profile can be up to 40 MB.
+
+### Depth tables as CSV
+To edit a depth table in a spreadsheet, or to bring one in from a spreadsheet, open **Settings > Depth tables**, choose
+the table, and click **Export to CSV…** or **Import from CSV…**. An import replaces that table's rows. The table keeps its
+name and building type, and SDE asks before replacing rows that are there.
+
+The file has one header row, then one row per depth:
+
+| Depth (ft) | Floor Finish | Plumbing | … |
+|---|---|---|---|
+| 0 | 10 | | |
+| 1.5 | 25 | 5 | |
+| 4 | 90 | 40 | |
+
+- The first column is the depth in feet above the lowest floor. Below the floor is negative.
+- Each other column is a building element, spelled as on the Damage step (capitals and spaces don't matter). Use the
+  elements of the table's building type. Residential and non-residential tables have different ones.
+- A cell is the percent damaged, as a plain number from 0 to 100. A blank cell means the table gives no value for that
+  element at that depth. A column you leave out has no values.
+- Depths go from shallowest to deepest, never repeat, and are from -10 to 100 feet. There can be up to 500 rows.
+- Use a period for a decimal point and no thousands separators.
+
+If any row breaks a rule, SDE names the row ("Row 7: depths must increase from one row to the next…") and imports
+nothing. The same rules apply to the tables in a community profile.
+
 ---
 
 ## 18. Troubleshooting
@@ -1366,6 +1559,8 @@ adds one.
 | "Showing the Classic Map" | The interactive map couldn't start, so SDE drew the Classic map instead; the message says why. Choose **More > Interactive Map (MapLibre)** on the map to try again. |
 | "This Database May Be Damaged" | SDE's check before a backup found a problem. Keep working only if you must; restore the last good backup ([17](#restoring-a-backup)). SDE keeps every backup until the database checks out again. |
 | "This Database Is in iCloud Drive" (or Dropbox, OneDrive, a network volume) | Move it to a folder on the Mac with **File > Move or Copy the Database…** ([17](#automatic-backups)). |
+| "SDE quit unexpectedly" | SDE didn't close properly last time (a crash, a force quit or a power cut). **Export Diagnostics…** saves the zip to send with a report. **Reopen** shows the page and structure you were on. **Not Now** leaves you on the first page. It shows once. If you suspect damage, choose **File > Check Database** ([17](#checking-the-database)). |
+| "Settings couldn't be read" | SDE's settings file was cut short or unreadable. SDE used the copy from your last save, or the defaults if there was none. Check your recent databases, your name for edit history and your options in **Settings**. |
 | A phone can't reach the Mac | Check both are on the same Wi-Fi. Guest networks often keep devices apart: use another network or a hotspot. On the Mac, check **System Settings > Privacy & Security > Local Network** allows SDE. |
 | I deleted something by mistake | Look in **Recently Deleted** in the sidebar's Data section (⌘7, 30 days). After that, [restore a backup](#restoring-a-backup). |
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |

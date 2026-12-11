@@ -284,6 +284,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Export all to SDE…", "Export", "⌘E", _main.ImportExport.ExportAllCommand, keywords: "fema");
 		yield return Command("Search and replace…", "Search", null, _main.Structures.SearchReplaceCommand, keywords: "find");
 		yield return Command("Set a field on checked structures…", "Edit", null, _main.Structures.BulkEditCommand, keywords: "bulk");
+		yield return Command("Activity…", "History", null, _main.ShowActivityCommand, keywords: "history batch revert undo bulk import");
 		yield return Command("Set event for checked structures…", "Event", null, _main.Structures.SetEventCommand, keywords: "disaster");
 		yield return Command("Assign checked structures to a team…", "Assignments", null, _main.Structures.AssignToTeamCommand, keywords: "field route crew");
 		yield return Command("Manage tags…", "Filter", null, _main.Structures.ManageTagsCommand, keywords: "label rename colour color");
@@ -297,11 +298,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Work package for the field…", "Upload", null, _main.Structures.WorkPackageCommand, keywords: "check out offline sdework");
 		yield return Command("New event…", "Event", null, _main.NewEventCommand, keywords: "disaster flood dr");
 		yield return Command("Manage events…", "Event", null, _main.ManageEventsCommand, keywords: "disaster rename delete");
+		yield return Command("Archive event…", "Event", null, _main.ArchiveEventCommand, keywords: "disaster save copy database close out");
 		yield return Command("Open database…", "FolderOpen", "⌘O", settings.OpenDatabaseCommand);
 		yield return Command("New database…", "Database", null, settings.NewDatabaseCommand);
 		yield return Command("Move or copy database…", "Copy", null, _main.DatabaseSwitcher.MoveOrCopyCommand, keywords: "backup");
 		yield return Command("Show database in Finder", "Folder", null, settings.RevealDatabaseCommand);
-		yield return Command("Restore from backup…", "History", null, _main.RestoreBackupCommand, keywords: "backups");
+		yield return Command("Check database", "History", null, _main.CheckDatabaseCommand, keywords: "integrity damaged corrupt repair");
+		yield return Command("Restore from backup…","History", null, _main.RestoreBackupCommand, keywords: "backups");
 		yield return Command("Keyboard shortcuts", "Keyboard", null, _main.ShowShortcutsCommand);
 		yield return Command("SDE help", "Help", null, _main.ShowHelpCommand);
 		yield return Command("FEMA SDE user manual", "Report", null, _main.OpenManualCommand);

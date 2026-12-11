@@ -165,9 +165,12 @@ public static class EnterpriseImport
 
 	/// <summary>
 	/// Creates the selected valid rows as new structures (new ID, Active, ImportDate = LastUpdate = now) in one
-	/// transaction, then gives each with a total square footage one 'c' shape. Returns the number created.
+	/// transaction, then, in a second, gives each with a total square footage one 'c' shape. Returns the number created.
+	/// It only adds new structures, so there is no status or check-out to look at. Neither transaction can be stopped
+	/// halfway, so cancelling is honored only before the first one starts, and then nothing has been written
+	/// (<see cref="OperationCanceledException"/>).
 	/// </summary>
-	public static int Import(SdeStore store, EnterprisePreview preview)
+	public static int Import(SdeStore store, EnterprisePreview preview, CancellationToken ct = default)
 	{
 		if (preview.MappingProblems.Count > 0)
 		{
@@ -176,12 +179,17 @@ public static class EnterpriseImport
 		DateTime now = Text.Now();
 		List<(EnterpriseRow Row, PropertyRecord Property)> rows = preview.Rows
 			.Where(r => r.IsValid && r.Selected)
-			.Select(r => (r, Copy(r.Property, now)))
+			.Select(r =>
+			{
+				ct.ThrowIfCancellationRequested();
+				return (r, Copy(r.Property, now));
+			})
 			.ToList();
 		if (rows.Count == 0)
 		{
 			return 0;
 		}
+		ct.ThrowIfCancellationRequested();
 		store.SaveProperties(rows.Select(x => x.Property));
 		List<(Guid PropertyID, IReadOnlyList<ShapeRecord> Shapes)> shapesBatch = new List<(Guid, IReadOnlyList<ShapeRecord>)>();
 		foreach ((EnterpriseRow row, PropertyRecord p) in rows)

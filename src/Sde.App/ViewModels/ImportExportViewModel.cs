@@ -280,7 +280,7 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 		string photos = _pendingPhotos;
 		string sourceName = Path.GetFileName(Path.TrimEndingDirectorySeparator(PendingSource ?? ""));
 		JobOutcome<ImportResult> outcome = await _app.Writes.WriteAsync(null, () => _app.Jobs.RunAsync("Importing SDE data",
-			(progress, ct) => new ExchangeService(_app.Store).Import(selected, photos, action, sourceName), "Couldn't import", canStop: false));
+			(progress, ct) => new ExchangeService(_app.Store).Import(selected, photos, action, sourceName, ct: ct), "Couldn't import"));
 		if (!outcome.Completed)
 		{
 			return;

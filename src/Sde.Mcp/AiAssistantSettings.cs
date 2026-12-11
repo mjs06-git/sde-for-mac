@@ -232,12 +232,16 @@ public static class AiAssistantSettings
 			store.SetStatus(id, before.Value, reason: null, ctx);
 			statusChanged++;
 		}
-		BulkResult result = store.RevertBatch(batchId, ctx);
+		BulkResult result = store.RevertBatch(batchId, ctx, markReverted: false);
 		result.Changed += statusChanged;
 		result.ChangedSince += statusSkipped;
 		if (Read(RecordRow(rows)) is AiChangeRecord record)
 		{
 			Undo(store, batchId, record, ctx, result);
+		}
+		if (result.Changed > 0 && result.Locked.Count == 0 && result.ChangedSince == 0)
+		{
+			store.MarkReverted(batchId, ctx.BatchId);
 		}
 		return result;
 	}

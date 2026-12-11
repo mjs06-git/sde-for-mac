@@ -57,12 +57,12 @@ public sealed class EcImportResult
 /// </summary>
 public static class EcImport
 {
-	/// <summary>Reads the certificate and compares it with the assessment.</summary>
-	public static EcImportPreview Preview(SdeStore store, Guid assessmentId, string pdfPath)
+	/// <summary>Reads the certificate and compares it with the assessment (<paramref name="alreadyRead"/> skips reading it again).</summary>
+	public static EcImportPreview Preview(SdeStore store, Guid assessmentId, string pdfPath, EcReadResult alreadyRead = null)
 	{
 		ArgumentNullException.ThrowIfNull(store);
 		AssessmentFile file = store.LoadAssessment(assessmentId) ?? throw new ArgumentException("That assessment no longer exists.");
-		EcReadResult read = EcReader.Read(pdfPath);
+		EcReadResult read = alreadyRead ?? EcReader.Read(pdfPath);
 		if (!read.HasValues)
 		{
 			return new EcImportPreview { AssessmentID = assessmentId, PdfPath = pdfPath, Read = read };
@@ -106,6 +106,7 @@ public static class EcImport
 	/// <summary>
 	/// Saves the ticked values (<paramref name="keys"/>, in the certificate's order) in one edit history batch and keeps
 	/// a copy of the PDF with the structure, with the values read from it. With no keys only the PDF is attached.
+	/// A <paramref name="context"/> with a BatchId puts the changes in that batch (a folder of certificates is one).
 	/// Refused, with nothing changed, for a Final, Letter sent or checked-out assessment.
 	/// </summary>
 	public static EcImportResult Apply(SdeStore store, EcImportPreview preview, IReadOnlyCollection<string> keys, SaveContext context = null)
@@ -129,7 +130,7 @@ public static class EcImport
 		{
 			User = context?.User,
 			Via = SaveVia.EcImport,
-			BatchId = Guid.NewGuid().ToString("N"),
+			BatchId = context?.BatchId ?? Guid.NewGuid().ToString("N"),
 			Event = context?.Event ?? "Elevation certificate imported" + (changes.Count == 0 ? " (attached only)" : ""),
 			ExpectedVersion = context?.ExpectedVersion,
 			ExpectedPropertyVersion = context?.ExpectedPropertyVersion,
@@ -138,7 +139,7 @@ public static class EcImport
 		};
 
 		AssessmentFile saved = store.Apply(preview.AssessmentID, f => FieldInput.Apply(f, changes, store.Reference, store.Calculator), ctx);
-		int changed = changes.Count == 0 ? 0 : store.GetBatch(ctx.BatchId).Count(h => h.Field != null);
+		int changed = changes.Count == 0 ? 0 : store.GetBatch(ctx.BatchId).Count(h => h.Field != null && (h.AssessmentID == preview.AssessmentID || (h.AssessmentID == null && h.PropertyID == saved.Property.PropertyID)));
 		string fields = preview.Read?.Values == null ? null : JsonSerializer.Serialize(preview.Read.Values.Fields);
 		DocumentRecord document = store.AddDocument(saved.Property.PropertyID, preview.PdfPath, DocumentKinds.ElevationCertificate,
 			"Elevation certificate", preview.AssessmentID, fields, ctx);

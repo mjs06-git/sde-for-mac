@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.PermitImportSheetView"
+             x:DataType="sh:PermitImportSheetViewModel">
+  <!-- Import Permit List: pick the columns, check the preview, add the matched permits -->
+  <StackPanel Spacing="16">
+    <TextBlock Text="Choose the column that holds each thing. Leave a column as (not imported) when the list has none. Each permit needs a permit number and a parcel number or an address." TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+      <TextBlock Text="Permit number" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding PermitColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Permit number column" />
+      <TextBlock Grid.Column="2" Text="Parcel number" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding ParcelColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Parcel number column" />
+      <TextBlock Grid.Row="1" Text="Address" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding AddressColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Address column" />
+      <TextBlock Grid.Row="1" Grid.Column="2" Text="Date" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="1" Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding DateColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Date column" />
+      <TextBlock Grid.Row="2" Text="Description" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding DescriptionColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Description column" />
+      <TextBlock Grid.Row="2" Grid.Column="2" Text="Cost" VerticalAlignment="Center" />
+      <ComboBox Grid.Row="2" Grid.Column="3" ItemsSource="{Binding Columns}" SelectedItem="{Binding CostColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Cost column" />
+    </Grid>
+
+    <TextBlock Classes="danger" Text="{Binding Problems}" TextWrapping="Wrap" IsVisible="{Binding HasProblems}" />
+    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding !HasProblems}"
+               ToolTip.Tip="Matched by parcel number first, then by address. A permit that fits no structure or several is left out. A permit number a structure already has is not added again." />
+
+    <Border Classes="sheetTable" IsVisible="{Binding !HasProblems}">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="sheetTableHead">
+          <Grid ColumnDefinitions="1*,2*,2*">
+            <TextBlock Text="Permit" />
+            <TextBlock Grid.Column="1" Text="Address or parcel" />
+            <TextBlock Grid.Column="2" Text="What happens" />
+          </Grid>
+        </Border>
+        <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sh:PermitRowViewModel">
+                <Border Classes="sheetTableRow">
+                  <Grid ColumnDefinitions="1*,2*,2*">
+                    <TextBlock Classes="medium" Text="{Binding Permit}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Where}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Result}" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Classes="secondary" Classes.issue="{Binding IsProblem}" Classes.recommended="{Binding IsProblem}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <TextBlock Classes="secondary" Text="{Binding MoreRowsText}" TextWrapping="Wrap" IsVisible="{Binding HasMoreRows}" />
+    <c:SheetFooter PrimaryText="Add Permits" PrimaryCommand="{Binding AddCommand}" IsPrimaryDefault="False" />
+  </StackPanel>
+</UserControl>
