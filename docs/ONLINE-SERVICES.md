@@ -200,20 +200,42 @@ them; MetadataExtractor reads that format.
 ## GitHub latest release (Help > Check for Updates)
 
 `UpdateChecker` (`src/Sde.Interop/Online/UpdateChecker.cs`) runs only when someone chooses **Help > Check for
-Updates…**. Nothing checks in the background or at launch (`AppLevelUiTests.NothingAsksForUpdates_AtStartUp`), and it
-downloads and installs nothing.
+Updates…**. Nothing checks or downloads in the background or at launch (`AppLevelUiTests.NothingAsksForUpdates_AtStartUp`).
+The check itself downloads nothing. The sheet's **Download and Verify** button, which the person has to choose, downloads
+one update (see "Update download" below). SDE never installs, unzips or opens an update.
 
 - URL: `https://api.github.com/repos/mjs06-git/sde-for-mac/releases/latest` (the repository is the one constant
   `UpdateChecker.Repository`). One HTTPS GET with `Accept: application/vnd.github+json` and a User-Agent naming only
   the app and its version (`SDE-for-Mac/3.5.0`). Nothing about the person, the Mac or the database is sent.
 - Limits: a 10 second timeout and a 512 KB cap on the answer. Only `tag_name`, `html_url`, `published_at`,
-  `prerelease` and `draft` are read; anything else in the answer is ignored.
+  `prerelease`, `draft` and each asset's `name`, `browser_download_url` and `size` are read; anything else in the
+  answer is ignored.
 - Tags must be `vX.Y.Z`. Pre-releases (a hyphen in the tag, or `prerelease: true`) and drafts are never offered. The
   versions are compared number by number (3.10.0 is newer than 3.9.9).
 - The release page is opened in the browser only when `html_url` is an https address on `github.com` under
   `/mjs06-git/sde-for-mac/releases/`. Anything else is refused as an unexpected answer.
 - GitHub allows 60 unauthenticated requests an hour from one address. A 403 or 429 says to try again in an hour; a 404
   (no published release yet), other errors, a timeout or no connection say that SDE couldn't check.
+- Update download (`UpdateDownloader`, `src/Sde.Interop/Online/UpdateDownloader.cs`), only after **Download and Verify**:
+  - What: the release's `SDE-<version>-osx-arm64.zip` or `-osx-x64.zip` (the one for this Mac's processor) and
+    `SHA256SUMS`, both listed in the release answer.
+  - From where: an asset's address is used only when it is `https://github.com/mjs06-git/sde-for-mac/releases/download/...`.
+    GitHub redirects it to its file host. SDE accepts the final answer only over HTTPS from
+    `release-assets.githubusercontent.com` (what GitHub sends today; seen live on 2026-12-10 for this
+    repository's v3.5.0 `SHA256SUMS`) or the older `objects.githubusercontent.com`, or from github.com itself. GitHub's docs name
+    these hosts only as `*.githubusercontent.com`, so SDE allows the two exact names. Any other host stops the download.
+  - How it is verified: `SHA256SUMS` is fetched first (64 KB cap, 30 seconds) and must have a line for the zip
+    (`shasum -a 256` format). The zip is then saved to a temporary name in `~/Downloads` while its SHA-256 is computed,
+    and compared with that line. A mismatch, a missing line, a missing asset or a cancel deletes the partial file, and
+    the sheet says which.
+  - Where it goes: a match is renamed to the asset's name in `~/Downloads` (never over an existing file: " 2", " 3"
+    is added as Finder does) and shown in Finder.
+  - Quarantine: the verified file is given the `com.apple.quarantine` attribute, as a browser download has it, so
+    macOS's Gatekeeper checks the app after it is unzipped and opened. SDE never removes it. SDE does not unzip,
+    install, open or replace anything. Releases made without signing secrets are not notarized, so the sheet says what
+    to do if macOS can't check the app.
+  - Limits: the zip must be no larger than the size GitHub states for it, and never over 500 MB. The request sends only
+    the app's User-Agent.
 - To verify live: with a published release, a GET of the URL with that User-Agent should give HTTP 200 and those five
   fields, with `html_url` of the form `https://github.com/mjs06-git/sde-for-mac/releases/tag/vX.Y.Z`. Not yet checked
   live.

@@ -49,8 +49,8 @@ bash tools/packaging/sign_app.sh osx-arm64 osx-x64
 
 ## Signing and notarization (optional)
 
-Without secrets, the release still builds with an ad-hoc signature. Mac users then have to right-click the app and
-choose Open (or use `xattr -d com.apple.quarantine`) the first time, because Gatekeeper cannot verify the developer.
+Without secrets, the release still builds with an ad-hoc signature. Mac users then have to choose Open Anyway in System Settings > Privacy & Security (on macOS 14 and earlier,
+Control-click the app and choose Open) the first time, because Gatekeeper cannot verify the developer.
 With the secrets below the app is signed with a Developer ID Application certificate using the hardened runtime
 (`tools/packaging/entitlements.plist`), notarized by Apple and stapled, so it opens normally.
 

@@ -17,6 +17,15 @@
         <Border Classes="statusBadge" IsVisible="{Binding IsNewer}">
           <c:Icon Kind="Download" />
         </Border>
+        <Border Classes="statusBadge" IsVisible="{Binding IsDownloading}">
+          <c:Icon Kind="Download" />
+        </Border>
+        <Border Classes="statusBadge success" IsVisible="{Binding IsDownloaded}">
+          <c:Icon Kind="CheckCircle" />
+        </Border>
+        <Border Classes="statusBadge warning" IsVisible="{Binding IsDownloadFailed}">
+          <c:Icon Kind="WarningCircle" />
+        </Border>
         <Border Classes="statusBadge warning" IsVisible="{Binding IsFailed}">
           <c:Icon Kind="WarningCircle" />
         </Border>
@@ -25,10 +34,13 @@
         <TextBlock Classes="statusHeadline" Text="{Binding Headline}" Name="UpdateHeadline" />
         <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" Name="UpdateDetail" />
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChecking}" Margin="0,8,0,0" AutomationProperties.Name="Checking" />
+        <TextBlock Classes="secondary" Text="{Binding OpeningNote}" TextWrapping="Wrap" IsVisible="{Binding IsDownloaded}" Margin="0,8,0,0" Name="UpdateOpeningNote" />
       </StackPanel>
     </Grid>
-    <!-- Checking: Cancel. Up to date: Done. Newer: Not Now and Open the Download Page. Could not check: Close and Try Again. -->
-    <c:SheetFooter IsDone="{Binding IsUpToDate}" DoneCommand="{Binding DoneCommand}"
+    <!-- Checking: Cancel. Up to date: Done. Newer: Not Now, Open the Download Page and Download and Verify. Downloading: progress and Cancel. Downloaded: Done. -->
+    <c:SheetFooter IsDone="{Binding IsDoneButton}" DoneCommand="{Binding DoneCommand}"
+                   IsBusy="{Binding IsDownloading}" BusyText="Downloading and checking…" Progress="{Binding DownloadProgress}" StopCommand="{Binding StopDownloadCommand}"
+                   LeadingText="Open the Download Page" LeadingCommand="{Binding OpenDownloadPageCommand}" IsLeadingVisible="{Binding IsOffering}"
                    PrimaryText="{Binding PrimaryText}" PrimaryCommand="{Binding PrimaryCommand}" IsPrimaryVisible="{Binding HasPrimary}"
                    CancelText="{Binding CancelText}" />
   </StackPanel>

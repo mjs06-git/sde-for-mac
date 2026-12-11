@@ -136,8 +136,12 @@ After an update, SDE shows **What's New** once. **Help > What's New in SDE** and
 
 **Help > Check for Updates…** asks GitHub whether a newer version is published. It runs only when you choose it, never
 by itself. It sends a request for the latest release with the app's name and version, and nothing about you or your
-data. If there is a newer version, **Open the Download Page** opens its page in your browser. SDE downloads and installs
-nothing itself.
+data. If there is a newer version, **Download and Verify** saves the zip for your Mac in your Downloads folder, checks
+it against the release's SHA256SUMS, and shows it in Finder. If the check fails, SDE deletes the file and says why.
+**Open the Download Page** opens the release in your browser instead. SDE never unzips or installs an update: unzip it
+yourself and move SDE to Applications. If macOS says it can't check SDE for malicious software, open System Settings,
+choose Privacy & Security, scroll to Security and choose Open Anyway. On macOS 14 and earlier you can Control-click SDE
+and choose Open instead.
 
 ---
 
