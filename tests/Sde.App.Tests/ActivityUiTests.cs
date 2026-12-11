@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Sde.App.Services;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Data;
@@ -15,7 +16,8 @@ public class ActivityUiTests
 		ScreenTourTests.AddSamples(ui.Store);
 		ui.Services.RaiseDataChanged();
 		ui.Pump();
-		List<Guid> ids = ui.Main.Structures.Rows.Take(2).Select(r => r.AssessmentID!.Value).ToList();
+		// Two of Inspector A's, picked by name: rows saved in the same second may come in either order.
+		List<Guid> ids = ui.Main.Structures.Rows.Where(r => r.Summary.InspectorName == SampleDatabase.Inspector).Take(2).Select(r => r.AssessmentID!.Value).ToList();
 		BulkResult edit = ui.Store.ApplyChanges(ids, new[] { new FieldChange("Assessment.InspectorName", "Team B") }, SaveContext.Batch(SaveVia.BulkEdit, "Set inspector"));
 
 		ui.Main.ShowActivityCommand.Execute(null);
