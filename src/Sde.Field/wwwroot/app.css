@@ -321,6 +321,22 @@ label.choice input, label.check input { width: 24px; height: 24px; margin: 0; ac
   border-right: 2px solid var(--text-3);
   transform: translateY(-50%) rotate(45deg);
 }
+/* A stop with a Navigate link: the structure button fills the row, the link sits at its right edge */
+.results li.has-nav { display: flex; align-items: stretch; }
+.results li.has-nav button { flex: 1; min-width: 0; width: auto; }
+.results a.navigate {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 44px;
+  padding: 0 16px;
+  border-left: 1px solid var(--hairline);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.results a.navigate:active { background: var(--pressed); }
 .results .addr { display: block; font-weight: 600; color: var(--text); }
 .results .meta { display: block; margin-top: 1px; color: var(--text-2); font-size: 15px; }
 
@@ -360,11 +376,39 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 
 .field-error { color: var(--danger); margin: 6px 0 0; font-size: 15px; }
 
+/* Advisory rule checks: a tinted box with a bar and a word, so they differ from the plain red refusal text above */
+.field-issues { margin: 0; padding: 0; list-style: none; }
+.field-issue {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 4px solid var(--warning);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--text);
+  font-size: 15px;
+}
+.field-issue.error { border-left-color: var(--danger); background: var(--danger-bg); }
+.issue-kind { font-weight: 600; color: var(--warning); }
+.field-issue.error .issue-kind { color: var(--danger); }
+#issues-card { padding: 2px 16px 14px; }
+
 .save-status { min-height: 1.4em; color: var(--success); margin: 8px 0 0; font-size: 15px; font-weight: 600; }
 
 /* Photos */
 .photos { margin: 14px 0 0; padding: 2px 16px 16px; }
 .photos > h3 { margin-top: 14px; }
+
+/* Water line on a photo */
+.mark { margin: 14px 0 0; }
+.mark h4 { margin: 0 0 4px; font-size: 17px; }
+.mark-box { position: relative; margin: 10px 0; border: 1px solid var(--border-strong); border-radius: var(--radius-control); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; background: var(--subtle); }
+.mark-box .mark-photo { display: block; width: 100%; height: auto; pointer-events: none; }
+.mark-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mark-halo { stroke: #ffffff; stroke-width: 7; stroke-linecap: round; }
+.mark-line { stroke: #1565C0; stroke-width: 3.5; stroke-dasharray: 10 6; stroke-linecap: butt; }
+.mark-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #1565C0; border: 2px solid #ffffff; pointer-events: none; }
+.mark-controls input[type="range"] { width: 100%; min-height: 48px; }
+.mark-controls button { margin-top: 10px; }
 
 /* Plain cards: the status and the structure's other assessments */
 .card {

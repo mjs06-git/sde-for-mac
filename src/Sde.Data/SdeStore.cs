@@ -95,6 +95,20 @@ public sealed partial class SdeStore
 	public List<PropertyRecord> GetPropertyPositions() => Database.Read(c =>
 		c.Query<PropertyRecord>("SELECT PropertyID, Latitude, Longitude FROM Property WHERE Active = 1").Select(JetScaling.Apply).ToList());
 
+	/// <summary>The positions (ID, latitude, longitude) of the requested active structures, by ID.</summary>
+	public Dictionary<Guid, PropertyRecord> GetPropertyPositions(IEnumerable<Guid> propertyIds) => Database.Read(c =>
+	{
+		Dictionary<Guid, PropertyRecord> found = new Dictionary<Guid, PropertyRecord>();
+		foreach (Guid[] chunk in propertyIds.Distinct().Chunk(500))
+		{
+			foreach (PropertyRecord p in c.Query<PropertyRecord>("SELECT PropertyID, Latitude, Longitude FROM Property WHERE Active = 1 AND PropertyID IN @chunk", new { chunk = IdText(chunk) }).Select(JetScaling.Apply))
+			{
+				found[p.PropertyID] = p;
+			}
+		}
+		return found;
+	});
+
 	/// <summary>The active structures' positions for only the requested IDs.</summary>
 	public HashSet<Guid> GetPropertyIdsWithCoordinates(IEnumerable<Guid> propertyIds) => Database.Read(c =>
 	{

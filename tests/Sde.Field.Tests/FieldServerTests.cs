@@ -1,3 +1,4 @@
+using Sde.Core.Photos;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -87,13 +88,21 @@ internal sealed class PhoneSession : IAsyncDisposable
 	public Task<HttpResponseMessage> Change(Guid assessmentId, string key, string value) =>
 		Post($"/api/assessments/{assessmentId}/changes", new { changes = new[] { new { key, value } } });
 
-	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true)
+	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null, string markup = null)
 	{
 		MultipartFormDataContent form = new MultipartFormDataContent();
 		ByteArrayContent file = new ByteArrayContent(bytes);
 		file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
 		form.Add(file, "photo", fileName);
 		form.Add(new StringContent("Front of house"), "description");
+		if (uploadId != null)
+		{
+			form.Add(new StringContent(uploadId), "uploadId");
+		}
+		if (markup != null)
+		{
+			form.Add(new StringContent(markup), "markup");
+		}
 		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{AssessmentId}/photos") { Content = form };
 		if (csrf)
 		{
@@ -344,6 +353,93 @@ public class FieldServerTests
 	}
 
 	[Fact]
+	public async Task Photo_SentTwiceWithOneUploadId_IsAddedOnce()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string id = "3f2c9a10-aaaa-4bbb-8ccc-0123456789ab";
+		Assert.Equal(1, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id))).GetProperty("photoCount").GetInt32());
+		HttpResponseMessage again = await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id);
+		Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+		Assert.Equal(1, (await PhoneSession.Json(again)).GetProperty("photoCount").GetInt32());
+		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		// A different id is a different photo.
+		Assert.Equal(2, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "b.jpg", "image/jpeg", uploadId: "3f2c9a10-aaaa-4bbb-8ccc-0123456789ac"))).GetProperty("photoCount").GetInt32());
+	}
+
+	private const string Line = "{\"Version\":1,\"Shapes\":[{\"Kind\":\"WaterLine\",\"X1\":0.1,\"Y1\":0.6,\"X2\":0.9,\"Y2\":0.55,\"Text\":\"Water line 3 ft 2 in\",\"Color\":\"#1565C0\",\"Width\":0.006}]}";
+
+	[Fact]
+	public async Task Photo_WithAWaterLine_SavesItAsPhoneMarkup_AndOnlyWaterLines()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string both = "{\"Shapes\":[{\"Kind\":\"Arrow\",\"X1\":0,\"Y1\":0,\"X2\":1,\"Y2\":1},{\"Kind\":\"WaterLine\",\"X1\":2,\"Y1\":0.5,\"X2\":0.9,\"Y2\":0.5}]}";
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: both)).StatusCode);
+		AttachmentRecord a = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		PhotoMarkup saved = PhotoMarkup.Parse(s.Store.GetPhotoMarkup(a.FileName));
+		MarkupShape line = Assert.Single(saved.Shapes);
+		Assert.Equal((MarkupKinds.WaterLine, 1.0, 0.5, 0.9, "#1565C0"), (line.Kind, line.X1, line.Y1, line.X2, line.Color));
+		// The markup table keeps who saved it (the inspector's name); it is not part of the assessment's edit history.
+		Assert.Equal("Test Inspector", s.Store.Database.Read(c => Dapper.SqlMapper.QuerySingle<string>(c, "SELECT UpdatedBy FROM PhotoMarkup WHERE FileName = @n", new { n = a.FileName })));
+	}
+
+	[Fact]
+	public async Task Photo_WithOnlyOtherMarks_SavesNoMarkup()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: "{\"Shapes\":[{\"Kind\":\"Box\",\"X1\":0,\"Y1\":0,\"X2\":1,\"Y2\":1}]}")).StatusCode);
+		Assert.Null(s.Store.GetPhotoMarkup(Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments).FileName));
+	}
+
+	[Theory]
+	[InlineData("not json")]
+	[InlineData("[1,2]")]
+	public async Task Photo_WithUnreadableMarkup_IsRefused_AndAddsNothing(string bad)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: bad)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Fact]
+	public async Task Photo_WithTooMuchMarkup_IsRefused_AndAddsNothing()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string big = Line.Replace("Water line 3 ft 2 in", new string('x', 3000));
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: big)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Fact]
+	public async Task Photo_RetriedWithAWaterLine_IsAddedAndMarkedOnce()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string id = "3f2c9a10-aaaa-4bbb-8ccc-0123456789ab";
+		await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id, markup: Line);
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id, markup: Line)).StatusCode);
+		AttachmentRecord a = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.Single(PhotoMarkup.Parse(s.Store.GetPhotoMarkup(a.FileName)).Shapes);
+		Assert.Equal(1, s.Store.Database.Read(c => Dapper.SqlMapper.QuerySingle<int>(c, "SELECT COUNT(*) FROM PhotoMarkup")));
+	}
+
+	[Theory]
+	[InlineData("short")]
+	[InlineData("has spaces in it 123456")]
+	[InlineData("../../etc/passwd-0000000")]
+	public async Task Photo_WithABadUploadId_IsRefused(string badId)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: badId)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Fact]
 	public async Task Heic_GoesThroughTheConverter()
 	{
 		await using PhoneSession s = new PhoneSession();
@@ -483,6 +579,100 @@ public class FieldServerTests
 		string typed = a.ShortCode.ToLowerInvariant().Insert(2, " ");
 		JsonElement found = await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=" + Uri.EscapeDataString(typed), Ct));
 		Assert.Equal(s.AssessmentId.ToString(), found.EnumerateArray().First().GetProperty("assessmentId").GetString());
+	}
+
+	[Fact]
+	public async Task Structures_CarryAPosition_OnlyWhenItIsUsable()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		JsonElement none = (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single();
+		Assert.Equal(JsonValueKind.Null, none.GetProperty("latitude").ValueKind);
+		Assert.Equal(JsonValueKind.Null, none.GetProperty("longitude").ValueKind);
+
+		PropertyRecord p = s.Store.LoadAssessment(s.AssessmentId).Property;
+		p.Latitude = 39.1031m;
+		p.Longitude = -84.512m;
+		s.Store.SaveProperty(p);
+		JsonElement there = (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single();
+		Assert.Equal(39.1031, there.GetProperty("latitude").GetDouble(), 4);
+		Assert.Equal(-84.512, there.GetProperty("longitude").GetDouble(), 3);
+
+		p.Latitude = 0m;
+		p.Longitude = 0m;
+		s.Store.SaveProperty(p);
+		Assert.Equal(JsonValueKind.Null, (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single().GetProperty("latitude").ValueKind);
+	}
+
+	private static string StopStatus(PhoneSession s, Guid assignmentId) => s.Store.GetAssignment(assignmentId).Status;
+
+	private static AssignmentRecord Assign(PhoneSession s, string team, Guid? eventId = null) =>
+		Assert.Single(s.Store.AssignToTeam(new[] { s.Store.LoadAssessment(s.AssessmentId).Property.PropertyID },
+			s.Store.SaveTeam(new TeamRecord { Name = team }).TeamID, eventId));
+
+	[Fact]
+	public async Task PhoneSave_MarksAnAssignedStopVisited_OnceAndInHistory()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, a.AssignmentID));
+
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Visited, StopStatus(s, a.AssignmentID));
+		EditHistoryRecord visited = Assert.Single(s.Store.GetHistory(s.AssessmentId), h => h.Label == "Visited from the phone");
+		Assert.Equal(SaveVia.Phone, visited.Via);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera Jr")).StatusCode);
+		Assert.Single(s.Store.GetHistory(s.AssessmentId), h => h.Label == "Visited from the phone");
+	}
+
+	[Theory]
+	[InlineData("status")]
+	[InlineData("photo")]
+	public async Task PhoneSave_ByAnyRoute_MarksVisited(string route)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		HttpResponseMessage res = route == "status"
+			? await s.Post($"/api/assessments/{s.AssessmentId}/status", new { status = "Reviewed" })
+			: await s.Upload(PhoneSession.Jpeg(100), "a.jpg", "image/jpeg");
+		Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+		Assert.Equal(AssignmentStatuses.Visited, StopStatus(s, a.AssignmentID));
+	}
+
+	[Theory]
+	[InlineData("Done")]
+	[InlineData("Skipped")]
+	public async Task PhoneSave_LeavesDoneAndSkippedAlone(string status)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		s.Store.SetAssignmentStatus(a.AssignmentID, status);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(status, StopStatus(s, a.AssignmentID));
+	}
+
+	[Fact]
+	public async Task PhoneSave_DoesNotTouchOtherStructures_OrAnAmbiguousStop()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		// Another structure on the same team's list, and no list for the one being saved.
+		PropertyRecord other = s.Store.SaveProperty(new PropertyRecord { StructureTypeID = 1, StreetNumber = "7", StreetName = "Other Road" });
+		AssignmentRecord elsewhere = Assert.Single(s.Store.AssignToTeam(new[] { other.PropertyID }, s.Store.SaveTeam(new TeamRecord { Name = "Team 2" }).TeamID));
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, elsewhere.AssignmentID));
+		Assert.Empty(s.Store.GetHistory(s.AssessmentId).Where(h => h.Label == "Visited from the phone"));
+
+		// On two teams' lists at once (two events), the phone can't tell whose it is: neither moves.
+		Guid eventId = s.Store.SaveEvent(new EventRecord { Name = "Spring flood" }).EventID;
+		AssignmentRecord first = Assign(s, "Team 3");
+		AssignmentRecord second = Assign(s, "Team 4", eventId);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera Jr")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, first.AssignmentID));
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, second.AssignmentID));
 	}
 
 	[Fact]

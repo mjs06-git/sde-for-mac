@@ -29,6 +29,49 @@ public sealed class PairedPhone
 	public DateTime PairedUtc { get; }
 
 	public DateTime LastSeenUtc { get; internal set; }
+
+	private const int MaxRememberedUploads = 200;
+	private readonly Queue<string> _uploadOrder = new();
+	// Upload id: false while that photo is being added, true once it was added.
+	private readonly Dictionary<string, bool> _uploads = new();
+
+	/// <summary>
+	/// Starts adding the photo with this upload id: null when it is new (and now reserved), false when the same photo is
+	/// being added right now (a retry after a lost answer), true when it was already added. Only the last 200 are kept.
+	/// </summary>
+	internal bool? BeginUpload(string key)
+	{
+		lock (_uploads)
+		{
+			if (_uploads.TryGetValue(key, out bool done))
+			{
+				return done;
+			}
+			_uploads[key] = false;
+			_uploadOrder.Enqueue(key);
+			if (_uploadOrder.Count > MaxRememberedUploads)
+			{
+				_uploads.Remove(_uploadOrder.Dequeue());
+			}
+			return null;
+		}
+	}
+
+	/// <summary>Ends <see cref="BeginUpload"/>: remembers the id when the photo was added, forgets it when not, so a retry can add it.</summary>
+	internal void EndUpload(string key, bool added)
+	{
+		lock (_uploads)
+		{
+			if (added && _uploads.ContainsKey(key))
+			{
+				_uploads[key] = true;
+			}
+			else if (!added)
+			{
+				_uploads.Remove(key);
+			}
+		}
+	}
 }
 
 public enum PairOutcome

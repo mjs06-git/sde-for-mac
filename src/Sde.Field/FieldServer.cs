@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Photos;
 using Sde.Core.Quality;
 using Sde.Data;
 
@@ -49,7 +50,7 @@ public sealed class FieldServerOptions
 /// the browser asking first (and this server never says yes). Requests naming another host are refused, so a web page
 /// can't reach the server through a look-alike domain name.
 /// </summary>
-public sealed class FieldServer : IAsyncDisposable
+public sealed partial class FieldServer : IAsyncDisposable
 {
 	public const string CookieName = "sde_session";
 	public const string CsrfHeader = "X-SDE";
@@ -410,6 +411,26 @@ public sealed class FieldServer : IAsyncDisposable
 
 	private static IResult Conflict(string message) => Results.Json(new { error = message }, statusCode: StatusCodes.Status409Conflict);
 
+	/// <summary>
+	/// A save from the phone counts as a visit: the structure's Assigned stop becomes Visited, through the writer so the Mac's
+	/// Assignments page refreshes. Never fails the save that already went through.
+	/// </summary>
+	private async Task MarkVisited(SdeStore store, Guid propertyId, Guid assessmentId, HttpContext ctx)
+	{
+		try
+		{
+			if (store.HasAssignedStop(propertyId))
+			{
+				SaveContext context = ContextFor(ctx);
+				await _writer.SetStatusAsync(assessmentId, () => store.MarkVisitedFromPhone(propertyId, context), context);
+			}
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			Failed?.Invoke(ex);
+		}
+	}
+
 	private static AssessmentFile Load(SdeStore store, Guid id)
 	{
 		AssessmentFile file = store.LoadAssessment(id);
@@ -467,6 +488,7 @@ public sealed class FieldServer : IAsyncDisposable
 			return Results.Json(new { error = "That structure no longer exists." }, statusCode: StatusCodes.Status404NotFound);
 		}
 		AssessmentFile saved = await _writer.AddAsync(file, ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, saved.Assessment.AssessmentID, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -490,6 +512,7 @@ public sealed class FieldServer : IAsyncDisposable
 		// Check everything on a copy first, so a bad value never reaches the Mac's editor.
 		FieldApi.Apply(current, changes, store.Reference, store.Calculator);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.Apply(f, changes, store.Reference, store.Calculator), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -513,6 +536,7 @@ public sealed class FieldServer : IAsyncDisposable
 		// Checked on a copy first, as field changes are; the engine works out the result in the save, as after an edit on the Mac.
 		FieldApi.ApplyElements(current, changes, store.Calculator);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.ApplyElements(f, changes, store.Calculator), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -534,6 +558,7 @@ public sealed class FieldServer : IAsyncDisposable
 		}
 		FieldApi.ApplyCosts(current, req, store.Calculator, store.Reference);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.ApplyCosts(f, req, store.Calculator, store.Reference), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -576,6 +601,11 @@ public sealed class FieldServer : IAsyncDisposable
 				throw new AssessmentLockedException(id, locked.Value, Array.Empty<FieldDiff>());
 			}
 		}, context);
+		AssessmentFile after = Load(store, id);
+		if (after != null)
+		{
+			await MarkVisited(store, after.Property.PropertyID, id, ctx);
+		}
 		return Results.Json(FieldApi.Describe(store, Load(store, id)));
 	}
 
@@ -608,6 +638,12 @@ public sealed class FieldServer : IAsyncDisposable
 			return Unsupported();
 		}
 		IFormCollection form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+		// The page's retry id: a photo sent twice (the answer was lost) is added once. 8 to 64 letters, digits and hyphens.
+		string uploadId = form["uploadId"].ToString();
+		if (uploadId.Length > 0 && !UploadIdPattern().IsMatch(uploadId))
+		{
+			return Results.Json(new { error = "That photo's upload id isn't valid." }, statusCode: StatusCodes.Status400BadRequest);
+		}
 		IFormFile photo = form.Files.GetFile("photo");
 		if (photo == null || photo.Length == 0)
 		{
@@ -622,8 +658,36 @@ public sealed class FieldServer : IAsyncDisposable
 			return Unsupported();
 		}
 		string description = PairingManager.CleanText(form["description"].ToString(), 200);
+		// The water line drawn on the phone: checked before anything is added, so a bad request adds nothing.
+		string markupJson = null;
+		string markupField = form["markup"].ToString();
+		if (!string.IsNullOrWhiteSpace(markupField))
+		{
+			PhotoMarkup parsed = markupField.Length <= MaxMarkupChars ? PhotoMarkup.Parse(markupField) : null;
+			if (parsed == null)
+			{
+				return Results.Json(new { error = "The water line on that photo couldn't be read." }, statusCode: StatusCodes.Status400BadRequest);
+			}
+			// Only a water line comes from the phone; the other marks are drawn on the Mac.
+			parsed.Shapes = parsed.Shapes.Where(m => m.Kind == MarkupKinds.WaterLine).Take(1).ToList();
+			markupJson = parsed.IsEmpty ? null : parsed.ToJson();
+		}
 
 		Directory.CreateDirectory(_tempFolder);
+		PairedPhone phone = PhoneOf(ctx);
+		string uploadKey = id.ToString("N") + ":" + uploadId;
+		bool? seen = uploadId.Length > 0 ? phone.BeginUpload(uploadKey) : null;
+		if (seen == true)
+		{
+			return Results.Json(new { photoCount = store.LoadAssessment(id).Attachments.Count });
+		}
+		if (seen == false)
+		{
+			// The first try is still being added (its answer was lost on the way): the page tries again shortly.
+			return Results.Json(new { error = "The Mac is still adding that photo." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+		// From here every way out ends the reservation (in the finally below).
+		bool photoAdded = false;
 		string name = Guid.NewGuid().ToString("N");
 		string upload = Path.Combine(_tempFolder, name + ".upload");
 		string converted = null;
@@ -676,6 +740,7 @@ public sealed class FieldServer : IAsyncDisposable
 			try
 			{
 				AssessmentFile saved = await _writer.ApplyAsync(id, f => f.Attachments.Add(added), ContextFor(ctx));
+				await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 				if (details != null)
 				{
 					// The details are an extra: the photo is saved either way.
@@ -688,6 +753,19 @@ public sealed class FieldServer : IAsyncDisposable
 						// Left out: the photo is attached, and the position check says it isn't checked.
 					}
 				}
+				if (markupJson != null)
+				{
+					// The water line is an extra too: the photo is saved either way (a retry never gets here, it returns above).
+					try
+					{
+						store.SavePhotoMarkup(added.FileName, markupJson, ContextFor(ctx));
+					}
+					catch (Exception ex) when (ex is not OutOfMemoryException)
+					{
+						// Left out: the water line can be drawn again on the Mac.
+					}
+				}
+				photoAdded = true;
 				return Results.Json(new { photoCount = saved.Attachments.Count });
 			}
 			catch
@@ -702,6 +780,10 @@ public sealed class FieldServer : IAsyncDisposable
 		}
 		finally
 		{
+			if (uploadId.Length > 0)
+			{
+				phone.EndUpload(uploadKey, photoAdded);
+			}
 			File.Delete(upload);
 			if (converted != null && converted != upload)
 			{
@@ -709,6 +791,12 @@ public sealed class FieldServer : IAsyncDisposable
 			}
 		}
 	}
+
+	/// <summary>The longest water line markup the phone may send (one line with a 200 character label is about 300).</summary>
+	private const int MaxMarkupChars = 2048;
+
+	[System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
+	private static partial System.Text.RegularExpressions.Regex UploadIdPattern();
 
 	private static IResult TooLarge() =>
 		Results.Json(new { error = "That photo is larger than 25 MB. Take it again at a lower resolution." }, statusCode: StatusCodes.Status413PayloadTooLarge);
