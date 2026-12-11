@@ -80,8 +80,14 @@
             </ItemsControl>
           </StackPanel>
         </ScrollViewer>
-        <Button Content="Add Row" Command="{Binding AddRowCommand}" HorizontalAlignment="Left"
-                ToolTip.Tip="Percent damaged, 0 to 100, interpolated between depths. Empty: no suggestion." />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Add Row" Command="{Binding AddRowCommand}"
+                  ToolTip.Tip="Percent damaged, 0 to 100, interpolated between depths. Empty: no suggestion." />
+          <Button Content="Import from CSV…" Command="{Binding ImportCsvCommand}"
+                  ToolTip.Tip="Replaces this table's rows with the rows of a CSV file: a Depth (ft) column, then a column per building element." />
+          <Button Content="Export to CSV…" Command="{Binding ExportCsvCommand}"
+                  ToolTip.Tip="Saves this table's rows as a CSV file you can edit in a spreadsheet." />
+        </StackPanel>
       </StackPanel>
     </StackPanel>
   </Border>

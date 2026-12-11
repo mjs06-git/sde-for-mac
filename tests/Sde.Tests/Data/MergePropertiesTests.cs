@@ -360,9 +360,13 @@ public class MergePropertiesTests
 		long lastHistory = d.T.Database.Read(c => c.ExecuteScalar<long>("SELECT MAX(HistoryID) FROM EditHistory"));
 		MergePropertiesResult r = d.Run();
 		Assert.NotEqual(before, Dump(d.T));
+		Assert.True(d.Store.ListBatches().Single(b => b.BatchId == r.BatchId).CanRevert);
 
 		MergeUndoResult u = d.Store.UndoMerge(r.BatchId);
 		Assert.Equal(2, u.AssessmentsMovedBack);
+		EditBatchSummary listed = d.Store.ListBatches().Single(b => b.BatchId == r.BatchId);
+		Assert.True(listed.Reverted);
+		Assert.False(listed.CanRevert);
 		using (SqliteConnection c = d.T.Database.Connect())
 		{
 			Assert.Equal(before, Dump(c, lastHistory, everything: false));

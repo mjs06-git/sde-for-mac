@@ -497,6 +497,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 	[RelayCommand]
 	private void ClearOnly() => ShowOnly(null, null);
 
+	/// <summary>Reads the whole list again.</summary>
 	public void Reload()
 	{
 		StructureRowViewModel previous = Selected;
@@ -507,6 +508,10 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		HashSet<Guid> checkedIds = _all.Where(r => r.IsChecked && r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToHashSet();
 		ReferenceData reference = _app.Store.Reference;
 		MethodsSettings methods = _app.Store.GetMethods();
+		// The mark comes first: a save that lands while the list is read shows up in the next delta.
+		_listMark = _app.Store.GetListMark();
+		_listStore = _app.Store;
+		_listMethods = (methods.SubstantialPercent, methods.ClosePercent);
 		Everything = _app.Store.ListStructures();
 		ILookup<Guid, TagViewModel> tags = ReadTags();
 		// The event chosen in the sidebar limits the list to its assessments.
@@ -518,6 +523,123 @@ public sealed partial class StructuresViewModel : ViewModelBase
 				IsChecked = s.AssessmentID is Guid id && checkedIds.Contains(id),
 				Tags = tags[s.PropertyID].ToList(),
 			}).ToList();
+		foreach (StructureRowViewModel r in _all)
+		{
+			r.PropertyChanged += RowChanged;
+		}
+		FinishReload(previous);
+	}
+
+	private ListMark _listMark;
+	private SdeStore _listStore;
+	private (decimal Substantial, decimal Close) _listMethods;
+
+	/// <summary>The most structures a delta refresh patches in; a bigger change reads the whole list, which then costs about the same.</summary>
+	private const int DeltaLimit = 500;
+
+	/// <summary>
+	/// Brings the list up to date after something was saved, reading only the structures saved since the list was last
+	/// read (by their <c>RowVersion.Seq</c>). The result is the list <see cref="Reload"/> would give. It reads the whole
+	/// list instead when it can't be sure: another database or the chosen event moved under it, the damage thresholds
+	/// changed, something the list shows but saves don't version changed (a check-out, an import link, a tag), or too
+	/// much changed to patch.
+	/// </summary>
+	public void Refresh()
+	{
+		StructureDelta delta = null;
+		if (ReferenceEquals(_listStore, _app.Store) && _listMark != null)
+		{
+			MethodsSettings methods = _app.Store.GetMethods();
+			if (_listMethods == (methods.SubstantialPercent, methods.ClosePercent))
+			{
+				delta = _app.Store.ListStructuresChangedSince(_listMark.Seq, DeltaLimit);
+			}
+		}
+		if (delta == null || delta.Mark.Inputs != _listMark.Inputs)
+		{
+			Reload();
+			return;
+		}
+		_listMark = delta.Mark;
+		if (delta.Properties.Count > 0)
+		{
+			Patch(delta);
+		}
+		else
+		{
+			Reloaded?.Invoke();
+		}
+	}
+
+	/// <summary>Swaps the rows of the saved structures for the ones just read, keeping everything else (rows, ticks, selection) as it was.</summary>
+	private void Patch(StructureDelta delta)
+	{
+		StructureRowViewModel previous = Selected;
+		ReferenceData reference = _app.Store.Reference;
+		HashSet<Guid> checkedIds = new HashSet<Guid>();
+		List<StructureRowViewModel> rows = new List<StructureRowViewModel>(_all.Count);
+		List<StructureRowViewModel> added = new List<StructureRowViewModel>(delta.Rows.Count);
+		foreach (StructureRowViewModel r in _all)
+		{
+			if (!delta.Properties.Contains(r.Summary.PropertyID))
+			{
+				rows.Add(r);
+				continue;
+			}
+			r.PropertyChanged -= RowChanged;
+			if (r.IsChecked && r.AssessmentID is Guid id)
+			{
+				checkedIds.Add(id);
+			}
+		}
+		// Tags didn't change since the last read (that would have changed the list's inputs), so AllTags is current.
+		ILookup<Guid, TagRecord> stored = _app.Store.GetTagsForMany(delta.Properties);
+		Dictionary<long, TagViewModel> byId = AllTags.ToDictionary(t => t.Id);
+		foreach (StructureSummary s in delta.Rows.Where(s => _app.Scope.Includes(s.AssessmentID)))
+		{
+			StructureRowViewModel row = new StructureRowViewModel(s, reference)
+			{
+				SubstantialPercent = _listMethods.Substantial,
+				ClosePercent = _listMethods.Close,
+				IsChecked = s.AssessmentID is Guid id && checkedIds.Contains(id),
+				Tags = stored[s.PropertyID].Select(t => byId.GetValueOrDefault(t.TagID)).Where(t => t != null).ToList(),
+			};
+			row.PropertyChanged += RowChanged;
+			added.Add(row);
+		}
+		_all = MergeNewestFirst(rows, added, r => r.Summary.LastUpdate);
+		Everything = MergeNewestFirst(Everything.Where(s => !delta.Properties.Contains(s.PropertyID)).ToList(), delta.Rows, s => s.LastUpdate);
+		FinishReload(previous);
+	}
+
+	/// <summary>
+	/// <paramref name="kept"/> (already newest change first, as the store gives it) with <paramref name="added"/> put in
+	/// their places: the store's order without sorting the whole list. Rows that tie stay behind the ones kept.
+	/// </summary>
+	private static List<T> MergeNewestFirst<T>(List<T> kept, List<T> added, Func<T, DateTime?> changed)
+	{
+		List<T> newest = added.OrderByDescending(r => changed(r) ?? DateTime.MinValue).ToList();
+		List<T> merged = new List<T>(kept.Count + newest.Count);
+		int next = 0;
+		foreach (T row in kept)
+		{
+			DateTime when = changed(row) ?? DateTime.MinValue;
+			while (next < newest.Count && (changed(newest[next]) ?? DateTime.MinValue) > when)
+			{
+				merged.Add(newest[next++]);
+			}
+			merged.Add(row);
+		}
+		while (next < newest.Count)
+		{
+			merged.Add(newest[next++]);
+		}
+		return merged;
+	}
+
+	/// <summary>Counts what the list holds, filters it, keeps the selection and tells the pages that follow the list.</summary>
+	private void FinishReload(StructureRowViewModel previous)
+	{
 		int substantial = 0;
 		int close = 0;
 		int below = 0;
@@ -527,7 +649,6 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		for (int i = 0; i < _all.Count; i++)
 		{
 			StructureRowViewModel r = _all[i];
-			r.PropertyChanged += RowChanged;
 			switch (r.State)
 			{
 				case ResultState.Substantial:

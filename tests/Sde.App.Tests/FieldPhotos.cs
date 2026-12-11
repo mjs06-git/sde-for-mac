@@ -7,15 +7,27 @@ namespace Sde.App.Tests;
 /// <summary>Synthetic field photos: real (small) JPEG pictures with an EXIF block holding a date and GPS position.</summary>
 internal static class FieldPhotos
 {
-	/// <summary>A 480×360 JPEG of a plain colour with a darker band, plus the given EXIF date and position.</summary>
-	public static byte[] Jpeg(SKColor colour, DateTime? takenOn = null, double? latitude = null, double? longitude = null)
+	/// <summary>A 480×360 JPEG (or <paramref name="width"/> wide, 4:3, as noise when over 480) of a plain colour with a darker band, plus the given EXIF date and position.</summary>
+	public static byte[] Jpeg(SKColor colour, DateTime? takenOn = null, double? latitude = null, double? longitude = null, int width = 480)
 	{
-		using SKBitmap bitmap = new SKBitmap(480, 360);
+		using SKBitmap bitmap = new SKBitmap(width, width * 3 / 4);
 		using (SKCanvas canvas = new SKCanvas(bitmap))
 		{
 			canvas.Clear(colour);
 			using SKPaint band = new SKPaint { Color = colour.WithAlpha(255).WithRed((byte)(colour.Red / 2)).WithGreen((byte)(colour.Green / 2)).WithBlue((byte)(colour.Blue / 2)) };
 			canvas.DrawRect(0, 240, 480, 120, band);
+		}
+		if (width > 480)
+		{
+			// Noise, so a large picture stays large when compressed (a flat one would not).
+			Random noise = new Random(7);
+			for (int y = 0; y < bitmap.Height; y++)
+			{
+				for (int x = 0; x < bitmap.Width; x++)
+				{
+					bitmap.SetPixel(x, y, new SKColor((byte)noise.Next(256), (byte)noise.Next(256), (byte)noise.Next(256)));
+				}
+			}
 		}
 		using SKData data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 80);
 		byte[] picture = data.ToArray();

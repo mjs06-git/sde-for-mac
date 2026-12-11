@@ -1,4 +1,6 @@
 using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,6 +20,7 @@ using Sde.App.Views;
 using Sde.Core.Assessments;
 using Sde.Data;
 using Sde.Field;
+using Sde.Interop.Online;
 using SkiaSharp;
 using Page = Sde.App.ViewModels.Page;
 
@@ -153,6 +156,8 @@ public class AppLevelUiTests
 	/// <summary>Answers every request with <paramref name="answer"/>, counting the requests.</summary>
 	private sealed class GitHubFake(Func<HttpRequestMessage, Task<HttpResponseMessage>> answer) : HttpMessageHandler
 	{
+		public Task<HttpResponseMessage> Answer(HttpRequestMessage request) => answer(request);
+
 		public int Requests;
 		public string UserAgent;
 
@@ -197,14 +202,139 @@ public class AppLevelUiTests
 		Assert.Equal("SDE 3.5.1 is available", sheet.Headline);
 		Assert.Contains("Published Nov 2, 2026", sheet.Detail);
 		Assert.Contains("3.5.0", sheet.Detail);
-		Assert.Equal("Open the Download Page", sheet.PrimaryText);
+		Assert.Equal("Download and Verify", sheet.PrimaryText);
+		Assert.True(sheet.IsOffering);
 		Assert.Equal("SDE-for-Mac/3.5.0", github.UserAgent);
 		Assert.Equal(1, github.Requests);
 		ui.Snapshot("94b-update-available");
 
-		sheet.PrimaryCommand.Execute(null);
+		sheet.OpenDownloadPageCommand.Execute(null);
 		Assert.Equal(ReleasePage, ui.Dialogs.Opened.Last());
 		Assert.False(ui.Main.Sheets.HasSheet);
+	}
+
+	private const string DownloadBase = "https://github.com/mjs06-git/sde-for-mac/releases/download/v3.5.1/";
+
+	private static readonly byte[] ZipBytes = Encoding.ASCII.GetBytes("the published zip");
+
+	/// <summary>A GitHub that lists a release with this Mac's zip and SHA256SUMS, and serves both (the sums may be wrong).</summary>
+	private static GitHubFake ReleaseWithFiles(string sumsHash, out string zipName)
+	{
+		string name = zipName = UpdateDownloader.ZipName("3.5.1", RuntimeInformation.ProcessArchitecture);
+		string json = Release("v3.5.1").TrimEnd('}') + ",\"assets\":[{\"name\":\"" + name + "\",\"browser_download_url\":\"" + DownloadBase + name
+			+ "\",\"size\":" + ZipBytes.Length + "},{\"name\":\"SHA256SUMS\",\"browser_download_url\":\"" + DownloadBase + "SHA256SUMS\",\"size\":200}]}";
+		return new GitHubFake(request =>
+		{
+			string path = request.RequestUri.AbsolutePath;
+			HttpContent content = path.EndsWith("/latest") ? new StringContent(json, Encoding.UTF8, "application/json")
+				: path.EndsWith("SHA256SUMS") ? new StringContent(sumsHash + "  " + name + "\n")
+				: new ByteArrayContent(ZipBytes);
+			return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+		});
+	}
+
+	private static void Wait(UiSession ui, Func<bool> done)
+	{
+		for (int i = 0; i < 400 && !done(); i++)
+		{
+			ui.Pump();
+			Thread.Sleep(5);
+		}
+		ui.Pump();
+	}
+
+	[AvaloniaFact]
+	public void Update_DownloadAndVerify_ChecksTheZip_ShowsItInFinder_AndNotesHowToOpenIt()
+	{
+		using UiSession ui = new UiSession();
+		string hash = Convert.ToHexString(SHA256.HashData(ZipBytes)).ToLowerInvariant();
+		UpdateSheetViewModel sheet = Check(ui, ReleaseWithFiles(hash, out string zipName));
+		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			sheet.PrimaryCommand.Execute(null);
+			Wait(ui, () => !sheet.IsDownloading);
+
+			Assert.True(sheet.IsDownloaded);
+			Assert.Equal("SDE 3.5.1 was downloaded and checked", sheet.Headline);
+			Assert.Contains("matched the release's SHA256SUMS", sheet.Detail);
+			Assert.Contains("shown in Finder", sheet.Detail);
+			Assert.Contains("If macOS says it can't check SDE for malicious software", sheet.OpeningNote);
+			Assert.Contains("Open Anyway", sheet.OpeningNote);
+			string saved = Path.Combine(sheet.DownloadFolder, zipName);
+			Assert.Equal(ZipBytes, File.ReadAllBytes(saved));
+			Assert.Equal("reveal:" + saved, ui.Dialogs.Opened.Last());
+			Assert.True(sheet.IsDoneButton);
+			ui.Snapshot("94d-update-downloaded");
+		}
+		finally
+		{
+			if (Directory.Exists(sheet.DownloadFolder))
+			{
+				Directory.Delete(sheet.DownloadFolder, true);
+			}
+		}
+	}
+
+	[AvaloniaFact]
+	public void Update_DownloadThatDoesNotMatch_IsDeleted_AndSaysSo()
+	{
+		using UiSession ui = new UiSession();
+		UpdateSheetViewModel sheet = Check(ui, ReleaseWithFiles(new string('0', 64), out _));
+		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			sheet.PrimaryCommand.Execute(null);
+			Wait(ui, () => !sheet.IsDownloading);
+
+			Assert.True(sheet.IsDownloadFailed);
+			Assert.Equal("SDE wasn't downloaded", sheet.Headline);
+			Assert.Contains("did not match the checksum", sheet.Detail);
+			Assert.Equal("Try Again", sheet.PrimaryText);
+			Assert.True(sheet.IsOffering);
+			Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
+			Assert.DoesNotContain(ui.Dialogs.Opened, o => o.StartsWith("reveal:"));
+			ui.Snapshot("94e-update-download-failed");
+		}
+		finally
+		{
+			if (Directory.Exists(sheet.DownloadFolder))
+			{
+				Directory.Delete(sheet.DownloadFolder, true);
+			}
+		}
+	}
+
+	[AvaloniaFact]
+	public void Update_WhileDownloading_ShowsProgress_AndCancelDeletesTheFile()
+	{
+		using UiSession ui = new UiSession();
+		GitHubFake inner = ReleaseWithFiles(new string('0', 64), out _);
+		TaskCompletionSource<HttpResponseMessage> never = new TaskCompletionSource<HttpResponseMessage>();
+		GitHubFake github = new GitHubFake(request => request.RequestUri.AbsolutePath.EndsWith(".zip") ? never.Task : inner.Answer(request));
+		UpdateSheetViewModel sheet = Check(ui, github);
+		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
+		try
+		{
+			sheet.PrimaryCommand.Execute(null);
+			Wait(ui, () => github.Requests >= 3);
+			Assert.True(sheet.IsDownloading);
+			Assert.Equal("Downloading SDE 3.5.1…", sheet.Headline);
+
+			sheet.StopDownloadCommand.Execute(null);
+			never.TrySetCanceled();   // this fake handler ignores the cancel token, as the network would not
+			Wait(ui, () => !sheet.IsDownloading);
+			Assert.True(sheet.IsDownloadFailed);
+			Assert.Contains("cancelled", sheet.Detail);
+			Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
+		}
+		finally
+		{
+			if (Directory.Exists(sheet.DownloadFolder))
+			{
+				Directory.Delete(sheet.DownloadFolder, true);
+			}
+		}
 	}
 
 	[AvaloniaTheory]

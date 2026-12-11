@@ -397,6 +397,9 @@ public sealed partial class SdeStore
 	/// <summary>Photo files to delete once the import that purged their rows has committed.</summary>
 	private readonly List<string> _pendingFileDeletes = new List<string>();
 
+	/// <summary>Photo files an import is about to delete (the unused-files list leaves them alone).</summary>
+	internal IReadOnlyList<string> PendingFileNames() => _pendingFileDeletes.ToList();
+
 	internal void DeletePendingFiles()
 	{
 		if (_pendingFileDeletes.Count == 0)

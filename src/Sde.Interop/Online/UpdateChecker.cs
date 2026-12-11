@@ -10,7 +10,14 @@ namespace Sde.Interop.Online;
 /// <param name="Version">The release's version, such as "3.5.1" (its tag without the "v").</param>
 /// <param name="PageUrl">The release's page on github.com, checked to be in SDE's repository.</param>
 /// <param name="PublishedOn">When it was published (UTC), when GitHub says.</param>
-public sealed record ReleaseInfo(string Version, string PageUrl, DateTime? PublishedOn);
+/// <param name="Assets">The release's files whose download address is in SDE's repository's releases on github.com.</param>
+public sealed record ReleaseInfo(string Version, string PageUrl, DateTime? PublishedOn, IReadOnlyList<ReleaseAsset> Assets = null);
+
+/// <summary>One file attached to a release.</summary>
+/// <param name="Name">The file's name, such as "SDE-3.5.1-osx-arm64.zip".</param>
+/// <param name="Url">Its download address, checked by <see cref="UpdateChecker.IsDownloadUrl"/>.</param>
+/// <param name="Size">Its size in bytes, as GitHub states it.</param>
+public sealed record ReleaseAsset(string Name, string Url, long Size);
 
 /// <summary>What Help, then Check for Updates found.</summary>
 public enum UpdateCheckOutcome
@@ -37,8 +44,9 @@ public sealed record UpdateCheckResult(UpdateCheckOutcome Outcome, ReleaseInfo L
 /// Help, then Check for Updates: it runs when the person chooses that, never in the background or at launch. It makes
 /// one HTTPS GET to GitHub's "latest release" address with a User-Agent naming only the app and its version, and sends
 /// nothing about the Mac, the person or the database. It reads only the fields it needs (tag_name, html_url,
-/// published_at, prerelease, draft), ignores pre-releases and drafts, and offers a release page only when it is on
-/// github.com in SDE's repository. It downloads and installs nothing. See docs/ONLINE-SERVICES.md.
+/// published_at, prerelease, draft, and each asset's name, browser_download_url and size), ignores pre-releases and
+/// drafts, and offers a release page or file only when it is on github.com in SDE's repository. It downloads nothing
+/// itself (<see cref="UpdateDownloader"/> does, when asked). See docs/ONLINE-SERVICES.md.
 /// </summary>
 public sealed class UpdateChecker
 {
@@ -134,7 +142,7 @@ public sealed class UpdateChecker
 		{
 			return new UpdateCheckResult(UpdateCheckOutcome.UpToDate, null, null);
 		}
-		return new UpdateCheckResult(UpdateCheckOutcome.NewerAvailable, new ReleaseInfo(published.ToString(), latest.PageUrl, latest.PublishedOn), null);
+		return new UpdateCheckResult(UpdateCheckOutcome.NewerAvailable, new ReleaseInfo(published.ToString(), latest.PageUrl, latest.PublishedOn, latest.Assets), null);
 	}
 
 	/// <summary>Said when GitHub answered with something SDE can't use.</summary>
@@ -156,6 +164,15 @@ public sealed class UpdateChecker
 			&& string.IsNullOrEmpty(uri.UserInfo)
 			&& uri.AbsolutePath.StartsWith("/" + Repository + "/releases/", StringComparison.OrdinalIgnoreCase)
 			&& !uri.AbsolutePath.Contains("..", StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// True when <paramref name="url"/> is an https address on github.com under SDE's repository's release downloads
+	/// (no other host, port, user name or scheme). GitHub sends such an address on to its file host.
+	/// </summary>
+	public static bool IsDownloadUrl(string url)
+	{
+		return IsReleasePage(url) && new Uri(url).AbsolutePath.StartsWith("/" + Repository + "/releases/download/", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static UpdateCheckResult Failed(string message, string detail) => new UpdateCheckResult(UpdateCheckOutcome.CouldNotCheck, null, message, detail);
@@ -191,10 +208,10 @@ public sealed class UpdateChecker
 	}
 
 	/// <summary>The fields read from GitHub's answer.</summary>
-	private sealed record LatestRelease(string Tag, string PageUrl, DateTime? PublishedOn, bool IsPrerelease, bool IsDraft);
+	private sealed record LatestRelease(string Tag, string PageUrl, DateTime? PublishedOn, bool IsPrerelease, bool IsDraft, List<ReleaseAsset> Assets);
 
 	/// <summary>
-	/// Reads only tag_name, html_url, published_at, prerelease and draft. Anything else in the answer is ignored. Null
+	/// Reads only tag_name, html_url, published_at, prerelease, draft and the assets' name, browser_download_url and size. Anything else in the answer is ignored. Null
 	/// (with <paramref name="problem"/> set) when the answer isn't a JSON object with those fields of the right kinds.
 	/// </summary>
 	private static LatestRelease Parse(string body, out string problem)
@@ -225,7 +242,19 @@ public sealed class UpdateChecker
 			{
 				published = at;
 			}
-			return new LatestRelease(tag.Trim(), page.Trim(), published, prerelease, draft);
+			List<ReleaseAsset> assets = new List<ReleaseAsset>();
+			if (root.TryGetProperty("assets", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
+			{
+				foreach (JsonElement item in list.EnumerateArray())
+				{
+					if (item.ValueKind == JsonValueKind.Object && TryString(item, "name", out string name) && TryString(item, "browser_download_url", out string url)
+						&& IsDownloadUrl(url.Trim()) && item.TryGetProperty("size", out JsonElement size) && size.ValueKind == JsonValueKind.Number && size.TryGetInt64(out long bytes))
+					{
+						assets.Add(new ReleaseAsset(name.Trim(), url.Trim(), bytes));
+					}
+				}
+			}
+			return new LatestRelease(tag.Trim(), page.Trim(), published, prerelease, draft, assets);
 		}
 		catch (JsonException ex)
 		{

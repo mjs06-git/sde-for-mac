@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Sheets;
+using Sde.Data;
 
 namespace Sde.App.ViewModels;
 
@@ -21,6 +22,77 @@ public sealed partial class MainViewModel
 		if (value != null)
 		{
 			value.ShowWhatsNew = () => _ = ShowWhatsNew();
+		}
+	}
+
+	/// <summary>
+	/// File, then Check Database: SQLite's integrity check on the open database, as a job. Says no problems were found, or
+	/// lists the first few and offers the newest backup that passes its own check. Nothing is restored unless it is chosen.
+	/// </summary>
+	[RelayCommand]
+	private async Task CheckDatabase()
+	{
+		Editor?.Save();
+		BackupService checker = new BackupService(_app.Store.Database);
+		JobOutcome<(List<string> Problems, BackupInfo Good)> result = await _app.Jobs.RunAsync("Checking the database", (progress, ct) =>
+		{
+			List<string> problems = checker.FindProblems();
+			BackupInfo good = problems.Count == 0 ? null
+				: (_app.Backups?.List() ?? new List<BackupInfo>()).FirstOrDefault(b => BackupService.Check(Path.Combine(b.Folder, "sde.sqlite")) == "ok");
+			return (problems, good);
+		}, "Couldn't check the database");
+		if (!result.Completed)
+		{
+			return;
+		}
+		if (result.Value.Problems.Count == 0)
+		{
+			_app.Dialogs.Notify("No problems found", "The database passed SQLite's integrity check.");
+			return;
+		}
+		string found = string.Join("\n", result.Value.Problems.Select(p => "• " + p));
+		BackupInfo backup = result.Value.Good;
+		if (backup == null)
+		{
+			_app.Dialogs.Notify("Problems found", $"SQLite found:\n{found}\n\nNo backup passes the check, so nothing can be restored. Export Diagnostics from the Help menu and send it with your report.", isError: true);
+			return;
+		}
+		string when = backup.TakenOn.ToString("dddd, MMM d, yyyy 'at' h:mm tt");
+		if (!await _app.Dialogs.ConfirmAsync("Problems found", $"SQLite found:\n{found}\n\nThe newest backup that passes the check is from {when}. Restoring puts everything back to then. What's there now is backed up first.", "Restore", destructive: true))
+		{
+			return;
+		}
+		try
+		{
+			_app.RestoreBackup(backup);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			_app.Errors.Show("Couldn't restore the backup", ex);
+			return;
+		}
+		_app.Dialogs.Notify("Backup restored", $"The database is as it was on {when}.");
+	}
+
+	/// <summary>
+	/// On launch: when the last session never reached a clean quit, one sheet offers Export Diagnostics and Reopen, which
+	/// shows the page and structure that were open. Otherwise those are shown at once. Also says, once, when the settings
+	/// file couldn't be read. Returns after the sheet closes.
+	/// </summary>
+	public async Task RecoverFromCrashAsync(bool crashed)
+	{
+		if (_app.Settings.FallbackNotice is string notice)
+		{
+			_app.Dialogs.Notify("Settings couldn't be read", notice, isError: true);
+		}
+		if (!crashed)
+		{
+			RestorePlace();
+			return;
+		}
+		if (await Sheets.ShowAsync(new CrashRecoverySheetViewModel(() => ExportDiagnosticsCommand.ExecuteAsync(null))) is true)
+		{
+			RestorePlace();
 		}
 	}
 

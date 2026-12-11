@@ -157,6 +157,12 @@ same records, SDE:
 Each import is **one batch in edit history** ("Imported from county-parcels.csv"), so you can see everything it did.
 If an assessment or structure is deleted in SDE, its link goes with it, and the next import creates it again as new.
 
+### An Excel export you edited
+
+A file made by SDE's own **Export to Excel** is not imported with a profile. SDE recognizes it by its 218 headers and opens a
+preview of what the edits would change, matching each row to its assessment by the AssessmentID column. See
+[Changing an Excel export and bringing it back](USER-GUIDE.md#changing-an-excel-export-and-bringing-it-back).
+
 ### Examples
 
 | Example | What it is | Each record becomes | Matches by |

@@ -36,6 +36,7 @@
           <NativeMenuItem Header="Backups…" Command="{Binding DatabaseSwitcher.BackupsCommand}" />
           <NativeMenuItem Header="Save a Copy of the Database…" Command="{Binding Settings.BackUpCommand}" />
           <NativeMenuItem Header="Move or Copy the Database…" Command="{Binding DatabaseSwitcher.MoveOrCopyCommand}" />
+          <NativeMenuItem Header="Check Database" Command="{Binding CheckDatabaseCommand}" />
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
@@ -59,6 +60,7 @@
           <NativeMenuItem Header="Find" Gesture="Cmd+F" Command="{Binding FindCommand}" />
           <NativeMenuItem Header="Search and Replace…" Command="{Binding Structures.SearchReplaceCommand}" />
           <NativeMenuItem Header="Set a Field on Checked Structures…" Command="{Binding Structures.BulkEditCommand}" />
+          <NativeMenuItem Header="Activity…" Command="{Binding ShowActivityCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="View">
@@ -76,6 +78,7 @@
         <NativeMenu>
           <NativeMenuItem Header="New Event…" Command="{Binding NewEventCommand}" />
           <NativeMenuItem Header="Manage Events…" Command="{Binding ManageEventsCommand}" />
+          <NativeMenuItem Header="Archive Event…" Command="{Binding ArchiveEventCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
         </NativeMenu>
@@ -138,10 +141,14 @@
     <DataTemplate DataType="sh:RecalculateSheetViewModel"><v:RecalculateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ArchiveEventSheetViewModel"><v:ArchiveEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:CommunityProfileSheetViewModel"><v:CommunityProfileSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PickSampleSheetViewModel"><v:PickSampleSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:PermitImportSheetViewModel"><v:PermitImportSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:EcFolderSheetViewModel"><v:EcFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoMarkupSheetViewModel"><v:PhotoMarkupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TeamSheetViewModel"><v:TeamSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SplitTeamsSheetViewModel"><v:SplitTeamsSheetView /></DataTemplate>
@@ -162,14 +169,17 @@
     <DataTemplate DataType="sh:BulkAutoFillSheetViewModel"><v:BulkAutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ApplyCostDataSheetViewModel"><v:ApplyCostDataSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ImportCostDataSheetViewModel"><v:ImportCostDataSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ExcelRoundTripSheetViewModel"><v:ExcelRoundTripSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoFolderSheetViewModel"><v:PhotoFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:RestoreBackupSheetViewModel"><v:RestoreBackupSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:CrashRecoverySheetViewModel"><v:CrashRecoverySheetView /></DataTemplate>
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HistorySheetViewModel"><v:HistorySheetView /></DataTemplate>
     <DataTemplate DataType="sh:NameSheetViewModel"><v:NameSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkEditSheetViewModel"><v:BulkEditSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SearchReplaceSheetViewModel"><v:SearchReplaceSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CopyFromSheetViewModel"><v:CopyFromSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ActivitySheetViewModel"><v:ActivitySheetView /></DataTemplate>
     <DataTemplate DataType="sh:ShortcutsSheetViewModel"><v:ShortcutsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ConfirmSheetViewModel"><v:ConfirmSheetView /></DataTemplate>
     <DataTemplate DataType="sh:MoveOrCopySheetViewModel"><v:MoveOrCopySheetView /></DataTemplate>

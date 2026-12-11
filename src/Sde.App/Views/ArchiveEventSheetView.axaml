@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ArchiveEventSheetView"
+             x:DataType="sh:ArchiveEventSheetViewModel">
+  <!-- Event, Archive Event: pick the event, optionally move its assessments to Recently Deleted afterward -->
+  <StackPanel Spacing="16">
+    <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
+    <StackPanel Spacing="4" IsVisible="{Binding HasEvents}">
+      <TextBlock Classes="fieldLabel" Text="Event" />
+      <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" AutomationProperties.Name="Event to archive" />
+    </StackPanel>
+    <CheckBox IsVisible="{Binding HasEvents}" IsChecked="{Binding MoveAfter}"
+              AutomationProperties.Name="Move these assessments to Recently Deleted after archiving">
+      <TextBlock TextWrapping="Wrap" Text="Move these assessments to Recently Deleted after archiving." />
+    </CheckBox>
+    <c:SheetFooter PrimaryText="Choose Where to Save…" PrimaryCommand="{Binding ChooseCommand}"
+                   PrimaryToolTip="Writes a copy and checks it. Assessments move only if the box is checked, and only after the check passes." />
+  </StackPanel>
+</UserControl>

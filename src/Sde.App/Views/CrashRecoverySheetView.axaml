@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.CrashRecoverySheetView"
+             x:DataType="sh:CrashRecoverySheetViewModel">
+  <StackPanel Spacing="16">
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    <c:SheetFooter LeadingText="Export Diagnostics…" LeadingCommand="{Binding ExportDiagnosticsCommand}" CancelText="Not Now"
+                   PrimaryText="Reopen" PrimaryCommand="{Binding ReopenCommand}" />
+  </StackPanel>
+</UserControl>

@@ -320,6 +320,18 @@ public class TrashAndBackupTests
 	}
 
 	[Fact]
+	public void FindProblems_IsEmptyForACleanDatabase_AndListsDamage()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		BackupService b = new BackupService(t.Database);
+		Assert.Empty(b.FindProblems());
+
+		DamageAnIndex(t.Database.FilePath, SqliteConnection.ClearAllPools);
+		Assert.NotEmpty(b.FindProblems());
+	}
+
+	[Fact]
 	public void Restore_RefusesADamagedBackup_AndChangesNothing()
 	{
 		using TempDatabase t = new TempDatabase();
@@ -383,5 +395,130 @@ public class TrashAndBackupTests
 
 		Directory.CreateDirectory(Path.Combine(home, "Library", "Mobile Documents", "com~apple~CloudDocs", "Documents"));
 		Assert.Equal("iCloud Drive", DatabaseFiles.SharedPlace(db, home));
+	}
+
+	[Fact]
+	public void SecondFolder_GetsEachBackupInAFolderForTheDatabase_AndKeepsOnlyTheNewest()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		string second = Path.Combine(t.Folder, "Cloud");
+		Directory.CreateDirectory(second);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		List<bool> outcomes = new List<bool>();
+		BackupService b = new BackupService(t.Database, () => now, keep: 2, secondFolder: second) { SecondCopied = outcomes.Add };
+		for (int i = 0; i < 3; i++)
+		{
+			b.BackUp(null);
+			now = now.AddDays(1);
+		}
+
+		Assert.Equal(new[] { true, true, true }, outcomes);
+		Assert.StartsWith(second, b.Second.BackupsFolder);
+		Assert.Contains(t.Database.DatabaseId.ToString("N")[..8], b.Second.BackupsFolder);
+		Assert.Equal(2, b.List().Count);
+		List<BackupInfo> copies = b.Second.List();
+		Assert.Equal(b.List().Select(x => Path.GetFileName(x.Folder)), copies.Select(x => Path.GetFileName(x.Folder)));
+		Assert.All(copies, c => Assert.True(b.IsInSecond(c)));
+		Assert.Empty(Directory.GetDirectories(b.Second.BackupsFolder, "*.partial"));
+	}
+
+	[Fact]
+	public void SecondFolder_LinksPhotosItAlreadyHas_InsteadOfCopyingThemAgain()
+	{
+		using TempDatabase t = new TempDatabase();
+		Directory.CreateDirectory(t.Database.AttachmentsFolder);
+		File.WriteAllText(Path.Combine(t.Database.AttachmentsFolder, "photo.jpg"), "photo");
+		string second = Path.Combine(t.Folder, "Cloud");
+		Directory.CreateDirectory(second);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now, secondFolder: second);
+		b.BackUp(null);
+		now = now.AddDays(1);
+		b.BackUp(null);
+
+		List<string> copies = b.Second.List().Select(x => Path.Combine(x.Folder, "attachments", "photo.jpg")).ToList();
+		Assert.Equal(2, copies.Count);
+		// Linked copies are one file on disk: a write through one shows in the other.
+		File.AppendAllText(copies[0], " changed");
+		Assert.Equal("photo changed", File.ReadAllText(copies[1]));
+	}
+
+	[Fact]
+	public void MissingSecondFolder_DoesNotStopTheMainBackup_IsReported_AndIsNotCreated()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		string second = Path.Combine(t.Folder, "Unplugged disk");
+		List<bool> outcomes = new List<bool>();
+		BackupService b = new BackupService(t.Database, () => new DateTime(2026, 10, 1, 8, 0, 0), secondFolder: second) { SecondCopied = outcomes.Add };
+
+		BackupInfo made = b.BackUp("opened");
+
+		Assert.True(Directory.Exists(made.Folder));
+		Assert.Equal(new[] { false }, outcomes);
+		Assert.False(Directory.Exists(second));
+
+		// Plugged in again: the next launch catches up with the newest backup even though nothing changed.
+		Directory.CreateDirectory(second);
+		Assert.Null(b.BackUpIfNoneToday());
+		Assert.Equal(new[] { false, true }, outcomes);
+		Assert.Single(b.Second.List());
+	}
+
+	[Fact]
+	public void BackupInTheSecondFolder_CanBeListedAndRestored()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		string second = Path.Combine(t.Folder, "Cloud");
+		Directory.CreateDirectory(second);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now, secondFolder: second);
+		b.BackUp(null);
+		Directory.Delete(b.BackupsFolder, recursive: true);   // the main folder is gone
+		Assert.Empty(b.List());
+		BackupInfo copy = Assert.Single(b.Second.List(withCounts: true));
+		Assert.Equal(1, copy.Structures);
+		t.Store.TrashProperty(f.Property.PropertyID);
+		Assert.Equal((0, 0), t.Store.Counts());
+		now = now.AddMinutes(5);
+
+		b.Restore(copy);
+
+		Assert.Equal((1, 1), t.Store.Counts());
+	}
+
+	[Fact]
+	public void Recheck_FindsADamagedBackupInEitherFolder_OnceAWeekHasPassed_AndNotAgainWithinTheWeek()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		string second = Path.Combine(t.Folder, "Cloud");
+		Directory.CreateDirectory(second);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now, secondFolder: second);
+		b.BackUp(null);
+		BackupInfo copy = Assert.Single(b.Second.List());
+		DamageAnIndex(Path.Combine(copy.Folder, "sde.sqlite"));
+
+		Assert.Equal(0, b.Recheck().Checked);   // made today: nothing is due
+
+		now = now.AddDays(8);
+		BackupService.RecheckResult first = b.Recheck();
+		Assert.Equal(2, first.Checked);
+		Assert.Equal(copy.Folder, Assert.Single(first.NewProblems).Backup.Folder);
+
+		now = now.AddDays(3);
+		BackupService.RecheckResult again = b.Recheck();
+		Assert.Equal(0, again.Checked);          // checked within the week
+		Assert.Empty(again.NewProblems);
+		Assert.Single(again.AllProblems);        // but still known to be damaged
+
+		now = now.AddDays(5);
+		BackupService.RecheckResult later = b.Recheck();
+		Assert.Equal(2, later.Checked);
+		Assert.Empty(later.NewProblems);         // told once
+		Assert.Single(later.AllProblems);
 	}
 }
