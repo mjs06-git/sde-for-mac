@@ -278,9 +278,44 @@
       refreshCosts(a);
       refreshElements(a);
     }
+    refreshIssues(a);
     renderStatus(a);
     renderOthers(a, fresh);
     show("edit");
+  }
+
+  // ───────── Rule checks (advisory: they never block a save) ─────────
+
+  function issueNode(i) {
+    return el("p", { className: "field-issue " + i.severity }, [
+      el("span", { className: "issue-kind", text: i.severity === "error" ? "Fix: " : "Check: " }),
+      document.createTextNode(i.message)
+    ]);
+  }
+
+  // Fills a container with issues, only when they changed, so the page isn't redrawn under the person's finger.
+  function fillIssues(box, list) {
+    var sig = list.map(function (i) { return i.severity + ":" + i.message; }).join("\n");
+    if (box.getAttribute("data-sig") === sig) { return; }
+    box.setAttribute("data-sig", sig);
+    box.textContent = "";
+    list.forEach(function (i) { box.appendChild(issueNode(i)); });
+  }
+
+  function refreshIssues(a) {
+    var byKey = {}, loose = [];
+    (a.issues || []).forEach(function (i) {
+      var box = i.key ? $(fieldId(i.key) + "-issues") : null;
+      if (box) { (byKey[i.key] = byKey[i.key] || []).push(i); } else { loose.push(i); }
+    });
+    a.steps.forEach(function (s) {
+      s.fields.forEach(function (f) {
+        var box = $(fieldId(f.key) + "-issues");
+        if (box) { fillIssues(box, byKey[f.key] || []); }
+      });
+    });
+    fillIssues($("issues-list"), loose);
+    $("issues-card").hidden = loose.length === 0;
   }
 
   // ───────── Numbers and money ─────────
@@ -633,8 +668,10 @@
     input.setAttribute("data-key", f.key);
     input.disabled = locked;
     var error = el("p", { className: "field-error", id: id + "-error", hidden: true });
-    input.setAttribute("aria-describedby", error.id);
+    var issues = el("div", { className: "field-issues", id: id + "-issues" });
+    input.setAttribute("aria-describedby", error.id + " " + issues.id);
     wrap.appendChild(error);
+    wrap.appendChild(issues);
     input.addEventListener("change", function () { save(f.key, readValue(input)); });
     setValue(f, input);
     return wrap;

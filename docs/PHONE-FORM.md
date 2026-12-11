@@ -75,6 +75,21 @@ the Mac with **Revoke**, which signs it out immediately.
 An assessment that is **Final** or **Letter sent** can be read on the phone but not changed; the phone says so, and it
 can be reopened on the Mac. To look at the structure again, tap **Start another assessment** at the bottom of the page.
 
+### Rule checks
+
+Under a field, a tinted box shows what the Mac's checks say about it: FEMA's validation rules (the editor's red and
+yellow pins) and the quality checks that look at one assessment, run on the saved assessment after every save. They are
+advice and never stop a save, and they look different from the plain red text the phone shows when a value can't be
+stored. **Fix** (red) is a required rule or a quality error; **Check** (amber) is a recommended rule or a quality
+warning. A check that is about no field the phone shows, such as "There are no photos", is listed in the **To check**
+card under the result. The same message on one field is shown once.
+
+The database's quality settings apply: thresholds, and findings someone set aside on the Mac stay hidden. The checks that
+compare structures (same parcel, address or location, unusual value or flood elevation) and the photo checks need the
+whole database or the photo files, so the phone doesn't run them. FEMA's green "suggested" rules and the quality notes
+are left out, as the Mac keeps them out of its To check list. A required rule can name a field the phone doesn't show for
+this structure; it then appears in the **To check** card. Each save adds about 4 ms on the Mac (three small reads).
+
 ### Status
 
 The **Status** card sets **Draft** or **Reviewed**, the two statuses before a determination is made. The Mac has no

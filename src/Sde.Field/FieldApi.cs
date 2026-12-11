@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
 
@@ -59,7 +60,14 @@ public sealed record AssessmentDto(Guid AssessmentId, Guid PropertyId, string Ad
 	string LockedMessage, string Result, decimal? PercentDamage, string DamageMessage, int PhotoCount, IReadOnlyList<StepDto> Steps,
 	string StatusValue, IReadOnlyList<OptionDto> StatusChoices, string StatusNote, bool DamageUndetermined, IReadOnlyList<ElementDto> Elements,
 	IReadOnlyList<CostAdjustmentDto> CostAdjustments, IReadOnlyList<AdditionalAdjustmentDto> AdditionalAdjustments, TotalsDto Totals,
-	IReadOnlyList<SiblingDto> Assessments);
+	IReadOnlyList<SiblingDto> Assessments, IReadOnlyList<IssueDto> Issues);
+
+/// <summary>
+/// One advisory rule check (FEMA's validation rules or the Mac's quality checks). <see cref="Key"/> is the phone field it is
+/// about, or null when the phone shows no such field. <see cref="Severity"/> is "error" or "warning". Issues never block a
+/// save, and they are not the refusal text the server sends when a value can't be stored.
+/// </summary>
+public sealed record IssueDto(string Key, string Severity, string Message);
 
 /// <summary>A change sent by the phone: a field key and its new value as text (empty or null clears it).</summary>
 public sealed record ChangeDto(string Key, string Value);
@@ -258,7 +266,58 @@ public static class FieldApi
 		return new AssessmentDto(a.AssessmentID, p.PropertyID, Blank(address, "(no address)"), TypeName(p.StructureTypeID),
 			AssessmentStatuses.Label(status.Value), locked != null, locked, ResultText(a.PercentDamage, a.DamageMessage),
 			GaugePercent(a), a.DamageMessage ?? "", file.Attachments.Count, steps, status.Value.ToString(), choices, note, a.PhysicalDamage,
-			elements, costs, extras, totals, Siblings(store, p.PropertyID, a.AssessmentID, status));
+			elements, costs, extras, totals, Siblings(store, p.PropertyID, a.AssessmentID, status), Issues(store, file));
+	}
+
+	private static readonly ConditionalWeakTable<ReferenceData, AssessmentValidator> Validators = new ConditionalWeakTable<ReferenceData, AssessmentValidator>();
+
+	/// <summary>
+	/// The rule checks on the file as it is now, as the Mac runs them: FEMA's validation rules (<see cref="AssessmentValidator"/>,
+	/// with the "Lat/Long Validation" preference) and the quality checks that look at one assessment, with the database's
+	/// thresholds and the findings someone set aside left out. Required rules and quality errors are "error"; recommended
+	/// rules and quality warnings are "warning". FEMA's suggested (owner and mailing) rules and quality notes are left out,
+	/// as the Mac keeps them out of its To Check list. The checks that compare structures (same parcel, address, location,
+	/// unusual value or flood elevation) need the whole database, so they are not run here. A field the phone doesn't show
+	/// for this structure has a null key. Identical messages on one field are listed once (FEMA has two rules for Base cost).
+	/// </summary>
+	private static IReadOnlyList<IssueDto> Issues(SdeStore store, AssessmentFile file)
+	{
+		List<IssueDto> list = new List<IssueDto>();
+		AssessmentValidator validator = Validators.GetValue(store.Reference, static r => new AssessmentValidator(r));
+		foreach (ValidationIssue i in validator.Validate(file, store.GetPreferences().LatLong))
+		{
+			if (i.Severity != IssueSeverity.Suggested)
+			{
+				AddIssue(list, file, i.Model == "Property" ? FieldModel.Property : FieldModel.Assessment, i.ControlName,
+					i.Severity == IssueSeverity.Required ? "error" : "warning", i.Message);
+			}
+		}
+		MethodsSettings methods = store.GetMethods();
+		QaInput input = new QaInput
+		{
+			Assessments = new[] { file }, Reference = store.Reference, Options = methods.Qa, SubstantialPercent = methods.SubstantialPercent,
+			Dismissals = store.GetQaDismissals(),
+		};
+		foreach (QaFinding f in QaRules.Check(input))
+		{
+			if (!f.IsDismissed && f.Severity != QaSeverity.Info && f.ObjectId == file.Assessment.AssessmentID && QaRules.Rule(f.RuleId) is { Pairwise: false })
+			{
+				FieldInfo field = FieldCatalog.Get(f.FieldKey);
+				AddIssue(list, file, field?.Model ?? FieldModel.Assessment, field?.Member, f.Severity == QaSeverity.Error ? "error" : "warning", f.Message);
+			}
+		}
+		return list;
+	}
+
+	private static void AddIssue(List<IssueDto> list, AssessmentFile file, FieldModel model, string member, string severity, string message)
+	{
+		FieldInfo field = FieldCatalog.Find(model, member);
+		string key = field != null && field.AppliesTo(file) ? field.Key : null;
+		string text = message?.Trim();
+		if (!string.IsNullOrEmpty(text) && !list.Any(x => x.Key == key && x.Message == text))
+		{
+			list.Add(new IssueDto(key, severity, text));
+		}
 	}
 
 	/// <summary>

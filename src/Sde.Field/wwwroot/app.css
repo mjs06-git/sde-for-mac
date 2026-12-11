@@ -360,6 +360,22 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 
 .field-error { color: var(--danger); margin: 6px 0 0; font-size: 15px; }
 
+/* Advisory rule checks: a tinted box with a bar and a word, so they differ from the plain red refusal text above */
+.field-issues { margin: 0; padding: 0; list-style: none; }
+.field-issue {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 4px solid var(--warning);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--text);
+  font-size: 15px;
+}
+.field-issue.error { border-left-color: var(--danger); background: var(--danger-bg); }
+.issue-kind { font-weight: 600; color: var(--warning); }
+.field-issue.error .issue-kind { color: var(--danger); }
+#issues-card { padding: 2px 16px 14px; }
+
 .save-status { min-height: 1.4em; color: var(--success); margin: 8px 0 0; font-size: 15px; font-weight: 600; }
 
 /* Photos */
