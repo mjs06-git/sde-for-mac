@@ -284,5 +284,60 @@ public class DataSafetyUiTests
 		Assert.Equal(target, ui.Services.Settings.DatabasePath);
 		Assert.DoesNotContain(old, ui.Services.RecentDatabases());
 	}
-}
 
+	/// <summary>Settings, Backups: choosing and removing a second folder, its status line, and the Restore sheet listing both folders.</summary>
+	[AvaloniaFact]
+	public async Task SecondBackupFolder_IsChosenInSettings_ShowsHowCopyingIsGoing_AndBothFoldersAreListedForRestore()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Open(Path.Combine(ui.Folder, "event.sqlite"));
+		await ui.Services.OpeningBackup;
+		SampleCases.RanchFlood(ui.Store);
+		string second = Path.Combine(ui.Folder, "External disk");
+		Directory.CreateDirectory(second);
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.Backups);
+		ui.Pump();
+		Assert.False(ui.Main.Settings.HasSecondBackupFolder);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		try
+		{
+			ui.Dialogs.Answers.Enqueue(second);
+			await ui.Main.Settings.ChooseSecondBackupFolderCommand.ExecuteAsync(null);
+			Assert.Equal(second, AppSettings.Load().SecondBackupFolder);
+			Assert.Equal("Nothing copied yet", ui.Main.Settings.SecondBackupStatus);
+
+			ui.Services.Backups.BackUp("test");
+			Assert.StartsWith("Last copied ", ui.Main.Settings.SecondBackupStatus);
+
+			ui.Main.RestoreBackupCommand.Execute(null);
+			ui.Pump();
+			RestoreBackupSheetViewModel sheet = Assert.IsType<RestoreBackupSheetViewModel>(ui.Main.Sheets.Current);
+			Assert.Contains(sheet.Backups, r => r.Detail.Contains("in the second folder"));
+			Assert.Contains(sheet.Backups, r => r.Detail.Contains("in the backups folder"));
+
+			Directory.Delete(second, recursive: true);
+			ui.Services.Backups.BackUp("test");
+			Assert.StartsWith("Not available since ", ui.Main.Settings.SecondBackupStatus);
+
+			ui.Main.Settings.RemoveSecondBackupFolderCommand.Execute(null);
+			Assert.False(ui.Main.Settings.HasSecondBackupFolder);
+			Assert.Null(AppSettings.Load().SecondBackupFolder);
+		}
+		finally
+		{
+			ui.Services.SetSecondBackupFolder(null);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task BackupRecheck_RemembersWhatItFound_ForSettings()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Open(Path.Combine(ui.Folder, "event.sqlite"));
+		await ui.Services.OpeningBackup;
+		ui.Services.RunRecheck(ui.Services.Backups);
+		Assert.EndsWith("All backups checked out.", ui.Main.Settings.BackupCheckText);
+		Assert.NotNull(AppSettings.Load().LastBackupCheck);
+	}
+}

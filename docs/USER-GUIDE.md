@@ -1353,6 +1353,18 @@ Choose…**. SDE makes a folder in it for each database. Each new backup there c
 are new since the last one. Backups made before stay where they were. If the disk isn't connected when SDE backs up, the
 backup goes beside the database and SDE says so. **Use Default** goes back to the folder beside the database.
 
+To keep a second copy of every backup, choose **Settings > Backups > Second backups folder > Choose…** and pick an
+external disk or a folder that syncs to the cloud. SDE makes a folder in it for each database and copies each backup
+there after the main backup is done. It keeps the same number of backups there as in the main folder. If the folder
+isn't there (the disk is unplugged, or the cloud folder isn't synced yet), SDE skips it and the main backup goes ahead as
+usual. **Settings > Backups** shows "Last copied" with the date, or "Not available since" with the date it was first
+missed. SDE catches up the next time it opens or quits. **Remove** stops the copying and leaves what is there.
+
+A backup can be damaged after it is made. About two minutes after SDE opens, and at most once a day, it checks every
+backup (in both folders) that hasn't been checked for a week. It works in the background and never while you save. If
+a backup fails, SDE tells you once and names it. **Settings > Backups > Last backup check** shows when it last ran and
+what it found. Don't restore a backup that failed.
+
 Before each backup, SDE checks the database for damage. If it finds any, SDE says so and keeps every backup until the
 problem is fixed, so the good ones from before aren't removed. Restore the last good one ([below](#restoring-a-backup)).
 SDE won't restore a backup that is itself damaged.
@@ -1361,10 +1373,31 @@ Keep the database in a folder on the Mac. iCloud Drive (including Desktop and Do
 Dropbox, OneDrive, Google Drive and network drives can damage a database while it is open, and SDE warns when you open
 one there. To share, use **Import & Export** or [work packages](#work-packages-assessing-on-another-mac-without-a-connection).
 
+### Checking the database
+Choose **File > Check Database** to check the open database for damage at any time. SDE runs SQLite's full integrity
+check in the background and says **No problems found**, or lists the first few problems. If there are problems, SDE
+offers the newest backup that passes its own check. Nothing is restored unless you choose **Restore**; SDE backs up the
+current state first, as in [Restoring a backup](#restoring-a-backup).
+
+### Storage
+**Settings > Backups > Storage** shows what the database file, photos, documents, map layers and backups take up, with
+the number of files in each. Backups are counted by their database and layers copies only, because their photos and
+documents are links to the same files.
+
+**Find Unused Files…** lists photo and document files that nothing in the database uses, with their total size. This
+includes files left behind by an interrupted import. A photo in Recently Deleted counts as used. After you confirm, the
+files go to the Mac's Trash, so you can put them back. Nothing moves without that list.
+
+**Shrink Photos…** saves JPEG photos longer than the size you choose (4,000, 3,000 or 2,000 pixels) again at a smaller
+size. It tells you how many photos and about how much space that saves, then backs up first. That backup keeps the
+full-size photos until it is removed. The date, location and markup of each photo stay. A photo that would not get
+smaller is left as it is. PNG and other non-JPEG files are never changed (SDE already stores HEIC photos as JPEG). Press
+**Stop** at any time: each photo is either as it was or fully replaced.
+
 ### Restoring a backup
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
-2. Pick the backup by its date and time.
+2. Pick the backup by its date and time. With a second folder, each backup says which folder it is in.
 3. SDE first backs up the current state (labeled *before restore*), so you can undo the restore. It then reopens the
    database.
 
@@ -1384,6 +1417,12 @@ archive the event when it's over.
   also work with FEMA's SDE. Choose **Keep mine**, **Replace mine** or **Keep both** to decide what happens to
   structures present in both databases.
 - Don't open the same database file from two Macs at once, for example on a shared network drive.
+  If you do, SDE tries to notice. While a database is open, each Mac leaves a small file beside it (named like the
+  database, ending in `.mac-` and a code) and updates it every 30 seconds. When another Mac's file was updated in the
+  last minute, SDE names that Mac and says when it was last seen, because two Macs saving to one database on a shared
+  folder can lose or damage work. Opening asks you to choose **Open Anyway** or **Cancel**. After that, SDE tells you
+  once. A Mac that quit without closing, or lost its connection, stops counting after a minute. These files are not
+  part of the database and are never exported, so you can delete any that are left behind.
 - For inspectors in the field, use the [phone form](#15-the-phone-form).
 
 ### Share your setup
@@ -1417,6 +1456,8 @@ adds one.
 | "Showing the Classic Map" | The interactive map couldn't start, so SDE drew the Classic map instead; the message says why. Choose **More > Interactive Map (MapLibre)** on the map to try again. |
 | "This Database May Be Damaged" | SDE's check before a backup found a problem. Keep working only if you must; restore the last good backup ([17](#restoring-a-backup)). SDE keeps every backup until the database checks out again. |
 | "This Database Is in iCloud Drive" (or Dropbox, OneDrive, a network volume) | Move it to a folder on the Mac with **File > Move or Copy the Database…** ([17](#automatic-backups)). |
+| "SDE quit unexpectedly" | SDE didn't close properly last time (a crash, a force quit or a power cut). **Export Diagnostics…** saves the zip to send with a report. **Reopen** shows the page and structure you were on. **Not Now** leaves you on the first page. It shows once. If you suspect damage, choose **File > Check Database** ([17](#checking-the-database)). |
+| "Settings couldn't be read" | SDE's settings file was cut short or unreadable. SDE used the copy from your last save, or the defaults if there was none. Check your recent databases, your name for edit history and your options in **Settings**. |
 | A phone can't reach the Mac | Check both are on the same Wi-Fi. Guest networks often keep devices apart: use another network or a hotspot. On the Mac, check **System Settings > Privacy & Security > Local Network** allows SDE. |
 | I deleted something by mistake | Look in **Recently Deleted** in the sidebar's Data section (⌘7, 30 days). After that, [restore a backup](#restoring-a-backup). |
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |

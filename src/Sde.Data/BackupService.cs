@@ -45,15 +45,32 @@ public sealed class BackupService
 
 	/// <param name="folder">A folder chosen for backups (another disk, say); null keeps them beside the database.</param>
 	/// <param name="keep">How many backups to keep (at least 1).</param>
-	public BackupService(SdeDatabase database, Func<DateTime> clock = null, string folder = null, int keep = DefaultKeep)
+	/// <param name="secondFolder">A second place (an external disk, a cloud folder) every backup is also copied to; null for none.</param>
+	public BackupService(SdeDatabase database, Func<DateTime> clock = null, string folder = null, int keep = DefaultKeep, string secondFolder = null)
 	{
 		Keep = Math.Max(1, keep);
+		if (!string.IsNullOrWhiteSpace(secondFolder))
+		{
+			Second = new BackupService(database, clock, secondFolder, keep);
+		}
 		_database = database;
 		Clock = clock ?? (() => DateTime.Now);
 		_folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
 	}
 
 	public Func<DateTime> Clock { get; }
+
+	/// <summary>
+	/// The backups in the second folder, laid out like this service's own so they can be listed, checked and restored;
+	/// null when there is no second folder.
+	/// </summary>
+	public BackupService Second { get; }
+
+	/// <summary>Called after each try at copying a backup to the second folder, with whether it worked.</summary>
+	public Action<bool> SecondCopied { get; set; }
+
+	/// <summary>True when <paramref name="backup"/> is in the second folder.</summary>
+	public bool IsInSecond(BackupInfo backup) => Second != null && Path.GetDirectoryName(backup.Folder) == Second.BackupsFolder;
 
 	/// <summary>
 	/// Where this database's backups go: the Backups folder beside it, or in a chosen folder, a folder named for this
@@ -78,6 +95,49 @@ public sealed class BackupService
 		catch (SqliteException ex)
 		{
 			return ex.Message;
+		}
+	}
+
+	/// <summary>
+	/// The full check for File, then Check Database: SQLite's integrity check and its foreign key check on the open
+	/// database, through its own connection. Returns the first <paramref name="max"/> problems in plain words, or an
+	/// empty list when there are none. Slower than <see cref="Check"/> on a large database, so run it as a job.
+	/// </summary>
+	public List<string> FindProblems(int max = 5)
+	{
+		try
+		{
+			return _database.Read(c =>
+			{
+				List<string> found = new List<string>();
+				using (SqliteCommand integrity = c.CreateCommand())
+				{
+					integrity.CommandText = $"PRAGMA integrity_check({max})";
+					using SqliteDataReader r = integrity.ExecuteReader();
+					while (r.Read() && found.Count < max)
+					{
+						string line = r.GetString(0);
+						if (line != "ok")
+						{
+							found.Add(line);
+						}
+					}
+				}
+				using (SqliteCommand keys = c.CreateCommand())
+				{
+					keys.CommandText = "PRAGMA foreign_key_check";
+					using SqliteDataReader r = keys.ExecuteReader();
+					while (r.Read() && found.Count < max)
+					{
+						found.Add($"A row in {r.GetString(0)} points to a {r.GetString(2)} row that is missing.");
+					}
+				}
+				return found;
+			});
+		}
+		catch (SqliteException ex)
+		{
+			return new List<string> { ex.Message };
 		}
 	}
 
@@ -108,6 +168,10 @@ public sealed class BackupService
 		string prefix = Prefix;
 		foreach (string dir in Directory.GetDirectories(BackupsFolder, prefix + "*"))
 		{
+			if (dir.EndsWith(".partial", StringComparison.Ordinal))
+			{
+				continue;   // still being written, or left by a crash
+			}
 			string rest = Path.GetFileName(dir)[prefix.Length..];
 			string stamp = rest.Length >= Stamp.Length ? rest[..Stamp.Length] : rest;
 			if (!DateTime.TryParseExact(stamp, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime taken))
@@ -179,8 +243,141 @@ public sealed class BackupService
 		{
 			PruneList(existing);
 		}
+		CopyToSecond(made, damaged);
 		(int structures, int assessments) = Counts(finalDb);
 		return made with { Structures = structures, Assessments = assessments, Problem = damaged ? health : null };
+	}
+
+	/// <summary>
+	/// Copies a finished backup to the second folder (when there is one and it doesn't have it yet), then removes the
+	/// second folder's oldest beyond <see cref="Keep"/>. It is built under a temporary name and renamed, so a half-copied
+	/// backup is never listed. A folder that isn't there (an unplugged disk) is never created, and nothing here throws:
+	/// the main backup is already safe, so a failure is only reported through <see cref="SecondCopied"/>.
+	/// </summary>
+	private void CopyToSecond(BackupInfo backup, bool damaged)
+	{
+		if (Second == null)
+		{
+			return;
+		}
+		string target = Path.Combine(Second.BackupsFolder, Path.GetFileName(backup.Folder));
+		bool exists = false;
+		try
+		{
+			exists = Directory.Exists(target);
+			if (!exists)
+			{
+				if (!Directory.Exists(Path.GetDirectoryName(Second.BackupsFolder)))
+				{
+					throw new DirectoryNotFoundException("The second backup folder isn't available.");
+				}
+				Directory.CreateDirectory(Second.BackupsFolder);
+				string partial = target + ".partial";
+				TryDelete(partial);
+				try
+				{
+					CopyFolder(backup.Folder, partial);
+					Directory.Move(partial, target);
+				}
+				catch
+				{
+					TryDelete(partial);
+					throw;
+				}
+			}
+			if (!damaged)
+			{
+				Second.Prune();
+			}
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			SecondCopied?.Invoke(false);
+			return;
+		}
+		if (!exists)
+		{
+			SecondCopied?.Invoke(true);
+		}
+	}
+
+	/// <summary>
+	/// Copies a backup into the second folder. Photos and documents the second folder's newest backup already has are
+	/// linked to that copy, as the main backups are, so each new backup there copies only what changed.
+	/// </summary>
+	private void CopyFolder(string source, string target)
+	{
+		BackupInfo previous = Second.List().FirstOrDefault();
+		Directory.CreateDirectory(target);
+		foreach (string f in Directory.GetFiles(source))
+		{
+			File.Copy(f, Path.Combine(target, Path.GetFileName(f)));
+		}
+		foreach (string d in Directory.GetDirectories(source))
+		{
+			string name = Path.GetFileName(d);
+			LinkFolder(d, Path.Combine(target, name), previous == null ? null : Path.Combine(previous.Folder, name));
+		}
+	}
+
+	/// <summary>A backup not checked for this long (counting from when it was made) is checked again by <see cref="Recheck"/>.</summary>
+	public static readonly TimeSpan RecheckAfter = TimeSpan.FromDays(7);
+
+	private const string CheckedFileName = "checked.txt";
+
+	/// <summary>What <see cref="Recheck"/> did: how many backups it checked, the ones that failed for the first time, and every backup now known to be damaged.</summary>
+	public sealed record RecheckResult(int Checked, List<(BackupInfo Backup, string Problem)> NewProblems, List<(BackupInfo Backup, string Problem)> AllProblems);
+
+	/// <summary>
+	/// Runs <see cref="Check(string)"/> on every backup, in both folders, that hasn't been checked for a week (a backup
+	/// counts as checked when it was made), and writes each result and time into the backup's own folder, so nothing
+	/// is stored in the database (which would make it look changed). A backup already known to fail isn't reported as
+	/// new. Stops early when <paramref name="stop"/> says so.
+	/// </summary>
+	public RecheckResult Recheck(Func<bool> stop = null)
+	{
+		DateTime now = Clock();
+		int checkedCount = 0;
+		List<(BackupInfo Backup, string Problem)> fresh = new List<(BackupInfo Backup, string Problem)>();
+		List<(BackupInfo Backup, string Problem)> all = new List<(BackupInfo Backup, string Problem)>();
+		foreach (BackupInfo b in List().Concat(Second?.List() ?? new List<BackupInfo>()))
+		{
+			string marker = Path.Combine(b.Folder, CheckedFileName);
+			string[] last = File.Exists(marker) ? File.ReadAllLines(marker) : Array.Empty<string>();
+			DateTime when = b.TakenOn;
+			string result = "ok";
+			if (last.Length >= 2 && DateTime.TryParse(last[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime lastTime))
+			{
+				when = lastTime;
+				result = last[1];
+			}
+			if (now - when >= RecheckAfter && stop?.Invoke() != true)
+			{
+				string was = result;
+				result = Check(Path.Combine(b.Folder, "sde.sqlite"));
+				if (!Directory.Exists(b.Folder))
+				{
+					continue;   // removed while it was being checked
+				}
+				checkedCount++;
+				try
+				{
+					File.WriteAllLines(marker, new[] { now.ToString("s", CultureInfo.InvariantCulture), result });
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+				}
+				if (result != "ok" && was == "ok")
+				{
+					fresh.Add((b, result));
+				}
+			}
+			if (result != "ok")
+			{
+				all.Add((b, result));
+			}
+		}
+		return new RecheckResult(checkedCount, fresh, all);
 	}
 
 	/// <summary>The map layers GeoPackage's name inside a backup folder.</summary>
@@ -232,7 +429,12 @@ public sealed class BackupService
 	{
 		List<BackupInfo> existing = List();
 		BackupInfo newest = existing.FirstOrDefault();
-		return newest != null && newest.TakenOn.Date == Clock().Date ? null : BackUpInternal("opened", existing);
+		if (newest != null && newest.TakenOn.Date == Clock().Date)
+		{
+			CopyToSecond(newest, false);
+			return null;
+		}
+		return BackUpInternal("opened", existing);
 	}
 
 	/// <summary>The automatic backup on quitting: only when the database changed since the newest backup.</summary>
@@ -241,7 +443,12 @@ public sealed class BackupService
 		List<BackupInfo> existing = List();
 		BackupInfo newest = existing.FirstOrDefault();
 		DateTime changed = LastWrite();
-		return newest != null && changed <= newest.TakenOn ? null : BackUpInternal("quit", existing);
+		if (newest != null && changed <= newest.TakenOn)
+		{
+			CopyToSecond(newest, false);
+			return null;
+		}
+		return BackUpInternal("quit", existing);
 	}
 
 	/// <summary>When the database (or its layers GeoPackage) was last written.</summary>

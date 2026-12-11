@@ -36,6 +36,7 @@
           <NativeMenuItem Header="Backups…" Command="{Binding DatabaseSwitcher.BackupsCommand}" />
           <NativeMenuItem Header="Save a Copy of the Database…" Command="{Binding Settings.BackUpCommand}" />
           <NativeMenuItem Header="Move or Copy the Database…" Command="{Binding DatabaseSwitcher.MoveOrCopyCommand}" />
+          <NativeMenuItem Header="Check Database" Command="{Binding CheckDatabaseCommand}" />
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
@@ -167,6 +168,7 @@
     <DataTemplate DataType="sh:ImportCostDataSheetViewModel"><v:ImportCostDataSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoFolderSheetViewModel"><v:PhotoFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:RestoreBackupSheetViewModel"><v:RestoreBackupSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:CrashRecoverySheetViewModel"><v:CrashRecoverySheetView /></DataTemplate>
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HistorySheetViewModel"><v:HistorySheetView /></DataTemplate>
     <DataTemplate DataType="sh:NameSheetViewModel"><v:NameSheetView /></DataTemplate>

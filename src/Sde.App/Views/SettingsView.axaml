@@ -396,6 +396,28 @@
                 </Border>
                 <Border Classes="settingsRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="Every backup is also copied here, such as to an external disk or a cloud folder. If it isn't there, the main backup still goes ahead.">
+                    <StackPanel Spacing="1">
+                      <TextBlock Classes="medium" Text="Second backups folder" />
+                      <SelectableTextBlock Classes="sm secondary" Text="{Binding SecondBackupFolderText}" TextWrapping="Wrap" />
+                      <TextBlock Classes="sm secondary" Text="{Binding SecondBackupStatus}" IsVisible="{Binding HasSecondBackupFolder}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button Content="Remove" Command="{Binding RemoveSecondBackupFolderCommand}" IsVisible="{Binding HasSecondBackupFolder}"
+                              AutomationProperties.Name="Stop copying backups to the second folder" />
+                      <Button Content="Choose…" Command="{Binding ChooseSecondBackupFolderCommand}" AutomationProperties.Name="Choose the second backups folder" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                        ToolTip.Tip="Backups not checked for a week are checked again in the background, at most once a day.">
+                    <TextBlock Classes="medium" Text="Last backup check" />
+                    <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding BackupCheckText}" TextWrapping="Wrap" MaxWidth="360" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingsRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
                         ToolTip.Tip="For every database on this Mac. After each new backup, the oldest beyond this number are removed.">
                     <TextBlock Classes="medium" Text="Backups to keep" VerticalAlignment="Center" />
                     <ComboBox Grid.Column="1" Name="BackupsToKeepChoice" ItemsSource="{Binding BackupCountChoices}" SelectedItem="{Binding BackupsToKeep}"
@@ -410,6 +432,35 @@
                               MinWidth="140" AutomationProperties.Name="Keep deleted items in Recently Deleted for" />
                   </Grid>
                 </Border>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="12">
+                <TextBlock Classes="h3" Text="Storage" />
+                <ItemsControl ItemsSource="{Binding StorageLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StorageLine">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
+                        <TextBlock Classes="medium" Text="{Binding Name}" />
+                        <TextBlock Grid.Column="1" Classes="secondary num" Text="{Binding Detail}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="sm secondary" TextWrapping="Wrap"
+                           Text="Backups count their database and layers copies. Their photos and documents are links to the same files, so they aren't counted again." />
+                <WrapPanel>
+                  <Button Margin="0,0,8,8" Content="Find Unused Files…" Command="{Binding FindUnusedFilesCommand}"
+                          ToolTip.Tip="Lists photo and document files nothing in this database uses. They go to the Trash only after you confirm." />
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                      ToolTip.Tip="Saves JPEG photos longer than this again at a smaller size. A backup is made first.">
+                  <TextBlock Classes="medium" Text="Shrink stored photos to" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" Name="PhotoSizeChoice" ItemsSource="{Binding PhotoSizeChoices}" SelectedItem="{Binding PhotoSize}"
+                            MinWidth="140" AutomationProperties.Name="Longest edge of shrunken photos" />
+                  <Button Grid.Column="2" Content="Shrink Photos…" Command="{Binding ShrinkPhotosCommand}" />
+                </Grid>
               </StackPanel>
             </Border>
 
