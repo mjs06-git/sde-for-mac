@@ -144,6 +144,7 @@
     <DataTemplate DataType="sh:ArchiveEventSheetViewModel"><v:ArchiveEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:CommunityProfileSheetViewModel"><v:CommunityProfileSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PickSampleSheetViewModel"><v:PickSampleSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PermitImportSheetViewModel"><v:PermitImportSheetView /></DataTemplate>

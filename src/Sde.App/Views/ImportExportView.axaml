@@ -159,6 +159,13 @@
                             ToolTip.Tip="Notes and mappings are added. Default values replace yours (you're asked first)." />
                   </Grid>
                 </Border>
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="A community profile from another Mac" />
+                    <Button Grid.Column="1" Content="Import Community Profile…" Command="{Binding ImportCommunityProfileCommand}"
+                            ToolTip.Tip="Thresholds, depth tables, cost data, tax factors, saved views and letter templates. You choose which sections, and each replaces yours after a backup." />
+                  </Grid>
+                </Border>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -231,6 +238,14 @@
                       <CheckBox Content="Default values" IsChecked="{Binding SettingsIncludeDefaults}" />
                     </StackPanel>
                     <Button Grid.Column="1" Content="Save Settings File…" Command="{Binding ExportSettingsFileCommand}" />
+                  </Grid>
+                </Border>
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="Thresholds, depth tables, cost data, tax factors, saved views and letter templates"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Export Community Profile…" Command="{Binding ExportCommunityProfileCommand}"
+                            ToolTip.Tip="One file of your community's setup, to open on another Mac. SDE for Mac only: FEMA's SDE doesn't read it." />
                   </Grid>
                 </Border>
               </StackPanel>

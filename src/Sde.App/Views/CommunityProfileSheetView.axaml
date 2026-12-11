@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.CommunityProfileSheetView"
+             x:DataType="sh:CommunityProfileSheetViewModel">
+  <StackPanel Spacing="16">
+    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding Intro}" />
+    <Border Classes="sheetTable">
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="sh:ProfileSectionRowViewModel">
+            <Border Classes="sheetTableRow">
+              <Grid ColumnDefinitions="32,*">
+                <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Top" AutomationProperties.Name="{Binding BoxName}" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Classes="medium" Text="{Binding Name}" />
+                  <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <c:SheetFooter PrimaryText="{Binding PrimaryText}" PrimaryCommand="{Binding RunCommand}"
+                   PrimaryToolTip="Does what is checked above" />
+  </StackPanel>
+</UserControl>

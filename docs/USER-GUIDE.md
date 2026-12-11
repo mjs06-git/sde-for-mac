@@ -1461,6 +1461,61 @@ The file is FEMA's user-settings format, so it also works with FEMA's SDE.
 the import page, **Show Profiles in Finder** lets you send one to a colleague, and **Use a Profile Someone Shared…**
 adds one.
 
+### Share a community profile
+A community profile is one file that carries your community's setup to another Mac, so a colleague doesn't set up each
+page by hand. It is for SDE for Mac only. FEMA's SDE can't read it, so use the settings file above when you need that.
+The file ends in `.sdeprofile`. It can hold any of these sections:
+
+| Section | What it carries |
+|---|---|
+| Thresholds and methods | The substantial damage threshold, the Close line, and the limits for the quality checks and high-water-mark estimates (**Settings > Methods**) |
+| Depth tables | Every table in **Settings > Depth tables** |
+| Cost data sets | Each set and its rows (**Settings > Cost data**) |
+| Tax factors | The factor for each damage year |
+| Saved views | The views in the **Views** menu on **Structures** |
+| Letter templates | The Word files in your **Letter Templates** folder, copied into the profile itself |
+
+To save one:
+1. Click **Export Community Profile…** on **Import & Export > Export**, under **Your setup**.
+2. All sections are checked. Uncheck any you don't want to share, then click **Save Profile…**.
+
+To bring one in:
+1. Click **Import Community Profile…** on **Import & Export > Import**, under **Settings file**, and pick the file.
+2. SDE reads the whole file first. If anything in it is out of range, too large or damaged, SDE says what and changes
+   nothing. A file saved by a newer SDE is refused with a message to update.
+3. The sheet lists each section in the file with what it would replace on your Mac, for example *Replaces 3 tables (…)
+   with 4 (…)*. Check the sections you want.
+4. Click **Import Sections**. SDE backs up your database first (labeled *before profile import*), then replaces each
+   checked section. A section replaces yours, it isn't added to it, so a section with nothing in the file empties yours.
+
+Depth tables and letter templates are files on your Mac rather than part of the database. The ones an import replaces
+aren't deleted. SDE moves them into a folder named *Replaced* and the date, inside the same folder, so you can put them back.
+Letter templates inside a profile can hold up to 50 files of 5 MB each, and the whole profile can be up to 40 MB.
+
+### Depth tables as CSV
+To edit a depth table in a spreadsheet, or to bring one in from a spreadsheet, open **Settings > Depth tables**, choose
+the table, and click **Export to CSV…** or **Import from CSV…**. An import replaces that table's rows. The table keeps its
+name and building type, and SDE asks before replacing rows that are there.
+
+The file has one header row, then one row per depth:
+
+| Depth (ft) | Floor Finish | Plumbing | … |
+|---|---|---|---|
+| 0 | 10 | | |
+| 1.5 | 25 | 5 | |
+| 4 | 90 | 40 | |
+
+- The first column is the depth in feet above the lowest floor. Below the floor is negative.
+- Each other column is a building element, spelled as on the Damage step (capitals and spaces don't matter). Use the
+  elements of the table's building type. Residential and non-residential tables have different ones.
+- A cell is the percent damaged, as a plain number from 0 to 100. A blank cell means the table gives no value for that
+  element at that depth. A column you leave out has no values.
+- Depths go from shallowest to deepest, never repeat, and are from -10 to 100 feet. There can be up to 500 rows.
+- Use a period for a decimal point and no thousands separators.
+
+If any row breaks a rule, SDE names the row ("Row 7: depths must increase from one row to the next…") and imports
+nothing. The same rules apply to the tables in a community profile.
+
 ---
 
 ## 18. Troubleshooting

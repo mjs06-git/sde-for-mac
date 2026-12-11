@@ -586,6 +586,9 @@ public sealed class AppServices
 	/// <summary>The community's depth-damage tables (files, like import profiles; SDE ships none).</summary>
 	public DepthTables DepthTables { get; }
 
+	/// <summary>Community profile export and import over the open database, the depth tables and the letter templates folder (made fresh each time: the database can change).</summary>
+	public CommunityProfileService CommunityProfiles => new CommunityProfileService(Store, DepthTables, ViewModels.LetterTemplateLocation.Folder(this), () => Backups);
+
 	/// <summary>
 	/// The HTTP client the online look-ups (Census geocoder, FEMA flood map) use. Tests replace it with one whose
 	/// handler answers from recorded files, so they never touch the network.
