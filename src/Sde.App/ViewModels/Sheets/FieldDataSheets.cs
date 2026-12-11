@@ -536,6 +536,7 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 				progress.Report(new JobProgress(chosen.Count, chosen.Count, "Saving"));
 				BulkResult result = store.AttachPhotos(photos, ctx);
 				DeleteCopies(store, photos.Where(p => result.Locked.Contains(p.AssessmentID)));
+				_ = ThumbnailCache.Shared.BuildInBackground(photos.Where(p => !result.Locked.Contains(p.AssessmentID)).Select(p => store.PhotoPath(p.Attachment)).ToList());
 				return result;
 			}
 			catch
