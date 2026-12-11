@@ -78,6 +78,7 @@
         <NativeMenu>
           <NativeMenuItem Header="New Event…" Command="{Binding NewEventCommand}" />
           <NativeMenuItem Header="Manage Events…" Command="{Binding ManageEventsCommand}" />
+          <NativeMenuItem Header="Archive Event…" Command="{Binding ArchiveEventCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Summary" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:Page.Dashboard}" />
         </NativeMenu>
@@ -140,6 +141,7 @@
     <DataTemplate DataType="sh:RecalculateSheetViewModel"><v:RecalculateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EventSheetViewModel"><v:EventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManageEventsSheetViewModel"><v:ManageEventsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ArchiveEventSheetViewModel"><v:ArchiveEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SetEventSheetViewModel"><v:SetEventSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PickSampleSheetViewModel"><v:PickSampleSheetView /></DataTemplate>
