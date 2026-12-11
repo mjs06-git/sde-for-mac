@@ -163,11 +163,13 @@ public sealed partial class ImportExportViewModel
 	/// <summary>Reads a filled-in coordinates sheet into the preview (nothing is saved yet).</summary>
 	public async Task LoadLatLongAsync(string path)
 	{
-		List<LatLongRow> rows = null;
-		if (!await RunFileJob("Can't read that spreadsheet", () => rows = LatLongSpreadsheet.Read(_app.Store, path)))
+		JobOutcome<List<LatLongRow>> outcome = await _app.Jobs.RunAsync("Reading the spreadsheet",
+			(_, ct) => LatLongSpreadsheet.Read(_app.Store, path, ct), "Can't read that spreadsheet");
+		if (!outcome.Completed)
 		{
 			return;
 		}
+		List<LatLongRow> rows = outcome.Value;
 		LatLongRows.Clear();
 		foreach (LatLongRow r in rows)
 		{

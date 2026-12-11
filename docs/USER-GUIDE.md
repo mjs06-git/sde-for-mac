@@ -263,7 +263,8 @@ FEMA's SDE 3.0 or by SDE for Mac), a folder from the older **SDE 2.x**, and FEMA
    - **Keep mine (skip it)**,
    - **Replace mine with the imported one**, or
    - **Keep both (import a copy)**.
-5. Click **Import Checked**.
+5. Click **Import Checked**. A progress bar shows while it runs. **Stop** cancels it and nothing is imported. Assessments
+   that are Final, Letter sent or checked out to another Mac are not replaced, and the result says so.
 
 ![The import preview](screenshots/32-import-preview.png)
 
@@ -311,7 +312,7 @@ instead.
    has the column names**.
 3. Match columns to fields, or pick a **Saved mapping**.
 4. Click **Create Checked Structures**. SDE warns about rows that look like a structure already in the database (same
-   parcel or address).
+   parcel or address). **Stop** cancels the import if you click it before the structures start to be saved.
 
 ### 3.5 Adding coordinates
 Structures need a latitude and longitude to appear on the map and in GIS files. Add coordinates in any of these ways:
@@ -322,7 +323,7 @@ Structures need a latitude and longitude to appear on the map and in GIS files. 
 - Add them in bulk with a spreadsheet:
   1. **Import & Export > Field Work > Coordinates > Save Coordinates Spreadsheet…**
   2. Fill in the **Latitude** and **Longitude** columns, by hand or with a geocoder.
-  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**.
+  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**. **Stop** cancels a long read.
   4. Untick anything wrong and click **Save Checked Coordinates**.
 
 ---
