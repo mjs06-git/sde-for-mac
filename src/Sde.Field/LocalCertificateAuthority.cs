@@ -146,7 +146,9 @@ public sealed class LocalCertificateAuthority : IDisposable
 	{
 		List<IPAddress> list = addresses.ToList();
 		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-		CertificateRequest request = new CertificateRequest("CN=" + list[0], key, HashAlgorithmName.SHA256);
+		// Not the address: OpenSSL (Linux, Android) reads a host-name-shaped CN as a DNS name and checks it against the
+		// authority's DNS limit, which would refuse it. Names with spaces aren't host names, so only the SAN is checked.
+		CertificateRequest request = new CertificateRequest("CN=SDE phone form server", key, HashAlgorithmName.SHA256);
 		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
 		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
 		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, true));
