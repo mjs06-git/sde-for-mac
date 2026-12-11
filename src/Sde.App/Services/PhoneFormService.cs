@@ -108,6 +108,7 @@ public sealed partial class PhoneFormService : ObservableObject
 	private SdeStore _served;
 	private string _shownToken;
 	private Process _caffeinate;
+	private LocalCertificateAuthority _authority;
 
 	public PhoneFormService(AppServices app)
 	{
@@ -139,9 +140,53 @@ public sealed partial class PhoneFormService : ObservableObject
 
 	public bool IsStopped => !IsRunning;
 
+	/// <summary>
+	/// Settings, Phone form: serve over HTTPS (needs a profile on each phone). Remembered between launches; changes apply
+	/// at the next start.
+	/// </summary>
+	public bool UseHttps
+	{
+		get => _app.Settings.PhoneHttps;
+		set
+		{
+			if (_app.Settings.PhoneHttps != value)
+			{
+				_app.Settings.PhoneHttps = value;
+				_app.Settings.Save();
+				OnPropertyChanged();
+			}
+		}
+	}
+
+	/// <summary>Where the certificate authority is kept (certificate and private key, readable only by this Mac account).</summary>
+	public string AuthorityPath => Path.Combine(_app.Settings.Folder, "Phone Form Certificate", "phone-form-ca.pem");
+
 	/// <summary>The address to type on a phone, e.g. http://192.168.1.20:52814/.</summary>
 	[ObservableProperty]
 	public partial string Address { get; private set; }
+
+	/// <summary>HTTPS mode: where phones download the profile that makes them trust the Mac (plain HTTP, that and nothing else).</summary>
+	[ObservableProperty]
+	public partial string ProfileAddress { get; private set; }
+
+	/// <summary>HTTPS mode: the profile address as a QR code.</summary>
+	[ObservableProperty]
+	public partial Bitmap ProfileQrCode { get; private set; }
+
+	/// <summary>HTTPS mode: the authority's SHA-256 fingerprint, to check against the phone's certificate details.</summary>
+	[ObservableProperty]
+	public partial string Fingerprint { get; private set; }
+
+	/// <summary>HTTPS mode: said when the authority was just made, so phones with an older profile know to install this one.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasCertificateNotice))]
+	public partial string CertificateNotice { get; private set; } = "";
+
+	public bool HasCertificateNotice => !string.IsNullOrEmpty(CertificateNotice);
+
+	/// <summary>True while running over HTTPS.</summary>
+	[ObservableProperty]
+	public partial bool IsHttpsRunning { get; private set; }
 
 	[ObservableProperty]
 	public partial string Pin { get; private set; }
@@ -173,11 +218,35 @@ public sealed partial class PhoneFormService : ObservableObject
 	public async Task StartAsync()
 	{
 		IsStarting = true;
+		int lastPort = _app.Settings.PhonePort;
 		try
 		{
 			FieldServerOptions options = Options ?? new FieldServerOptions();
 			_served = _app.Store;
-			await Task.Run(() => _server.StartAsync(options));
+			bool https = UseHttps;
+			string authorityPath = AuthorityPath;
+			_authority?.Dispose();
+			_authority = null;
+			await Task.Run(() =>
+			{
+				if (https)
+				{
+					// A second or so the first time, while the certificate authority is made; loading it again is quick.
+					_authority = LocalCertificateAuthority.LoadOrCreate(authorityPath);
+				}
+				return _server.StartAsync(new FieldServerOptions
+				{
+					Port = options.Port,
+					PreferredPort = options.Port == 0 ? lastPort : 0,
+					BindAddress = options.BindAddress,
+					IncludeLoopback = options.IncludeLoopback,
+					Lifetime = options.Lifetime,
+					Clock = options.Clock,
+					TempFolder = options.TempFolder,
+					Https = https,
+					Authority = _authority,
+				});
+			});
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
@@ -192,6 +261,21 @@ public sealed partial class PhoneFormService : ObservableObject
 		_pairing.Changed += OnPairingChanged;
 		LastStopped = "";
 		Address = _server.BaseAddress.ToString();
+		if (_server.BaseAddress.Port != lastPort)
+		{
+			_app.Settings.PhonePort = _server.BaseAddress.Port;
+			_app.Settings.Save();
+		}
+		if (_server.ProfileAddress != null)
+		{
+			ProfileAddress = _server.ProfileAddress.ToString();
+			SetProfileQrCode(MakeQrCode(ProfileAddress));
+			Fingerprint = _authority.Fingerprint;
+			CertificateNotice = _authority.WasMade
+				? "A new certificate was made on this Mac. Phones that installed an earlier SDE phone form profile need to install this one."
+				: "";
+		}
+		IsHttpsRunning = _server.ProfileAddress != null;
 		IsRunning = true;
 		KeepAwake();
 		_timer.Start();
@@ -237,6 +321,11 @@ public sealed partial class PhoneFormService : ObservableObject
 		StopKeepingAwake();
 		IsRunning = false;
 		Address = null;
+		ProfileAddress = null;
+		Fingerprint = null;
+		CertificateNotice = "";
+		IsHttpsRunning = false;
+		SetProfileQrCode(null);
 		Pin = null;
 		SetQrCode(null);
 		_shownToken = null;
@@ -277,6 +366,13 @@ public sealed partial class PhoneFormService : ObservableObject
 			}
 			HasPhones = Phones.Count > 0;
 		}
+	}
+
+	private void SetProfileQrCode(Bitmap next)
+	{
+		Bitmap previous = ProfileQrCode;
+		ProfileQrCode = next;
+		previous?.Dispose();
 	}
 
 	private void SetQrCode(Bitmap next)

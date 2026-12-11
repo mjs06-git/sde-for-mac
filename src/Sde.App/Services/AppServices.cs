@@ -83,6 +83,12 @@ public sealed class AppSettings
 	/// <summary>Settings, Online services: allow looking up the NGVD 29 to NAVD 88 offset with NOAA's VDatum (sends only coordinates). Off until turned on.</summary>
 	public bool UseVdatum { get; set; }
 
+	/// <summary>Settings, Phone form: serve it over HTTPS, with a certificate authority made on this Mac that each phone installs once. Off until turned on.</summary>
+	public bool PhoneHttps { get; set; }
+
+	/// <summary>The port the phone form used last, tried again at the next start so the address phones bookmark stays the same (0 = none yet).</summary>
+	public int PhonePort { get; set; }
+
 	/// <summary>Settings, Appearance: "Light", "Dark", or null to match the Mac.</summary>
 	public string Theme { get; set; }
 
@@ -215,6 +221,10 @@ public sealed class AppSettings
 	private static string FilePath => Environment.GetEnvironmentVariable("SDE_DATABASE") is string forced && forced.Length > 0
 		? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(forced))!, "app-settings.json")
 		: Path.Combine(Path.GetDirectoryName(SdeDatabase.DefaultPath)!, "app-settings.json");
+
+	/// <summary>The folder the settings file is in (the phone form's certificate authority is kept beside it).</summary>
+	[JsonIgnore]
+	public string Folder => Path.GetDirectoryName(_path ?? FilePath)!;
 
 	/// <summary>Keeps two saves in this app from writing the temporary file at the same time.</summary>
 	private static readonly object SaveGate = new object();

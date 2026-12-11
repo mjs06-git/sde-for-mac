@@ -31,8 +31,9 @@ In scope:
 - Releases: the packaging, signing and GitHub Actions workflows in this repository.
 
 Out of scope:
-- The phone form's traffic being readable on the network. It uses plain HTTP by design, and this is documented in
-  [the phone form guide](docs/PHONE-FORM.md#security); use it only on a network you trust.
+- The phone form's traffic being readable on the network in its default mode. It uses plain HTTP by design, and this is
+  documented in [the phone form guide](docs/PHONE-FORM.md#security); use it only on a network you trust, or turn on
+  [HTTPS mode](docs/PHONE-FORM.md#https-mode).
 - Problems that need someone to already have access to an unlocked Mac and its user account.
 - FEMA's, the Census Bureau's and other online services that SDE uses.
 
@@ -53,6 +54,7 @@ services. Requests include:
 | You choose **Help > Check for Updates** | GitHub (api.github.com) | A request for SDE for Mac's latest release, with the app's name and version. Nothing about you, your Mac or your data. It never runs by itself |
 
 The phone form serves the local network only. It is off until someone starts it, and it never connects to the
-internet. Exported web maps load basemap tiles in the viewer's browser. If you connect an AI assistant, the assistant
+internet. In HTTPS mode it also opens a second port on the same private address, plain HTTP, that serves only the
+certificate download page. Exported web maps load basemap tiles in the viewer's browser. If you connect an AI assistant, the assistant
 may send information it reads to its provider; check that provider's privacy policy before connecting it to sensitive
 data.

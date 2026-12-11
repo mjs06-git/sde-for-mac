@@ -11,7 +11,10 @@
                    ToolTip.Tip="Inspectors use a phone's browser over this Mac's Wi-Fi. Changes show in History as Phone. Stops after 12 hours or when SDE quits." />
         <Button Grid.Column="1" Classes="primary" Content="Start Phone Form" Command="{Binding StartCommand}" IsVisible="{Binding IsStopped}" />
       </Grid>
-      <c:Banner Tone="Warning" Text="Traffic is not encrypted. Use it only on a network you trust." />
+      <CheckBox IsChecked="{Binding UseHttps, Mode=TwoWay}" IsVisible="{Binding IsStopped}" Content="Use HTTPS (needs a profile on each phone)"
+                ToolTip.Tip="Encrypts what the phone and this Mac send. Each phone installs a certificate from this Mac once, then trusts it for this network only." />
+      <c:Banner Tone="Warning" Text="Traffic is not encrypted. Use it only on a network you trust." IsVisible="{Binding !UseHttps}" />
+      <c:Banner Tone="Info" Text="Traffic is encrypted. Each phone installs this Mac's profile once." IsVisible="{Binding UseHttps}" />
 
       <!-- Stopped -->
       <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding LastStopped}" IsVisible="{Binding LastStopped, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -35,6 +38,28 @@
           </StackPanel>
         </StackPanel>
       </Grid>
+
+      <!-- HTTPS: the profile each phone installs once -->
+      <StackPanel Spacing="8" IsVisible="{Binding IsHttpsRunning}">
+        <TextBlock Classes="h3" Text="Install the profile" />
+        <c:Banner Tone="Warning" Text="{Binding CertificateNotice}" IsVisible="{Binding HasCertificateNotice}" />
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Background="{DynamicResource QrBackground}" BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" CornerRadius="10" Padding="10" VerticalAlignment="Top" Margin="0,0,20,0">
+            <Image Source="{Binding ProfileQrCode}" Width="140" Height="140" RenderOptions.BitmapInterpolationMode="None"
+                   AutomationProperties.Name="QR code to install the profile" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Classes="fieldLabel" Text="Profile address" ToolTip.Tip="Open this on each phone, once, before pairing. It serves only the certificate." />
+            <SelectableTextBlock Classes="semibold" Text="{Binding ProfileAddress}" AutomationProperties.Name="Profile address" />
+            <TextBlock Classes="fieldLabel" Text="Certificate fingerprint (SHA-256)" Margin="0,8,0,0" />
+            <SelectableTextBlock Text="{Binding Fingerprint}" TextWrapping="Wrap" FontFamily="Menlo, Consolas, monospace" AutomationProperties.Name="Certificate fingerprint" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="iPhone: open the profile address in Safari, tap Allow, and install it in Settings. Then turn on full trust in General, About, Certificate Trust Settings. The fingerprint should match." />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="Android (not tested): open the profile address, download the .cer link, and install it as a CA certificate in Settings, Security." />
+      </StackPanel>
 
       <StackPanel Spacing="6" IsVisible="{Binding IsRunning}">
         <TextBlock Classes="h3" Text="Paired phones" />

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using ListenOptions = Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -29,6 +32,27 @@ public sealed class FieldServerOptions
 	/// </summary>
 	public IPAddress BindAddress { get; init; }
 
+	/// <summary>
+	/// The port to try first (the one used last time, so the address phones bookmark stays the same); when it is taken, a
+	/// free one is used. Ignored when <see cref="Port"/> is set.
+	/// </summary>
+	public int PreferredPort { get; init; }
+
+	/// <summary>
+	/// Serve the phone form over HTTPS, with a certificate made for the listening address by <see cref="Authority"/>, and
+	/// run a second, plain-HTTP listener that serves only the authority's profile download (<see cref="FieldServer.ProfileAddress"/>).
+	/// </summary>
+	public bool Https { get; init; }
+
+	/// <summary>The certificate authority for <see cref="Https"/> mode.</summary>
+	public LocalCertificateAuthority Authority { get; init; }
+
+	/// <summary>The port of the profile download listener in HTTPS mode; 0 picks a free one.</summary>
+	public int ProfilePort { get; init; }
+
+	/// <summary>How long a certificate made for one start stays valid: the 12-hour life plus slack for a Mac that slept or a phone with a wrong clock.</summary>
+	public TimeSpan CertificateLife { get; init; } = TimeSpan.FromDays(2);
+
 	/// <summary>Also listen on 127.0.0.1 (same port), for trying the page on the Mac itself.</summary>
 	public bool IncludeLoopback { get; init; }
 
@@ -43,7 +67,8 @@ public sealed class FieldServerOptions
 }
 
 /// <summary>
-/// The phone form's web server: plain HTTP on the local network (the page says so), listening only on a private LAN
+/// The phone form's web server: plain HTTP on the local network (the page says so; HTTPS is an opt-in mode, see
+/// <see cref="FieldServerOptions.Https"/>), listening only on a private LAN
 /// address (and loopback), refusing anyone whose address isn't private or loopback, and serving nothing but the pairing
 /// screen until a phone has paired with the one-time QR token or PIN. Every API call needs the session cookie; every
 /// call that changes something also needs the <c>X-SDE: 1</c> header, which a page on another site can't send without
@@ -85,6 +110,12 @@ public sealed partial class FieldServer : IAsyncDisposable
 	private WebApplication _app;
 	private Timer _autoStop;
 	private HashSet<string> _hosts;
+	private HashSet<string> _profileHosts;
+	private int _profilePort;
+	private bool _https;
+	private byte[] _profileDer;
+	private byte[] _profileConfig;
+	private string _profilePage;
 	private string _tempFolder;
 	private Func<DateTime> _clock = () => DateTime.UtcNow;
 	// HEIC conversions waited for without holding a thread (the converter itself blocks while sips runs).
@@ -110,6 +141,9 @@ public sealed partial class FieldServer : IAsyncDisposable
 
 	/// <summary>The address phones use, e.g. http://192.168.1.20:52814/.</summary>
 	public Uri BaseAddress { get; private set; }
+
+	/// <summary>In HTTPS mode, where phones download the certificate authority's profile (plain HTTP, that and nothing else); otherwise null.</summary>
+	public Uri ProfileAddress { get; private set; }
 
 	/// <summary>When the server stops itself (UTC).</summary>
 	public DateTime StopsAtUtc { get; private set; }
@@ -141,7 +175,33 @@ public sealed partial class FieldServer : IAsyncDisposable
 			throw new ArgumentException("The phone form only listens on a private network address or on this computer.", nameof(options));
 		}
 		bool alsoLoopback = options.IncludeLoopback && !IPAddress.IsLoopback(address);
-		int port = options.Port != 0 ? options.Port : NetworkAccess.FreePort(address);
+		if (options.Https && options.Authority == null)
+		{
+			throw new ArgumentException("HTTPS mode needs a certificate authority.", nameof(options));
+		}
+		int port = options.Port != 0 ? options.Port
+			: options.PreferredPort > 0 && NetworkAccess.IsPortFree(address, options.PreferredPort) && (!alsoLoopback || NetworkAccess.IsPortFree(IPAddress.Loopback, options.PreferredPort)) ? options.PreferredPort
+			: NetworkAccess.FreePort(address);
+		_https = options.Https;
+		_profilePort = 0;
+		X509Certificate2 leaf = null;
+		if (_https)
+		{
+			do
+			{
+				_profilePort = options.ProfilePort != 0 ? options.ProfilePort : NetworkAccess.FreePort(address);
+			}
+			while (_profilePort == port && options.ProfilePort == 0);
+			List<IPAddress> names = new List<IPAddress> { address };
+			if (alsoLoopback)
+			{
+				names.Add(IPAddress.Loopback);
+			}
+			leaf = options.Authority.MintLeaf(names, options.CertificateLife);
+			_profileDer = options.Authority.Der;
+			_profileConfig = Encoding.UTF8.GetBytes(options.Authority.MobileConfig());
+			_profilePage = ProfilePage(options.Authority.Fingerprint);
+		}
 		Func<DateTime> clock = options.Clock ?? (() => DateTime.UtcNow);
 		_clock = clock;
 		Pairing = new PairingManager(clock);
@@ -151,6 +211,16 @@ public sealed partial class FieldServer : IAsyncDisposable
 		{
 			_hosts.Add(HostName(IPAddress.Loopback, port));
 			_hosts.Add("localhost:" + port);
+		}
+		_profileHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		if (_https)
+		{
+			_profileHosts.Add(HostName(address, _profilePort));
+			if (alsoLoopback)
+			{
+				_profileHosts.Add(HostName(IPAddress.Loopback, _profilePort));
+				_profileHosts.Add("localhost:" + _profilePort);
+			}
 		}
 
 		WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -165,10 +235,19 @@ public sealed partial class FieldServer : IAsyncDisposable
 		{
 			k.AddServerHeader = false;
 			k.Limits.MaxRequestBodySize = MaxJsonBytes;
-			k.Listen(address, port);
+			Action<ListenOptions> secure = o => Microsoft.AspNetCore.Hosting.ListenOptionsHttpsExtensions.UseHttps(o, leaf);
+			k.Listen(address, port, _https ? secure : _ => { });
 			if (alsoLoopback)
 			{
-				k.Listen(IPAddress.Loopback, port);
+				k.Listen(IPAddress.Loopback, port, _https ? secure : _ => { });
+			}
+			if (_https)
+			{
+				k.Listen(address, _profilePort);
+				if (alsoLoopback)
+				{
+					k.Listen(IPAddress.Loopback, _profilePort);
+				}
 			}
 		});
 		WebApplication app = builder.Build();
@@ -183,7 +262,8 @@ public sealed partial class FieldServer : IAsyncDisposable
 		lock (_gate)
 		{
 			_app = app;
-			BaseAddress = new Uri("http://" + HostName(address, port) + "/");
+			BaseAddress = new Uri((_https ? "https://" : "http://") + HostName(address, port) + "/");
+			ProfileAddress = _https ? new Uri("http://" + HostName(address, _profilePort) + "/") : null;
 			_autoStop = new Timer(_ => _ = StopAsync(LifetimeOver), null, options.Lifetime, Timeout.InfiniteTimeSpan);
 		}
 	}
@@ -211,6 +291,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		{
 			await app.DisposeAsync();
 			BaseAddress = null;
+			ProfileAddress = null;
 			try
 			{
 				if (Directory.Exists(_tempFolder))
@@ -248,6 +329,11 @@ public sealed partial class FieldServer : IAsyncDisposable
 		if (!NetworkAccess.IsPrivateOrLoopback(ctx.Connection.RemoteIpAddress))
 		{
 			await Fail(ctx, StatusCodes.Status403Forbidden, "The phone form only answers devices on a private local network.");
+			return;
+		}
+		if (_profilePort != 0 && ctx.Connection.LocalPort == _profilePort)
+		{
+			await ServeProfile(ctx);
 			return;
 		}
 		if (!_hosts.Contains(ctx.Request.Host.Value ?? ""))
@@ -331,6 +417,65 @@ public sealed partial class FieldServer : IAsyncDisposable
 			}
 		}
 	}
+
+	/// <summary>
+	/// The plain-HTTP listener of HTTPS mode: the authority's profile and certificate, a page linking them, and nothing
+	/// else (no session, no API). Phones can't trust the HTTPS address until they have these. Same address and host
+	/// checks as the main listener, and the same 12 hours.
+	/// </summary>
+	private async Task ServeProfile(HttpContext ctx)
+	{
+		HttpResponse res = ctx.Response;
+		res.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'";
+		if (!_profileHosts.Contains(ctx.Request.Host.Value ?? ""))
+		{
+			await Fail(ctx, StatusCodes.Status400BadRequest, "Open the profile page with the address shown on the Mac.");
+			return;
+		}
+		if (_clock() >= StopsAtUtc)
+		{
+			_ = StopAsync(LifetimeOver);
+			await Fail(ctx, StatusCodes.Status503ServiceUnavailable, "The phone form has stopped. Start it again on the Mac.");
+			return;
+		}
+		string path = ctx.Request.Path.Value;
+		bool read = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method);
+		(byte[] body, string type) = !read ? (null, null) : path switch
+		{
+			"/" => (Encoding.UTF8.GetBytes(_profilePage), "text/html; charset=utf-8"),
+			"/sde-ca.mobileconfig" => (_profileConfig, "application/x-apple-aspen-config"),
+			"/sde-ca.cer" => (_profileDer, "application/x-x509-ca-cert"),
+			_ => (null, null),
+		};
+		if (body == null)
+		{
+			res.StatusCode = StatusCodes.Status404NotFound;
+			return;
+		}
+		res.ContentType = type;
+		res.ContentLength = body.Length;
+		if (!HttpMethods.IsHead(ctx.Request.Method))
+		{
+			await res.Body.WriteAsync(body);
+		}
+	}
+
+	private static string ProfilePage(string fingerprint) => $"""
+		<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Install the SDE phone form certificate</title>
+		<body style="font: 17px/1.4 -apple-system, sans-serif; margin: 20px; max-width: 34em">
+		<h1 style="font-size: 22px">Install the SDE phone form certificate</h1>
+		<p>Do this once on each phone. It lets the phone trust the phone form's address on this network, and nothing else.</p>
+		<p><a href="/sde-ca.mobileconfig">iPhone: download the profile</a></p>
+		<ol>
+		<li>Tap Allow when Safari asks to download a configuration profile.</li>
+		<li>Open Settings, tap Profile Downloaded, then Install.</li>
+		<li>Open Settings, General, About, Certificate Trust Settings, and turn on full trust for "{LocalCertificateAuthority.DisplayName}".</li>
+		</ol>
+		<p><a href="/sde-ca.cer">Android: download the certificate</a> (untested). Install it as a CA certificate in Settings, Security.</p>
+		<p>Fingerprint (SHA-256), to check against the Mac's screen:<br><code style="word-break: break-all">{fingerprint}</code></p>
+		</body></html>
+		""";
 
 	private static async Task Fail(HttpContext ctx, int status, string message)
 	{
@@ -453,7 +598,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			HttpOnly = true,
 			SameSite = SameSiteMode.Strict,
 			Path = "/",
-			Secure = false,          // plain HTTP on the local network; see docs/PHONE-FORM.md
+			Secure = _https,         // false: plain HTTP on the local network, the default; see docs/PHONE-FORM.md
 			IsEssential = true,
 			Expires = new DateTimeOffset(StopsAtUtc, TimeSpan.Zero),
 		});

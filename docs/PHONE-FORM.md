@@ -146,8 +146,9 @@ names and addresses, field values, photos, and the phone's session cookie) can b
 on that network. Use it only on a network you trust: your organization's Wi-Fi, or a hotspot you control with a strong
 password. Don't use it on open or shared public Wi-Fi.
 
-Plain HTTP was chosen because a Mac on a field network has no certificate a phone would trust; a self-signed one would
-make every phone show a security warning that inspectors would learn to click through.
+Plain HTTP is the default because a Mac on a field network has no certificate a phone would trust; a self-signed one
+would make every phone show a security warning that inspectors would learn to click through. If the network is not one
+you trust, turn on [HTTPS mode](#https-mode).
 
 What protects the phone form:
 
@@ -193,6 +194,47 @@ What it doesn't protect against:
   and add structures, assessments and photos. Pair only phones you trust, and revoke a phone that is lost.
 - It checks devices by network address and pairing, not by user account. There are no passwords.
 
+### HTTPS mode
+
+HTTPS mode encrypts what the phone and the Mac send, so someone watching the network can't read it or copy the
+session cookie. It is off by default. Turn it on in **Settings**, **Phone form**, with **Use HTTPS (needs a profile on
+each phone)**, before pressing Start. Each phone then installs a certificate from your Mac once.
+
+How it works: the first time HTTPS is turned on, SDE makes a small certificate authority on your Mac. It can vouch only
+for private network addresses (10.x.x.x, 172.16-31.x.x, 192.168.x.x) and this computer, never for a web site, so a phone
+that trusts it is not exposed to a forged certificate for a public site, even if the key leaked. Each time the phone form
+starts, SDE makes a certificate for the address it listens on, valid for 2 days, and signs it with that authority. The
+authority and its private key are in one file, `Phone Form Certificate/phone-form-ca.pem` in SDE's Application Support
+folder (beside `app-settings.json`), readable only by your Mac account. SDE never puts it in a Keychain and never changes
+the Mac's own trust settings.
+
+To install the profile on an iPhone (once per phone):
+
+1. Start the phone form. The card shows **Install the profile**, with its own QR code and address.
+2. Scan that QR code, or open the address, in Safari on the phone. Tap **Allow** when Safari asks to download a
+   configuration profile.
+3. Open **Settings**, tap **Profile Downloaded**, then **Install**.
+4. Open **Settings**, **General**, **About**, **Certificate Trust Settings**, and turn on full trust for
+   "SDE phone form". Without this step the phone still refuses the address.
+5. Check that the certificate's SHA-256 fingerprint on the phone matches the one on the Mac's card (the profile page
+   also shows it).
+
+Then scan the pairing QR code as usual; the address starts with `https://`. On Android (not tested), open the profile
+address, download the `.cer` file and install it as a CA certificate in Settings, Security. Whether Android enforces the
+authority's address limits is not confirmed.
+
+The profile itself is downloaded over plain HTTP, because the phone can't trust the HTTPS address before it has the
+profile. For that, SDE opens a second port on the same private address that serves only the profile page, the profile
+(`/sde-ca.mobileconfig`) and the certificate (`/sde-ca.cer`), and nothing else: no pairing and no data. It applies the
+same private-network and host-name checks and stops with the phone form. Someone on the same network could try to swap
+the profile in transit, so compare the fingerprint on the phone with the one on the Mac. If the file is deleted or can't
+be read, SDE makes a new authority at the next start in HTTPS mode, and the Mac says so: every phone then needs to
+install the new profile (installing it replaces the old one).
+
+The phone form remembers the port it used and tries it again at the next start in either mode, so the address a phone
+bookmarks stays the same while the port is free and the Mac's network address doesn't change. If the port is taken, it
+picks a free one.
+
 ### Networks where it won't work
 
 Guest networks and some office networks keep devices from reaching one another ("client isolation"). Phones on those
@@ -207,6 +249,9 @@ the phone form won't start.
   page (`wwwroot/`, plain HTML, CSS and JavaScript, embedded). It references only Sde.Core and Sde.Data; the app supplies
   an `IFieldWriter` (its `AssessmentWriteCoordinator`, so changes reach the open editor) and an `IPhotoConverter`
   (`PhotoConversion`, which uses macOS's `sips`).
+- `src/Sde.Field/LocalCertificateAuthority.cs`: the HTTPS mode's authority (made with .NET's own certificate classes, no
+  extra package), its Name Constraints, leaf certificates and the Apple profile. `FieldServer` serves HTTPS with
+  `FieldServerOptions.Https` and runs the profile listener; `tests/Sde.Field.Tests/HttpsTests.cs` covers them.
 - `src/Sde.App/Services/PhoneFormService.cs` and `Views/PhoneFormPanel.axaml`: the Settings card, `caffeinate` while
   running, and stopping on quit.
 - `tests/Sde.Field.Tests`: the server over real HTTP on 127.0.0.1 (pairing, cookies, the custom header, locks, uploads,
