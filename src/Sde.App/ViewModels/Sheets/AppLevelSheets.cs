@@ -26,6 +26,23 @@ public sealed partial class WhatsNewSheetViewModel() : SheetViewModel("What's Ne
 }
 
 /// <summary>
+/// Shown once at launch after SDE quit without closing properly (a crash, a force quit or a power cut). Export
+/// Diagnostics saves the zip to send with a report; Reopen puts the window back on the page and structure it was left on.
+/// </summary>
+public sealed partial class CrashRecoverySheetViewModel(Func<Task> exportDiagnostics) : SheetViewModel("SDE quit unexpectedly")
+{
+	public override SheetSize Size => SheetSize.Small;
+
+	public string Message => "SDE didn't close properly last time. Your database is open as it was last saved. If this keeps happening, export the diagnostics and send them with your report.";
+
+	[RelayCommand]
+	private Task ExportDiagnostics() => exportDiagnostics();
+
+	[RelayCommand]
+	private void Reopen() => Close(true);
+}
+
+/// <summary>
 /// Help, then Check for Updates: asks GitHub for the latest release (only now, because it was chosen), then says SDE is
 /// up to date, that a newer version exists (with its version, date, Download and Verify and Open the Download Page), or
 /// that it couldn't check. Download and Verify (only when chosen) saves the release's zip for this Mac in Downloads,

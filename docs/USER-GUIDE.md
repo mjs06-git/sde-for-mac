@@ -1361,6 +1361,12 @@ Keep the database in a folder on the Mac. iCloud Drive (including Desktop and Do
 Dropbox, OneDrive, Google Drive and network drives can damage a database while it is open, and SDE warns when you open
 one there. To share, use **Import & Export** or [work packages](#work-packages-assessing-on-another-mac-without-a-connection).
 
+### Checking the database
+Choose **File > Check Database** to check the open database for damage at any time. SDE runs SQLite's full integrity
+check in the background and says **No problems found**, or lists the first few problems. If there are problems, SDE
+offers the newest backup that passes its own check. Nothing is restored unless you choose **Restore**; SDE backs up the
+current state first, as in [Restoring a backup](#restoring-a-backup).
+
 ### Restoring a backup
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
@@ -1417,6 +1423,8 @@ adds one.
 | "Showing the Classic Map" | The interactive map couldn't start, so SDE drew the Classic map instead; the message says why. Choose **More > Interactive Map (MapLibre)** on the map to try again. |
 | "This Database May Be Damaged" | SDE's check before a backup found a problem. Keep working only if you must; restore the last good backup ([17](#restoring-a-backup)). SDE keeps every backup until the database checks out again. |
 | "This Database Is in iCloud Drive" (or Dropbox, OneDrive, a network volume) | Move it to a folder on the Mac with **File > Move or Copy the Database…** ([17](#automatic-backups)). |
+| "SDE quit unexpectedly" | SDE didn't close properly last time (a crash, a force quit or a power cut). **Export Diagnostics…** saves the zip to send with a report. **Reopen** shows the page and structure you were on. **Not Now** leaves you on the first page. It shows once. If you suspect damage, choose **File > Check Database** ([17](#checking-the-database)). |
+| "Settings couldn't be read" | SDE's settings file was cut short or unreadable. SDE used the copy from your last save, or the defaults if there was none. Check your recent databases, your name for edit history and your options in **Settings**. |
 | A phone can't reach the Mac | Check both are on the same Wi-Fi. Guest networks often keep devices apart: use another network or a hotspot. On the Mac, check **System Settings > Privacy & Security > Local Network** allows SDE. |
 | I deleted something by mistake | Look in **Recently Deleted** in the sidebar's Data section (⌘7, 30 days). After that, [restore a backup](#restoring-a-backup). |
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |

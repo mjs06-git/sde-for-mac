@@ -81,6 +81,49 @@ public sealed class BackupService
 		}
 	}
 
+	/// <summary>
+	/// The full check for File, then Check Database: SQLite's integrity check and its foreign key check on the open
+	/// database, through its own connection. Returns the first <paramref name="max"/> problems in plain words, or an
+	/// empty list when there are none. Slower than <see cref="Check"/> on a large database, so run it as a job.
+	/// </summary>
+	public List<string> FindProblems(int max = 5)
+	{
+		try
+		{
+			return _database.Read(c =>
+			{
+				List<string> found = new List<string>();
+				using (SqliteCommand integrity = c.CreateCommand())
+				{
+					integrity.CommandText = $"PRAGMA integrity_check({max})";
+					using SqliteDataReader r = integrity.ExecuteReader();
+					while (r.Read() && found.Count < max)
+					{
+						string line = r.GetString(0);
+						if (line != "ok")
+						{
+							found.Add(line);
+						}
+					}
+				}
+				using (SqliteCommand keys = c.CreateCommand())
+				{
+					keys.CommandText = "PRAGMA foreign_key_check";
+					using SqliteDataReader r = keys.ExecuteReader();
+					while (r.Read() && found.Count < max)
+					{
+						found.Add($"A row in {r.GetString(0)} points to a {r.GetString(2)} row that is missing.");
+					}
+				}
+				return found;
+			});
+		}
+		catch (SqliteException ex)
+		{
+			return new List<string> { ex.Message };
+		}
+	}
+
 	/// <summary><see cref="Check"/> on the open database, through its own connection (which sees the write-ahead log).</summary>
 	private string CheckLive()
 	{

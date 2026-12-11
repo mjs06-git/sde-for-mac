@@ -302,7 +302,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("New database…", "Database", null, settings.NewDatabaseCommand);
 		yield return Command("Move or copy database…", "Copy", null, _main.DatabaseSwitcher.MoveOrCopyCommand, keywords: "backup");
 		yield return Command("Show database in Finder", "Folder", null, settings.RevealDatabaseCommand);
-		yield return Command("Restore from backup…", "History", null, _main.RestoreBackupCommand, keywords: "backups");
+		yield return Command("Check database", "History", null, _main.CheckDatabaseCommand, keywords: "integrity damaged corrupt repair");
+		yield return Command("Restore from backup…","History", null, _main.RestoreBackupCommand, keywords: "backups");
 		yield return Command("Keyboard shortcuts", "Keyboard", null, _main.ShowShortcutsCommand);
 		yield return Command("SDE help", "Help", null, _main.ShowHelpCommand);
 		yield return Command("FEMA SDE user manual", "Report", null, _main.OpenManualCommand);

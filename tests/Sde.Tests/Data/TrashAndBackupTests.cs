@@ -320,6 +320,18 @@ public class TrashAndBackupTests
 	}
 
 	[Fact]
+	public void FindProblems_IsEmptyForACleanDatabase_AndListsDamage()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		BackupService b = new BackupService(t.Database);
+		Assert.Empty(b.FindProblems());
+
+		DamageAnIndex(t.Database.FilePath, SqliteConnection.ClearAllPools);
+		Assert.NotEmpty(b.FindProblems());
+	}
+
+	[Fact]
 	public void Restore_RefusesADamagedBackup_AndChangesNothing()
 	{
 		using TempDatabase t = new TempDatabase();

@@ -206,9 +206,67 @@ public sealed class AppSettings
 	/// </summary>
 	public static AppSettings Load(string path)
 	{
-		AppSettings settings = Read(path) ?? Read(path + ".bak") ?? new AppSettings();
+		AppSettings settings = Read(path);
+		SettingsSource source = SettingsSource.File;
+		if (settings == null)
+		{
+			// A missing file with no ".bak" is a first run, not a fallback.
+			bool existed = File.Exists(path);
+			settings = Read(path + ".bak");
+			source = settings != null ? SettingsSource.BackupCopy : existed ? SettingsSource.Defaults : SettingsSource.File;
+			settings ??= new AppSettings();
+		}
 		settings._path = path;
+		settings.Source = source;
 		return settings;
+	}
+
+	/// <summary>Where these settings were read from. Not saved.</summary>
+	[JsonIgnore]
+	public SettingsSource Source { get; private set; }
+
+	/// <summary>A notice for the person when the settings file couldn't be read (see <see cref="Source"/>), or null when it could.</summary>
+	[JsonIgnore]
+	public string FallbackNotice => Source switch
+	{
+		SettingsSource.BackupCopy => "SDE couldn't read its settings file, so it used the copy from the last save. Check that your recent databases and options are as you left them.",
+		SettingsSource.Defaults => "SDE couldn't read its settings file, so it started with the defaults. Check your database, your name for edit history and your options in Settings.",
+		_ => null,
+	};
+
+	/// <summary>The marker file that says a session is running; see <see cref="BeginSession"/>.</summary>
+	private string SessionMarker => (_path ?? FilePath) + ".running";
+
+	/// <summary>
+	/// Marks this session as running. Returns true when the marker was already there, which means the last session never
+	/// reached a clean quit (it crashed, was force quit or lost power). <see cref="EndSession"/> removes it on quitting.
+	/// </summary>
+	public bool BeginSession()
+	{
+		bool crashed = File.Exists(SessionMarker);
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(SessionMarker)!);
+			File.WriteAllText(SessionMarker, DateTimeOffset.Now.ToString("o"));
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't mark the session as running", ex);
+		}
+		return crashed;
+	}
+
+	/// <summary>A clean quit: removes the running marker.</summary>
+	public void EndSession()
+	{
+		try
+		{
+			File.Delete(SessionMarker);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't clear the running marker", ex);
+		}
 	}
 
 	/// <summary>The settings in one file, or null when it is missing, cut short or can't be read.</summary>
@@ -262,6 +320,17 @@ public sealed class AppSettings
 			}
 		}
 	}
+}
+
+/// <summary>Which file the app settings came from at launch.</summary>
+public enum SettingsSource
+{
+	/// <summary>The settings file itself (or none yet: a first run).</summary>
+	File,
+	/// <summary>The settings file was unreadable, so the copy kept by the last save was used.</summary>
+	BackupCopy,
+	/// <summary>The settings file was unreadable and there was no copy, so the defaults were used.</summary>
+	Defaults,
 }
 
 /// <summary>
