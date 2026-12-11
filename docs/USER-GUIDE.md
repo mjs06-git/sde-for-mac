@@ -136,8 +136,12 @@ After an update, SDE shows **What's New** once. **Help > What's New in SDE** and
 
 **Help > Check for Updates…** asks GitHub whether a newer version is published. It runs only when you choose it, never
 by itself. It sends a request for the latest release with the app's name and version, and nothing about you or your
-data. If there is a newer version, **Open the Download Page** opens its page in your browser. SDE downloads and installs
-nothing itself.
+data. If there is a newer version, **Download and Verify** saves the zip for your Mac in your Downloads folder, checks
+it against the release's SHA256SUMS, and shows it in Finder. If the check fails, SDE deletes the file and says why.
+**Open the Download Page** opens the release in your browser instead. SDE never unzips or installs an update: unzip it
+yourself and move SDE to Applications. If macOS says it can't check SDE for malicious software, open System Settings,
+choose Privacy & Security, scroll to Security and choose Open Anyway. On macOS 14 and earlier you can Control-click SDE
+and choose Open instead.
 
 ---
 
@@ -587,6 +591,19 @@ result with each step of the calculation, the app version, and a fingerprint of 
 "Final snapshot kept" with its time. If you reopen the assessment and make it Final again, a second snapshot is added;
 earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
 auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
+
+### Activity
+**Edit > Activity…** (or ⌘K, then "Activity") lists every batch of changes, newest first: bulk edits, imports, depth
+applies, merges and calls by AI assistants, with who made it, when, and how many assessments and changes it touched.
+Pick one to see each change, then click **Revert** to put the values back. SDE asks first, then says how many it put
+back. Values changed again since are left as they are, and Final, Letter sent and checked-out assessments are skipped,
+so a batch with any of those left stays on the list with Revert until they are put back. A batch that is fully put back
+shows **Reverted**.
+
+Revert puts back changed values only. Assessments or structures an import created, photos and statuses stay as they
+are, and the note under the list says so. A batch that changed nothing Revert can put back has no Revert button, and
+the note says why. Undoing a merge puts both structures back as they were, and is refused if either was changed since.
+The list shows the newest 100 batches; **Show Older** adds 100 more.
 
 ### Undo and redo
 In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the

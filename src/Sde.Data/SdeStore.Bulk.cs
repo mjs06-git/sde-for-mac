@@ -127,9 +127,11 @@ public sealed partial class SdeStore
 	/// Puts back what one bulk edit, copy, replace or AI assistant call changed, as a new batch ("Revert"). A value
 	/// someone has changed again since is left as it is and counted in <see cref="BulkResult.ChangedSince"/>. Changes
 	/// made to structures on their own (a replace in a structure field) are put back on the structures. A merge of two
-	/// structures is undone as a whole instead (see <see cref="UndoMerge"/>).
+	/// structures is undone as a whole instead (see <see cref="UndoMerge"/>). When every value went back, the batch is
+	/// noted as reverted for the Activity list (<paramref name="markReverted"/> false leaves that to a caller that undoes
+	/// more than fields).
 	/// </summary>
-	public BulkResult RevertBatch(string batchId, SaveContext context = null)
+	public BulkResult RevertBatch(string batchId, SaveContext context = null, bool markReverted = true)
 	{
 		if (IsMergeBatch(batchId))
 		{
@@ -193,6 +195,10 @@ public sealed partial class SdeStore
 			});
 		}
 		result.ChangedSince = changedSince;
+		if (markReverted && result.Changed > 0 && result.Locked.Count == 0 && changedSince == 0)
+		{
+			MarkReverted(batchId, ctx.BatchId);
+		}
 		return result;
 	}
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sde.App.Services;
 using Sde.Core.Photos;
 using Sde.Core.Records;
 using Sde.Reports;
@@ -300,7 +301,7 @@ public sealed partial class PhotoViewModel : ObservableObject
 	}
 
 	/// <summary>
-	/// Decodes a small preview off the UI thread, so opening an assessment with many photos is instant. A marked-up
+	/// Loads a small preview off the UI thread (from the on-disk <see cref="ThumbnailCache"/>, or made from the photo and kept), so opening an assessment with many photos is instant. A marked-up
 	/// photo's preview has its marks drawn on.
 	/// </summary>
 	private async Task LoadThumbnailAsync(string path, PhotoMarkup markup)
@@ -309,17 +310,27 @@ public sealed partial class PhotoViewModel : ObservableObject
 		{
 			try
 			{
-				if (!File.Exists(path))
+				byte[] jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup);
+				if (jpeg == null)
 				{
 					return null;
 				}
-				if (markup != null && !markup.IsEmpty && PhotoMarkupRenderer.Render(path, markup, 480) is (byte[] jpeg, _, _))
+				try
 				{
 					using MemoryStream ms = new MemoryStream(jpeg);
 					return new Bitmap(ms);
 				}
-				using FileStream s = File.OpenRead(path);
-				return Bitmap.DecodeToWidth(s, 360);
+				catch (Exception)
+				{
+					// A damaged cache file: make the preview again from the photo.
+					jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup, rebuild: true);
+					if (jpeg == null)
+					{
+						return null;
+					}
+					using MemoryStream ms = new MemoryStream(jpeg);
+					return new Bitmap(ms);
+				}
 			}
 			catch (Exception)
 			{

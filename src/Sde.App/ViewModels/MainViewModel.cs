@@ -864,6 +864,14 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_ = Sheets.ShowAsync(new RestoreBackupSheetViewModel(_app));
 	}
 
+	/// <summary>Edit, then Activity: every batch of changes, with Revert.</summary>
+	[RelayCommand]
+	private void ShowActivity()
+	{
+		Editor?.Save();
+		_ = Sheets.ShowAsync(new ActivitySheetViewModel(_app));
+	}
+
 	[RelayCommand]
 	private void ShowShortcuts() => _ = Sheets.ShowAsync(new ShortcutsSheetViewModel());
 

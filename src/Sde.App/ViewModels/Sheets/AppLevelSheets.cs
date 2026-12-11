@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
@@ -26,14 +27,16 @@ public sealed partial class WhatsNewSheetViewModel() : SheetViewModel("What's Ne
 
 /// <summary>
 /// Help, then Check for Updates: asks GitHub for the latest release (only now, because it was chosen), then says SDE is
-/// up to date, that a newer version exists (with its version, date and Open the Download Page), or that it couldn't
-/// check. Nothing is downloaded or installed.
+/// up to date, that a newer version exists (with its version, date, Download and Verify and Open the Download Page), or
+/// that it couldn't check. Download and Verify (only when chosen) saves the release's zip for this Mac in Downloads,
+/// checks it against the release's SHA256SUMS and shows it in Finder. Nothing is unzipped or installed.
 /// </summary>
 public sealed partial class UpdateSheetViewModel : SheetViewModel
 {
 	private readonly AppServices _app;
 	private readonly string _runningVersion;
 	private CancellationTokenSource _cancel;
+	private CancellationTokenSource _downloadCancel;
 
 	/// <param name="app">The app's services: the shared HTTP client and the dialogs that open the release page.</param>
 	/// <param name="runningVersion">This copy's version, such as "3.5.0".</param>
@@ -42,14 +45,18 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 		_app = app;
 		_runningVersion = runningVersion;
 		// Closing the sheet while GitHub hasn't answered stops waiting for it.
-		Closing += _ => _cancel?.Cancel();
+		Closing += _ =>
+		{
+			_cancel?.Cancel();
+			_downloadCancel?.Cancel();
+		};
 	}
 
-	public override SheetSize Size => SheetSize.Small;
+	public override SheetSize Size => SheetSize.Medium;
 
 	/// <summary>The check's state: checking, up to date, newer available, or could not check.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsUpToDate), nameof(IsNewer), nameof(IsFailed), nameof(PrimaryText), nameof(PrimaryCommand), nameof(HasPrimary), nameof(CancelText), nameof(Headline), nameof(Detail))]
+	[NotifyPropertyChangedFor(nameof(IsChecking), nameof(IsUpToDate), nameof(IsNewer), nameof(IsFailed), nameof(IsDownloading), nameof(IsDownloaded), nameof(IsDoneButton), nameof(IsDownloadFailed), nameof(IsOffering), nameof(PrimaryText), nameof(PrimaryCommand), nameof(HasPrimary), nameof(CancelText), nameof(Headline), nameof(Detail))]
 	public partial UpdateSheetState State { get; private set; }
 
 	/// <summary>The newer release, when there is one.</summary>
@@ -66,23 +73,58 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 
 	public bool IsFailed => State == UpdateSheetState.Failed;
 
+	public bool IsDownloading => State == UpdateSheetState.Downloading;
+
+	public bool IsDownloaded => State == UpdateSheetState.Downloaded;
+
+	/// <summary>Done is the only button once SDE is up to date or the zip is downloaded.</summary>
+	public bool IsDoneButton => State is UpdateSheetState.UpToDate or UpdateSheetState.Downloaded;
+
+	public string OpeningNote => OpeningNoteText;
+
+	public bool IsDownloadFailed => State == UpdateSheetState.DownloadFailed;
+
+	/// <summary>True while Open the Download Page is offered beside the main button (a newer version, or a download that failed).</summary>
+	public bool IsOffering => State is UpdateSheetState.Newer or UpdateSheetState.DownloadFailed;
+
+	/// <summary>The folder the zip is saved in (the person's Downloads folder; tests point it elsewhere).</summary>
+	public string DownloadFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+	/// <summary>How much of the zip has arrived, 0 to 100.</summary>
+	[ObservableProperty]
+	public partial double DownloadProgress { get; private set; }
+
+	/// <summary>The verified zip, once downloaded.</summary>
+	public string SavedPath { get; private set; }
+
+	/// <summary>Why the download failed or was stopped, in plain English.</summary>
+	public string DownloadMessage { get; private set; }
+
+	/// <summary>
+	/// What to do if macOS won't open the app. Worded to hold whether or not a release is signed: it starts with "If".
+	/// Control-click works on macOS 14 and earlier; from macOS 15 the way is Open Anyway in System Settings.
+	/// </summary>
+	public const string OpeningNoteText = "If macOS says it can't check SDE for malicious software, open System Settings, choose Privacy & Security, "
+		+ "scroll to Security and choose Open Anyway. On macOS 14 and earlier you can Control-click SDE and choose Open instead.";
+
 	/// <summary>The footer's main button: Open the Download Page for a newer version, Try Again when the check failed.</summary>
 	public string PrimaryText => State switch
 	{
-		UpdateSheetState.Newer => "Open the Download Page",
+		UpdateSheetState.Newer => "Download and Verify",
+		UpdateSheetState.DownloadFailed => "Try Again",
 		UpdateSheetState.Failed => "Try Again",
 		_ => null,
 	};
 
-	public System.Windows.Input.ICommand PrimaryCommand => State == UpdateSheetState.Newer ? OpenDownloadPageCommand : TryAgainCommand;
+	public System.Windows.Input.ICommand PrimaryCommand => State is UpdateSheetState.Newer or UpdateSheetState.DownloadFailed ? DownloadCommand : TryAgainCommand;
 
-	public bool HasPrimary => State is UpdateSheetState.Newer or UpdateSheetState.Failed;
+	public bool HasPrimary => State is UpdateSheetState.Newer or UpdateSheetState.Failed or UpdateSheetState.DownloadFailed;
 
 	/// <summary>The footer's other button: Cancel while checking, Not Now beside a newer version, Close after a failure.</summary>
 	public string CancelText => State switch
 	{
 		UpdateSheetState.Newer => "Not Now",
-		UpdateSheetState.Failed => "Close",
+		UpdateSheetState.Failed or UpdateSheetState.DownloadFailed => "Close",
 		_ => "Cancel",
 	};
 
@@ -91,6 +133,9 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 		UpdateSheetState.UpToDate => "SDE is up to date",
 		UpdateSheetState.Newer => $"SDE {Latest?.Version} is available",
 		UpdateSheetState.Failed => "Couldn't check for updates",
+		UpdateSheetState.Downloading => $"Downloading SDE {Latest?.Version}…",
+		UpdateSheetState.Downloaded => $"SDE {Latest?.Version} was downloaded and checked",
+		UpdateSheetState.DownloadFailed => "SDE wasn't downloaded",
 		_ => "Checking for updates…",
 	};
 
@@ -100,6 +145,9 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 		UpdateSheetState.Newer => (Latest?.PublishedOn is DateTime on ? "Published " + on.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-US")) + ". " : "")
 			+ $"You have version {_runningVersion}.",
 		UpdateSheetState.Failed => FailureMessage,
+		UpdateSheetState.Downloading => "SDE saves the file in Downloads, then checks it against the release's SHA256SUMS.",
+		UpdateSheetState.Downloaded => $"{Path.GetFileName(SavedPath)} matched the release's SHA256SUMS. It is now shown in Finder. SDE has not unzipped or installed it. Unzip it and move SDE to Applications.",
+		UpdateSheetState.DownloadFailed => DownloadMessage,
 		_ => "Asking GitHub for the latest release.",
 	};
 
@@ -142,6 +190,51 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 		OnPropertyChanged(nameof(Detail));
 	}
 
+	/// <summary>Downloads this Mac's zip, checks it against SHA256SUMS and shows it in Finder. Says which step failed if it can't.</summary>
+	[RelayCommand]
+	private async Task Download()
+	{
+		if (Latest == null || IsDownloading)
+		{
+			return;
+		}
+		CancellationTokenSource cancel = _downloadCancel = new CancellationTokenSource();
+		DownloadProgress = 0;
+		State = UpdateSheetState.Downloading;
+		UpdateDownloadResult result;
+		try
+		{
+			UpdateDownloader downloader = new UpdateDownloader(_app.HttpClientFactory(), AppVersion.Name + "/" + _runningVersion);
+			result = await downloader.DownloadAsync(Latest, DownloadFolder, RuntimeInformation.ProcessArchitecture,
+				new Progress<double>(fraction => DownloadProgress = Math.Round(fraction * 100)), cancel.Token);
+		}
+		finally
+		{
+			_downloadCancel = null;
+		}
+		if (IsClosed)
+		{
+			return;
+		}
+		if (result.Detail != null)
+		{
+			AppLog.Write("Update download: " + result.Outcome + ". " + result.Detail);
+		}
+		if (result.Outcome == UpdateDownloadOutcome.Verified)
+		{
+			SavedPath = result.Path;
+			State = UpdateSheetState.Downloaded;
+			_app.Dialogs.Reveal(result.Path);
+			return;
+		}
+		DownloadMessage = result.Message;
+		State = UpdateSheetState.DownloadFailed;
+	}
+
+	/// <summary>Stops a download in progress (its partial file is deleted); the sheet then says it was cancelled.</summary>
+	[RelayCommand]
+	private void StopDownload() => _downloadCancel?.Cancel();
+
 	/// <summary>Opens the release's page on github.com in the browser (only a page in SDE's repository), and closes.</summary>
 	[RelayCommand]
 	private void OpenDownloadPage()
@@ -167,6 +260,9 @@ public enum UpdateSheetState
 	UpToDate,
 	Newer,
 	Failed,
+	Downloading,
+	Downloaded,
+	DownloadFailed,
 }
 
 /// <summary>What a dropped spreadsheet holds, chosen in <see cref="SpreadsheetDropSheetViewModel"/>.</summary>
