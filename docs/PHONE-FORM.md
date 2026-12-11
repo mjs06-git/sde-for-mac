@@ -91,7 +91,24 @@ owner and building details are the structure's and are shared. The list above th
 structure; tap one to open it.
 
 Photos can be JPEG, PNG or HEIC, up to 25 MB each. HEIC photos (the iPhone's default format) are converted to JPEG on the
-Mac, as when photos are added on the Mac.
+Mac, as when photos are added on the Mac. Before a JPEG is sent, the phone shrinks it to 2560 pixels on its long edge
+(about 85% quality) when it is larger than that or over 3 MB, and keeps its date taken, position and the rest of its
+Exif data, which the Mac's checks read. A photo that isn't a JPEG, or can't be shrunk, is sent as it was taken.
+
+### When the signal drops
+
+Changes to an open assessment (fields, damage, costs, status and photos) are saved on the phone first and sent to the Mac
+one at a time, in the order you made them. If the Mac can't be reached, or it is busy, they wait and the page says, for
+example, "3 changes waiting for the Mac. They send when this phone reconnects." The phone tries again when it is back
+online, when you return to the page, and every 15 seconds. When the queue is empty the page says "Saved on the Mac." A
+change the Mac refuses (for example a locked assessment) is dropped and its reason is shown beside the field.
+
+Adding a structure and starting an assessment need the Mac to answer first, so they are not queued; the page says it
+can't reach the Mac. Each queued photo carries an id, so a photo sent twice because the Mac's answer was lost is added
+once. The waiting changes are kept by the browser for that address, and the Mac picks a new port each time the phone
+form starts, so they survive a reload or a closed tab only while the same phone form run is going. If the phone form is
+stopped and started again, pair the phone again and redo anything still waiting. A browser with no storage (some private
+tabs) keeps the queue only while the page stays open.
 
 ## Security
 

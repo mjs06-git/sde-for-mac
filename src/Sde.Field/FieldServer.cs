@@ -49,7 +49,7 @@ public sealed class FieldServerOptions
 /// the browser asking first (and this server never says yes). Requests naming another host are refused, so a web page
 /// can't reach the server through a look-alike domain name.
 /// </summary>
-public sealed class FieldServer : IAsyncDisposable
+public sealed partial class FieldServer : IAsyncDisposable
 {
 	public const string CookieName = "sde_session";
 	public const string CsrfHeader = "X-SDE";
@@ -608,6 +608,12 @@ public sealed class FieldServer : IAsyncDisposable
 			return Unsupported();
 		}
 		IFormCollection form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+		// The page's retry id: a photo sent twice (the answer was lost) is added once. 8 to 64 letters, digits and hyphens.
+		string uploadId = form["uploadId"].ToString();
+		if (uploadId.Length > 0 && !UploadIdPattern().IsMatch(uploadId))
+		{
+			return Results.Json(new { error = "That photo's upload id isn't valid." }, statusCode: StatusCodes.Status400BadRequest);
+		}
 		IFormFile photo = form.Files.GetFile("photo");
 		if (photo == null || photo.Length == 0)
 		{
@@ -624,6 +630,20 @@ public sealed class FieldServer : IAsyncDisposable
 		string description = PairingManager.CleanText(form["description"].ToString(), 200);
 
 		Directory.CreateDirectory(_tempFolder);
+		PairedPhone phone = PhoneOf(ctx);
+		string uploadKey = id.ToString("N") + ":" + uploadId;
+		bool? seen = uploadId.Length > 0 ? phone.BeginUpload(uploadKey) : null;
+		if (seen == true)
+		{
+			return Results.Json(new { photoCount = store.LoadAssessment(id).Attachments.Count });
+		}
+		if (seen == false)
+		{
+			// The first try is still being added (its answer was lost on the way): the page tries again shortly.
+			return Results.Json(new { error = "The Mac is still adding that photo." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+		}
+		// From here every way out ends the reservation (in the finally below).
+		bool photoAdded = false;
 		string name = Guid.NewGuid().ToString("N");
 		string upload = Path.Combine(_tempFolder, name + ".upload");
 		string converted = null;
@@ -688,6 +708,7 @@ public sealed class FieldServer : IAsyncDisposable
 						// Left out: the photo is attached, and the position check says it isn't checked.
 					}
 				}
+				photoAdded = true;
 				return Results.Json(new { photoCount = saved.Attachments.Count });
 			}
 			catch
@@ -702,6 +723,10 @@ public sealed class FieldServer : IAsyncDisposable
 		}
 		finally
 		{
+			if (uploadId.Length > 0)
+			{
+				phone.EndUpload(uploadKey, photoAdded);
+			}
 			File.Delete(upload);
 			if (converted != null && converted != upload)
 			{
@@ -709,6 +734,9 @@ public sealed class FieldServer : IAsyncDisposable
 			}
 		}
 	}
+
+	[System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
+	private static partial System.Text.RegularExpressions.Regex UploadIdPattern();
 
 	private static IResult TooLarge() =>
 		Results.Json(new { error = "That photo is larger than 25 MB. Take it again at a lower resolution." }, statusCode: StatusCodes.Status413PayloadTooLarge);

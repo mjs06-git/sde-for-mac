@@ -87,13 +87,17 @@ internal sealed class PhoneSession : IAsyncDisposable
 	public Task<HttpResponseMessage> Change(Guid assessmentId, string key, string value) =>
 		Post($"/api/assessments/{assessmentId}/changes", new { changes = new[] { new { key, value } } });
 
-	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true)
+	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null)
 	{
 		MultipartFormDataContent form = new MultipartFormDataContent();
 		ByteArrayContent file = new ByteArrayContent(bytes);
 		file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
 		form.Add(file, "photo", fileName);
 		form.Add(new StringContent("Front of house"), "description");
+		if (uploadId != null)
+		{
+			form.Add(new StringContent(uploadId), "uploadId");
+		}
 		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{AssessmentId}/photos") { Content = form };
 		if (csrf)
 		{
@@ -341,6 +345,33 @@ public class FieldServerTests
 		PhotoInfoRecord info = s.Store.GetPhotoInfo(a.FileName);
 		Assert.Equal((39.1, -84.5, new DateTime(2026, 9, 15, 10, 30, 0)), (info.Latitude, info.Longitude, info.TakenOn));
 		Assert.Equal(s.AssessmentId, info.AssessmentID);
+	}
+
+	[Fact]
+	public async Task Photo_SentTwiceWithOneUploadId_IsAddedOnce()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string id = "3f2c9a10-aaaa-4bbb-8ccc-0123456789ab";
+		Assert.Equal(1, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id))).GetProperty("photoCount").GetInt32());
+		HttpResponseMessage again = await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id);
+		Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+		Assert.Equal(1, (await PhoneSession.Json(again)).GetProperty("photoCount").GetInt32());
+		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		// A different id is a different photo.
+		Assert.Equal(2, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "b.jpg", "image/jpeg", uploadId: "3f2c9a10-aaaa-4bbb-8ccc-0123456789ac"))).GetProperty("photoCount").GetInt32());
+	}
+
+	[Theory]
+	[InlineData("short")]
+	[InlineData("has spaces in it 123456")]
+	[InlineData("../../etc/passwd-0000000")]
+	public async Task Photo_WithABadUploadId_IsRefused(string badId)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: badId)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
 	}
 
 	[Fact]
