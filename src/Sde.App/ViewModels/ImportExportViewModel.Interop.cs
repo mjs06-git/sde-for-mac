@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Interop;
 
@@ -163,11 +164,13 @@ public sealed partial class ImportExportViewModel
 	/// <summary>Reads a filled-in coordinates sheet into the preview (nothing is saved yet).</summary>
 	public async Task LoadLatLongAsync(string path)
 	{
-		List<LatLongRow> rows = null;
-		if (!await RunFileJob("Can't read that spreadsheet", () => rows = LatLongSpreadsheet.Read(_app.Store, path)))
+		JobOutcome<List<LatLongRow>> outcome = await _app.Jobs.RunAsync("Reading the spreadsheet",
+			(_, ct) => LatLongSpreadsheet.Read(_app.Store, path, ct), "Can't read that spreadsheet");
+		if (!outcome.Completed)
 		{
 			return;
 		}
+		List<LatLongRow> rows = outcome.Value;
 		LatLongRows.Clear();
 		foreach (LatLongRow r in rows)
 		{
@@ -242,6 +245,22 @@ public sealed partial class ImportExportViewModel
 			LastResult = $"Settings saved to {Path.GetFileName(path)}.";
 			_app.Dialogs.Notify("Settings exported", LastResult);
 			_app.Dialogs.Reveal(path);
+		}
+	}
+
+	/// <summary>Picks a permit list and opens the sheet that maps its columns and previews the permits.</summary>
+	[RelayCommand]
+	private async Task ImportPermitList()
+	{
+		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose a permit list", false, "Spreadsheet", "*.csv", "*.xlsx", "*.xlsm", "*.xls");
+		if (files.Count != 1)
+		{
+			return;
+		}
+		PermitImportSheetViewModel sheet = null;
+		if (await RunFileJob("Can't read that file", () => sheet = new PermitImportSheetViewModel(_app, files[0])))
+		{
+			await _app.Sheets.ShowAsync(sheet);
 		}
 	}
 

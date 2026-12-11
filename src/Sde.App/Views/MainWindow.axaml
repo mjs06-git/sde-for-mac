@@ -142,6 +142,8 @@
     <DataTemplate DataType="sh:TaxFactorsSheetViewModel"><v:TaxFactorsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PickSampleSheetViewModel"><v:PickSampleSheetView /></DataTemplate>
     <DataTemplate DataType="sh:EcImportSheetViewModel"><v:EcImportSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:PermitImportSheetViewModel"><v:PermitImportSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:EcFolderSheetViewModel"><v:EcFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoMarkupSheetViewModel"><v:PhotoMarkupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:TeamSheetViewModel"><v:TeamSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SplitTeamsSheetViewModel"><v:SplitTeamsSheetView /></DataTemplate>

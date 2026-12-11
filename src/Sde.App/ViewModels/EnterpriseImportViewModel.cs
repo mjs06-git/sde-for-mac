@@ -434,8 +434,8 @@ public sealed partial class EnterpriseImportViewModel : ObservableObject
 			return;
 		}
 		EnterprisePreview preview = _preview;
-		JobOutcome<int> outcome = await _app.Jobs.RunAsync("Creating structures", (progress, ct) => EnterpriseImport.Import(_app.Store, preview),
-			"Couldn't create the structures", canStop: false);
+		JobOutcome<int> outcome = await _app.Jobs.RunAsync("Creating structures", (progress, ct) => EnterpriseImport.Import(_app.Store, preview, ct),
+			"Couldn't create the structures");
 		if (!outcome.Completed)
 		{
 			return;

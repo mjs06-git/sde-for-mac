@@ -133,6 +133,13 @@
                 <Border Classes="actionRow">
                   <v:EnterpriseImportView DataContext="{Binding Enterprise}" />
                 </Border>
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="Permits as improvement projects" ToolTip.Tip="A permit list (.xlsx, .csv). Each permit is matched to a structure by parcel number or address and added to its improvements. Importing the same list again adds nothing." />
+                    <Button Grid.Column="1" Content="Import Permit List…" Command="{Binding ImportPermitListCommand}"
+                            ToolTip.Tip="A permit list (.xlsx, .csv). Matched permits are added to Improvements; you check them first." />
+                  </Grid>
+                </Border>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -245,6 +252,24 @@
                     <TextBlock Classes="rowLabel" Text="A folder of photos from the field" ToolTip.Tip="Matched by record ID, parcel, address or GPS. You see every match first." />
                     <Button Grid.Column="1" Content="Match a Photo Folder to Structures…" Command="{Binding MatchPhotoFolderCommand}"
                             ToolTip.Tip="Matched by record ID, parcel, address or GPS. You see every match first." />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="dataCard" Name="CertificatesCard">
+            <StackPanel>
+              <DockPanel Classes="cardHead">
+                <c:Icon Classes="cardIcon" Kind="FolderOpen" />
+                <TextBlock Classes="cardHeading" Text="Elevation certificates" />
+              </DockPanel>
+              <StackPanel Classes="actionRows">
+                <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="A folder of certificates for many structures" ToolTip.Tip="Matched by the address in section A2. You see every match first." />
+                    <Button Grid.Column="1" Content="Import a Folder of Elevation Certificates…" Command="{Binding ImportCertificateFolderCommand}"
+                            ToolTip.Tip="Matched by the address in section A2. You see every match first." />
                   </Grid>
                 </Border>
               </StackPanel>

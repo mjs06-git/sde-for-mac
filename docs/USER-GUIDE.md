@@ -263,7 +263,8 @@ FEMA's SDE 3.0 or by SDE for Mac), a folder from the older **SDE 2.x**, and FEMA
    - **Keep mine (skip it)**,
    - **Replace mine with the imported one**, or
    - **Keep both (import a copy)**.
-5. Click **Import Checked**.
+5. Click **Import Checked**. A progress bar shows while it runs. **Stop** cancels it and nothing is imported. Assessments
+   that are Final, Letter sent or checked out to another Mac are not replaced, and the result says so.
 
 ![The import preview](screenshots/32-import-preview.png)
 
@@ -311,7 +312,7 @@ instead.
    has the column names**.
 3. Match columns to fields, or pick a **Saved mapping**.
 4. Click **Create Checked Structures**. SDE warns about rows that look like a structure already in the database (same
-   parcel or address).
+   parcel or address). **Stop** cancels the import if you click it before the structures start to be saved.
 
 ### 3.5 Adding coordinates
 Structures need a latitude and longitude to appear on the map and in GIS files. Add coordinates in any of these ways:
@@ -322,7 +323,7 @@ Structures need a latitude and longitude to appear on the map and in GIS files. 
 - Add them in bulk with a spreadsheet:
   1. **Import & Export > Field Work > Coordinates > Save Coordinates Spreadsheet…**
   2. Fill in the **Latitude** and **Longitude** columns, by hand or with a geocoder.
-  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**.
+  3. Click **Read Coordinates…**. SDE shows each structure's coordinates **Now** and **From spreadsheet**. **Stop** cancels a long read.
   4. Untick anything wrong and click **Save Checked Coordinates**.
 
 ---
@@ -775,6 +776,22 @@ changes in history as an EC import.
 
 ![Elevation certificate](screenshots/64b-elevation-certificate.png)
 
+#### A folder of certificates
+To import many certificates at once, go to **Import & Export**, open the **Field Work** tab and click **Import a Folder
+of Elevation Certificates…**. Choose the folder. SDE reads every PDF in it (you can stop it) and matches each one to a
+structure by the address in section A2.
+
+The review sheet has one row per file with the **Address read**, the **Structure** it matched, how many values would
+change and a box. Open **Proposed changes** on a row to see them. A file that matches one structure is checked if it
+would change something. A file that matches several structures lets you choose one from the list. A file with no match,
+no address, or no readable form data (a scan, a copy printed to PDF, a damaged file) is listed with the reason and can't
+be checked. Import those one at a time from the assessment. If two files are for the same structure, the second starts
+unchecked.
+
+Click **Import Checked Certificates**. Final, Letter sent and checked-out assessments are skipped, and SDE says how many.
+All the changes are one EC import in history, so **Revert** puts the values back. It leaves the PDFs with the
+structures; remove one from the structure's documents if you don't want it.
+
 ### Flood depth from high-water marks
 SDE can estimate flood depth at each structure from the water-surface elevation.
 
@@ -1185,6 +1202,23 @@ In **Settings > Reports & letters**, under **Substantial improvement**:
    ([chapter 11](#11-owner-letters)).
 
 ![Substantial improvement](screenshots/65-si.png)
+
+### Add projects from a permit list
+If your permit system can export a list, you don't have to type each project.
+1. Go to **Import & Export**, open the **Import** tab and click **Import Permit List…** under **Other systems**. Choose
+   a .csv or Excel file.
+2. For each of **Permit number**, **Parcel number**, **Address**, **Date**, **Description** and **Cost**, choose the
+   column that holds it, or leave **(not imported)**. A permit needs a permit number, and a parcel number or an address
+   to find its structure. SDE remembers your choices for this database, so the next list needs no setup.
+3. Check the preview. Each permit is **Matched** to a structure, **Unmatched**, or already there. SDE looks for the
+   parcel number first, then the address. A permit that fits no structure, or more than one, is left out. SDE never
+   guesses. A cost or date it can't read is left blank, and the preview says so.
+4. Click **Add Permits**. Each one becomes a project on its structure, with the cost marked as coming from the permit
+   list. A structure that already has a project with the same permit number is skipped, so importing the same list
+   twice adds nothing.
+
+Edit history lists each added project under one import. It can't undo the batch. To remove a project, delete it in
+**⋯ > Improvements and SI…**.
 
 ---
 

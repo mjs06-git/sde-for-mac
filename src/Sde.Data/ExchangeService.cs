@@ -155,8 +155,8 @@ public sealed partial class ExchangeService
 	// ───────────────────────── Import ─────────────────────────
 
 	/// <summary>Imports an SDE 3 exchange folder (Export.json + photos/), e.g. one exported by FEMA's SDE on Windows.</summary>
-	public ImportResult ImportFolder(string folder, ExistingRecordAction existing) =>
-		Import(SdeExchangeFolder.Read(folder), SdeExchangeFolder.PhotosFolder(folder), existing, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)));
+	public ImportResult ImportFolder(string folder, ExistingRecordAction existing, CancellationToken ct = default) =>
+		Import(SdeExchangeFolder.Read(folder), SdeExchangeFolder.PhotosFolder(folder), existing, Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), ct: ct);
 
 	/// <summary>
 	/// Reads a FEMA SDE Access database (SDEDatabase.mdb) into a data set, via mdbtools. Photos are expected in
@@ -205,9 +205,12 @@ public sealed partial class ExchangeService
 	/// Merges a data set into the database in one transaction, then recalculates every imported assessment with
 	/// FEMA's engine (the original also recalculated on import). Child-row IDs are always regenerated, so imported
 	/// rows can never collide with existing ones (an original bug). The import is one batch in edit history, named
-	/// after <paramref name="sourceName"/>; Final and Letter sent assessments are never replaced.
+	/// after <paramref name="sourceName"/>; Final and Letter sent assessments are never replaced. Which assessments are
+	/// Final or checked out is read once for the whole import. Cancelling before the commit rolls everything back
+	/// (<see cref="OperationCanceledException"/>); once it has committed, the import is done and only photos are left.
 	/// </summary>
-	public ImportResult Import(SdeDataset data, string photosFolder, ExistingRecordAction existing, string sourceName = null, SaveContext context = null)
+	public ImportResult Import(SdeDataset data, string photosFolder, ExistingRecordAction existing, string sourceName = null, SaveContext context = null,
+		CancellationToken ct = default)
 	{
 		ImportResult result = new ImportResult();
 		AssessmentCalculator calculator = _store.Calculator;
@@ -222,6 +225,9 @@ public sealed partial class ExchangeService
 			result.Warnings.AddRange(_store.PurgeTrashedCollisions(c, tx, data.Properties.Select(p => p.PropertyID), data.Assessments.Select(a => a.AssessmentID)));
 			HashSet<Guid> dbProperties = c.Query<Guid>("SELECT PropertyID FROM Property", transaction: tx).ToHashSet();
 			HashSet<Guid> dbAssessments = c.Query<Guid>("SELECT AssessmentID FROM Assessment", transaction: tx).ToHashSet();
+			// One read each, instead of two queries per assessment that is replaced.
+			HashSet<Guid> lockedAssessments = TableMap<AssessmentStatusRecord>.Select(c, tx: tx).Where(x => x.IsLocked).Select(x => x.AssessmentID).ToHashSet();
+			HashSet<Guid> checkedOut = c.Query<Guid>("SELECT AssessmentID FROM CheckOut", transaction: tx).ToHashSet();
 			Dictionary<Guid, PropertyRecord> propertiesById = data.Properties.GroupBy(p => p.PropertyID).ToDictionary(g => g.Key, g => g.First());
 			// Which assessments use each photo name (case-insensitive, like the Mac's disk): an imported photo never
 			// replaces another assessment's file.
@@ -238,6 +244,7 @@ public sealed partial class ExchangeService
 
 			foreach (PropertyRecord source in propertiesById.Values)
 			{
+				ct.ThrowIfCancellationRequested();
 				Guid sourceId = source.PropertyID;
 				bool propertyExists = dbProperties.Contains(sourceId);
 				List<AssessmentRecord> assessments = index.Assessments[sourceId].ToList();
@@ -284,13 +291,13 @@ public sealed partial class ExchangeService
 						continue;
 					}
 					bool newIds = copyAll || (assessmentExists && existing == ExistingRecordAction.Copy);
-					if (assessmentExists && !newIds && SdeStore.GetStatus(c, tx, sourceAssessment.AssessmentID).IsLocked)
+					if (assessmentExists && !newIds && lockedAssessments.Contains(sourceAssessment.AssessmentID))
 					{
 						result.Skipped++;
 						result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is Final or its letter was sent. Reopen it first to import over it.");
 						continue;
 					}
-					if (assessmentExists && !newIds && ctx.Via != SaveVia.WorkPackage && SdeStore.IsCheckedOut(c, tx, sourceAssessment.AssessmentID))
+					if (assessmentExists && !newIds && ctx.Via != SaveVia.WorkPackage && checkedOut.Contains(sourceAssessment.AssessmentID))
 					{
 						result.Skipped++;
 						result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is checked out to another Mac in a work package.");
@@ -315,6 +322,8 @@ public sealed partial class ExchangeService
 					result.ImportedAssessmentIds.Add(file.Assessment.AssessmentID);
 				}
 			}
+			// Last chance to stop: leaving here commits.
+			ct.ThrowIfCancellationRequested();
 		});
 
 		_store.DeletePendingFiles();
