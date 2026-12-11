@@ -817,6 +817,7 @@
     data.append("photo", e.blob, e.fileName);
     data.append("description", e.description || "");
     data.append("uploadId", e.uploadId);
+    if (e.markup) { data.append("markup", e.markup); }
     return api("POST", path, data, true, 180000);
   }
 
@@ -981,6 +982,179 @@
     });
   }
 
+  // ───────── Water line on a photo ─────────
+  // The person drags a line across the photo (or uses the two sliders). Its ends are fractions of the photo's width and
+  // height, measured on the same photo the upload sends (shrunk and upright), in the Mac's PhotoMarkup format.
+
+  var svgNs = "http://www.w3.org/2000/svg", waterColor = "#1565C0", labelMax = 200, minLine = 0.01;
+  var mark = { prepared: null, url: null, line: null, ready: false };
+  var markEls = {};
+  var drag = null;
+
+  function svg(tag, attrs) {
+    var e = document.createElementNS(svgNs, tag);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  function round4(v) { return Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000; }
+
+  function buildMarkStep() {
+    var box = markEls.box = el("div", { className: "mark-box", role: "group", "aria-label": "Photo to mark", "aria-describedby": "mark-help" });
+    markEls.img = el("img", { alt: "The photo you chose", draggable: "false" });
+    markEls.overlay = svg("svg", { "class": "mark-overlay", viewBox: "0 0 1 1", preserveAspectRatio: "none", "aria-hidden": "true" });
+    markEls.halo = svg("line", { "class": "mark-halo", "vector-effect": "non-scaling-stroke" });
+    markEls.line = svg("line", { "class": "mark-line", "vector-effect": "non-scaling-stroke" });
+    markEls.overlay.appendChild(markEls.halo);
+    markEls.overlay.appendChild(markEls.line);
+    markEls.dots = [el("span", { className: "mark-dot" }), el("span", { className: "mark-dot" })];
+    box.appendChild(markEls.img);
+    box.appendChild(markEls.overlay);
+    markEls.dots.forEach(function (d) { box.appendChild(d); });
+
+    markEls.left = el("input", { id: "mark-left", type: "range", min: "0", max: "100", step: "1", value: "50" });
+    markEls.right = el("input", { id: "mark-right", type: "range", min: "0", max: "100", step: "1", value: "50" });
+    markEls.label = el("input", { id: "mark-label", type: "text", maxlength: String(labelMax), placeholder: "Water line 3 ft 2 in", autocomplete: "off" });
+    markEls.clear = el("button", { type: "button", className: "secondary", text: "Clear the line" });
+    markEls.controls = el("div", { className: "mark-controls" }, [
+      el("label", { "for": "mark-left", text: "Left end of the line: how far down the photo" }), markEls.left,
+      el("label", { "for": "mark-right", text: "Right end of the line: how far down the photo" }), markEls.right,
+      el("label", { "for": "mark-label", text: "Label (optional)" }), markEls.label,
+      el("p", { className: "hint", text: "For example: Water line 3 ft 2 in." }),
+      markEls.clear
+    ]);
+    markEls.note = el("p", { className: "hint", hidden: true });
+    markEls.body = el("div", { hidden: true }, [
+      el("p", { id: "mark-help", className: "hint", text: "Optional. Drag across the photo where the water reached. Drag again to redo it. Or use the two sliders below to place the line without dragging." }),
+      box, markEls.controls
+    ]);
+    $("mark-step").appendChild(el("h4", { text: "Mark the water line" }));
+    $("mark-step").appendChild(markEls.note);
+    $("mark-step").appendChild(markEls.body);
+
+    box.addEventListener("pointerdown", onDown);
+    box.addEventListener("pointermove", onMove);
+    box.addEventListener("pointerup", onUp);
+    box.addEventListener("pointercancel", onCancel);
+    markEls.left.addEventListener("input", fromSliders);
+    markEls.right.addEventListener("input", fromSliders);
+    markEls.clear.addEventListener("click", function () { mark.line = null; drawLine(); });
+    markEls.img.addEventListener("load", function () { mark.ready = true; markEls.note.hidden = true; markEls.body.hidden = false; });
+    markEls.img.addEventListener("error", function () {
+      mark.ready = false;
+      markEls.body.hidden = true;
+      markEls.note.hidden = false;
+      markEls.note.textContent = "This browser can't show that photo, so the water line can't be drawn here. You can draw it on the Mac after the photo is added.";
+    });
+  }
+
+  function drawLine() {
+    var l = mark.line;
+    ["halo", "line"].forEach(function (k) {
+      if (l) {
+        markEls[k].setAttribute("x1", l.x1); markEls[k].setAttribute("y1", l.y1);
+        markEls[k].setAttribute("x2", l.x2); markEls[k].setAttribute("y2", l.y2);
+      }
+      markEls[k].style.display = l ? "" : "none";
+    });
+    markEls.dots.forEach(function (d, i) {
+      d.style.display = l ? "" : "none";
+      if (l) { d.style.left = (100 * (i ? l.x2 : l.x1)) + "%"; d.style.top = (100 * (i ? l.y2 : l.y1)) + "%"; }
+    });
+    var a = l ? Math.round(l.y1 * 100) : 50, b = l ? Math.round(l.y2 * 100) : 50;
+    markEls.left.value = a; markEls.right.value = b;
+    markEls.left.setAttribute("aria-valuetext", l ? a + " percent down from the top" : "No line yet");
+    markEls.right.setAttribute("aria-valuetext", l ? b + " percent down from the top" : "No line yet");
+    markEls.clear.disabled = !l;
+  }
+
+  // The sliders set how far down the line's left and right ends are; with no line yet, it starts level across the photo.
+  function fromSliders() {
+    var l = mark.line || { x1: 0.02, x2: 0.98, y1: 0, y2: 0 };
+    l.y1 = markEls.left.value / 100;
+    l.y2 = markEls.right.value / 100;
+    mark.line = l;
+    drawLine();
+  }
+
+  function pointIn(e) {
+    var r = markEls.img.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  }
+
+  function onDown(e) {
+    if (!mark.ready || (e.button != null && e.button > 0)) { return; }
+    e.preventDefault();
+    try { markEls.box.setPointerCapture(e.pointerId); } catch (x) { }
+    var p = pointIn(e);
+    drag = { id: e.pointerId, before: mark.line };
+    mark.line = { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+    drawLine();
+  }
+
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    var p = pointIn(e);
+    mark.line.x2 = p.x; mark.line.y2 = p.y;
+    drawLine();
+  }
+
+  function onUp(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    onMove(e);
+    var l = mark.line, dx = l.x2 - l.x1, dy = l.y2 - l.y1;
+    if (Math.sqrt(dx * dx + dy * dy) < minLine) { mark.line = drag.before; }   // a tap, not a line
+    else if (l.x2 < l.x1) { mark.line = { x1: l.x2, y1: l.y2, x2: l.x1, y2: l.y1 }; }   // left end first
+    drag = null;
+    drawLine();
+  }
+
+  function onCancel(e) {
+    if (!drag || e.pointerId !== drag.id) { return; }
+    mark.line = drag.before;
+    drag = null;
+    drawLine();
+  }
+
+  function resetMark() {
+    if (mark.url) { URL.revokeObjectURL(mark.url); }
+    mark.url = null; mark.prepared = null; mark.line = null; mark.ready = false; drag = null;
+    markEls.label.value = "";
+    markEls.body.hidden = true;
+    markEls.note.hidden = true;
+    markEls.img.removeAttribute("src");
+    $("mark-step").hidden = true;
+    drawLine();
+  }
+
+  // After a photo is chosen: prepare the file the upload will send and show that one, so the marks fit its pixels.
+  function startMark(file) {
+    resetMark();
+    if (!file || !window.URL || !URL.createObjectURL) { return; }
+    $("mark-step").hidden = false;
+    var prepared = mark.prepared = { file: file, promise: shrink(file) };
+    prepared.promise.then(function (blob) {
+      if (mark.prepared !== prepared) { return; }
+      mark.url = URL.createObjectURL(blob);
+      markEls.img.src = mark.url;
+    });
+  }
+
+  function markupJson() {
+    var l = mark.line;
+    if (!l || !mark.ready) { return null; }
+    var words = markEls.label.value.trim();
+    return JSON.stringify({ Version: 1, Shapes: [{
+      Kind: "WaterLine", X1: round4(l.x1), Y1: round4(l.y1), X2: round4(l.x2), Y2: round4(l.y2),
+      Text: words ? words.slice(0, labelMax) : null, Color: waterColor, Width: 0.006
+    }] });
+  }
+
+  buildMarkStep();
+  drawLine();
+  $("photo").addEventListener("change", function () { startMark($("photo").files && $("photo").files[0]); });
+  $("photo-form").addEventListener("reset", resetMark);
+
   $("photo-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var input = $("photo");
@@ -989,12 +1163,14 @@
     if (file.size > 25 * 1024 * 1024) { message("That photo is larger than 25 MB."); return; }
     var id = state.assessment.assessmentId;
     var description = $("photo-description").value;
-    var button = $("photo-form").querySelector("button");
+    var markup = markupJson();
+    var button = $("photo-form").querySelector("button[type=submit]");
     button.disabled = true;
     $("save-status").textContent = "Preparing photo…";
-    shrink(file).then(function (blob) {
+    var ready = mark.prepared && mark.prepared.file === file ? mark.prepared.promise : shrink(file);
+    ready.then(function (blob) {
       var name = file.name || "photo.jpg";
-      return queueAdd({ seq: nextSeq(), assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId() });
+      return queueAdd({ seq: nextSeq(), assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
     }).then(function () {
       button.disabled = false;
       message("");

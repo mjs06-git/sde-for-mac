@@ -112,6 +112,13 @@ the same structure, as **New assessment for this structure** does on the Mac. It
 owner and building details are the structure's and are shared. The list above the button shows each assessment of the
 structure; tap one to open it.
 
+Before you add a photo you can mark the water line on it. Under **Mark the water line**, drag across the photo where the
+water reached (drag again to redo it, or tap **Clear the line**). The two sliders place the line without dragging, and
+the optional label can say, for example, "Water line 3 ft 2 in". The line is saved on the Mac in the same markup format
+the Mac's photo markup uses, so it shows in reports like one drawn there. The phone only marks a photo as it adds it;
+changing or removing marks on a photo already added is done on the Mac. If the browser can't show the photo (HEIC in
+Chrome, for example), the step is hidden and the line can be drawn on the Mac.
+
 Photos can be JPEG, PNG or HEIC, up to 25 MB each. HEIC photos (the iPhone's default format) are converted to JPEG on the
 Mac, as when photos are added on the Mac. Before a JPEG is sent, the phone shrinks it to 2560 pixels on its long edge
 (about 85% quality) when it is larger than that or over 3 MB, and keeps its date taken, position and the rest of its

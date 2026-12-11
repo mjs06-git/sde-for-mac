@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Photos;
 using Sde.Core.Quality;
 using Sde.Data;
 
@@ -657,6 +658,20 @@ public sealed partial class FieldServer : IAsyncDisposable
 			return Unsupported();
 		}
 		string description = PairingManager.CleanText(form["description"].ToString(), 200);
+		// The water line drawn on the phone: checked before anything is added, so a bad request adds nothing.
+		string markupJson = null;
+		string markupField = form["markup"].ToString();
+		if (!string.IsNullOrWhiteSpace(markupField))
+		{
+			PhotoMarkup parsed = markupField.Length <= MaxMarkupChars ? PhotoMarkup.Parse(markupField) : null;
+			if (parsed == null)
+			{
+				return Results.Json(new { error = "The water line on that photo couldn't be read." }, statusCode: StatusCodes.Status400BadRequest);
+			}
+			// Only a water line comes from the phone; the other marks are drawn on the Mac.
+			parsed.Shapes = parsed.Shapes.Where(m => m.Kind == MarkupKinds.WaterLine).Take(1).ToList();
+			markupJson = parsed.IsEmpty ? null : parsed.ToJson();
+		}
 
 		Directory.CreateDirectory(_tempFolder);
 		PairedPhone phone = PhoneOf(ctx);
@@ -738,6 +753,18 @@ public sealed partial class FieldServer : IAsyncDisposable
 						// Left out: the photo is attached, and the position check says it isn't checked.
 					}
 				}
+				if (markupJson != null)
+				{
+					// The water line is an extra too: the photo is saved either way (a retry never gets here, it returns above).
+					try
+					{
+						store.SavePhotoMarkup(added.FileName, markupJson, ContextFor(ctx));
+					}
+					catch (Exception ex) when (ex is not OutOfMemoryException)
+					{
+						// Left out: the water line can be drawn again on the Mac.
+					}
+				}
 				photoAdded = true;
 				return Results.Json(new { photoCount = saved.Attachments.Count });
 			}
@@ -764,6 +791,9 @@ public sealed partial class FieldServer : IAsyncDisposable
 			}
 		}
 	}
+
+	/// <summary>The longest water line markup the phone may send (one line with a 200 character label is about 300).</summary>
+	private const int MaxMarkupChars = 2048;
 
 	[System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9-]{8,64}$")]
 	private static partial System.Text.RegularExpressions.Regex UploadIdPattern();

@@ -1,3 +1,4 @@
+using Sde.Core.Photos;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -87,7 +88,7 @@ internal sealed class PhoneSession : IAsyncDisposable
 	public Task<HttpResponseMessage> Change(Guid assessmentId, string key, string value) =>
 		Post($"/api/assessments/{assessmentId}/changes", new { changes = new[] { new { key, value } } });
 
-	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null)
+	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null, string markup = null)
 	{
 		MultipartFormDataContent form = new MultipartFormDataContent();
 		ByteArrayContent file = new ByteArrayContent(bytes);
@@ -97,6 +98,10 @@ internal sealed class PhoneSession : IAsyncDisposable
 		if (uploadId != null)
 		{
 			form.Add(new StringContent(uploadId), "uploadId");
+		}
+		if (markup != null)
+		{
+			form.Add(new StringContent(markup), "markup");
 		}
 		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{AssessmentId}/photos") { Content = form };
 		if (csrf)
@@ -360,6 +365,66 @@ public class FieldServerTests
 		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
 		// A different id is a different photo.
 		Assert.Equal(2, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "b.jpg", "image/jpeg", uploadId: "3f2c9a10-aaaa-4bbb-8ccc-0123456789ac"))).GetProperty("photoCount").GetInt32());
+	}
+
+	private const string Line = "{\"Version\":1,\"Shapes\":[{\"Kind\":\"WaterLine\",\"X1\":0.1,\"Y1\":0.6,\"X2\":0.9,\"Y2\":0.55,\"Text\":\"Water line 3 ft 2 in\",\"Color\":\"#1565C0\",\"Width\":0.006}]}";
+
+	[Fact]
+	public async Task Photo_WithAWaterLine_SavesItAsPhoneMarkup_AndOnlyWaterLines()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string both = "{\"Shapes\":[{\"Kind\":\"Arrow\",\"X1\":0,\"Y1\":0,\"X2\":1,\"Y2\":1},{\"Kind\":\"WaterLine\",\"X1\":2,\"Y1\":0.5,\"X2\":0.9,\"Y2\":0.5}]}";
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: both)).StatusCode);
+		AttachmentRecord a = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		PhotoMarkup saved = PhotoMarkup.Parse(s.Store.GetPhotoMarkup(a.FileName));
+		MarkupShape line = Assert.Single(saved.Shapes);
+		Assert.Equal((MarkupKinds.WaterLine, 1.0, 0.5, 0.9, "#1565C0"), (line.Kind, line.X1, line.Y1, line.X2, line.Color));
+		// The markup table keeps who saved it (the inspector's name); it is not part of the assessment's edit history.
+		Assert.Equal("Test Inspector", s.Store.Database.Read(c => Dapper.SqlMapper.QuerySingle<string>(c, "SELECT UpdatedBy FROM PhotoMarkup WHERE FileName = @n", new { n = a.FileName })));
+	}
+
+	[Fact]
+	public async Task Photo_WithOnlyOtherMarks_SavesNoMarkup()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: "{\"Shapes\":[{\"Kind\":\"Box\",\"X1\":0,\"Y1\":0,\"X2\":1,\"Y2\":1}]}")).StatusCode);
+		Assert.Null(s.Store.GetPhotoMarkup(Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments).FileName));
+	}
+
+	[Theory]
+	[InlineData("not json")]
+	[InlineData("[1,2]")]
+	public async Task Photo_WithUnreadableMarkup_IsRefused_AndAddsNothing(string bad)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: bad)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Fact]
+	public async Task Photo_WithTooMuchMarkup_IsRefused_AndAddsNothing()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string big = Line.Replace("Water line 3 ft 2 in", new string('x', 3000));
+		Assert.Equal(HttpStatusCode.BadRequest, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", markup: big)).StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Fact]
+	public async Task Photo_RetriedWithAWaterLine_IsAddedAndMarkedOnce()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		string id = "3f2c9a10-aaaa-4bbb-8ccc-0123456789ab";
+		await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id, markup: Line);
+		Assert.Equal(HttpStatusCode.OK, (await s.Upload(PhoneSession.Jpeg(512), "a.jpg", "image/jpeg", uploadId: id, markup: Line)).StatusCode);
+		AttachmentRecord a = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.Single(PhotoMarkup.Parse(s.Store.GetPhotoMarkup(a.FileName)).Shapes);
+		Assert.Equal(1, s.Store.Database.Read(c => Dapper.SqlMapper.QuerySingle<int>(c, "SELECT COUNT(*) FROM PhotoMarkup")));
 	}
 
 	[Theory]
