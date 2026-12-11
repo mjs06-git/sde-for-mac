@@ -993,7 +993,7 @@
   // height, measured on the same photo the upload sends (shrunk and upright), in the Mac's PhotoMarkup format.
 
   var svgNs = "http://www.w3.org/2000/svg", waterColor = "#1565C0", labelMax = 200, minLine = 0.01;
-  var mark = { prepared: null, url: null, line: null, ready: false };
+  var mark = { prepared: null, line: null, ready: false };
   var markEls = {};
   var drag = null;
 
@@ -1007,7 +1007,8 @@
 
   function buildMarkStep() {
     var box = markEls.box = el("div", { className: "mark-box", role: "group", "aria-label": "Photo to mark", "aria-describedby": "mark-help" });
-    markEls.img = el("img", { alt: "The photo you chose", draggable: "false" });
+    // A canvas, not an <img>: the photo is drawn from its own pixels, so no URL made from it reaches the page.
+    markEls.img = el("canvas", { className: "mark-photo", role: "img", "aria-label": "The photo you chose" });
     markEls.overlay = svg("svg", { "class": "mark-overlay", viewBox: "0 0 1 1", preserveAspectRatio: "none", "aria-hidden": "true" });
     markEls.halo = svg("line", { "class": "mark-halo", "vector-effect": "non-scaling-stroke" });
     markEls.line = svg("line", { "class": "mark-line", "vector-effect": "non-scaling-stroke" });
@@ -1045,13 +1046,25 @@
     markEls.left.addEventListener("input", fromSliders);
     markEls.right.addEventListener("input", fromSliders);
     markEls.clear.addEventListener("click", function () { mark.line = null; drawLine(); });
-    markEls.img.addEventListener("load", function () { mark.ready = true; markEls.note.hidden = true; markEls.body.hidden = false; });
-    markEls.img.addEventListener("error", function () {
-      mark.ready = false;
-      markEls.body.hidden = true;
-      markEls.note.hidden = false;
-      markEls.note.textContent = "This browser can't show that photo, so the water line can't be drawn here. You can draw it on the Mac after the photo is added.";
-    });
+  }
+
+  function markShown() { mark.ready = true; markEls.note.hidden = true; markEls.body.hidden = false; }
+
+  function markFailed() {
+    mark.ready = false;
+    markEls.body.hidden = true;
+    markEls.note.hidden = false;
+    markEls.note.textContent = "This browser can't show that photo, so the water line can't be drawn here. You can draw it on the Mac after the photo is added.";
+  }
+
+  // Draws the upright photo, no larger than the upload size (a phone limits how big a canvas can be).
+  function drawMarkPhoto(bitmap) {
+    var scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    var c = markEls.img;
+    c.width = Math.max(1, Math.round(bitmap.width * scale));
+    c.height = Math.max(1, Math.round(bitmap.height * scale));
+    c.getContext("2d").drawImage(bitmap, 0, 0, c.width, c.height);
+    if (bitmap.close) { bitmap.close(); }
   }
 
   function drawLine() {
@@ -1123,12 +1136,11 @@
   }
 
   function resetMark() {
-    if (mark.url) { URL.revokeObjectURL(mark.url); }
-    mark.url = null; mark.prepared = null; mark.line = null; mark.ready = false; drag = null;
+    mark.prepared = null; mark.line = null; mark.ready = false; drag = null;
     markEls.label.value = "";
     markEls.body.hidden = true;
     markEls.note.hidden = true;
-    markEls.img.removeAttribute("src");
+    markEls.img.width = 0; markEls.img.height = 0;
     $("mark-step").hidden = true;
     drawLine();
   }
@@ -1136,13 +1148,15 @@
   // After a photo is chosen: prepare the file the upload will send and show that one, so the marks fit its pixels.
   function startMark(file) {
     resetMark();
-    if (!file || !window.URL || !URL.createObjectURL) { return; }
+    if (!file || !window.createImageBitmap) { return; }
     $("mark-step").hidden = false;
     var prepared = mark.prepared = { file: file, promise: shrink(file) };
-    prepared.promise.then(function (blob) {
-      if (mark.prepared !== prepared) { return; }
-      mark.url = URL.createObjectURL(blob);
-      markEls.img.src = mark.url;
+    prepared.promise.then(decode).then(function (bitmap) {
+      if (mark.prepared !== prepared) { if (bitmap.close) { bitmap.close(); } return; }
+      drawMarkPhoto(bitmap);
+      markShown();
+    }, function () {
+      if (mark.prepared === prepared) { markFailed(); }
     });
   }
 
