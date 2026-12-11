@@ -22,7 +22,7 @@ public sealed record LookupsDto(IReadOnlyList<string> Steps, IReadOnlyList<Field
 
 /// <summary>A search result.</summary>
 public sealed record StructureDto(Guid PropertyId, Guid? AssessmentId, string Address, string City, string Owner, string Parcel,
-	string RecordId, string StructureType, string Result);
+	string RecordId, string StructureType, string Result, double? Latitude = null, double? Longitude = null);
 
 /// <summary>A field team the phone can choose (no member names or phone numbers).</summary>
 public sealed record TeamDto(Guid TeamId, string Name, string Color);
@@ -153,7 +153,7 @@ public static class FieldApi
 	{
 		string[] words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 		List<StructureSummary> structures = store.ListStructures();
-		List<StructureDto> results = new List<StructureDto>(Math.Min(MaxResults, structures.Count));
+		List<StructureSummary> results = new List<StructureSummary>(Math.Min(MaxResults, structures.Count));
 		// A field worksheet's code (typed, or read from its QR code) finds its structure first.
 		AssignmentRecord coded = words.Length == 0 ? null : store.FindAssignmentByCode(query);
 		Guid codedPropertyId = coded?.PropertyID ?? Guid.Empty;
@@ -163,7 +163,7 @@ public static class FieldApi
 			{
 				if (structures[i].PropertyID == codedPropertyId)
 				{
-					results.Add(Dto(structures[i]));
+					results.Add(structures[i]);
 					break;
 				}
 			}
@@ -177,10 +177,10 @@ public static class FieldApi
 			}
 			if (MatchesAllWords(s, words))
 			{
-				results.Add(Dto(s));
+				results.Add(s);
 			}
 		}
-		return results;
+		return Dtos(store, results);
 	}
 
 	private static bool MatchesAllWords(StructureSummary s, string[] words)
@@ -202,8 +202,20 @@ public static class FieldApi
 		return true;
 	}
 
-	private static StructureDto Dto(StructureSummary s) => new StructureDto(s.PropertyID, s.AssessmentID, Blank(s.Address, "(no address)"), s.City, s.Owner,
-		s.ParcelNumber, s.ExternalId, TypeName(s.StructureTypeID), ResultText(s.PercentDamage, s.DamageMessage));
+	/// <summary>
+	/// The structures as the phone shows them. Positions are read for just these (at most a search's 50, or one team's list),
+	/// not with the whole list, so a database with thousands of structures lists as fast as before.
+	/// </summary>
+	private static List<StructureDto> Dtos(SdeStore store, IReadOnlyList<StructureSummary> structures)
+	{
+		Dictionary<Guid, PropertyRecord> positions = store.GetPropertyPositions(structures.Select(s => s.PropertyID));
+		return structures.Select(s => Dto(s, positions.GetValueOrDefault(s.PropertyID))).ToList();
+	}
+
+	private static StructureDto Dto(StructureSummary s, PropertyRecord position) => new StructureDto(s.PropertyID, s.AssessmentID, Blank(s.Address, "(no address)"), s.City, s.Owner,
+		s.ParcelNumber, s.ExternalId, TypeName(s.StructureTypeID), ResultText(s.PercentDamage, s.DamageMessage),
+		position != null && Sde.Core.Geo.GeoMath.IsPosition(position.Latitude, position.Longitude) ? (double?)position.Latitude : null,
+		position != null && Sde.Core.Geo.GeoMath.IsPosition(position.Latitude, position.Longitude) ? (double?)position.Longitude : null);
 
 	/// <summary>The active field teams, by name.</summary>
 	public static IReadOnlyList<TeamDto> Teams(SdeStore store) =>
@@ -217,16 +229,10 @@ public static class FieldApi
 		{
 			structures.TryAdd(s.PropertyID, s);
 		}
-		List<AssignmentDto> list = new();
-		foreach (AssignmentRecord a in store.GetAssignments(teamId))
-		{
-			if (structures.TryGetValue(a.PropertyID, out StructureSummary s))
-			{
-				list.Add(new AssignmentDto(a.AssignmentID, a.ShortCode, a.RouteOrder, a.Status,
-					a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Dto(s)));
-			}
-		}
-		return list;
+		List<AssignmentRecord> stops = store.GetAssignments(teamId).Where(a => structures.ContainsKey(a.PropertyID)).ToList();
+		Dictionary<Guid, PropertyRecord> positions = store.GetPropertyPositions(stops.Select(a => a.PropertyID));
+		return stops.Select(a => new AssignmentDto(a.AssignmentID, a.ShortCode, a.RouteOrder, a.Status,
+			a.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Dto(structures[a.PropertyID], positions.GetValueOrDefault(a.PropertyID)))).ToList();
 	}
 
 	public static AssessmentDto Describe(SdeStore store, AssessmentFile file)

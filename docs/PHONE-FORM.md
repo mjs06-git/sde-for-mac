@@ -57,6 +57,13 @@ when you quit SDE, or automatically after 12 hours. The card shows how long is l
    fill in the fields; each one is saved when you leave it ("Saved on the Mac"). Use **Add photo** to take or choose a
    photo.
 
+   Each stop, in My assignments and in search results, has a **Navigate** link beside it. It opens directions in Apple
+   Maps on an iPhone or iPad and in Google Maps elsewhere, to the structure's position when it has one and otherwise to
+   its address. The first time the phone saves anything to a structure that is on a team's list as Assigned, the Mac
+   marks that stop **Visited** (history says "Visited from the phone"). Done and Skipped stay as they are. When a
+   structure is still Assigned on two lists (two events), the phone can't tell which is its team's, so neither changes;
+   mark those on the Mac.
+
 <p>
   <img src="screenshots/90-phone-find.png" alt="My assignments on the phone" width="260">
   <img src="screenshots/91-phone-edit.png" alt="An assessment open on the phone, with its result and status" width="260">

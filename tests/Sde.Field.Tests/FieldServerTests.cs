@@ -517,6 +517,100 @@ public class FieldServerTests
 	}
 
 	[Fact]
+	public async Task Structures_CarryAPosition_OnlyWhenItIsUsable()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		JsonElement none = (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single();
+		Assert.Equal(JsonValueKind.Null, none.GetProperty("latitude").ValueKind);
+		Assert.Equal(JsonValueKind.Null, none.GetProperty("longitude").ValueKind);
+
+		PropertyRecord p = s.Store.LoadAssessment(s.AssessmentId).Property;
+		p.Latitude = 39.1031m;
+		p.Longitude = -84.512m;
+		s.Store.SaveProperty(p);
+		JsonElement there = (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single();
+		Assert.Equal(39.1031, there.GetProperty("latitude").GetDouble(), 4);
+		Assert.Equal(-84.512, there.GetProperty("longitude").GetDouble(), 3);
+
+		p.Latitude = 0m;
+		p.Longitude = 0m;
+		s.Store.SaveProperty(p);
+		Assert.Equal(JsonValueKind.Null, (await PhoneSession.Json(await s.Client.GetAsync("/api/structures?q=sample", Ct))).EnumerateArray().Single().GetProperty("latitude").ValueKind);
+	}
+
+	private static string StopStatus(PhoneSession s, Guid assignmentId) => s.Store.GetAssignment(assignmentId).Status;
+
+	private static AssignmentRecord Assign(PhoneSession s, string team, Guid? eventId = null) =>
+		Assert.Single(s.Store.AssignToTeam(new[] { s.Store.LoadAssessment(s.AssessmentId).Property.PropertyID },
+			s.Store.SaveTeam(new TeamRecord { Name = team }).TeamID, eventId));
+
+	[Fact]
+	public async Task PhoneSave_MarksAnAssignedStopVisited_OnceAndInHistory()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, a.AssignmentID));
+
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Visited, StopStatus(s, a.AssignmentID));
+		EditHistoryRecord visited = Assert.Single(s.Store.GetHistory(s.AssessmentId), h => h.Label == "Visited from the phone");
+		Assert.Equal(SaveVia.Phone, visited.Via);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera Jr")).StatusCode);
+		Assert.Single(s.Store.GetHistory(s.AssessmentId), h => h.Label == "Visited from the phone");
+	}
+
+	[Theory]
+	[InlineData("status")]
+	[InlineData("photo")]
+	public async Task PhoneSave_ByAnyRoute_MarksVisited(string route)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		HttpResponseMessage res = route == "status"
+			? await s.Post($"/api/assessments/{s.AssessmentId}/status", new { status = "Reviewed" })
+			: await s.Upload(PhoneSession.Jpeg(100), "a.jpg", "image/jpeg");
+		Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+		Assert.Equal(AssignmentStatuses.Visited, StopStatus(s, a.AssignmentID));
+	}
+
+	[Theory]
+	[InlineData("Done")]
+	[InlineData("Skipped")]
+	public async Task PhoneSave_LeavesDoneAndSkippedAlone(string status)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord a = Assign(s, "Team 1");
+		s.Store.SetAssignmentStatus(a.AssignmentID, status);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(status, StopStatus(s, a.AssignmentID));
+	}
+
+	[Fact]
+	public async Task PhoneSave_DoesNotTouchOtherStructures_OrAnAmbiguousStop()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		// Another structure on the same team's list, and no list for the one being saved.
+		PropertyRecord other = s.Store.SaveProperty(new PropertyRecord { StructureTypeID = 1, StreetNumber = "7", StreetName = "Other Road" });
+		AssignmentRecord elsewhere = Assert.Single(s.Store.AssignToTeam(new[] { other.PropertyID }, s.Store.SaveTeam(new TeamRecord { Name = "Team 2" }).TeamID));
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, elsewhere.AssignmentID));
+		Assert.Empty(s.Store.GetHistory(s.AssessmentId).Where(h => h.Label == "Visited from the phone"));
+
+		// On two teams' lists at once (two events), the phone can't tell whose it is: neither moves.
+		Guid eventId = s.Store.SaveEvent(new EventRecord { Name = "Spring flood" }).EventID;
+		AssignmentRecord first = Assign(s, "Team 3");
+		AssignmentRecord second = Assign(s, "Team 4", eventId);
+		Assert.Equal(HttpStatusCode.OK, (await s.Change("Property.OwnerLastName", "Rivera Jr")).StatusCode);
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, first.AssignmentID));
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, second.AssignmentID));
+	}
+
+	[Fact]
 	public async Task Revoked_Phone_IsLockedOut()
 	{
 		await using PhoneSession s = new PhoneSession();

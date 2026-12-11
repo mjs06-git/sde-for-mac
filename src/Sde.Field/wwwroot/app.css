@@ -321,6 +321,22 @@ label.choice input, label.check input { width: 24px; height: 24px; margin: 0; ac
   border-right: 2px solid var(--text-3);
   transform: translateY(-50%) rotate(45deg);
 }
+/* A stop with a Navigate link: the structure button fills the row, the link sits at its right edge */
+.results li.has-nav { display: flex; align-items: stretch; }
+.results li.has-nav button { flex: 1; min-width: 0; width: auto; }
+.results a.navigate {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 44px;
+  padding: 0 16px;
+  border-left: 1px solid var(--hairline);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.results a.navigate:active { background: var(--pressed); }
 .results .addr { display: block; font-weight: 600; color: var(--text); }
 .results .meta { display: block; margin-top: 1px; color: var(--text-2); font-size: 15px; }
 

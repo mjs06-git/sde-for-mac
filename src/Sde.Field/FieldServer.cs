@@ -410,6 +410,26 @@ public sealed partial class FieldServer : IAsyncDisposable
 
 	private static IResult Conflict(string message) => Results.Json(new { error = message }, statusCode: StatusCodes.Status409Conflict);
 
+	/// <summary>
+	/// A save from the phone counts as a visit: the structure's Assigned stop becomes Visited, through the writer so the Mac's
+	/// Assignments page refreshes. Never fails the save that already went through.
+	/// </summary>
+	private async Task MarkVisited(SdeStore store, Guid propertyId, Guid assessmentId, HttpContext ctx)
+	{
+		try
+		{
+			if (store.HasAssignedStop(propertyId))
+			{
+				SaveContext context = ContextFor(ctx);
+				await _writer.SetStatusAsync(assessmentId, () => store.MarkVisitedFromPhone(propertyId, context), context);
+			}
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			Failed?.Invoke(ex);
+		}
+	}
+
 	private static AssessmentFile Load(SdeStore store, Guid id)
 	{
 		AssessmentFile file = store.LoadAssessment(id);
@@ -467,6 +487,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			return Results.Json(new { error = "That structure no longer exists." }, statusCode: StatusCodes.Status404NotFound);
 		}
 		AssessmentFile saved = await _writer.AddAsync(file, ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, saved.Assessment.AssessmentID, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -490,6 +511,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		// Check everything on a copy first, so a bad value never reaches the Mac's editor.
 		FieldApi.Apply(current, changes, store.Reference, store.Calculator);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.Apply(f, changes, store.Reference, store.Calculator), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -513,6 +535,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		// Checked on a copy first, as field changes are; the engine works out the result in the save, as after an edit on the Mac.
 		FieldApi.ApplyElements(current, changes, store.Calculator);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.ApplyElements(f, changes, store.Calculator), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -534,6 +557,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		}
 		FieldApi.ApplyCosts(current, req, store.Calculator, store.Reference);
 		AssessmentFile saved = await _writer.ApplyAsync(id, f => FieldApi.ApplyCosts(f, req, store.Calculator, store.Reference), ContextFor(ctx));
+		await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 		return Results.Json(FieldApi.Describe(store, saved));
 	}
 
@@ -576,6 +600,11 @@ public sealed partial class FieldServer : IAsyncDisposable
 				throw new AssessmentLockedException(id, locked.Value, Array.Empty<FieldDiff>());
 			}
 		}, context);
+		AssessmentFile after = Load(store, id);
+		if (after != null)
+		{
+			await MarkVisited(store, after.Property.PropertyID, id, ctx);
+		}
 		return Results.Json(FieldApi.Describe(store, Load(store, id)));
 	}
 
@@ -696,6 +725,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			try
 			{
 				AssessmentFile saved = await _writer.ApplyAsync(id, f => f.Attachments.Add(added), ContextFor(ctx));
+				await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 				if (details != null)
 				{
 					// The details are an extra: the photo is saved either way.

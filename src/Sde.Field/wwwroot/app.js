@@ -156,7 +156,30 @@
       el("span", { className: "meta", text: meta || s.structureType })
     ]);
     b.addEventListener("click", function () { openStructure(s); });
-    return el("li", null, [b]);
+    var nav = navigateLink(s);
+    return el("li", nav ? { className: "has-nav" } : null, [b, nav]);
+  }
+
+  // A link to directions, separate from the button that opens the structure: Apple Maps on an iPhone or iPad,
+  // Google Maps elsewhere. The position is used when there is one, otherwise the address text; no link with neither.
+  function isApple() {
+    var ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  }
+
+  function navigateLink(s) {
+    var where = null;
+    if (typeof s.latitude === "number" && typeof s.longitude === "number") {
+      where = s.latitude + "," + s.longitude;
+    } else if (s.address && s.address !== "(no address)") {
+      where = [s.address, s.city].filter(function (x) { return x; }).join(", ");
+    }
+    if (!where) { return null; }
+    var q = encodeURIComponent(where).replace(/%2C/g, ",");
+    var href = isApple() ? "https://maps.apple.com/?daddr=" + q
+      : "https://www.google.com/maps/dir/?api=1&destination=" + q;
+    return el("a", { className: "navigate", href: href, target: "_blank", rel: "noopener noreferrer",
+      "aria-label": "Navigate to " + s.address, text: "Navigate" });
   }
 
   function search(q) {
@@ -226,6 +249,7 @@
   $("back").addEventListener("click", function () {
     state.assessment = null;
     show("find");
+    assignments($("team").value);
     search($("search").value.trim());
   });
 
