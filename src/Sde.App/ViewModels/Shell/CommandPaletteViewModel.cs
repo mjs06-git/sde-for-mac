@@ -284,6 +284,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Export all to SDE…", "Export", "⌘E", _main.ImportExport.ExportAllCommand, keywords: "fema");
 		yield return Command("Search and replace…", "Search", null, _main.Structures.SearchReplaceCommand, keywords: "find");
 		yield return Command("Set a field on checked structures…", "Edit", null, _main.Structures.BulkEditCommand, keywords: "bulk");
+		yield return Command("Activity…", "History", null, _main.ShowActivityCommand, keywords: "history batch revert undo bulk import");
 		yield return Command("Set event for checked structures…", "Event", null, _main.Structures.SetEventCommand, keywords: "disaster");
 		yield return Command("Assign checked structures to a team…", "Assignments", null, _main.Structures.AssignToTeamCommand, keywords: "field route crew");
 		yield return Command("Manage tags…", "Filter", null, _main.Structures.ManageTagsCommand, keywords: "label rename colour color");

@@ -59,6 +59,7 @@
           <NativeMenuItem Header="Find" Gesture="Cmd+F" Command="{Binding FindCommand}" />
           <NativeMenuItem Header="Search and Replace…" Command="{Binding Structures.SearchReplaceCommand}" />
           <NativeMenuItem Header="Set a Field on Checked Structures…" Command="{Binding Structures.BulkEditCommand}" />
+          <NativeMenuItem Header="Activity…" Command="{Binding ShowActivityCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="View">
@@ -172,6 +173,7 @@
     <DataTemplate DataType="sh:BulkEditSheetViewModel"><v:BulkEditSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SearchReplaceSheetViewModel"><v:SearchReplaceSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CopyFromSheetViewModel"><v:CopyFromSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ActivitySheetViewModel"><v:ActivitySheetView /></DataTemplate>
     <DataTemplate DataType="sh:ShortcutsSheetViewModel"><v:ShortcutsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ConfirmSheetViewModel"><v:ConfirmSheetView /></DataTemplate>
     <DataTemplate DataType="sh:MoveOrCopySheetViewModel"><v:MoveOrCopySheetView /></DataTemplate>

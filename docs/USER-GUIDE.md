@@ -588,6 +588,19 @@ result with each step of the calculation, the app version, and a fingerprint of 
 earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
 auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
 
+### Activity
+**Edit > Activity…** (or ⌘K, then "Activity") lists every batch of changes, newest first: bulk edits, imports, depth
+applies, merges and calls by AI assistants, with who made it, when, and how many assessments and changes it touched.
+Pick one to see each change, then click **Revert** to put the values back. SDE asks first, then says how many it put
+back. Values changed again since are left as they are, and Final, Letter sent and checked-out assessments are skipped,
+so a batch with any of those left stays on the list with Revert until they are put back. A batch that is fully put back
+shows **Reverted**.
+
+Revert puts back changed values only. Assessments or structures an import created, photos and statuses stay as they
+are, and the note under the list says so. A batch that changed nothing Revert can put back has no Revert button, and
+the note says why. Undoing a merge puts both structures back as they were, and is refused if either was changed since.
+The list shows the newest 100 batches; **Show Older** adds 100 more.
+
 ### Undo and redo
 In the editor, **Edit > Undo** (⌘Z) and **Edit > Redo** (⇧⌘Z) step back and forward through your changes, the
 square-footage shapes included.
