@@ -99,6 +99,31 @@ public sealed partial class ImportExportViewModel
 		}
 	}
 
+	/// <summary>Import &amp; Export, then Import Edited Excel Export: choose a file made by Export to Excel and edited since.</summary>
+	[RelayCommand]
+	private async Task ImportEditedExport()
+	{
+		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose an edited Excel export", false, "Excel workbook", "*.xlsx");
+		if (files.Count != 1)
+		{
+			return;
+		}
+		SourceTable table = ExcelRoundTrip.ReadExport(files[0]);
+		if (table == null)
+		{
+			_app.Dialogs.Notify("That isn't an SDE Excel export", "The file doesn't have the columns that Export to Excel writes. To import a spreadsheet from another system, use Import Inspections or Parcels.", isError: true);
+			return;
+		}
+		await ShowEditedExportAsync(table, files[0]);
+	}
+
+	/// <summary>Shows what an edited export would change, and imports it when asked. Also where Import Inspections or Parcels sends such a file.</summary>
+	public async Task ShowEditedExportAsync(SourceTable table, string path)
+	{
+		_main.Editor?.Save();
+		await _app.Sheets.ShowAsync(new ExcelRoundTripSheetViewModel(_app, table, path));
+	}
+
 	// ───────────── Google Earth ─────────────
 
 	/// <summary>FEMA's "Generate Geo Reference File": a pin per assessment, coloured by type and % damaged.</summary>

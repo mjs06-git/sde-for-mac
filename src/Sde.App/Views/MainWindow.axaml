@@ -169,6 +169,7 @@
     <DataTemplate DataType="sh:BulkAutoFillSheetViewModel"><v:BulkAutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ApplyCostDataSheetViewModel"><v:ApplyCostDataSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ImportCostDataSheetViewModel"><v:ImportCostDataSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ExcelRoundTripSheetViewModel"><v:ExcelRoundTripSheetView /></DataTemplate>
     <DataTemplate DataType="sh:PhotoFolderSheetViewModel"><v:PhotoFolderSheetView /></DataTemplate>
     <DataTemplate DataType="sh:RestoreBackupSheetViewModel"><v:RestoreBackupSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CrashRecoverySheetViewModel"><v:CrashRecoverySheetView /></DataTemplate>

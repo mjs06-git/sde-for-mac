@@ -1150,6 +1150,33 @@ structure's own address stays. Owner letters, the FEMA package and the GIS files
   percent damaged.
 - **GIS**: GeoPackage and GeoJSON from the [summary](#the-summary).
 
+### Changing an Excel export and bringing it back
+You can fix many values in Excel and bring them back in. Export to Excel as usual, change cells in the sheet, then choose
+**Import & Export > Import > Other systems > Import Edited Excel Export…**. Choosing the same file in **Import Inspections
+or Parcels** does the same, because SDE recognizes its own export by its column headers.
+
+SDE matches each row to its assessment by the **AssessmentID** column and nothing else, so don't change that column, and
+rows you add by hand are reported as not in the database. Before anything is saved you see every change as an assessment,
+a field, the old value and the new value, with counts of the assessments that have nothing new, the ones that are Final,
+Letter sent or checked out (skipped), and the rows whose ID isn't in this database. A cell that can't be used (a date in
+the wrong form, a choice that isn't on the list, a number with too many decimals) is listed and keeps its current value.
+The values must be ones the editor would accept: the same list of choices, the same limits.
+
+**Import Changes** saves everything as one batch in edit history. **Undo This Import** puts it back.
+
+What comes back is the 79 columns that fill a field you can edit: the structure's address, owner and mailing details,
+building choices, the inspection details, flood zone, cost and depreciation inputs and the value and repair choices.
+Everything else is listed as "not imported", each with its reason:
+- Results that SDE works out (replacement cost, computed damages, percent damaged, the determination message, tax value).
+- Cost adjustments, additional adjustments and damage elements, which are changed in the editor.
+- Photos, total square footage (it comes from the shapes) and the two ID columns.
+
+Only cells you changed are read. Numbers that Excel shows rounded (money to the cent) are never written back as rounded.
+
+If you exported with **Leave out owner details**, the owner and mailing columns are blank. SDE sees that the whole group
+is blank, says so in the preview and does not import it, so no owner is erased. In a normal export, clearing an owner cell
+is a change like any other and the preview shows it.
+
 ---
 
 ## 11. Owner letters

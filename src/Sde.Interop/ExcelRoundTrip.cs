@@ -245,7 +245,7 @@ public static class ExcelRoundTrip
 		SdeStore store, AssessmentCalculator calculator, ReferenceData reference)
 	{
 		IReadOnlyList<string> today = ExcelExport.Rows(new[] { before }, reference)[0];
-		AssessmentFile after = store.LoadAssessment(before.Assessment.AssessmentID);
+		AssessmentFile after = null;
 		foreach ((int export, int sheet, FieldInfo field) in columns)
 		{
 			string cell = sheetRow[sheet];
@@ -254,6 +254,7 @@ public static class ExcelRoundTrip
 				continue;
 			}
 			string header = ExcelExport.ColumnInfo[export].Header;
+			after ??= store.LoadAssessment(before.Assessment.AssessmentID);
 			try
 			{
 				string text = ToInputText(field, cell, after, reference);
@@ -264,7 +265,7 @@ public static class ExcelRoundTrip
 				row.Problems.Add($"{header}: {ex.Message} Left as it is.");
 			}
 		}
-		foreach (FieldDiff d in AssessmentDiff.Compare(before, after, reference))
+		foreach (FieldDiff d in after == null ? new List<FieldDiff>() : AssessmentDiff.Compare(before, after, reference))
 		{
 			FieldInfo f = FieldCatalog.Get(d.Key);
 			row.Changes.Add(new RoundTripChange(d.Key, d.Label, FieldCatalog.DisplayCanonical(f, d.OldValue, reference), FieldCatalog.DisplayCanonical(f, d.NewValue, reference)));
