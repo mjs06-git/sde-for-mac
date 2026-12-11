@@ -48,7 +48,7 @@ public sealed partial class SettingsViewModel
 		new SettingsCategoryItem(SettingsCategory.DepthTables, "Depth tables", "Flood", "Your community's depth-damage tables, for suggested damage values.", "depth damage table flood"),
 		new SettingsCategoryItem(SettingsCategory.CostData, "Cost data", "Report", "Base costs per sq ft your community brings, to apply to many assessments at once.", "cost data base cost per square foot geographic factor region csv import"),
 		new SettingsCategoryItem(SettingsCategory.Methods, "Methods", "Sliders", "Limits for the quality checks and flood estimates.", "near threshold duplicate distance value per square foot high-water marks radius nearest marks qa review limits"),
-		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, and other databases.", "backup restore database move copy folder file keep recently deleted trash days"),
+		new SettingsCategoryItem(SettingsCategory.Backups, "Backups", "Database", "Where this database is, its backups, what it takes up, and other databases.", "backup restore database move copy folder file keep recently deleted trash days storage size space disk photos shrink unused orphan"),
 		new SettingsCategoryItem(SettingsCategory.About, "About", "Info", "The version, what's new, and where to find help.", "version update help manual"),
 	};
 
@@ -159,6 +159,10 @@ public sealed partial class SettingsViewModel
 		else if (value.Category == SettingsCategory.MapAndGis)
 		{
 			_ = MapGis.Refresh(); // the Map page may have changed the background, or saved more pieces
+		}
+		else if (value.Category == SettingsCategory.Backups)
+		{
+			_ = RefreshStorageAsync(); // photos may have been added or removed since the sizes were last measured
 		}
 		else if (value.Category == SettingsCategory.CostData)
 		{

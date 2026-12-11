@@ -1379,6 +1379,21 @@ check in the background and says **No problems found**, or lists the first few p
 offers the newest backup that passes its own check. Nothing is restored unless you choose **Restore**; SDE backs up the
 current state first, as in [Restoring a backup](#restoring-a-backup).
 
+### Storage
+**Settings > Backups > Storage** shows what the database file, photos, documents, map layers and backups take up, with
+the number of files in each. Backups are counted by their database and layers copies only, because their photos and
+documents are links to the same files.
+
+**Find Unused Files…** lists photo and document files that nothing in the database uses, with their total size. This
+includes files left behind by an interrupted import. A photo in Recently Deleted counts as used. After you confirm, the
+files go to the Mac's Trash, so you can put them back. Nothing moves without that list.
+
+**Shrink Photos…** saves JPEG photos longer than the size you choose (4,000, 3,000 or 2,000 pixels) again at a smaller
+size. It tells you how many photos and about how much space that saves, then backs up first. That backup keeps the
+full-size photos until it is removed. The date, location and markup of each photo stay. A photo that would not get
+smaller is left as it is. PNG and other non-JPEG files are never changed (SDE already stores HEIC photos as JPEG). Press
+**Stop** at any time: each photo is either as it was or fully replaced.
+
 ### Restoring a backup
 1. Choose **File > Restore from Backup…** (or **File > Backups…**, or **Restore from Backup…** in **Settings >
    Backups**).
