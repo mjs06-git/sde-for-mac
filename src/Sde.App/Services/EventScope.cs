@@ -60,9 +60,9 @@ public sealed class EventScope
 	public bool Refresh(SdeStore store)
 	{
 		Guid? before = EventId;
-		int count = _members?.Count ?? -1;
+		HashSet<Guid> members = _members;
 		Load(store, before);
-		return before != EventId || count != (_members?.Count ?? -1);
+		return before != EventId || (members == null ? _members != null : _members == null || !members.SetEquals(_members));
 	}
 
 	/// <summary>
