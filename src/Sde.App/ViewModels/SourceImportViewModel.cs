@@ -380,6 +380,17 @@ public sealed partial class SourceImportViewModel : ViewModelBase
 			_app.Dialogs.Notify("Can't read that sheet", ex.Message, isError: true);
 			return;
 		}
+		if (ExcelRoundTrip.IsExport(_raw))
+		{
+			// A file this app's Excel export wrote: its headers say what every column is, so it needs no profile.
+			SourceTable export = _raw;
+			string path = FilePath;
+			Close();
+			_main.ShowCommand.Execute(Page.ImportExport);
+			_main.ImportExport.Tab = ImportExportTab.Import;
+			_ = _main.ImportExport.ShowEditedExportAsync(export, path);
+			return;
+		}
 		RawColumns = new[] { None }.Concat(_raw.Columns).ToList();
 		string last = _app.Settings.LastImportProfile;
 		SourceProfile saved = _app.ImportProfiles.Exists(last) ? LoadProfile(last) : null;

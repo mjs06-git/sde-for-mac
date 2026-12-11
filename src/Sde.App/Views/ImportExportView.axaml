@@ -131,6 +131,13 @@
                   </Grid>
                 </Border>
                 <Border Classes="actionRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="rowLabel" Text="Edited Excel export" ToolTip.Tip="A file from Export to Excel that you changed in Excel. You see what it changes, field by field, before anything is saved." />
+                    <Button Grid.Column="1" Content="Import Edited Excel Export…" Command="{Binding ImportEditedExportCommand}"
+                            ToolTip.Tip="A file from Export to Excel that you changed in Excel. You see what it changes, field by field, before anything is saved." />
+                  </Grid>
+                </Border>
+                <Border Classes="actionRow">
                   <v:EnterpriseImportView DataContext="{Binding Enterprise}" />
                 </Border>
                 <Border Classes="actionRow">

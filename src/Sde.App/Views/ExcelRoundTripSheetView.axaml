@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.ExcelRoundTripSheetView"
+             x:DataType="sh:ExcelRoundTripSheetViewModel">
+  <!-- An edited Excel export: what it would change, field by field, and what is not imported -->
+  <StackPanel Spacing="16">
+    <TextBlock Classes="medium" Text="{Binding FileName}" />
+    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+    <TextBlock Classes="issue recommended" Text="{Binding OwnerNote}" TextWrapping="Wrap" IsVisible="{Binding HasOwnerNote}" />
+    <Border Classes="sheetTable" IsVisible="{Binding HasChanges}">
+      <StackPanel>
+        <Border Classes="sheetTableHead">
+          <Grid ColumnDefinitions="1.4*,1.2*,1.2*,1.2*">
+            <TextBlock Classes="colHead" Text="Assessment" />
+            <TextBlock Grid.Column="1" Classes="colHead" Text="Field" />
+            <TextBlock Grid.Column="2" Classes="colHead" Text="Old value" />
+            <TextBlock Grid.Column="3" Classes="colHead" Text="New value" />
+          </Grid>
+        </Border>
+        <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Changes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sh:RoundTripChangeRowViewModel">
+                <Border Classes="sheetTableRow" AutomationProperties.Name="{Binding Name}">
+                  <Grid ColumnDefinitions="1.4*,1.2*,1.2*,1.2*">
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Field}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding OldValue}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding NewValue}" TextWrapping="Wrap" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+    <Border Classes="sheetTable" IsVisible="{Binding HasProblems}">
+      <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Problems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="sheetTableRow">
+                <TextBlock Classes="issue required" Text="{Binding}" TextWrapping="Wrap" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+    <StackPanel Spacing="4" IsVisible="{Binding HasNotImported}">
+      <TextBlock Classes="fieldLabel" Text="{Binding NotImportedHeading}" />
+      <ItemsControl ItemsSource="{Binding NotImportedLines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" IsVisible="{Binding ResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <c:SheetFooter LeadingText="Undo This Import" LeadingCommand="{Binding RevertCommand}"
+                   CancelText="Done" PrimaryText="Import Changes" PrimaryCommand="{Binding ImportCommand}" IsPrimaryDefault="False" />
+  </StackPanel>
+</UserControl>
