@@ -1105,6 +1105,9 @@ and the signature lines always print. The Summary Report always shows one photo.
 On Structures, **Reports ▾** prints the same reports for the checked structures (or all shown), plus the **Percent
 Damaged List** and the **Community Report**. They print in the list's order.
 
+A report opens in a preview sheet before it is saved. **Save…** asks where to put the PDF, **Open in Preview** opens it in
+Preview for printing, and **Close** discards it. Owner letters are Word files, so they are not previewed.
+
 ### Exporting for FEMA's SDE or your state
 1. On Structures, check the structures (or filter the list), then choose **Export ▾ > FEMA SDE Export Folder…**.
    To export everything, choose **File > Export All to SDE…** (⌘E) instead.

@@ -403,6 +403,8 @@ public partial class MainWindow : Window, IDialogs
 
 	public void Open(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { path }, UseShellExecute = false });
 
+	public bool CanPreviewPdf => Controls.MacWebView.IsSupportedFor(this);
+
 	public void Reveal(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", path }, UseShellExecute = false });
 
 	public Task CopyTextAsync(string text) => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
