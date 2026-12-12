@@ -7,8 +7,8 @@
              x:DataType="sh:SetupChecklistSheetViewModel">
   <!-- The checklist: the brand mark and a large title (the sheet chrome hides its own), then a row for each thing to set
        up with whether it is done and a button to the Settings category that sets it. -->
-  <StackPanel Spacing="20">
-    <StackPanel Spacing="12" Margin="0,-6,0,0">
+  <StackPanel Spacing="{StaticResource Space20}">
+    <StackPanel Spacing="{StaticResource Space12}" Margin="0,-6,0,0">
       <c:Icon Classes="welcomeMark" Kind="BrandMark" Size="44" />
       <TextBlock Classes="welcomeTitle" Text="{Binding Title}" />
     </StackPanel>
@@ -16,11 +16,11 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="sh:SetupStep">
           <Border Classes="welcomeStep">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space12}">
               <Border Classes="welcomeNumber">
                 <TextBlock Text="{Binding Mark}" />
               </Border>
-              <StackPanel Grid.Column="1" Spacing="2">
+              <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
                 <TextBlock Classes="semibold" Text="{Binding Title}" />
                 <TextBlock Classes="welcomeBody" Text="{Binding Detail}" />
               </StackPanel>
