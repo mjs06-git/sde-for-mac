@@ -169,4 +169,61 @@ public class StyleGuardTests
 		};
 		Assert.Equal(caught, rules.Any(r => r.IsMatch(xaml)));
 	}
+
+	/// <summary>
+	/// Sheets whose footer has no Return key (IsPrimaryDefault="False") on purpose: each applies a change to many records
+	/// or holds a list, a search box or text the Return key belongs to, so a stray Return must not commit it.
+	/// </summary>
+	private static readonly HashSet<string> SheetsWithoutReturn = new()
+	{
+		"ApplyCostDataSheetView", "AssignTeamSheetView", "AutoFillSheetView", "BulkAutoFillSheetView", "BulkEditSheetView",
+		"CommentsSheetView", "CopyFromSheetView", "DocumentsSheetView", "EcFolderSheetView", "ExcelRoundTripSheetView",
+		"ImprovementsSheetView", "LayerStyleSheetView", "OnlineLayerSheetView", "OwnerLettersSheetView", "PermitImportSheetView",
+		"PhotoFolderSheetView", "QuickLookSheetView", "RecalculateSheetView", "ReopenSheetView", "SearchReplaceSheetView",
+		"SelectByAttributeSheetView", "SplitTeamsSheetView", "SubmissionSheetView", "WebMapSheetView",
+	};
+
+	/// <summary>
+	/// Every sheet has one shape: the window draws the title and the close button, the view holds its content and exactly one
+	/// SheetFooter, and the footer owns the buttons (Cancel, then the default, Return and Esc). A view must not draw its own
+	/// title band or buttons with IsDefault or IsCancel, and may drop the Return key only if it is listed above.
+	/// </summary>
+	[Fact]
+	public void EverySheetView_UsesTheOneFooter_AndTheShellsTitle()
+	{
+		List<string> problems = new();
+		List<string> files = ViewFiles().Where(f => f.EndsWith("SheetView.axaml", StringComparison.Ordinal)).ToList();
+		Assert.True(files.Count >= 60, $"only {files.Count} sheet views found");
+		foreach (string file in files)
+		{
+			string name = Path.GetFileNameWithoutExtension(file);
+			string xaml = File.ReadAllText(file);
+			int footers = Regex.Matches(xaml, @"<c:SheetFooter\b").Count;
+			if (footers != 1)
+			{
+				problems.Add($"{name}: {footers} footers");
+			}
+			if (Regex.IsMatch(xaml, @"\bIsDefault=|\bIsCancel=") || xaml.Contains("sheetHeading"))
+			{
+				problems.Add($"{name}: draws its own title or Return/Esc button (use the footer and the window's title band)");
+			}
+			bool noReturn = Regex.IsMatch(xaml, "<c:SheetFooter[^>]*IsPrimaryDefault=\"(False|\\{)");
+			if (noReturn != SheetsWithoutReturn.Contains(name))
+			{
+				problems.Add($"{name}: " + (noReturn ? "has no Return key but is not in SheetsWithoutReturn" : "is in SheetsWithoutReturn but has a Return key"));
+			}
+		}
+		Assert.Empty(problems);
+	}
+
+	/// <summary>The footer itself: Cancel sits left of the default button, which alone has IsDefault.</summary>
+	[Fact]
+	public void TheSheetFooter_PutsCancelBeforeTheDefault()
+	{
+		string xaml = File.ReadAllText(Path.Combine(TestPaths.Root, "src", "Sde.App", "Styles", "Sheets.axaml"));
+		int cancel = xaml.IndexOf("Name=\"PART_Cancel\"", StringComparison.Ordinal);
+		int primary = xaml.IndexOf("Name=\"PART_Primary\"", StringComparison.Ordinal);
+		Assert.True(cancel > 0 && cancel < primary, "Cancel must come before the default button");
+		Assert.Single(Regex.Matches(xaml, "IsDefault="));
+	}
 }
