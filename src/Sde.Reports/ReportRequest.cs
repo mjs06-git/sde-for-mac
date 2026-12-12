@@ -43,6 +43,12 @@ public sealed class ReportRequest
 	/// <summary>Leave out the owner's name, mailing address and phone numbers. The structure's own address stays.</summary>
 	public bool LeaveOutOwnerDetails { get; init; }
 
+	/// <summary>Detail report only: which sections print, in what order, and photos per page. Null: FEMA's layout (see <see cref="DetailLayout"/>).</summary>
+	public DetailLayout DetailLayout { get; init; }
+
+	/// <summary>The limits the Detail report's Methods appendix prints (<c>SdeStore.GetMethods()</c>). Null: the defaults.</summary>
+	public Sde.Core.MethodsSettings Methods { get; init; }
+
 	/// <summary>Prepared photos shared by several reports made in one go, so each photo is prepared once. Null: this report's own.</summary>
 	internal Internal.PhotoLibrary Photos { get; init; }
 }

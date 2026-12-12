@@ -36,7 +36,7 @@ public class StyleGuardTests
 	/// The most literal Margin, Padding, Spacing, RowSpacing and ColumnSpacing values the views may hold (a value that does
 	/// not start with "{"; "0" counts as a literal). Use the Gap, Space and Space* tokens in Styles/Tokens.axaml instead.
 	/// </summary>
-	private const int MaxSpacingLiterals = 262;
+	private const int MaxSpacingLiterals = 258;
 
 	private static readonly Regex SpacingLiteral = new("\\b(Margin|Padding|Spacing|RowSpacing|ColumnSpacing)=\"(?!\\{)[^\"]*\"");
 

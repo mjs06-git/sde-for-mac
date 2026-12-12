@@ -923,3 +923,15 @@ CREATE TABLE IF NOT EXISTS CostDataRow (
 	CostPerSqFt     REAL NOT NULL,
 	PRIMARY KEY (SetID, StructureTypeID, ResidenceTypeID, StoriesID, StructureUseID)
 );
+
+-- Inspection zones: a named area drawn on the map, kept to select what is inside it or give it to a team. Ring is JSON,
+-- [[longitude, latitude], ...] (WGS 84, not closed). TeamID is the team last given the zone's structures (no key: a
+-- removed team only goes inactive).
+CREATE TABLE IF NOT EXISTS MapZone (
+	ZoneID    TEXT PRIMARY KEY NOT NULL,
+	Name      TEXT NOT NULL,
+	Ring      TEXT NOT NULL,
+	TeamID    TEXT,
+	SortOrder INTEGER NOT NULL DEFAULT 0,
+	CreatedOn TEXT
+);

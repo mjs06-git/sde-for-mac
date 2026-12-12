@@ -49,7 +49,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="eyebrow" Text="{Binding}" Width="78" Margin="0,0,4,0" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                    <TextBlock Classes="eyebrow" Text="{Binding}" Width="78" Margin="{StaticResource GapAfter4}" TextWrapping="Wrap" VerticalAlignment="Bottom" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -66,7 +66,7 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:DepthCellViewModel">
-                          <NumericUpDown Value="{Binding Percent}" Width="78" Margin="0,0,4,0" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0.##"
+                          <NumericUpDown Value="{Binding Percent}" Width="78" Margin="{StaticResource GapAfter4}" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0.##"
                                          AutomationProperties.Name="{Binding Label}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
