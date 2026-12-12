@@ -234,6 +234,10 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
 
+  <Style Selector="Button.cardRow.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BgHover}" />
+  </Style>
+
   <Style Selector="Button.cardRow:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource BgPressed}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />

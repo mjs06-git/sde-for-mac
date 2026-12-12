@@ -90,6 +90,22 @@ public sealed partial class StructureRowViewModel(StructureSummary s, ReferenceD
 	[ObservableProperty]
 	public partial bool IsChecked { get; set; }
 
+	/// <summary>The field team the structure is assigned to (for the chosen event), or null.</summary>
+	[ObservableProperty]
+	public partial string Team { get; set; }
+
+	/// <summary>True while the Status cell shows its choices (double-click or Return on the cell).</summary>
+	[ObservableProperty]
+	public partial bool IsEditingStatus { get; set; }
+
+	[ObservableProperty]
+	public partial bool IsEditingTeam { get; set; }
+
+	/// <summary>The group the row sits in while the list is grouped, and the text that puts the groups in order.</summary>
+	public string Group { get; set; }
+
+	public string GroupSort { get; set; }
+
 	/// <summary>The structure's tags, in list order (the Tags column and the tag filter).</summary>
 	public IReadOnlyList<TagViewModel> Tags { get; init; } = Array.Empty<TagViewModel>();
 
@@ -194,6 +210,8 @@ public sealed class ListViewState
 	public string SortKey { get; set; }
 	public bool SortDescending { get; set; }
 	public List<string> Columns { get; set; }
+	/// <summary>Group the list by Status, Team, Tag or Determination, or null for no groups.</summary>
+	public string GroupBy { get; set; }
 }
 
 /// <summary>The home screen: every structure with its latest result, search, filters, sorting, columns and quick totals.</summary>
@@ -208,6 +226,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		("Inspected", "Inspected", true),
 		("Inspector", "Inspector", false),
 		("Status", "Status", true),
+		("Team", "Team", false),
 		("Tags", "Tags", false),
 		("Zip", "ZIP", false),
 		("Parcel", "Parcel", false),
@@ -527,6 +546,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		{
 			r.PropertyChanged += RowChanged;
 		}
+		ReadTeams();
 		FinishReload(previous);
 	}
 
@@ -567,6 +587,10 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		else
 		{
+			if (ReadTeams())
+			{
+				Apply();
+			}
 			Reloaded?.Invoke();
 		}
 	}
@@ -609,6 +633,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		_all = MergeNewestFirst(rows, added, r => r.Summary.LastUpdate);
 		Everything = MergeNewestFirst(Everything.Where(s => !delta.Properties.Contains(s.PropertyID)).ToList(), delta.Rows, s => s.LastUpdate);
+		ReadTeams();
 		FinishReload(previous);
 	}
 
@@ -829,6 +854,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		rows = FilterByTags(rows);
 		rows = Sort(rows);
+		rows = GroupRows(rows);
 		Rows.ReplaceAll(rows);
 		OnPropertyChanged(nameof(IsEmpty));
 		OnPropertyChanged(nameof(CanOpenSample));
@@ -877,6 +903,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		"Inspector" => r.Inspector ?? "",
 		"Community" => r.Place ?? "",
 		"Type" => r.Type,
+		"Team" => r.Team ?? "",
 		"Result" => r.Result,
 		"Zip" => r.Zip ?? "",
 		"Parcel" => r.Parcel ?? "",
@@ -980,6 +1007,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			SortKey = SortKey,
 			SortDescending = SortDescending,
 			Columns = Columns.Where(c => c.IsVisible).Select(c => c.Key).ToList(),
+			GroupBy = GroupByIndex == 0 ? null : GroupChoices[GroupByIndex],
 		};
 		filter?.Invoke(state);
 		RestoreState(state);
@@ -1010,6 +1038,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		SortKey = SortKey,
 		SortDescending = SortDescending,
 		Columns = Columns.Where(c => c.IsVisible).Select(c => c.Key).ToList(),
+		GroupBy = GroupByIndex == 0 ? null : GroupChoices[GroupByIndex],
 	};
 
 	private void RestoreState(ListViewState state)
@@ -1036,6 +1065,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			_pendingFilters.Clear();
 			SortKey = state.SortKey;
 			SortDescending = state.SortDescending;
+			GroupByIndex = Math.Max(0, GroupChoices.ToList().IndexOf(state.GroupBy));
 			foreach (ColumnChoice c in Columns)
 			{
 				c.IsVisible = state.Columns == null ? DefaultVisible(c.Key) : state.Columns.Contains(c.Key);
