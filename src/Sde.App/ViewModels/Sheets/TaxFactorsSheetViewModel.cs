@@ -23,7 +23,8 @@ public sealed partial class TaxFactorRowViewModel : ObservableObject
 /// <summary>
 /// Set Tax Factors: the factor adjustment for each damage year, a preview of the assessments it would fill in
 /// (adjusted tax value as the value basis, factor blank), then Apply as one batch in edit history. The table is
-/// saved with the database, so the next event starts from it. Final and Letter sent assessments are skipped.
+/// saved with the database, so the next event starts from it. Final and Letter sent assessments are skipped. With
+/// nothing to fill in (no structures yet), the button saves the table alone.
 /// </summary>
 public sealed partial class TaxFactorsSheetViewModel : SheetViewModel
 {
@@ -31,13 +32,15 @@ public sealed partial class TaxFactorsSheetViewModel : SheetViewModel
 
 	private readonly AppServices _app;
 	private readonly IReadOnlyList<Guid> _ids;
+	private readonly Dictionary<int, decimal> _saved;
 	private TaxFactorPlan _plan = new TaxFactorPlan();
 
 	public TaxFactorsSheetViewModel(AppServices app, IReadOnlyList<Guid> assessmentIds) : base("Set tax factors")
 	{
 		_app = app;
 		_ids = assessmentIds;
-		foreach (KeyValuePair<int, decimal> f in app.Store.GetTaxFactors().OrderBy(f => f.Key))
+		_saved = app.Store.GetTaxFactors();
+		foreach (KeyValuePair<int, decimal> f in _saved.OrderBy(f => f.Key))
 		{
 			AddRow(f.Key, f.Value);
 		}
@@ -57,6 +60,10 @@ public sealed partial class TaxFactorsSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
 	public partial bool CanApply { get; private set; }
+
+	/// <summary>"Set Factors" while there are assessments to fill in, otherwise "Save Table".</summary>
+	[ObservableProperty]
+	public partial string ApplyText { get; private set; }
 
 	private void AddRow(decimal? year, decimal? factor)
 	{
@@ -93,14 +100,16 @@ public sealed partial class TaxFactorsSheetViewModel : SheetViewModel
 	// shortcut: the plan loads every chosen assessment on each keystroke; debounce it if lists of thousands feel slow.
 	private void Refresh()
 	{
-		_plan = _app.Store.PlanTaxFactors(_ids, Table());
+		Dictionary<int, decimal> table = Table();
+		_plan = _app.Store.PlanTaxFactors(_ids, table);
+		bool tableChanged = !table.OrderBy(f => f.Key).SequenceEqual(_saved.OrderBy(f => f.Key));
 		Matches.Clear();
 		foreach (TaxFactorChange c in _plan.Changes.Take(PreviewRows))
 		{
 			Matches.Add(c);
 		}
 		List<string> parts = new List<string>();
-		parts.Add(_plan.WillChange == 0 ? "Nothing to fill in yet." : $"Fills in the factor on {_plan.WillChange:N0} assessment{(_plan.WillChange == 1 ? "" : "s")}.");
+		parts.Add(_plan.WillChange == 0 ? (tableChanged ? "Nothing to fill in yet. Save Table keeps the factors for when assessments are in." : "Nothing to fill in yet.") : $"Fills in the factor on {_plan.WillChange:N0} assessment{(_plan.WillChange == 1 ? "" : "s")}.");
 		if (_plan.Locked > 0)
 		{
 			parts.Add($"{_plan.Locked:N0} Final or Letter sent {(_plan.Locked == 1 ? "stays" : "stay")} as {(_plan.Locked == 1 ? "it is" : "they are")}.");
@@ -118,13 +127,27 @@ public sealed partial class TaxFactorsSheetViewModel : SheetViewModel
 			parts.Add($"The first {PreviewRows} are listed.");
 		}
 		Summary = string.Join(" ", parts);
-		CanApply = _plan.WillChange > 0;
+		CanApply = _plan.WillChange > 0 || tableChanged;
+		ApplyText = _plan.WillChange > 0 ? "Set Factors" : "Save Table";
 	}
 
 	[RelayCommand(CanExecute = nameof(CanApply))]
 	private void Apply()
 	{
 		Dictionary<int, decimal> table = Table();
+		if (_plan.WillChange == 0)
+		{
+			try
+			{
+				_app.Store.SetTaxFactors(table);
+				Close(new BulkResult());
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				_app.Errors.Show("Couldn't save the tax factors", ex);
+			}
+			return;
+		}
 		SaveContext ctx = SaveContext.Batch(SaveVia.BulkEdit, $"Set tax factors on {_plan.WillChange:N0} assessment{(_plan.WillChange == 1 ? "" : "s")}");
 		try
 		{

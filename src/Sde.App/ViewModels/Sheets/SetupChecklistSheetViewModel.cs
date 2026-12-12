@@ -67,7 +67,7 @@ public sealed partial class SetupChecklistSheetViewModel : SheetViewModel
 			new SetupStep("Depth tables", "Your community's depth-damage tables.", SettingsCategory.DepthTables, depth, depth ? "Review" : "Set up"),
 			new SetupStep("Cost data", "Base costs per square foot to apply to assessments.", SettingsCategory.CostData, cost, cost ? "Review" : "Set up"),
 			new SetupStep("Methods", "Limits for the quality checks and flood estimates.", SettingsCategory.Methods, methods, methods ? "Review" : "Set up"),
-			new SetupStep("Tax factors", "Factors by damage year for assessments valued from the adjusted tax value, set on the structure list once assessments are in.", null, taxFactors, taxFactors ? "Review" : "Set up"),
+			new SetupStep("Tax factors", "Factors by damage year for assessments valued from the adjusted tax value.", null, taxFactors, taxFactors ? "Review" : "Set up"),
 			new SetupStep("Phone form", "Let inspectors fill in assessments on a phone.", SettingsCategory.PhoneForm, phone, phone ? "Review" : "Set up"),
 		};
 	}
