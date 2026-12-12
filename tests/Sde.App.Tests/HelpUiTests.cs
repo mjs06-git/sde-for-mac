@@ -459,7 +459,7 @@ public class HelpUiTests
 		ui.Main.ShowSetupChecklistCommand.Execute(null);
 		ui.Pump();
 		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);
-		Assert.Equal(7, w.Steps.Count);
+		Assert.Equal(8, w.Steps.Count);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		ui.Snapshot("70-setup-checklist");
 		SetupStep Step(string title) => w.Steps.Single(s => s.Title == title);
@@ -478,11 +478,31 @@ public class HelpUiTests
 		ui.Services.DepthTables.Save(new DepthDamageTable { Name = "Houses", Rows = { new DepthDamageRow { DepthFt = 1, Percents = { ["Foundation"] = 5 } } } });
 		ui.Store.SaveCostDataSet("2025 schedule", 2025, "County", 1.0m, new List<CostDataRowRecord> { new CostDataRowRecord { CostPerSqFt = 100m } });
 		ui.Store.SetMethods(new MethodsSettings());
+		Assert.False(SetupChecklistSheetViewModel.Read(ui.Services).Single(s => s.Title == "Tax factors").IsDone);
+		ui.Store.SetTaxFactors(new Dictionary<int, decimal> { [2025] = 1.1m });
 		Directory.CreateDirectory(LetterTemplateLocation.Folder(ui.Services));
 		File.WriteAllBytes(Path.Combine(LetterTemplateLocation.Folder(ui.Services), "Notice.docx"), new byte[] { 1 });
 		IReadOnlyList<SetupStep> now = SetupChecklistSheetViewModel.Read(ui.Services);
-		Assert.Equal(new[] { "Community details", "Report logo", "Letter templates", "Depth tables", "Cost data", "Methods and tax factors" }, now.Where(s => s.IsDone).Select(s => s.Title));
+		Assert.Equal(new[] { "Community details", "Report logo", "Letter templates", "Depth tables", "Cost data", "Methods", "Tax factors" }, now.Where(s => s.IsDone).Select(s => s.Title));
 		Assert.False(now.Single(s => s.Title == "Phone form").IsDone);
+	}
+
+	[AvaloniaFact]
+	public async Task SetupChecklist_TaxFactors_OpensSetTaxFactorsOnTheStructureList()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		Task show = ui.Main.ShowSetupChecklist();
+		ui.Pump();
+		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);
+		w.OpenCommand.Execute(w.Steps.Single(s => s.Title == "Tax factors"));
+		ui.Pump();
+		Assert.Equal(Sde.App.ViewModels.Page.Structures, ui.Main.ActivePage);
+		Assert.IsType<TaxFactorsSheetViewModel>(ui.Main.Sheets.Current);
+		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+		await show;
 	}
 
 	[AvaloniaFact]

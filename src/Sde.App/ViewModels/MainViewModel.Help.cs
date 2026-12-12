@@ -105,6 +105,11 @@ public sealed partial class MainViewModel
 			ShowCommand.Execute(Page.Settings);
 			Settings.Show(category);
 		}
+		else if (result as string == SetupChecklistSheetViewModel.TaxFactorsResult)
+		{
+			ShowCommand.Execute(Page.Structures);
+			await Structures.SetTaxFactorsCommand.ExecuteAsync(null);
+		}
 	}
 
 	/// <summary>
