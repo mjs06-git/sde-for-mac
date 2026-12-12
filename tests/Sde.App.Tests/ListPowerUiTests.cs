@@ -203,4 +203,86 @@ public class ListPowerUiTests
 		Assert.Equal(2, ui.Main.Structures.Rows.Count);
 		Assert.Single(ui.Store.GetDeletedItems());
 	}
+
+	[AvaloniaFact]
+	public void GroupBy_OrdersRowsIntoGroups_ShowsThemInTheTable_AndIsRemembered()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Guid river = s.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).Summary.PropertyID;
+		Guid mill = s.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal)).Summary.PropertyID;
+		ui.Store.SetStatus(s.Rows.First(r => r.Summary.PropertyID == mill).AssessmentID!.Value, AssessmentStatus.Reviewed);
+		TeamRecord team = ui.Store.SaveTeam(new TeamRecord { Name = "North crew" });
+		ui.Store.AssignToTeam(new[] { river }, team.TeamID);
+		TagRecord tag = ui.Store.CreateTag("Revisit");
+		ui.Store.AddTag(tag.TagID, new[] { river, mill });
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		int By(string name) => StructuresViewModel.GroupChoices.ToList().IndexOf(name);
+
+		s.GroupByIndex = By("Status");
+		Assert.Equal(new[] { "Draft", "Draft", "Reviewed" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Team");
+		Assert.Equal(new[] { "North crew", "No team", "No team" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Tag");
+		Assert.Equal(new[] { "Revisit", "Revisit", "No tag" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Determination");
+		Assert.Equal(s.Rows.Select(r => r.GroupSort).OrderBy(x => x), s.Rows.Select(r => r.GroupSort));
+		Assert.Equal("Grouped by determination", s.GroupText);
+
+		// The table reads the rows in groups, and the choice comes back with the database's list view.
+		ui.Pump();
+		DataGrid grid = ui.Window.GetVisualDescendants().OfType<DataGrid>().Single();
+		Avalonia.Collections.DataGridCollectionView view = Assert.IsType<Avalonia.Collections.DataGridCollectionView>(grid.ItemsSource);
+		Assert.Equal(s.Rows.Select(r => r.Group).Distinct().Count(), view.Groups.Cast<object>().Count());
+		Assert.Equal("Determination", ui.Store.GetSetting<ListViewState>(StructuresViewModel.ViewSettingKey).GroupBy);
+		s.DatabaseChanged();
+		Assert.Equal(By("Determination"), s.GroupByIndex);
+
+		s.GroupByIndex = 0;
+		ui.Pump();
+		Assert.Same(s.Rows, grid.ItemsSource);
+		Assert.Null(ui.Store.GetSetting<ListViewState>(StructuresViewModel.ViewSettingKey).GroupBy);
+	}
+
+	[AvaloniaFact]
+	public async Task InlineStatusAndTeam_GoThroughTheSamePathAsTheEditor_AndRespectCheckOut()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		StructureRowViewModel river = s.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal));
+		Guid riverId = river.AssessmentID!.Value;
+
+		// Double-click or Return shows the choices; picking one saves it, with history, and the list catches up.
+		s.BeginEdit(river, "Status");
+		Assert.True(river.IsEditingStatus);
+		await s.ChangeStatusAsync(river, "Reviewed");
+		ui.Pump();
+		Assert.False(river.IsEditingStatus);
+		Assert.Equal(AssessmentStatus.Reviewed, ui.Store.GetStatus(riverId).Value);
+		Assert.Contains(ui.Store.GetHistory(riverId), h => h.Label == "Status: Reviewed");
+		Assert.Equal("Reviewed", s.Rows.First(r => r.AssessmentID == riverId).Status);
+
+		// A team, then none again.
+		TeamRecord team = ui.Store.SaveTeam(new TeamRecord { Name = "North crew" });
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		river = s.Rows.First(r => r.AssessmentID == riverId);
+		s.BeginEdit(river, "Team");
+		Assert.Contains("North crew", s.TeamChoices);
+		s.ChangeTeam(river, "North crew");
+		Assert.Equal("North crew", river.Team);
+		Assert.Equal(team.TeamID, Assert.Single(ui.Store.GetAssignments()).TeamID);
+		s.ChangeTeam(river, "No team");
+		Assert.Null(river.Team);
+		Assert.Empty(ui.Store.GetAssignments());
+
+		// A checked-out assessment is refused, as the editor's Status menu refuses it.
+		Guid millId = s.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal)).AssessmentID!.Value;
+		WorkPackages.CheckOut(ui.Store, new[] { millId }, Path.Combine(ui.Folder, "trip.sdework"), "Team 2");
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		await s.ChangeStatusAsync(s.Rows.First(r => r.AssessmentID == millId), "Final");
+		Assert.Equal(AssessmentStatus.Draft, ui.Store.GetStatus(millId).Value);
+	}
 }

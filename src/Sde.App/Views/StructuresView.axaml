@@ -207,6 +207,14 @@
                     </Flyout>
                   </DropDownButton.Flyout>
                 </DropDownButton>
+          <DropDownButton Classes="sm" Content="Group by" AutomationProperties.Name="Group the list" ToolTip.Tip="A structure with several tags is listed under its first tag">
+            <DropDownButton.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ListBox ItemsSource="{x:Static vm:StructuresViewModel.GroupChoices}" SelectedIndex="{Binding GroupByIndex}" MinWidth="180"
+                         AutomationProperties.Name="Group by" />
+              </Flyout>
+            </DropDownButton.Flyout>
+          </DropDownButton>
           <DropDownButton Classes="sm" Content="Columns" AutomationProperties.Name="Choose columns">
                   <DropDownButton.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
@@ -234,6 +242,8 @@
               <TextBlock Text="{Binding CountText}" />
               <TextBlock Text="·" />
               <TextBlock Text="{Binding SortText}" />
+              <TextBlock Text="·" IsVisible="{Binding IsGrouped}" />
+              <TextBlock Text="{Binding GroupText}" IsVisible="{Binding IsGrouped}" />
             </StackPanel>
           </Border>
           <Border Classes="statusBar onPaper" IsVisible="{Binding HasChecked}">
@@ -319,10 +329,27 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="76" MinWidth="76">
+              <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="104" MinWidth="104">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:StructureRowViewModel">
-                    <TextBlock Classes="cell secondary" Text="{Binding Status}" />
+                    <Panel Tag="Status">
+                      <TextBlock Classes="cell secondary" Text="{Binding Status}" IsVisible="{Binding !IsEditingStatus}" ToolTip.Tip="Double-click or press Return to change the status" />
+                      <ComboBox Classes="sm" IsVisible="{Binding IsEditingStatus}" ItemsSource="{x:Static vm:StructuresViewModel.EditStatusChoices}" PlaceholderText="{Binding Status}"
+                                HorizontalAlignment="Stretch" Margin="4,0" SelectionChanged="OnStatusChosen" DropDownClosed="OnChoiceClosed"
+                                AutomationProperties.Name="{Binding Address, StringFormat='Status of {0}'}" />
+                    </Panel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Team" SortMemberPath="Team" Width="1*" MinWidth="104">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:StructureRowViewModel">
+                    <Panel Tag="Team">
+                      <TextBlock Classes="cell secondary" Text="{Binding Team}" IsVisible="{Binding !IsEditingTeam}" ToolTip.Tip="Double-click or press Return to change the team" />
+                      <ComboBox Classes="sm" IsVisible="{Binding IsEditingTeam}" PlaceholderText="{Binding Team}"
+                                HorizontalAlignment="Stretch" Margin="4,0" SelectionChanged="OnTeamChosen" DropDownClosed="OnChoiceClosed"
+                                AutomationProperties.Name="{Binding Address, StringFormat='Team of {0}'}" />
+                    </Panel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>

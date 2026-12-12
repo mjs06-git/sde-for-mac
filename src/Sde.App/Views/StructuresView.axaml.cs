@@ -1,3 +1,4 @@
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -44,6 +45,7 @@ public partial class StructuresView : UserControl
 			_subscribed.PropertyChanged += OnVmPropertyChanged;
 			_subscribed.FilterEditRequested += OpenChipEditor;
 			ApplyColumns();
+			ApplyGroups();
 		}
 	}
 
@@ -52,6 +54,25 @@ public partial class StructuresView : UserControl
 		if (e.PropertyName is nameof(StructuresViewModel.SortKey) or nameof(StructuresViewModel.SortDescending))
 		{
 			ApplyColumns();
+		}
+		else if (e.PropertyName == nameof(StructuresViewModel.IsGrouped))
+		{
+			ApplyGroups();
+		}
+	}
+
+	/// <summary>Grouped: the table reads the rows through a collection view that groups them by the row's Group; otherwise it reads the rows as they are.</summary>
+	private void ApplyGroups()
+	{
+		if (Vm.IsGrouped)
+		{
+			DataGridCollectionView view = new DataGridCollectionView(Vm.Rows);
+			view.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(StructureRowViewModel.Group)));
+			Grid.ItemsSource = view;
+		}
+		else
+		{
+			Grid.Bind(DataGrid.ItemsSourceProperty, new Avalonia.Data.Binding(nameof(StructuresViewModel.Rows)));
 		}
 	}
 
@@ -125,9 +146,62 @@ public partial class StructuresView : UserControl
 	{
 		if (Vm.Selected != null && e.Source is Control c && c.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) == null)
 		{
+			// The Status and Team cells change in place; any other cell opens the structure.
+			if (c.FindAncestorOfType<ComboBox>(includeSelf: true) != null)
+			{
+				return;
+			}
+			string column = c.GetSelfAndVisualAncestors().OfType<Panel>().Select(p => p.Tag as string).FirstOrDefault(t => t is "Status" or "Team");
+			if (column != null)
+			{
+				BeginEdit(Vm.Selected, column);
+				return;
+			}
 			Vm.OpenCommand.Execute(Vm.Selected);
 		}
 	}
+
+	/// <summary>Shows the cell's choices and opens them.</summary>
+	private void BeginEdit(StructureRowViewModel row, string column)
+	{
+		Vm.BeginEdit(row, column);
+		Dispatcher.UIThread.Post(() =>
+		{
+			ComboBox box = Grid.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(b => b.DataContext == row && b.IsVisible);
+			if (box != null)
+			{
+				if (column == "Team")
+				{
+					box.ItemsSource = Vm.TeamChoices;
+				}
+				box.Focus();
+				box.IsDropDownOpen = true;
+			}
+		}, DispatcherPriority.Background);
+	}
+
+	private void OnStatusChosen(object sender, SelectionChangedEventArgs e)
+	{
+		if (sender is ComboBox { DataContext: StructureRowViewModel row } box && e.AddedItems.Count == 1)
+		{
+			string choice = (string)e.AddedItems[0];
+			box.SelectedItem = null;
+			_ = Vm.ChangeStatusAsync(row, choice);
+		}
+	}
+
+	private void OnTeamChosen(object sender, SelectionChangedEventArgs e)
+	{
+		if (sender is ComboBox { DataContext: StructureRowViewModel row } box && e.AddedItems.Count == 1)
+		{
+			string choice = (string)e.AddedItems[0];
+			box.SelectedItem = null;
+			Vm.ChangeTeam(row, choice);
+		}
+	}
+
+	/// <summary>The choices closed without one picked (Escape, or a click elsewhere): the cell is text again.</summary>
+	private void OnChoiceClosed(object sender, EventArgs e) => Vm.EndEdit();
 
 	/// <summary>Add Filter, then a field: the menu closes (the new chip's editor opens instead).</summary>
 	private void OnAddFilterClick(object sender, RoutedEventArgs e) => AddFilterButton.Flyout?.Hide();
@@ -194,9 +268,17 @@ public partial class StructuresView : UserControl
 
 	private void OnListKeyDown(object sender, KeyEventArgs e)
 	{
-		if (e.Key == Key.Enter && Vm.Selected != null)
+		if (e.Key == Key.Enter && Vm.Selected != null && e.Source is not ComboBox)
 		{
-			Vm.OpenCommand.Execute(Vm.Selected);
+			// Return changes the Status or Team cell the keyboard is on; anywhere else it opens the structure.
+			if (Grid.CurrentColumn?.SortMemberPath is "Status" or "Team")
+			{
+				BeginEdit(Vm.Selected, Grid.CurrentColumn.SortMemberPath);
+			}
+			else
+			{
+				Vm.OpenCommand.Execute(Vm.Selected);
+			}
 			e.Handled = true;
 		}
 	}
