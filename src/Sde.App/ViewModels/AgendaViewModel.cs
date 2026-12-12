@@ -11,7 +11,7 @@ using Sde.Interop;
 namespace Sde.App.ViewModels;
 
 /// <summary>One dated item on the Agenda: its kind's icon, the day, what it is, where, and how late when overdue.</summary>
-public sealed class AgendaEntryViewModel(AgendaEntry entry)
+public sealed partial class AgendaEntryViewModel(AgendaEntry entry) : ObservableObject
 {
 	private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
@@ -66,6 +66,19 @@ public sealed class AgendaEntryViewModel(AgendaEntry entry)
 
 	/// <summary>Opens the entry's case or assessment (the Agenda page's command).</summary>
 	public IAsyncRelayCommand<AgendaEntryViewModel> Open { get; init; }
+
+	/// <summary>True for the row the inspector shows.</summary>
+	[ObservableProperty]
+	public partial bool IsSelected { get; set; }
+
+	/// <summary>"Compliance deadline", the kind of date, for the inspector.</summary>
+	public string KindText => Heading;
+
+	public string FullDate => Entry.Date.ToString("dddd, MMMM d, yyyy", Us);
+
+	public string AddressText => Entry.Address ?? "None";
+
+	public string DetailText => string.IsNullOrWhiteSpace(Entry.Detail) ? "None" : Entry.Detail;
 }
 
 /// <summary>The Agenda's entries for one span: Overdue, This week, Next week, or a month.</summary>
@@ -110,6 +123,40 @@ public sealed partial class AgendaViewModel : ViewModelBase
 
 	/// <summary>Set by the window while this is the page showing (it then reloads when the data changes).</summary>
 	public bool IsActive { get; set; }
+
+	/// <summary>The page's shell, for the shared inspector width and the inspector switch.</summary>
+	public MainViewModel Shell => _main;
+
+	/// <summary>The date the inspector shows: the last one opened.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelection))]
+	[NotifyPropertyChangedFor(nameof(SelectedHasStructure))]
+	[NotifyPropertyChangedFor(nameof(SelectedCanOpen))]
+	public partial AgendaEntryViewModel Selected { get; set; }
+
+	public bool HasSelection => Selected != null;
+
+	/// <summary>The inspector's Case File button is on (the selected date belongs to a structure).</summary>
+	public bool SelectedHasStructure => Selected?.HasStructure == true;
+
+	/// <summary>The inspector's Open button is on.</summary>
+	public bool SelectedCanOpen => Selected?.CanOpen == true;
+
+	partial void OnSelectedChanged(AgendaEntryViewModel oldValue, AgendaEntryViewModel newValue)
+	{
+		if (oldValue != null)
+		{
+			oldValue.IsSelected = false;
+		}
+		if (newValue != null)
+		{
+			newValue.IsSelected = true;
+		}
+	}
+
+	/// <summary>The inspector's Open: the selected date's case, assessment or event.</summary>
+	[RelayCommand]
+	private Task OpenSelected() => OpenEntry(Selected);
 
 	/// <summary>The entries shown, by span.</summary>
 	public ObservableCollection<AgendaGroupViewModel> Groups { get; } = new();
@@ -209,10 +256,16 @@ public sealed partial class AgendaViewModel : ViewModelBase
 			AppLog.Write("Couldn't read the agenda", ex);
 			_shown = new List<AgendaEntry>();
 		}
+		AgendaEntry keep = Selected?.Entry;
+		Selected = null;
 		Groups.Clear();
 		foreach (AgendaGroupViewModel group in Group(_shown, today, Describe))
 		{
 			Groups.Add(group);
+		}
+		if (keep != null)
+		{
+			Selected = Groups.SelectMany(g => g.Entries).FirstOrDefault(e => e.Entry.Kind == keep.Kind && e.Entry.RecordId == keep.RecordId);
 		}
 		OnPropertyChanged(nameof(HasEntries));
 		OnPropertyChanged(nameof(IsEmpty));
@@ -267,6 +320,7 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		{
 			return;
 		}
+		Selected = row;   // a click opens the date and leaves it in the inspector for when the person comes back
 		if (e.CaseId is Guid caseId)
 		{
 			ComplianceCaseSheetViewModel sheet;

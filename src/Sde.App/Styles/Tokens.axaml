@@ -62,7 +62,7 @@
   <Thickness x:Key="SheetPadding">24,20</Thickness>
   <!-- Margins that recur between neighbors. GapAfter is room to the right of an item in a row, GapBefore to its left,
        SpaceAbove and SpaceBelow are room over and under a line or block (the number is the pixels), LineInset is
-       the vertical breathing room of a one-line row. GapAfterBelow8 is for chips that wrap onto a second row. -->
+       the vertical breathing room of a one-line row, SideInset4 the room either side of an editor inside a table cell. GapAfterBelow8 is for chips that wrap onto a second row. -->
   <Thickness x:Key="GapAfter4">0,0,4,0</Thickness>
   <Thickness x:Key="GapAfter8">0,0,8,0</Thickness>
   <Thickness x:Key="GapAfter12">0,0,12,0</Thickness>
@@ -75,6 +75,7 @@
   <Thickness x:Key="SpaceBelow8">0,0,0,8</Thickness>
   <Thickness x:Key="SpaceBelow12">0,0,0,12</Thickness>
   <Thickness x:Key="LineInset">0,2</Thickness>
+  <Thickness x:Key="SideInset4">4,0</Thickness>
 
   <!-- Corner radii: small parts inside a control 5, controls 7, grouped boxes 12, sheets 14, counts and switches fully round -->
   <CornerRadius x:Key="RadiusSmall">5</CornerRadius>

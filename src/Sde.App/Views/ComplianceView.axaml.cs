@@ -21,6 +21,9 @@ public partial class ComplianceView : UserControl
 		}
 	}
 
+	private void OnCasesSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+		Vm.SetSelection(((DataGrid)sender).SelectedItems.OfType<ComplianceRowViewModel>());
+
 	/// <summary>Return opens the selected case.</summary>
 	private void OnCasesKeyDown(object sender, KeyEventArgs e)
 	{

@@ -52,6 +52,8 @@
       <Button Content="Check Again" Command="{Binding RunChecksCommand}" ToolTip.Tip="Read the assessments again and run the quality checks" />
       <Button Content="Pick a Sample…" Command="{Binding PickSampleCommand}" IsVisible="{Binding IsQueueTab}"
               ToolTip.Tip="Pick a random share of each inspector's assessments for a second review" />
+      <Button Content="Next Unreviewed" Command="{Binding NextUnreviewedCommand}" IsVisible="{Binding IsQueueTab}"
+              ToolTip.Tip="Open the next assessment waiting for review (⇧⌘U)" />
       <Button Classes="primary" Content="Mark Reviewed" Command="{Binding MarkReviewedCommand}"
               ToolTip.Tip="The checked assessments, or the selected one. Final and Letter Sent ones are left alone." />
       <Button Classes="icon toolbar" Command="{Binding Shell.Structures.ToggleInspectorCommand}" IsVisible="{Binding IsQueueTab}"

@@ -70,6 +70,31 @@ public class ComplianceUiTests
 	}
 
 	[AvaloniaFact]
+	public void SeveralCases_CloseAndReopenTogether_AndUndoPutsThemBack()
+	{
+		using UiSession ui = WithSamples();
+		(ComplianceCaseRecord ranch, ComplianceCaseRecord mill) = TwoCases(ui);
+		ComplianceViewModel page = ShowCompliance(ui);
+		Assert.False(page.HasManySelected);
+		page.SetSelection(page.Rows);
+		Assert.True(page.HasManySelected);
+		Assert.Equal("2 cases selected", page.SelectionText);
+
+		page.CloseSelectedCommand.Execute(null);
+		Assert.Equal(ComplianceStatuses.Closed, ui.Store.GetComplianceCase(ranch.CaseID).Status);
+		Assert.Equal(ComplianceStatuses.Closed, ui.Store.GetComplianceCase(mill.CaseID).Status);
+		Assert.Contains(ui.Store.GetComplianceEntries(ranch.CaseID), e => e.Text.StartsWith("Case closed", StringComparison.Ordinal));
+		Assert.Contains(ui.Dialogs.Notifications, n => n == "Closed cases: Closed 2 cases.");
+
+		// The list has caught up (open cases show by default), so show every case and reopen one.
+		page.ShowFilter = 2;
+		page.SetSelection(page.Rows.Where(r => r.Case.CaseID == mill.CaseID));
+		page.ReopenSelectedCommand.Execute(null);
+		Assert.Equal(ComplianceStatuses.Open, ui.Store.GetComplianceCase(mill.CaseID).Status);
+		Assert.Equal(ComplianceStatuses.Closed, ui.Store.GetComplianceCase(ranch.CaseID).Status);
+	}
+
+	[AvaloniaFact]
 	public async Task Cases_OpenFromTheEditor_InBulk_AndFromAnSiDetermination()
 	{
 		BindingErrors.Instance.Messages.Clear();

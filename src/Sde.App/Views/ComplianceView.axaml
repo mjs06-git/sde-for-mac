@@ -17,6 +17,15 @@
     <StackPanel Classes="pageToolbar">
       <Button Content="Open Missing Cases…" Command="{Binding OpenMissingCasesCommand}" IsVisible="{Binding HasMissing}"
               ToolTip.Tip="{Binding MissingText}" AutomationProperties.Name="Open cases for every substantially damaged structure without one" />
+      <DropDownButton Content="Selected Cases" IsVisible="{Binding HasManySelected}" AutomationProperties.Name="Actions for the selected cases"
+                      ToolTip.Tip="{Binding SelectionText}">
+        <DropDownButton.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+            <MenuItem Header="Close Cases" Command="{Binding CloseSelectedCommand}" />
+            <MenuItem Header="Reopen Cases" Command="{Binding ReopenSelectedCommand}" />
+          </MenuFlyout>
+        </DropDownButton.Flyout>
+      </DropDownButton>
       <Button Content="Open Case…" Command="{Binding OpenSelectedCommand}" AutomationProperties.Name="Open the selected case" />
       <DropDownButton Content="Export" AutomationProperties.Name="Export the compliance list" ToolTip.Tip="The cases shown, as a PDF or a CSV">
         <DropDownButton.Flyout>
@@ -81,14 +90,16 @@
       <Border Classes="tableSheet" IsVisible="{Binding HasRows}">
         <Border Classes="tableClip">
           <DataGrid Name="Cases" v:TableLayout.Key="Compliance" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
-                    IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
+                    IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Extended" SelectionChanged="OnCasesSelectionChanged"
                     GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
-                    AutomationProperties.Name="Compliance cases" ToolTip.Tip="Open cases first, by deadline. Double-click to open."
+                    AutomationProperties.Name="Compliance cases" ToolTip.Tip="Open cases first, by deadline. Double-click to open. Shift-click or ⌘-click to select several."
                     DoubleTapped="OnCasesDoubleTapped" KeyDown="OnCasesKeyDown">
             <DataGrid.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="Open Case…" Command="{Binding OpenSelectedCommand}" />
                 <MenuItem Header="Open Assessment" Command="{Binding OpenSelectedAssessmentCommand}" />
+                <MenuItem Header="Close Cases" Command="{Binding CloseSelectedCommand}" IsVisible="{Binding HasManySelected}" />
+                <MenuItem Header="Reopen Cases" Command="{Binding ReopenSelectedCommand}" IsVisible="{Binding HasManySelected}" />
               </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
