@@ -24,6 +24,7 @@ public static class ShortcutTable
 		new ShortcutEntry("Cmd+Shift+N", "New non-residential structure", "File"),
 		new ShortcutEntry("Cmd+O", "Open database…", "File"),
 		new ShortcutEntry("Cmd+S", "Save now (it also saves by itself)", "File"),
+		new ShortcutEntry("Cmd+P", "Print or make a report of the page showing", "File"),
 		new ShortcutEntry("Cmd+I", "Import SDE data…", "File"),
 		new ShortcutEntry("Cmd+Shift+I", "Import inspections or parcels…", "File"),
 		new ShortcutEntry("Cmd+E", "Export all to SDE…", "File"),

@@ -40,6 +40,7 @@
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
+          <NativeMenuItem Header="Print…" Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Import SDE Data…" Gesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />
           <NativeMenuItem Header="Export All to SDE…" Gesture="Cmd+E" Command="{Binding ImportExport.ExportAllCommand}" />
@@ -207,6 +208,7 @@
     <KeyBinding Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
     <KeyBinding Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
     <KeyBinding Gesture="Cmd+O" Command="{Binding Settings.OpenDatabaseCommand}" />
+    <KeyBinding Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
     <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
     <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
     <KeyBinding Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />

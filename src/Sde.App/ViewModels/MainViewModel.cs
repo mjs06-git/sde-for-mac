@@ -414,7 +414,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		OnPropertyChanged(nameof(HasPageParent));
 	}
 
-	partial void OnActivePageChanged(Page value) => UpdateSidebar();
+	partial void OnActivePageChanged(Page value)
+	{
+		UpdateSidebar();
+		PrintPageCommand.NotifyCanExecuteChanged();
+	}
 
 	partial void OnEditorChanged(AssessmentEditorViewModel oldValue, AssessmentEditorViewModel newValue)
 	{
