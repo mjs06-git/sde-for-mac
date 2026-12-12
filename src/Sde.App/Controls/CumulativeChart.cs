@@ -86,7 +86,9 @@ public sealed class CumulativeChart : ChartBase
 		// A step line: the total holds across each event's slot, then steps up at the next.
 		for (int i = 0; i < pts.Count; i++)
 		{
-			Pen pen = new(pts[i].Running >= Threshold ? danger : accent, 2);
+			bool over = pts[i].Running >= Threshold;
+			// Over the line is dashed as well as red while Differentiate Without Color is on
+			Pen pen = new(over ? danger : accent, 2, over && Services.DifferentiateWithoutColor.IsOn ? new DashStyle(new double[] { 3, 2 }, 0) : null);
 			double y = Y(pts[i].Running);
 			context.DrawLine(pen, new Point(i * slot, y), new Point((i + 1) * slot, y));
 			if (i > 0)

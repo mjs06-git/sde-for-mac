@@ -129,6 +129,28 @@
     return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})` : `rgba(23,105,194,${alpha})`;
   };
 
+  // Differentiate Without Color: a non-circle dot is a white SDF shape drawn on a canvas (no network, no glyphs),
+  // tinted by icon-color. The circle layer stays under it, invisible, so hit testing is unchanged.
+  const registerShapeImages = () => {
+    const size = 24, c = size / 2, r = 9;
+    const paths = {
+      square: (g) => g.rect(c - 7.5, c - 7.5, 15, 15),
+      triangle: (g) => { g.moveTo(c, c - 9); g.lineTo(c + 9, c + 7); g.lineTo(c - 9, c + 7); g.closePath(); },
+      diamond: (g) => { g.moveTo(c, c - r); g.lineTo(c + r, c); g.lineTo(c, c + r); g.lineTo(c - r, c); g.closePath(); },
+      triangledown: (g) => { g.moveTo(c - 9, c - 7); g.lineTo(c + 9, c - 7); g.lineTo(c, c + 9); g.closePath(); },
+    };
+    for (const [name, path] of Object.entries(paths)) {
+      if (map.hasImage("sde-shape-" + name)) continue;
+      const g = document.createElement("canvas").getContext("2d");
+      g.canvas.width = g.canvas.height = size;
+      g.fillStyle = "#000";
+      g.beginPath();
+      path(g);
+      g.fill();
+      map.addImage("sde-shape-" + name, g.getImageData(0, 0, size, size), { sdf: true });
+    }
+  };
+
   const ensureCoreSourcesAndLayers = () => {
     if (!map.getSource("sde-structures")) {
       map.addSource("sde-structures", { type: "geojson", data: emptyFc(), promoteId: "id" });
@@ -195,7 +217,26 @@
         id: "sde-markers",
         type: "circle",
         source: "sde-structures",
-        paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": outline },
+        paint: {
+          "circle-radius": 6.5,
+          "circle-color": ["get", "color"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": outline,
+          // Non-circle shapes are drawn by sde-marker-shapes; this circle stays under them, invisible, for hit testing.
+          "circle-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+          "circle-stroke-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+        },
+      });
+    }
+    registerShapeImages();
+    if (!map.getLayer("sde-marker-shapes")) {
+      map.addLayer({
+        id: "sde-marker-shapes",
+        type: "symbol",
+        source: "sde-structures",
+        filter: ["!=", ["get", "shape"], "circle"],
+        layout: { "icon-image": ["concat", "sde-shape-", ["get", "shape"]], "icon-allow-overlap": true, "icon-ignore-placement": true },
+        paint: { "icon-color": ["get", "color"], "icon-halo-color": outline, "icon-halo-width": 2 },
       });
     }
     if (!map.getLayer("sde-cluster-circles")) {
@@ -482,6 +523,7 @@
         properties: {
           id: m.id,
           color: m.color || "#6b7280",
+          shape: m.shape || "circle",
           label: m.label || "",
           address: m.address || "",
           detail: m.detail || "",
@@ -574,6 +616,7 @@
     const isHeatmap = state.display === "Heatmap";
 
     map.setLayoutProperty("sde-markers", "visibility", isMarkers ? "visible" : "none");
+    map.setLayoutProperty("sde-marker-shapes", "visibility", isMarkers ? "visible" : "none");
     applyScaleRanges();   // the structures' labels: with Markers, inside their scale range
     map.setLayoutProperty("sde-selected-rings", "visibility", isMarkers ? "visible" : "none");
     map.setLayoutProperty("sde-highlight-ring", "visibility", isMarkers ? "visible" : "none");
@@ -595,6 +638,7 @@
     for (const lid of ["sde-markers", "sde-cluster-circles", "sde-cluster-unclustered"]) {
       if (map.getLayer(lid)) map.setPaintProperty(lid, "circle-stroke-color", outline);
     }
+    if (map.getLayer("sde-marker-shapes")) map.setPaintProperty("sde-marker-shapes", "icon-halo-color", outline);
     if (map.getLayer("sde-selected-rings")) map.setPaintProperty("sde-selected-rings", "circle-stroke-color", accent);
     if (map.getLayer("sde-highlight-ring")) {
       map.setPaintProperty("sde-highlight-ring", "circle-stroke-color", accent);

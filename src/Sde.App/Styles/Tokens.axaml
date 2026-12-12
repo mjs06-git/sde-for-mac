@@ -903,7 +903,7 @@
       <SolidColorBrush x:Key="StatusUndeterminedBg" Color="{StaticResource VioletBgColor}" />
       <SolidColorBrush x:Key="StatusSubstantialDot" Color="#FF5A6B" />
       <SolidColorBrush x:Key="StatusCloseDot" Color="#F5A53B" />
-      <SolidColorBrush x:Key="StatusNotSubstantialDot" Color="#45C877" />
+      <SolidColorBrush x:Key="StatusNotSubstantialDot" Color="#5AD68B" />
       <SolidColorBrush x:Key="StatusIncompleteDot" Color="#8C99AA" />
       <SolidColorBrush x:Key="StatusUndeterminedDot" Color="#B592F5" />
       <SolidColorBrush x:Key="RequiredFg" Color="{StaticResource DangerFgColor}" />

@@ -50,6 +50,18 @@ public abstract class ChartBase : Control
 		};
 	}
 
+	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnAttachedToVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed += InvalidateVisual;
+	}
+
+	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnDetachedFromVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed -= InvalidateVisual;
+	}
+
 	/// <summary>The chart's data in words, for a screen reader.</summary>
 	public abstract string SpokenText { get; }
 

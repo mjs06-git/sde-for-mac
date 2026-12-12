@@ -123,6 +123,10 @@ public sealed class DamageHistogram : ChartBase
 				double r = Math.Min(BarRadius, Math.Min(barWidth / 2, h / 2));
 				context.DrawRectangle(fill, null, new RoundedRect(bar, r));
 				context.DrawRectangle(fill, null, new Rect(bar.X, bar.Bottom - r, bar.Width, r));
+				if (Services.DifferentiateWithoutColor.IsOn)
+				{
+					Services.ColorCues.DrawPattern(context, bar, Services.ColorCues.PatternFor(bin.ColourKey), Brush("BgSurface", Brushes.White));
+				}
 				AddPart(i, bar);
 				FormattedText count = Caption(bin.Count.ToString("N0", Us), ink, FontWeight.SemiBold);
 				context.DrawText(count, new Point(x + barWidth / 2 - count.Width / 2, bar.Y - LabelGap / 2 - count.Height));

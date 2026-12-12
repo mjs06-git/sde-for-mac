@@ -184,9 +184,16 @@ public partial class MapView : UserControl
 		WebClearSketch();
 	}
 
+	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnAttachedToVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed += Rebuild;
+	}
+
 	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
 	{
 		base.OnDetachedFromVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed -= Rebuild;
 		Detach();
 		// The page closed: stop the analysis work and the map engine (its redraw loop, downloads and layers).
 		_analysis.Stop();
@@ -451,7 +458,8 @@ public partial class MapView : UserControl
 				fill = fills == null ? ThemeBrushFor(key, theme) : LegendLineViewModel.Brush(key);
 				brushes[key] = fill;
 			}
-			markers.Add(new MapMarker(p.Id, p.Latitude, p.Longitude, fill, labels != null && labels.TryGetValue(p.Id, out string text) ? text : null));
+			Services.MarkerShape shape = fills == null && Services.DifferentiateWithoutColor.IsOn ? Services.ColorCues.ShapeFor(p.Class) : Services.MarkerShape.Circle;
+			markers.Add(new MapMarker(p.Id, p.Latitude, p.Longitude, fill, labels != null && labels.TryGetValue(p.Id, out string text) ? text : null, shape));
 		}
 		return (markers, labels);
 	}
