@@ -6,10 +6,10 @@
              x:Class="Sde.App.Views.OfflineAreaSheetView"
              x:DataType="sh:OfflineAreaSheetViewModel">
   <!-- Keeps an area's map on this Mac for the field. While the tiles download, the footer shows the progress and Stop. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="sheetSection" Text="{Binding AreaName}" TextWrapping="Wrap"
                ToolTip.Tip="Keeps this area's map on this Mac, for use without a connection. Do it before going to the field." />
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Background map" ToolTip.Tip="Only USGS maps can be kept (OpenStreetMap doesn't allow it)." />
       <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Basemap}" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Background map to keep" ToolTip.Tip="Only USGS maps can be kept (OpenStreetMap doesn't allow it).">

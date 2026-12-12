@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.SaveEditsSheetView"
              x:DataType="sh:SaveEditsSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <c:SheetFooter LeadingText="Don't Save" LeadingCommand="{Binding DiscardCommand}" IsLeadingDestructive="True"
                    LeadingAutomationName="Don't save: throw the edits away" CancelAutomationName="Cancel: keep editing"

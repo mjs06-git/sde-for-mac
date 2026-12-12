@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.ImportCostDataSheetView"
              x:DataType="sh:ImportCostDataSheetViewModel">
   <!-- Import a cost data set: its name, year, source and region factor, and the file's problems by row -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="medium" Text="{Binding FileName}" />
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
     <Border Classes="sheetTable" IsVisible="{Binding HasProblems}">
@@ -21,7 +21,7 @@
         </ItemsControl>
       </ScrollViewer>
     </Border>
-    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+    <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Year" />
       <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Geographic factor (optional)"

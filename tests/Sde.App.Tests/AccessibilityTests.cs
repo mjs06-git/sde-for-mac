@@ -349,6 +349,37 @@ public class AccessibilityTests
 		return ui;
 	}
 
+	/// <summary>
+	/// VoiceOver's heading and landmark navigation works on every page: one level 1 heading (the page's title in the toolbar,
+	/// none repeated inside the page), section titles at level 2, and navigation, main, search and banner (toolbar) landmarks.
+	/// </summary>
+	[AvaloniaFact]
+	public void EveryPage_HasOneLevelOneHeading_Level2SectionTitles_AndTheLandmarks()
+	{
+		using UiSession ui = FilledSession();
+		Control Named(string name) => ui.Window.GetVisualDescendants().OfType<Control>().First(c => c.Name == name);
+		Assert.Equal(AutomationLandmarkType.Navigation, ControlAutomationPeer.CreatePeerForElement(Named("SidebarHost")).GetLandmarkType());
+		Assert.Equal(AutomationLandmarkType.Main, ControlAutomationPeer.CreatePeerForElement(Named("PageHost")).GetLandmarkType());
+		Assert.Equal(AutomationLandmarkType.Banner, ControlAutomationPeer.CreatePeerForElement(Named("TitleBand")).GetLandmarkType());
+		bool searchChecked = false;
+		foreach (string page in EveryPage(ui))
+		{
+			List<TextBlock> visible = ui.Window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+			int Level(TextBlock t) => ControlAutomationPeer.CreatePeerForElement(t).GetHeadingLevel();
+			Assert.True(visible.Count(t => Level(t) == 1) == 1, page + ": expected exactly one level 1 heading");
+			Assert.Equal("PageTitleText", visible.Single(t => Level(t) == 1).Name);
+			Assert.All(visible.Where(t => t.Classes.Contains("h3")), t => Assert.Equal(2, Level(t)));
+			// The Mac reads a heading level only from a Header element (a plain text one stays AXStaticText)
+			Assert.All(visible.Where(t => Level(t) > 0), t => Assert.Equal(AutomationControlType.Header, ControlAutomationPeer.CreatePeerForElement(t).GetAutomationControlType()));
+			if (Named("SearchBox").IsEffectivelyVisible)
+			{
+				Assert.Equal(AutomationLandmarkType.Search, ControlAutomationPeer.CreatePeerForElement(Named("SearchBox")).GetLandmarkType());
+				searchChecked = true;
+			}
+		}
+		Assert.True(searchChecked, "The search box never showed");
+	}
+
 	/// <summary>Each page, Case File and the editor's steps, shown in turn, with a name for the failure messages.</summary>
 	private static IEnumerable<string> EveryPage(UiSession ui)
 	{

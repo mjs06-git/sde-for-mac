@@ -56,6 +56,11 @@ public sealed class ProgressChart : ChartBase
 		}
 	}
 
+	public override IReadOnlyList<string> Headers { get; } = new[] { "Inspection date", "Completed to date" };
+
+	public override IReadOnlyList<ChartRow> Rows => (Points ?? Array.Empty<ProgressPoint>())
+		.Select(p => new ChartRow(p.Date.ToString("MMM d, yyyy", Us), new[] { p.Total.ToString("N0", Us) })).ToList();
+
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
 	{
 		base.OnPropertyChanged(change);
@@ -68,6 +73,7 @@ public sealed class ProgressChart : ChartBase
 	public override void Render(DrawingContext context)
 	{
 		IReadOnlyList<ProgressPoint> points = Points;
+		ResetParts(context);
 		if (points == null || points.Count == 0 || Bounds.Width < 40 || Bounds.Height < 40)
 		{
 			return;
@@ -88,6 +94,13 @@ public sealed class ProgressChart : ChartBase
 		Point At(int i) => new Point(
 			points.Count == 1 ? plot.Center.X : plot.Left + plot.Width * i / (points.Count - 1),
 			plot.Bottom - plot.Height * points[i].Total / top);
+
+		// Each day's slot, the width of the space between points, for the pointer and the arrow keys
+		double half = points.Count == 1 ? plot.Width / 2 : plot.Width / (points.Count - 1) / 2;
+		for (int i = 0; i < points.Count; i++)
+		{
+			AddPart(i, new Rect(At(i).X - half, plot.Top, half * 2, plot.Height));
+		}
 
 		IBrush line = Brush("ChartLine", Brushes.SteelBlue);
 		if (points.Count > 1)
@@ -143,6 +156,7 @@ public sealed class ProgressChart : ChartBase
 			}
 			context.DrawText(label, new Point(x, y));
 		}
+		DrawMarks(context);
 	}
 
 	/// <summary>Which points get a date under them: up to <see cref="MaxDateLabels"/>, the first and the last always.</summary>

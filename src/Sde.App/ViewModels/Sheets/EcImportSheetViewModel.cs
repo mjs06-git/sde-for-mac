@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.Core.Assessments;
+using Sde.Core.ElevationCertificates;
 using Sde.Data;
 using Sde.Interop.ElevationCertificates;
 
@@ -56,13 +57,59 @@ public sealed partial class EcImportSheetViewModel : SheetViewModel
 	private readonly AppServices _app;
 	private readonly EcImportPreview _preview;
 
-	public EcImportSheetViewModel(AppServices app, Guid assessmentId, string pdfPath) : base("Elevation certificate")
+	/// <summary>
+	/// Reads the PDF off the UI thread: its form data, or when it has none and this is a Mac, its text by recognition.
+	/// Pass the result to the constructor. A file that can't be recognized is read as having no values, as before.
+	/// </summary>
+	public static Task<EcReadResult> ReadAsync(string pdfPath)
+	{
+		Interlocked.Increment(ref _reading);
+		return Task.Run(() =>
+		{
+			try
+			{
+				return Read(pdfPath);
+			}
+			finally
+			{
+				Interlocked.Decrement(ref _reading);
+			}
+		});
+	}
+
+	private static int _reading;
+
+	/// <summary>True while a PDF is being read (tests wait for it).</summary>
+	public static bool IsReading => Volatile.Read(ref _reading) > 0;
+
+	private static EcReadResult Read(string pdfPath)
+	{
+		EcReadResult read = EcReader.Read(pdfPath);
+		if (read.Source != EcSource.NoFormData || !MacOcr.IsAvailable)
+		{
+			return read;
+		}
+		try
+		{
+			ElevationCertificateValues values = EcOcrParser.Parse(MacOcr.Recognize(pdfPath));
+			return values.HasAnyValue ? new EcReadResult { Source = EcSource.Scan, Values = values, Message = "SDE read this scan by text recognition." } : read;
+		}
+		catch (Exception ex) when (ex is InvalidOperationException or IOException)
+		{
+			return read;
+		}
+	}
+
+	public EcImportSheetViewModel(AppServices app, Guid assessmentId, string pdfPath, EcReadResult read = null) : base("Elevation certificate")
 	{
 		_app = app;
-		_preview = EcImport.Preview(app.Store, assessmentId, pdfPath);
+		_preview = EcImport.Preview(app.Store, assessmentId, pdfPath, read);
 		FileName = Path.GetFileName(pdfPath);
 		CanRead = _preview.Read.HasValues;
-		Message = CanRead
+		IsScan = _preview.Read.Source == EcSource.Scan;
+		Message = IsScan
+			? $"{FileName} is a scan, so SDE read it by text recognition, which can misread digits. Check each value against the certificate, then tick the ones to use."
+			: CanRead
 			? $"SDE read {FileName}. Tick the values to use; the ones that match already are left unticked."
 			: _preview.Read.Message + (_preview.Read.Source == EcSource.Unreadable ? "" : " Type the values from the certificate, then Save. The PDF is kept with the structure either way.");
 		Notes = _preview.Notes;
@@ -71,7 +118,7 @@ public sealed partial class EcImportSheetViewModel : SheetViewModel
 		{
 			foreach (EcProposedChange c in _preview.Changes)
 			{
-				Rows.Add(new EcRowViewModel(c.Key, c.Label, c.Current, c.Proposed, c.Value, c.Differs, editable: false));
+				Rows.Add(new EcRowViewModel(c.Key, c.Label, c.Current, c.Proposed, c.Value, c.Differs && !IsScan, editable: false));
 			}
 		}
 		else if (_preview.Read.Source != EcSource.Unreadable)
@@ -92,6 +139,9 @@ public sealed partial class EcImportSheetViewModel : SheetViewModel
 
 	/// <summary>True when the values were read from the PDF; false for the entry sheet.</summary>
 	public bool CanRead { get; }
+
+	/// <summary>True when the values came from text recognition: none is ticked until the person has checked it.</summary>
+	public bool IsScan { get; }
 
 	public bool IsEntrySheet => !CanRead && Rows.Count > 0;
 

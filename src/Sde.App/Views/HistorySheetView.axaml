@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.HistorySheetView"
              x:DataType="sh:HistorySheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <CheckBox Content="Changed since Reviewed" IsChecked="{Binding ShowChangedSinceReviewed}" IsEnabled="{Binding HasReviewed}"
               ToolTip.Tip="Only the fields changed after this assessment was last marked Reviewed. Needs a Reviewed status first." />
     <TextBlock Classes="secondary" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" />
@@ -22,7 +22,7 @@
               <DataTemplate DataType="sh:HistoryRowViewModel">
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="170,*">
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Margin="{StaticResource GapAfter12}">
                       <TextBlock Classes="sm" Text="{Binding When}" />
                       <TextBlock Classes="muted" Text="{Binding Who}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>

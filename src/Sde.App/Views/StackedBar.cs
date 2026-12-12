@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Sde.App.Services;
 using Sde.App.ViewModels;
 
 namespace Sde.App.Views;
@@ -17,6 +18,18 @@ public sealed class StackedBar : Control
 	static StackedBar() => AffectsRender<StackedBar>(SegmentsProperty);
 
 	public StackedBar() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+
+	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnAttachedToVisualTree(e);
+		DifferentiateWithoutColor.Changed += InvalidateVisual;
+	}
+
+	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnDetachedFromVisualTree(e);
+		DifferentiateWithoutColor.Changed -= InvalidateVisual;
+	}
 
 	public IReadOnlyList<BarSegment> Segments
 	{
@@ -41,7 +54,12 @@ public sealed class StackedBar : Control
 			foreach (BarSegment s in Segments)
 			{
 				double w = Math.Clamp(s.Fraction, 0, 1) * all.Width;
-				context.DrawRectangle(Brush(s.ColourKey, Brushes.Gray), null, new Rect(x, 0, w, all.Height));
+				Rect piece = new Rect(x, 0, w, all.Height);
+				context.DrawRectangle(Brush(s.ColourKey, Brushes.Gray), null, piece);
+				if (DifferentiateWithoutColor.IsOn)
+				{
+					ColorCues.DrawPattern(context, piece, ColorCues.PatternFor(s.ColourKey), Brush("BgSurface", Brushes.White));
+				}
 				x += w;
 			}
 		}

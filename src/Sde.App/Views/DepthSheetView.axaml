@@ -7,10 +7,10 @@
              x:DataType="sh:DepthSheetViewModel">
   <!-- Flood Depth from High-Water Marks: where the water levels come from (one grouped box per source), then a
        preview table of the proposed depths to tick -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
 
-    <StackPanel Orientation="Horizontal" Spacing="16">
+    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}">
       <RadioButton GroupName="depthSource" IsChecked="{Binding IsMarksFile}" Content="High-water marks file" />
       <RadioButton GroupName="depthSource" IsChecked="{Binding IsUsgs}" Content="USGS high-water marks" />
       <RadioButton GroupName="depthSource" IsChecked="{Binding IsGrid}" Content="Water-surface grid" />
@@ -18,7 +18,7 @@
 
     <!-- A file of marks -->
     <Border Classes="card" IsVisible="{Binding IsMarksFile}">
-      <StackPanel Orientation="Horizontal" Spacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
         <Button Content="Choose File…" Command="{Binding ChooseMarksFileCommand}" ToolTip.Tip="CSV or GeoJSON with latitude, longitude and elevation in feet." />
         <TextBlock Classes="fieldLabel" Text="Datum of marks that don't name one" VerticalAlignment="Center" />
         <ComboBox ItemsSource="{Binding Datums}" SelectedItem="{Binding MarksDatum}" Width="130" AutomationProperties.Name="Datum of marks that don't name one" />
@@ -27,8 +27,8 @@
 
     <!-- USGS -->
     <Border Classes="card" IsVisible="{Binding IsUsgs}">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="Auto,*,Auto,120,Auto" ColumnSpacing="8">
+      <StackPanel Spacing="{StaticResource Space8}">
+        <Grid ColumnDefinitions="Auto,*,Auto,120,Auto" ColumnSpacing="{StaticResource Space8}">
           <Button Content="Load USGS Events" Command="{Binding LoadUsgsEventsCommand}" IsEnabled="{Binding IsNotBusy}"
                   ToolTip.Tip="USGS's surveyed marks for an event. Staff names are never read." />
           <ComboBox Grid.Column="1" ItemsSource="{Binding UsgsEvents}" SelectedItem="{Binding SelectedUsgsEvent}" HorizontalAlignment="Stretch"
@@ -49,8 +49,8 @@
 
     <!-- A grid -->
     <Border Classes="card" IsVisible="{Binding IsGrid}">
-      <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="12">
+      <StackPanel Spacing="{StaticResource Space8}">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
           <Button Content="Choose Grid…" Command="{Binding ChooseGridCommand}" ToolTip.Tip="A GeoTIFF of water-surface elevations (not depths)." />
           <RadioButton GroupName="gridUnits" IsChecked="{Binding GridInFeet}" Content="Feet" VerticalAlignment="Center" />
           <RadioButton GroupName="gridUnits" IsChecked="{Binding GridInMeters}" Content="Metres" VerticalAlignment="Center" />
@@ -64,7 +64,7 @@
     </Border>
 
     <Expander Header="Options for marks" IsVisible="{Binding !IsGrid}" HorizontalAlignment="Stretch">
-      <Grid ColumnDefinitions="Auto,110,Auto,90,Auto,90" ColumnSpacing="10">
+      <Grid ColumnDefinitions="Auto,110,Auto,90,Auto,90" ColumnSpacing="{StaticResource Space10}">
         <TextBlock Classes="fieldLabel" Text="Search radius (m)" VerticalAlignment="Center" />
         <NumericUpDown Grid.Column="1" Value="{Binding RadiusMeters}" Minimum="50" Maximum="10000" Increment="100" FormatString="0" AutomationProperties.Name="Search radius in meters" />
         <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Nearest marks" VerticalAlignment="Center" />
@@ -76,13 +76,13 @@
 
     <TextBlock Classes="secondary" Text="{Binding MarksSummary}" TextWrapping="Wrap" IsVisible="{Binding MarksSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <CheckBox IsChecked="{Binding KeepMarks}" Content="{Binding KeepMarksLabel}" IsVisible="{Binding !IsGrid}" AutomationProperties.Name="{Binding KeepMarksLabel}" />
-    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasStoredMarks}">
+    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space10}" IsVisible="{Binding HasStoredMarks}">
       <TextBlock Classes="secondary" Text="{Binding StoredMarksText}" TextWrapping="Wrap" VerticalAlignment="Center" />
       <Button Content="Remove Stored Marks" Command="{Binding RemoveStoredMarksCommand}" />
     </StackPanel>
 
     <!-- Each mark tried against the others -->
-    <StackPanel Spacing="4" IsVisible="{Binding HasCheck}">
+    <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasCheck}">
       <TextBlock Classes="fieldLabel" Text="Check the marks" />
       <TextBlock Classes="secondary" Text="{Binding CheckSummary}" TextWrapping="Wrap" />
       <ItemsControl ItemsSource="{Binding DisagreeingMarks}" AutomationProperties.Name="Marks that disagree with their neighbors">
@@ -97,7 +97,7 @@
     <Border Classes="sheetTable" IsVisible="{Binding HasRows}">
       <DockPanel>
         <Border DockPanel.Dock="Top" Classes="sheetTableHead">
-          <Grid ColumnDefinitions="36,2*,2*,2*,90,3*" ColumnSpacing="10">
+          <Grid ColumnDefinitions="36,2*,2*,2*,90,3*" ColumnSpacing="{StaticResource Space10}">
             <TextBlock Grid.Column="1" Text="Structure" />
             <TextBlock Grid.Column="2" Text="Now" />
             <TextBlock Grid.Column="3" Text="Proposed" />
@@ -110,7 +110,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="sh:FloodDepthRowViewModel">
                 <Border Classes="sheetTableRow">
-                  <Grid ColumnDefinitions="36,2*,2*,2*,90,3*" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="36,2*,2*,2*,90,3*" ColumnSpacing="{StaticResource Space10}">
                     <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanApply}" AutomationProperties.Name="{Binding CheckName}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="medium" Text="{Binding Address}" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Now}" VerticalAlignment="Center" TextWrapping="Wrap" />

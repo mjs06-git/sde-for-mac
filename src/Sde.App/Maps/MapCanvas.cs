@@ -317,6 +317,9 @@ public sealed partial class MapCanvas : Panel, IDisposable
 	/// <summary>A box was drawn: the dots inside it (maybe none). True when Command was held to draw it, which adds to the selection.</summary>
 	public event Action<IReadOnlyList<Guid>, bool> AreaSelected;
 
+	/// <summary>Right after <see cref="AreaSelected"/>: the corners of the box that was drawn (for "Save as Zone").</summary>
+	public event Action<IReadOnlyList<LatLon>> AreaDrawn;
+
 	/// <summary>A box was drawn while <see cref="SelectLayer"/> names a layer: that layer's key, the features in it, and Command.</summary>
 	public event Action<string, IReadOnlyList<Feature>, bool> FeaturesSelected;
 
@@ -848,12 +851,12 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		bool sameTheme = nextTheme.Equals(_theme);
 		_theme = nextTheme;
 		IBrush accent = Resource("Accent") ?? Brushes.DodgerBlue;
-		Avalonia.Media.Color a = accent is ISolidColorBrush s ? s.Color : Colors.DodgerBlue;
+		Avalonia.Media.Color a = accent is ISolidColorBrush s ? s.Color : MapColors.MissingAccent;
 		_box.Stroke = accent;
-		_box.Fill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(50, a.R, a.G, a.B));
+		_box.Fill = new SolidColorBrush(MapColors.WithAlpha(a, 50));
 		_sketchLine.Stroke = accent;
 		_sketchArea.Stroke = accent;
-		_sketchArea.Fill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(45, a.R, a.G, a.B));
+		_sketchArea.Fill = new SolidColorBrush(MapColors.WithAlpha(a, 45));
 		if (_control == null)
 		{
 			return;
@@ -1253,6 +1256,7 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		if (SelectLayer == null)
 		{
 			AreaSelected?.Invoke(MarkersIn(area), add);
+			AreaDrawn?.Invoke(new[] { area.TopLeft, area.TopRight, area.BottomRight, area.BottomLeft }.Select(c => { (double lat, double lon) = ToLatLon(c); return new LatLon(lat, lon); }).ToList());
 		}
 		else
 		{

@@ -13,7 +13,7 @@
 
     // Cursor
     if (canvas) {
-      const isCross = state.mode === "SetLocation" || state.sketch !== "None";
+      const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       canvas.style.cursor = draggingMarkerId ? "grabbing" : isCross ? "crosshair" : "";
     }
 
@@ -128,6 +128,8 @@
         };
         modeBar.appendChild(clr);
       }
+    } else if (state.mode === "Edit" && state.edit) {
+      renderEditBar(modeBar, state, post);
     } else {
       modeBar.hidden = true;
     }
@@ -266,6 +268,23 @@
         copyBtn.className = "hud-btn";
         copyBtn.textContent = "Copy Values…";
         copyBtn.onclick = () => post({ type: "copyValues" });
+        const zoneBtn = state.hasLastArea ? hudButton("Save as Zone…", () => post({ type: "saveZone" })) : null;
+        const moreBtn = hudButton("More ▾", () => {
+          const r = moreBtn.getBoundingClientRect();
+          const report = (label, kind) => ({ label, run: () => post({ type: "printSelection", kind }) });
+          showMenu(r.left, r.top - 4, [
+            report("Summary Report", "Summary"),
+            report("Summary Report, No Photos", "Summary-NoPhotos"),
+            report("Detailed Report", "Detail"),
+            report("Detailed Report, No Photos", "Detail-NoPhotos"),
+            report("Structure & Percent Damaged List", "PercentDamaged"),
+            report("Community Report", "Community"),
+            { separator: true },
+            { label: "Add to Web Map…", run: () => post({ type: "webMapOfSelection" }) },
+          ], true);
+        });
+        moreBtn.setAttribute("aria-haspopup", "menu");
+        moreBtn.title = "Reports and more for the selected structures";
         const rule = document.createElement("div");
         rule.className = "map-rule vertical";
         const clr = document.createElement("button");
@@ -273,7 +292,7 @@
         clr.className = "hud-btn ghost";
         clr.textContent = "Clear";
         clr.onclick = () => post({ type: "clearChecked" });
-        selBar.append(cnt, showBtn, fieldBtn, teamBtn, copyBtn, rule, clr);
+        selBar.append(cnt, showBtn, fieldBtn, teamBtn, ...(zoneBtn ? [zoneBtn] : []), copyBtn, moreBtn, rule, clr);
       } else if (state.hasLayerSelection) {
         const cnt = document.createElement("span");
         cnt.className = "hud-strong";
@@ -312,6 +331,55 @@
 
     announce(state);
     placeSelectionBar();
+  };
+
+  const hudButton = (label, onclick, { active, disabled, className, title } = {}) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "hud-btn" + (className ? ` ${className}` : "") + (active ? " active" : "");
+    if (active !== undefined) b.setAttribute("aria-pressed", String(!!active));
+    b.disabled = !!disabled;
+    b.textContent = label;
+    if (title) b.title = title;
+    b.onclick = onclick;
+    return b;
+  };
+
+  // Edit: the layer, what clicks do to it, snapping, and Save or Discard (the same choices as Classic's edit bar).
+  const renderEditBar = (modeBar, state, post) => {
+    const ed = state.edit;
+    modeBar.hidden = false;
+    modeBar.title = state.hint || "";
+    if (ed.layers.length === 0) {
+      const none = document.createElement("span");
+      none.className = "hud-text";
+      none.textContent = state.hint || "Add a layer from a file, or make a new layer, to draw and change its shapes.";
+      modeBar.appendChild(none);
+      return;
+    }
+    const sel = document.createElement("select");
+    sel.className = "hud-select";
+    sel.setAttribute("aria-label", "Layer to edit");
+    if (!ed.layerKey) sel.appendChild(new Option("Layer to Edit", "", true, true));
+    for (const l of ed.layers) sel.appendChild(new Option(l.name, l.key, false, l.key === ed.layerKey));
+    sel.onchange = () => post({ type: "editLayer", key: sel.value });
+    modeBar.appendChild(sel);
+    if (!ed.layerKey) return;
+    const tools = document.createElement("div");
+    tools.className = "segmented";
+    tools.setAttribute("role", "group");
+    tools.setAttribute("aria-label", "Edit tool: change shapes or add new ones");
+    for (const t of ed.tools) tools.appendChild(hudButton(t.label, () => post({ type: "editTool", tool: t.tool }), { active: t.tool === ed.tool }));
+    modeBar.append(
+      tools,
+      hudButton("Snap", () => post({ type: "editSnap", on: !ed.snap }), { active: ed.snap }),
+      hudButton("Undo", () => post({ type: "editUndo" }), { disabled: !ed.canUndo, title: ed.undoText }),
+      hudButton("Redo", () => post({ type: "editRedo" }), { disabled: !ed.canRedo, title: ed.redoText }),
+      hudButton("Delete Shape", () => post({ type: "editDeleteShape" }), { disabled: !ed.shape, title: "Delete the picked shape" }),
+      Object.assign(document.createElement("span"), { className: "hud-text", textContent: ed.status }),
+      hudButton("Discard…", () => post({ type: "editDiscard" }), { disabled: !ed.hasUnsaved }),
+      hudButton("Save", () => post({ type: "editSave" }), { disabled: !ed.hasUnsaved, className: "primary" }),
+    );
   };
 
   // The bars above are rebuilt on every state push, so a live region on them would repeat itself. VoiceOver hears
@@ -366,7 +434,8 @@
       menuEl = null;
     }
   };
-  const showMenu = (x, y, items) => {
+  // above: y is the bottom edge of the menu (a menu opened from a bar at the bottom of the map goes up).
+  const showMenu = (x, y, items, above = false) => {
     hideMenu();
     const menu = document.createElement("div");
     menu.className = "map-float context-menu";
@@ -407,7 +476,7 @@
     document.body.appendChild(menu);
     const r = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(above ? y - r.height : y, window.innerHeight - r.height - 4))}px`;
     menuEl = menu;
     if (buttons.length) buttons[0].focus();
   };

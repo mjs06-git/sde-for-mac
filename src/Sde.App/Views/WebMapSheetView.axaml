@@ -5,15 +5,15 @@
              x:Class="Sde.App.Views.WebMapSheetView"
              x:DataType="sh:WebMapSheetViewModel">
   <!-- A folder with a web page of these structures on a map: who it is for decides what it shows -->
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Title"
                  ToolTip.Tip="A folder with a web page of these structures on a map. Works offline except the background." />
       <TextBox Text="{Binding MapTitle}" AutomationProperties.Name="Title of the web map" />
     </StackPanel>
 
     <Border Classes="card">
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="{StaticResource Space10}">
         <TextBlock Classes="sheetSection" Text="Who it is for" />
         <RadioButton GroupName="WebMapPrivacy" IsChecked="{Binding IsInternal}" AutomationProperties.Name="For the office and partners: a dot for each structure with its address">
           <TextBlock TextWrapping="Wrap" Text="Office and partners: a dot per structure, with address and result." />
@@ -23,7 +23,7 @@
         </RadioButton>
 
         <!-- Internal: popup fields -->
-        <StackPanel Spacing="6" IsVisible="{Binding IsInternal}" Margin="0,6,0,0">
+        <StackPanel Spacing="{StaticResource Space6}" IsVisible="{Binding IsInternal}" Margin="{StaticResource SpaceAbove6}">
           <TextBlock Classes="fieldLabel" Text="Also show in each structure's popup" ToolTip.Tip="Address, result and percent damaged always show." />
           <ItemsControl ItemsSource="{Binding PopupFields}">
             <ItemsControl.ItemsPanel>
@@ -38,13 +38,13 @@
         </StackPanel>
 
         <!-- Public: addresses and grid -->
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding IsPublic}" Margin="0,6,0,0">
-          <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}" IsVisible="{Binding IsPublic}" Margin="{StaticResource SpaceAbove6}">
+          <StackPanel Spacing="{StaticResource Space4}">
             <TextBlock Classes="fieldLabel" Text="Addresses" />
             <RadioButton GroupName="WebMapAddresses" IsChecked="{Binding ShowBlocks}" Content="Cut to the block (100 block of River St)" />
             <RadioButton GroupName="WebMapAddresses" IsChecked="{Binding !ShowBlocks}" Content="Hidden" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="4">
+          <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
             <TextBlock Classes="fieldLabel" Text="Grid squares" />
             <ListBox Classes="segmented" ItemsSource="{x:Static sh:WebMapSheetViewModel.CellSizeNames}" SelectedIndex="{Binding CellSizeIndex}"
                      AutomationProperties.Name="Size of the grid squares" />
@@ -53,7 +53,7 @@
       </StackPanel>
     </Border>
 
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Background map" ToolTip.Tip="The background needs the internet; None needs nothing." />
       <ListBox Classes="segmented" SelectedIndex="{Binding BasemapIndex}" AutomationProperties.Name="Background map" HorizontalAlignment="Left"
                ToolTip.Tip="The background needs the internet; None needs nothing.">

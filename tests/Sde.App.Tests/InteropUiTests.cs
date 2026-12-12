@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using ClosedXML.Excel;
 using Sde.App.ViewModels;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Records;
 using Sde.Interop;
 
@@ -29,6 +30,68 @@ public class InteropUiTests
 		byte[] bytes = File.ReadAllBytes(pdf);
 		Assert.True(bytes.Length > 2000);
 		Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+	}
+
+	[AvaloniaFact]
+	public async Task Print_WherePdfsCanBePreviewed_ShowsASheetFirst_SavesFromIt_AndDeletesTheTempFile()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Dialogs.CanPreviewPdf = true;
+
+		// Close: nothing was asked for, saved or opened, and the temporary file is gone.
+		Task printing = ui.Main.Structures.PrintCommand.ExecuteAsync("Summary");
+		ReportPreviewSheetViewModel sheet = await PreviewSheet(ui);
+		string temp = sheet.TempPath;
+		Assert.True(File.Exists(temp));
+		Assert.StartsWith("Summary report", Path.GetFileName(temp), StringComparison.Ordinal);
+		sheet.Cancel();
+		await printing;
+		Assert.False(Directory.Exists(Path.GetDirectoryName(temp)));
+		Assert.Empty(ui.Dialogs.Opened);
+
+		// Open in Preview: Preview may still hold the file, so it is kept after Close.
+		printing = ui.Main.Structures.PrintCommand.ExecuteAsync("Summary");
+		sheet = await PreviewSheet(ui);
+		temp = sheet.TempPath;
+		sheet.OpenInPreviewCommand.Execute(null);
+		Assert.Equal(new[] { temp }, ui.Dialogs.Opened);
+		sheet.Cancel();
+		await printing;
+		Assert.True(File.Exists(temp));
+		Assert.Single(ui.Dialogs.Opened);
+
+		// Save…: copies the PDF where the user chose, closes, opens the saved copy, and removes the temporary file.
+		string pdf = Path.Combine(ui.Folder, "saved.pdf");
+		printing = ui.Main.Structures.PrintCommand.ExecuteAsync("Summary");
+		sheet = await PreviewSheet(ui);
+		temp = sheet.TempPath;
+		ui.Dialogs.Answers.Enqueue(pdf);
+		await sheet.SaveCommand.ExecuteAsync(null);
+		await printing;
+		Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(pdf), 0, 4));
+		Assert.Equal(pdf, ui.Dialogs.Opened[^1]);
+		Assert.False(File.Exists(temp));
+
+		// Cancelling the save dialog leaves the sheet open.
+		printing = ui.Main.Structures.PrintCommand.ExecuteAsync("Summary");
+		sheet = await PreviewSheet(ui);
+		await sheet.SaveCommand.ExecuteAsync(null);
+		Assert.False(sheet.IsClosed);
+		sheet.Cancel();
+		await printing;
+	}
+
+	/// <summary>The report renders off the UI thread, so wait for its preview sheet to appear.</summary>
+	private static async Task<ReportPreviewSheetViewModel> PreviewSheet(UiSession ui)
+	{
+		for (int i = 0; i < 300 && ui.Services.Sheets.Current is not ReportPreviewSheetViewModel; i++)
+		{
+			await Task.Delay(50);
+			ui.Pump();
+		}
+		return Assert.IsType<ReportPreviewSheetViewModel>(ui.Services.Sheets.Current);
 	}
 
 	[AvaloniaFact]

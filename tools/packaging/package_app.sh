@@ -76,6 +76,49 @@ for RID in $RIDS; do
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>SDE database</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key><array><string>io.github.actuallynotaperson.sde.database</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>SDE community profile</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>LSItemContentTypes</key><array><string>io.github.actuallynotaperson.sde.profile</string></array>
+    </dict>
+  </array>
+  <!-- .sqlite is a generic extension SDE does not own, so it is imported, not exported. -->
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>io.github.actuallynotaperson.sde.database</string>
+      <key>UTTypeDescription</key><string>SDE database</string>
+      <key>UTTypeConformsTo</key><array><string>public.database</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>sqlite</string></array></dict>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>io.github.actuallynotaperson.sde.profile</string>
+      <key>UTTypeDescription</key><string>SDE community profile</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>sdeprofile</string></array></dict>
+    </dict>
+  </array>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>io.github.actuallynotaperson.sde.link</string>
+      <key>CFBundleURLSchemes</key><array><string>sde</string></array>
+    </dict>
+  </array>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key>
   <dict>

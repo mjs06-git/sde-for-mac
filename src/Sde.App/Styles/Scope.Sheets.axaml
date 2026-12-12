@@ -222,6 +222,23 @@
     <Setter Property="Foreground" Value="{DynamicResource TextOnHero}" />
   </Style>
 
+  <!-- The filmstrip: a small thumbnail, outlined in the accent when it is the photo showing (and softer when it is the second one). -->
+  <Style Selector="Button.filmThumb">
+    <Setter Property="Width" Value="72" />
+    <Setter Property="Height" Value="54" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.filmThumb.current /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentFill}" />
+  </Style>
+  <Style Selector="Button.filmThumb.compare /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+  </Style>
+
   <Style Selector="TextBlock.viewerCaption">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />

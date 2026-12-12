@@ -5,10 +5,10 @@
              x:Class="Sde.App.Views.OwnerLettersSheetView"
              x:DataType="sh:OwnerLettersSheetViewModel">
   <!-- Owner letters: a template for each kind of letter, the office the letters come from, then write them -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="medium" Text="{Binding CountText}" TextWrapping="Wrap" />
     <Border Classes="card">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="{StaticResource Space8}">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="link" Content="Show the Templates Folder" Command="{Binding ShowTemplatesFolderCommand}" Padding="0" VerticalAlignment="Center" />
           <TextBlock Classes="sheetSection" Text="Templates" />
@@ -16,7 +16,7 @@
         <ItemsControl ItemsSource="{Binding Kinds}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="sh:LetterKindRowViewModel">
-              <Grid ColumnDefinitions="240,*" ColumnSpacing="12" Margin="0,0,0,6">
+              <Grid ColumnDefinitions="240,*" ColumnSpacing="{StaticResource Space12}" Margin="0,0,0,6">
                 <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
                 <ComboBox Grid.Column="1" ItemsSource="{Binding Templates}" SelectedItem="{Binding Template}" HorizontalAlignment="Stretch" PlaceholderText="Choose a template"
                           AutomationProperties.Name="{Binding AccessibleName}" />
@@ -25,7 +25,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Classes="muted" Text="{Binding LeftOutText}" TextWrapping="Wrap" IsVisible="{Binding LeftOutText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasTemplates}">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding !HasTemplates}">
           <TextBlock Text="There are no letter templates yet." VerticalAlignment="Center" />
           <Button Content="Create Starter Templates" Command="{Binding CreateStarterTemplatesCommand}" />
         </StackPanel>
@@ -33,21 +33,21 @@
     </Border>
 
     <Border Classes="card">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="{StaticResource Space8}">
         <TextBlock Classes="sheetSection" Text="From" ToolTip.Tip="Remembered for this database. Blank: each structure's NFIP community name." />
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Community" ToolTip.Tip="Blank: each structure's NFIP community name." />
           <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Office" />
           <TextBox Grid.Row="1" Text="{Binding CommunityName}" AutomationProperties.Name="Community name" />
           <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OfficeName}" PlaceholderText="For example: Floodplain Management Office" AutomationProperties.Name="Office name" />
-          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="fieldLabel" Text="Office address" Margin="0,8,0,0" />
+          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="fieldLabel" Text="Office address" Margin="{StaticResource SpaceAbove8}" />
           <TextBox Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding OfficeAddress}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" AutomationProperties.Name="Office address" />
-          <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Phone" Margin="0,8,0,0" />
-          <TextBlock Grid.Row="4" Grid.Column="1" Classes="fieldLabel" Text="Email" Margin="0,8,0,0" />
+          <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Phone" Margin="{StaticResource SpaceAbove8}" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="fieldLabel" Text="Email" Margin="{StaticResource SpaceAbove8}" />
           <TextBox Grid.Row="5" Text="{Binding OfficePhone}" AutomationProperties.Name="Office phone" />
           <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding OfficeEmail}" AutomationProperties.Name="Office email" />
-          <TextBlock Grid.Row="6" Classes="fieldLabel" Text="Signed by" Margin="0,8,0,0" />
-          <TextBlock Grid.Row="6" Grid.Column="1" Classes="fieldLabel" Text="Title" Margin="0,8,0,0" />
+          <TextBlock Grid.Row="6" Classes="fieldLabel" Text="Signed by" Margin="{StaticResource SpaceAbove8}" />
+          <TextBlock Grid.Row="6" Grid.Column="1" Classes="fieldLabel" Text="Title" Margin="{StaticResource SpaceAbove8}" />
           <TextBox Grid.Row="7" Text="{Binding OfficialName}" AutomationProperties.Name="Name of the official who signs" />
           <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding OfficialTitle}" PlaceholderText="For example: Floodplain Administrator" AutomationProperties.Name="Title of the official who signs" />
         </Grid>

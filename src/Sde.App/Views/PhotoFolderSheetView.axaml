@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.PhotoFolderSheetView"
              x:DataType="sh:PhotoFolderSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"
                ToolTip.Tip="Matched by record ID, parcel or address in the file name, or GPS within 40 m. Unclear matches are left out." />
     <Border Classes="sheetTable">
@@ -24,9 +24,9 @@
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="30,1.4*,1.4*,1.6*,60">
                     <CheckBox IsChecked="{Binding Include}" IsEnabled="{Binding CanInclude}" AutomationProperties.Name="{Binding IncludeLabel}" />
-                    <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                    <TextBlock Classes="medium" Grid.Column="2" Text="{Binding Structure}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" Classes.muted="{Binding IsProblem}" />
-                    <TextBlock Grid.Column="3" Text="{Binding Reason}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"
+                    <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Classes="medium" Grid.Column="2" Text="{Binding Structure}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" Classes.muted="{Binding IsProblem}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Reason}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}"
                                Classes="secondary" Classes.issue="{Binding IsProblem}" Classes.recommended="{Binding IsProblem}" />
                     <TextBlock Grid.Column="4" Text="{Binding Distance}" Classes="secondary num" VerticalAlignment="Center" TextAlignment="Right" />
                   </Grid>

@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.ActivitySheetView"
              x:DataType="sh:ActivitySheetViewModel">
-  <StackPanel Spacing="12">
+  <StackPanel Spacing="{StaticResource Space12}">
     <TextBlock Text="Every bulk edit, import, AI assistant call, depth apply and merge, newest first. Pick one to see what it changed." TextWrapping="Wrap" />
     <TextBlock Classes="secondary" Text="Nothing has been changed in batches yet." IsVisible="{Binding !HasBatches}" />
     <ListBox Classes="sheetList" ItemsSource="{Binding Batches}" SelectedItem="{Binding Selected}" MaxHeight="220" IsVisible="{Binding HasBatches}"

@@ -1,4 +1,8 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Avalonia;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
 
 namespace Sde.App.Tests;
 
@@ -97,5 +101,70 @@ public class MotionTests
 		{
 			File.Delete(file);
 		}
+	}
+
+	/// <summary>"Styles/Sheets.axaml:88: Duration=..." for every literal duration outside Tokens.axaml (the durations are tokens: Motion*).</summary>
+	internal static List<string> LiteralDurations(IEnumerable<string> files)
+	{
+		List<string> found = new();
+		foreach (string file in files.Where(f => Path.GetFileName(f) != "Tokens.axaml"))
+		{
+			string[] lines = File.ReadAllLines(file);
+			for (int i = 0; i < lines.Length; i++)
+			{
+				foreach (Match m in Regex.Matches(lines[i], "Duration=\"0:"))
+				{
+					found.Add($"{Path.GetFileName(file)}:{i + 1}");
+				}
+			}
+		}
+		return found;
+	}
+
+	[Fact]
+	public void NoLiteralDurationIsLeftInTheStylesOrViews()
+	{
+		List<string> found = LiteralDurations(XamlFiles());
+		Assert.True(found.Count == 0, "Use a Motion* token from Tokens.axaml:\n" + string.Join("\n", found));
+	}
+
+	[Fact]
+	public void TheLiteralDurationCheck_CatchesOneAndLetsATokenThrough()
+	{
+		string file = Path.Combine(Path.GetTempPath(), $"duration-check-{Guid.NewGuid():N}.axaml");
+		File.WriteAllText(file, "<A Duration=\"0:0:0.1\" />\n<A Duration=\"{StaticResource MotionFast}\" />");
+		try
+		{
+			Assert.Equal(new[] { Path.GetFileName(file) + ":1" }, LiteralDurations(new[] { file }));
+		}
+		finally
+		{
+			File.Delete(file);
+		}
+	}
+
+	/// <summary>The animations take their length from the tokens: a token that did not resolve would leave a zero.</summary>
+	[AvaloniaFact]
+	public void TheAnimationsGetTheirLengthFromTheTokens()
+	{
+		List<Avalonia.Animation.Animation> animations = new();
+		void Walk(IEnumerable<IStyle> styles)
+		{
+			foreach (IStyle st in styles)
+			{
+				if (st is Style style)
+				{
+					animations.AddRange(style.Animations.OfType<Avalonia.Animation.Animation>());
+				}
+				if (st is Styles nested)
+				{
+					Walk(nested);
+				}
+			}
+		}
+		Walk(Application.Current!.Styles);
+		Assert.True(animations.Count >= 3, $"Only {animations.Count} animations found");
+		Assert.All(animations, a => Assert.True(a.Duration > TimeSpan.Zero));
+		Assert.Contains(animations, a => a.Duration == TimeSpan.FromMilliseconds(180));
 	}
 }
