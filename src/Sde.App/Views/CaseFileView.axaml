@@ -82,10 +82,22 @@
       <!-- Cumulative damage over the events: bars for each event, the running total against the threshold -->
       <Border Classes="sheetBlock" Name="CumulativeChartCard" IsVisible="{Binding ShowChart}">
         <StackPanel Spacing="{StaticResource Space6}">
-          <TextBlock Classes="sheetTitle" Text="Cumulative damage by event" Margin="0" />
-          <c:CumulativeChart Name="CumulativeChart" Height="90" Points="{Binding ChartPoints}" Threshold="{Binding ChartThreshold}"
-                             AutomationProperties.Name="{Binding ChartSpokenName}" />
-          <TextBlock Classes="secondary" Text="Bars: each event, oldest first. Line: running total. Dashed line: the threshold." TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="sheetTitle" Text="Cumulative damage by event" Margin="0" />
+            <ToggleButton Grid.Column="1" Classes="sm" Name="CumulativeTableToggle" Content="Show as Table" AutomationProperties.Name="Show cumulative damage as a table" />
+          </Grid>
+          <Panel>
+            <c:CumulativeChart Name="CumulativeChart" Height="90" Points="{Binding ChartPoints}" Threshold="{Binding ChartThreshold}"
+                               IsVisible="{Binding !#CumulativeTableToggle.IsChecked}" AutomationProperties.Name="{Binding ChartSpokenName}" />
+            <v:ChartTable Source="{Binding #CumulativeChart}" IsVisible="{Binding #CumulativeTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                          AutomationProperties.Name="Cumulative damage table" />
+          </Panel>
+          <!-- What the chart's marks mean -->
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}" IsVisible="{Binding !#CumulativeTableToggle.IsChecked}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}"><Border Width="12" Height="8" Background="{DynamicResource GaugeTrack}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Event, oldest first" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}"><Border Width="12" Height="2" Background="{DynamicResource Accent}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Running total" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}"><Border Width="12" Height="2" Background="{DynamicResource TextSecondary}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Threshold (dashed)" /></StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
 

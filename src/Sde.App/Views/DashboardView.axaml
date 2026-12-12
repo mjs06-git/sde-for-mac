@@ -127,21 +127,33 @@
         <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space20}">
           <Border Classes="sheetBlock" Name="DistributionCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Damage distribution" ToolTip.Tip="Assessments with a result, by percent damaged in 10-point bands" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding DistributionNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="DistributionTableToggle" Content="Show as Table" IsVisible="{Binding HasDistribution}"
+                              AutomationProperties.Name="Show the damage distribution as a table" />
               </Grid>
-              <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding HasDistribution}" Name="Distribution" />
+              <Panel IsVisible="{Binding HasDistribution}">
+                <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding !#DistributionTableToggle.IsChecked}" Name="Distribution" />
+                <v:ChartTable Source="{Binding #Distribution}" IsVisible="{Binding #DistributionTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Damage distribution table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No results yet" IsVisible="{Binding !HasDistribution}" />
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="sheetBlock" Name="ProgressCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Progress over time" ToolTip.Tip="Completed assessments by inspection date" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding ProgressNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="ProgressTableToggle" Content="Show as Table" IsVisible="{Binding HasProgressSeries}"
+                              AutomationProperties.Name="Show progress over time as a table" />
               </Grid>
-              <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding HasProgressSeries}" Name="ProgressOverTime" />
+              <Panel IsVisible="{Binding HasProgressSeries}">
+                <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding !#ProgressTableToggle.IsChecked}" Name="ProgressOverTime" />
+                <v:ChartTable Source="{Binding #ProgressOverTime}" IsVisible="{Binding #ProgressTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Progress over time table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No inspection dates yet" IsVisible="{Binding !HasProgressSeries}" />
             </StackPanel>
           </Border>

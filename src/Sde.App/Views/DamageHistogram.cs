@@ -61,6 +61,11 @@ public sealed class DamageHistogram : ChartBase
 		}
 	}
 
+	public override IReadOnlyList<string> Headers { get; } = new[] { "Percent damaged", "Assessments" };
+
+	public override IReadOnlyList<ChartRow> Rows => (Bins ?? Array.Empty<HistogramBin>())
+		.Select(b => new ChartRow($"{b.From.ToString("0", Us)} to {b.To.ToString("0", Us)} percent", new[] { b.Count.ToString("N0", Us) })).ToList();
+
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
 	{
 		base.OnPropertyChanged(change);
@@ -73,6 +78,7 @@ public sealed class DamageHistogram : ChartBase
 	public override void Render(DrawingContext context)
 	{
 		IReadOnlyList<HistogramBin> bins = Bins;
+		ResetParts(context);
 		if (bins == null || bins.Count == 0 || Bounds.Width < 40 || Bounds.Height < 40)
 		{
 			return;
@@ -106,6 +112,7 @@ public sealed class DamageHistogram : ChartBase
 				double r = Math.Min(BarRadius, Math.Min(barWidth / 2, h / 2));
 				context.DrawRectangle(fill, null, new RoundedRect(bar, r));
 				context.DrawRectangle(fill, null, new Rect(bar.X, bar.Bottom - r, bar.Width, r));
+				AddPart(i, bar);
 				FormattedText count = Caption(bin.Count.ToString("N0", Us), ink, FontWeight.SemiBold);
 				context.DrawText(count, new Point(x + barWidth / 2 - count.Width / 2, bar.Y - LabelGap / 2 - count.Height));
 			}
@@ -129,5 +136,6 @@ public sealed class DamageHistogram : ChartBase
 		context.DrawRectangle(red, null, new RoundedRect(new Rect(lineX, plot.Top - LabelGap / 2, LineWidth, plot.Bottom - plot.Top + LabelGap / 2), LineWidth / 2));
 		FormattedText mark = Caption(Threshold.ToString("0.#", Us) + "% line", Brush("DangerFg", Brushes.Red), FontWeight.SemiBold);
 		context.DrawText(mark, new Point(Math.Min(lineX + LabelGap, Bounds.Width - mark.Width), 0));
+		DrawMarks(context);
 	}
 }
