@@ -131,7 +131,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" Width="136">
+                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" HeaderTemplate="{StaticResource NumericHeader}" Width="136">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:ReviewRowViewModel">
                       <Grid ColumnDefinitions="*,Auto">

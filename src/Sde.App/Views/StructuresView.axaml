@@ -384,7 +384,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Damaged" SortMemberPath="Damaged" Width="136" MinWidth="136">
+              <DataGridTemplateColumn Header="Damaged" SortMemberPath="Damaged" HeaderTemplate="{StaticResource NumericHeader}" Width="136" MinWidth="136">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:StructureRowViewModel">
                     <Grid ColumnDefinitions="*,Auto">

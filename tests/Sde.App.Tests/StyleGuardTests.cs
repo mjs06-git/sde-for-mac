@@ -47,6 +47,49 @@ public class StyleGuardTests
 		Assert.True(count <= MaxSpacingLiterals, $"{count} literal spacing values in Views, more than the {MaxSpacingLiterals} allowed: use the tokens in Styles/Tokens.axaml (GapAfter8, SpaceAbove6, Space8 ...) or add one. When the count drops, lower MaxSpacingLiterals to the new count.");
 	}
 
+	/// <summary>A grid column (a DataGridTemplateColumn or DataGridTextColumn element) that shows money or a percent.</summary>
+	private static readonly Regex GridColumn = new("<DataGrid(?:Template|Text)Column\\b.*?(?:</DataGridTemplateColumn>|/>)", RegexOptions.Singleline);
+	private static readonly Regex MoneyOrPercentBinding = new("Binding\\s+[^}]*?(?:Cost|Value|Percent|Damage)|StringFormat=[^,}]*?(?:C0|C2|P0|P1|\\$|%)|Converters\\.Money", RegexOptions.IgnoreCase);
+	private static readonly Regex TabularClass = new("Classes=\"[^\"]*\\b(?:num|money|cellFigure)\\b");
+
+	/// <summary>Columns that match by name but are not money or a percent, each with its reason. Add one only with a reason.</summary>
+	private static readonly Dictionary<string, string> TabularAllowlist = new();
+
+	/// <summary>The grid columns in <paramref name="xaml"/> that show money or a percent without a tabular class.</summary>
+	private static List<string> UntabularFigureColumns(string xaml) =>
+		GridColumn.Matches(xaml).Select(m => m.Value)
+			.Where(c => MoneyOrPercentBinding.IsMatch(c) && !TabularClass.IsMatch(c))
+			.Select(c => c.Split('\n')[0].Trim()).ToList();
+
+	/// <summary>Money and percent cells in a grid line their digits up: they use the num or money class, or the percent style (cellFigure).</summary>
+	[Fact]
+	public void GridMoneyAndPercentCellsAreTabular()
+	{
+		List<string> bad = new();
+		foreach (string file in ViewFiles())
+		{
+			foreach (string column in UntabularFigureColumns(File.ReadAllText(file)))
+			{
+				string key = Path.GetFileName(file) + ": " + column;
+				if (!TabularAllowlist.ContainsKey(key))
+				{
+					bad.Add(key);
+				}
+			}
+		}
+		Assert.True(bad.Count == 0, "Grid columns showing money or a percent without the num, money or cellFigure class:\n" + string.Join("\n", bad));
+	}
+
+	[Theory]
+	[InlineData("<DataGridTemplateColumn Header=\"Cost\"><DataTemplate><TextBlock Text=\"{Binding Cost}\" /></DataTemplate></DataGridTemplateColumn>", 1)]
+	[InlineData("<DataGridTemplateColumn Header=\"Cost\"><DataTemplate><TextBlock Classes=\"cell money\" Text=\"{Binding Cost}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Text=\"{Binding Amount, StringFormat=C0}\" /></DataTemplate></DataGridTemplateColumn>", 1)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Classes=\"cellFigure\" Text=\"{Binding PercentText}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	[InlineData("<DataGridTextColumn Header=\"Damaged\" Binding=\"{Binding PercentValue, StringFormat=P1}\" />", 1)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Text=\"{Binding Owner}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	public void TheMoneyAndPercentGuardSpotsAnUntabularColumn(string xaml, int expected) =>
+		Assert.Equal(expected, UntabularFigureColumns(xaml).Count);
+
 	[Fact]
 	public void TheViewsAreFound() => Assert.True(ViewFiles().Count() > 20);
 
