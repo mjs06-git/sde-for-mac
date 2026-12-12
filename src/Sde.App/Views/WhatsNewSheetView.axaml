@@ -18,7 +18,7 @@
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
-        <DataTemplate DataType="svc:WhatsNewGroup">
+        <DataTemplate DataType="sh:WhatsNewGroupView">
           <Border Classes="whatsNewCard">
             <DockPanel>
               <DockPanel DockPanel.Dock="Top" Classes="cardHead">
@@ -32,10 +32,12 @@
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
+                  <DataTemplate x:DataType="sh:WhatsNewLine">
                     <DockPanel>
                       <Ellipse DockPanel.Dock="Left" Classes="whatsNewDot" />
-                      <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      <Button DockPanel.Dock="Right" Classes="link" Content="Show me" Command="{Binding ShowMeCommand}" IsVisible="{Binding HasTarget}"
+                              VerticalAlignment="Top" Margin="8,0,0,0" AutomationProperties.Name="{Binding ShowMeName}" />
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                     </DockPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
