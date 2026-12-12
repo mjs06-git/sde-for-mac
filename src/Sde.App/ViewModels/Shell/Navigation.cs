@@ -9,9 +9,12 @@ namespace Sde.App.ViewModels.Shell;
 public sealed partial class NavItemViewModel : ObservableObject
 {
 	private readonly Action<Page> _show;
+	private readonly Action<Page> _hide;
 
-	public NavItemViewModel(Page page, string title, string icon, int number, Action<Page> show)
+	/// <param name="hide">What the row's Hide does; null for a page that cannot be hidden.</param>
+	public NavItemViewModel(Page page, string title, string icon, int number, Action<Page> show, Action<Page> hide = null)
 	{
+		_hide = hide;
 		Page = page;
 		Title = title;
 		Icon = icon;
@@ -64,6 +67,13 @@ public sealed partial class NavItemViewModel : ObservableObject
 
 	[RelayCommand]
 	private void Show() => _show(Page);
+
+	/// <summary>Whether the row's menu offers Hide.</summary>
+	public bool CanHide => _hide != null;
+
+	/// <summary>The row's menu: Hide the page from the sidebar (it stays in the View menu and the command palette).</summary>
+	[RelayCommand(CanExecute = nameof(CanHide))]
+	private void Hide() => _hide?.Invoke(Page);
 }
 
 /// <summary>
@@ -112,13 +122,23 @@ public sealed partial class PinnedRowViewModel : ObservableObject
 {
 	private readonly Action<PinnedRowViewModel> _open;
 	private readonly Action<PinnedRowViewModel> _unpin;
+	private readonly Action<PinnedRowViewModel, int> _move;
 
-	public PinnedRowViewModel(StructureRowViewModel row, Action<PinnedRowViewModel> open, Action<PinnedRowViewModel> unpin)
+	public PinnedRowViewModel(StructureRowViewModel row, Action<PinnedRowViewModel> open, Action<PinnedRowViewModel> unpin, Action<PinnedRowViewModel, int> move = null)
 	{
 		Row = row;
 		_open = open;
 		_unpin = unpin;
+		_move = move;
 	}
+
+	/// <summary>The row's menu: one place up (the keyboard's way to reorder; dragging is the other).</summary>
+	[RelayCommand]
+	private void MoveUp() => _move?.Invoke(this, -1);
+
+	/// <summary>The row's menu: one place down.</summary>
+	[RelayCommand]
+	private void MoveDown() => _move?.Invoke(this, 1);
 
 	/// <summary>The structure as the list shows it (its latest assessment's result).</summary>
 	public StructureRowViewModel Row { get; }
@@ -147,14 +167,24 @@ public sealed partial class SavedViewRowViewModel : ObservableObject
 	private readonly Action<string> _apply;
 	private readonly Func<string, Task> _rename;
 	private readonly Action<string> _delete;
+	private readonly Action<string, int> _move;
 
-	public SavedViewRowViewModel(string name, Action<string> apply, Func<string, Task> rename, Action<string> delete)
+	public SavedViewRowViewModel(string name, Action<string> apply, Func<string, Task> rename, Action<string> delete, Action<string, int> move = null)
 	{
 		Title = name;
 		_apply = apply;
 		_rename = rename;
 		_delete = delete;
+		_move = move;
 	}
+
+	/// <summary>The row's menu: one place up.</summary>
+	[RelayCommand]
+	private void MoveUp() => _move?.Invoke(Title, -1);
+
+	/// <summary>The row's menu: one place down.</summary>
+	[RelayCommand]
+	private void MoveDown() => _move?.Invoke(Title, 1);
 
 	public string Title { get; }
 
@@ -173,9 +203,25 @@ public sealed partial class SavedViewRowViewModel : ObservableObject
 }
 
 /// <summary>A titled section of the source list (Library, Pinned, Saved Views, Events, Workflow, Data): page rows and source rows.</summary>
-public sealed class SourceSectionViewModel(string title, System.Collections.ObjectModel.ObservableCollection<object> rows)
+public sealed partial class SourceSectionViewModel(string title, System.Collections.ObjectModel.ObservableCollection<object> rows,
+	bool collapsed = false, Action<SourceSectionViewModel> collapsedChanged = null) : ObservableObject
 {
 	public string Title { get; } = title;
 
 	public System.Collections.ObjectModel.ObservableCollection<object> Rows { get; } = rows;
+
+	/// <summary>True while the section is folded shut: its header shows, its rows don't. Remembered on this Mac.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsExpanded), nameof(ToggleName))]
+	public partial bool IsCollapsed { get; set; } = collapsed;
+
+	public bool IsExpanded => !IsCollapsed;
+
+	/// <summary>"Collapse Tags" or "Expand Tags".</summary>
+	public string ToggleName => (IsCollapsed ? "Expand " : "Collapse ") + Title;
+
+	partial void OnIsCollapsedChanged(bool value) => collapsedChanged?.Invoke(this);
+
+	[RelayCommand]
+	private void Toggle() => IsCollapsed = !IsCollapsed;
 }

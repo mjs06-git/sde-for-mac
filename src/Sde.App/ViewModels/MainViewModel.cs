@@ -278,7 +278,9 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	private IReadOnlyList<NavItemViewModel> BuildPages()
 	{
 		int n = 0;
-		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p));
+		// The pages in the sidebar's Workflow and Data sections can be hidden; Structures and Settings cannot.
+		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p),
+			page is Page.Structures or Page.Map or Page.Dashboard or Page.Settings ? null : HidePage);
 		return new[]
 		{
 			Item(Page.Structures, "Structures", "Structures"),
@@ -309,15 +311,23 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		RebuildEventRows();
 		Events.Events.CollectionChanged += (_, _) => RebuildEventRows();
 		NavItemViewModel Page_(Page page) => SidebarItems.Single(i => i.Page == page);
+		SourceSectionViewModel Section(string title, System.Collections.ObjectModel.ObservableCollection<object> rows) =>
+			new SourceSectionViewModel(title, rows, _app.Settings.CollapsedSidebarSections.Contains(title), RememberCollapsed);
+		_workflowPages = new[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) };
+		_dataPages = new[] { Page_(Page.ImportExport), Page_(Page.Trash) };
+		SourceSectionViewModel workflow = Section("Workflow", new());
+		SourceSectionViewModel data = Section("Data", new());
+		_pageSections = new[] { (workflow, _workflowPages), (data, _dataPages) };
+		ShowVisiblePages();
 		return new[]
 		{
-			new SourceSectionViewModel("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
-			new SourceSectionViewModel("Pinned", _pinnedRows),
-			new SourceSectionViewModel("Saved Views", _savedViewRows),
-			new SourceSectionViewModel("Tags", _tagRows),
-			new SourceSectionViewModel("Events", _eventRows),
-			new SourceSectionViewModel("Workflow", new(new object[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) })),
-			new SourceSectionViewModel("Data", new(new object[] { Page_(Page.ImportExport), Page_(Page.Trash) })),
+			Section("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
+			Section("Pinned", _pinnedRows),
+			Section("Saved Views", _savedViewRows),
+			Section("Tags", _tagRows),
+			Section("Events", _eventRows),
+			workflow,
+			data,
 		};
 	}
 

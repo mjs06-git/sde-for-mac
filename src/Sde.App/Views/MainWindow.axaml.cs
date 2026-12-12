@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window, IDialogs
 		}
 		this.FindControl<ItemsControl>("ToastList").ItemsSource = Toasts.Items;
 		SetUpWindowDrops();
+		SetUpSidebarReorder();
 		// Tab always moves on; a sheet or the palette keeps Tab inside it and gives focus back when it closes.
 		KeyboardFocus.Attach(this, "SheetLayer", "SheetCard", "PaletteLayer");
 		ContentControl pages = this.FindControl<ContentControl>("PageHost");
@@ -133,6 +135,58 @@ public partial class MainWindow : Window, IDialogs
 		AddHandler(DragDrop.DragOverEvent, OnWindowDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
 		AddHandler(DragDrop.DragLeaveEvent, (_, _) => HideDropOverlay(), RoutingStrategies.Bubble, handledEventsToo: true);
 		AddHandler(DragDrop.DropEvent, OnWindowDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+	}
+
+	/// <summary>What a pinned structure or saved view being dragged to a new place carries (only within this window).</summary>
+	private static readonly DataFormat<object> SidebarRowFormat = DataFormat.CreateInProcessFormat<object>("sde-sidebar-row");
+
+	/// <summary>
+	/// Pinned structures and saved views are reordered by dragging a row onto another of its kind (the row menu's Move Up
+	/// and Move Down do the same from the keyboard). A press that moves past a few pixels is a drag, so a click still opens it.
+	/// </summary>
+	private void SetUpSidebarReorder()
+	{
+		Point? pressed = null;
+		PointerPressedEventArgs press = null;
+		object row = null;
+		DragDrop.SetAllowDrop(SourceList, true);
+		static object RowUnder(object source) =>
+			(source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext is PinnedRowViewModel or SavedViewRowViewModel ? ((source as Visual).FindAncestorOfType<Button>(includeSelf: true)).DataContext : null;
+		SourceList.AddHandler(PointerPressedEvent, (_, e) =>
+		{
+			row = RowUnder(e.Source);
+			pressed = row != null && e.GetCurrentPoint(SourceList).Properties.IsLeftButtonPressed ? e.GetPosition(SourceList) : null;
+			press = e;
+		}, RoutingStrategies.Tunnel, handledEventsToo: true);
+		SourceList.AddHandler(PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Bubble, handledEventsToo: true);
+		SourceList.AddHandler(PointerMovedEvent, async (_, e) =>
+		{
+			if (pressed is not Point start || row == null || Math.Abs(e.GetPosition(SourceList).Y - start.Y) + Math.Abs(e.GetPosition(SourceList).X - start.X) < 8)
+			{
+				return;
+			}
+			pressed = null;
+			DataTransfer data = new DataTransfer();
+			data.Add(DataTransferItem.Create(SidebarRowFormat, row));
+			await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
+		}, RoutingStrategies.Bubble, handledEventsToo: true);
+		SourceList.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+		{
+			if (e.DataTransfer.TryGetValue(SidebarRowFormat) is object dragged)
+			{
+				object target = RowUnder(e.Source);
+				e.DragEffects = target != null && target.GetType() == dragged.GetType() && !ReferenceEquals(target, dragged) ? DragDropEffects.Move : DragDropEffects.None;
+				e.Handled = true;
+			}
+		});
+		SourceList.AddHandler(DragDrop.DropEvent, (_, e) =>
+		{
+			if (e.DataTransfer.TryGetValue(SidebarRowFormat) is object dragged)
+			{
+				(DataContext as MainViewModel)?.MoveSidebarRow(dragged, RowUnder(e.Source));
+				e.Handled = true;
+			}
+		});
 	}
 
 	/// <summary>The local paths of the files being dragged (none for text, or for files without a path).</summary>

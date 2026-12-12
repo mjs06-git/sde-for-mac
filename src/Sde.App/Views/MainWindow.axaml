@@ -261,17 +261,32 @@
           </StackPanel>
           </Panel>
 
-          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}">
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}" Background="Transparent">
+            <ScrollViewer.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Show Hidden Pages" Command="{Binding ShowHiddenPagesCommand}" IsEnabled="{Binding HasHiddenPages}" />
+              </ContextMenu>
+            </ScrollViewer.ContextMenu>
             <ItemsControl ItemsSource="{Binding SourceSections}" Classes="sidebarList" Name="SourceList">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="shell:SourceSectionViewModel">
                   <StackPanel Classes="sourceSection" IsVisible="{Binding !!Rows.Count}">
-                    <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
-                    <ItemsControl ItemsSource="{Binding Rows}">
+                    <Button Classes="sectionHeader" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ToggleName}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
+                        <c:Icon Grid.Column="1" Kind="CaretRight" Size="10" Classes="sectionCaret" Classes.open="{Binding IsExpanded}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
                       <ItemsControl.DataTemplates>
                         <DataTemplate DataType="shell:NavItemViewModel">
                           <Button Classes="nav" Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}"
                                   AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding ToolTip}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Hide" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                               <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
@@ -303,6 +318,9 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Open" Command="{Binding ShowCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
+                                <Separator />
                                 <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" />
                               </ContextMenu>
                             </Button.ContextMenu>
@@ -322,6 +340,8 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
                                 <Separator />
                                 <MenuItem Header="Delete" Classes="destructive" Command="{Binding DeleteCommand}" />
                               </ContextMenu>

@@ -62,6 +62,12 @@ public sealed class AppSettings
 	/// <summary>The name written in edit history for changes made in this app. Defaults to the Mac account's full name.</summary>
 	public string YourName { get; set; }
 
+	/// <summary>The sidebar sections folded shut (by title, such as "Tags"); the rest are open.</summary>
+	public List<string> CollapsedSidebarSections { get; set; } = new();
+
+	/// <summary>The sidebar pages hidden on this Mac (Page names, such as "Agenda"). They stay in the View menu and the command palette.</summary>
+	public List<string> HiddenPages { get; set; } = new();
+
 	/// <summary>Databases opened recently, newest first (File, then Open Recent).</summary>
 	public List<string> RecentDatabases { get; set; } = new();
 
