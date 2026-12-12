@@ -1009,14 +1009,14 @@ public partial class MapView
 	/// <summary>"rgba(r, g, b, a)" for a solid brush, keeping its transparency (area fills are often see-through).</summary>
 	private static string CssRgba(IBrush brush)
 	{
-		Color c = brush is ISolidColorBrush s ? s.Color : Colors.Gray;
+		Color c = brush is ISolidColorBrush s ? s.Color : MapColors.Missing;
 		double a = c.A / 255.0 * (brush?.Opacity ?? 1);
 		return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rgba({c.R}, {c.G}, {c.B}, {a:0.###})");
 	}
 
 	private static string CssColor(IBrush brush)
 	{
-		Color c = brush is ISolidColorBrush s ? s.Color : Colors.Gray;
+		Color c = brush is ISolidColorBrush s ? s.Color : MapColors.Missing;
 		return $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 	}
 }

@@ -303,9 +303,9 @@ public sealed class MapWebServer : IAsyncDisposable
 				w.WritePropertyName("properties");
 				w.WriteStartObject();
 				w.WriteNumber("_id", f.Id);
-				w.WriteString("_fill", NormalizeCssColor(sym.Fill, "#2F6FB3"));
+				w.WriteString("_fill", NormalizeCssColor(sym.Fill, MapColors.WebFill));
 				w.WriteNumber("_fillOpacity", ExtractAlpha(sym.Fill, 0.35));
-				w.WriteString("_stroke", NormalizeCssColor(sym.Stroke, "#1B3F66"));
+				w.WriteString("_stroke", NormalizeCssColor(sym.Stroke, MapColors.WebStroke));
 				w.WriteNumber("_strokeOpacity", ExtractAlpha(sym.Stroke, 0.9));
 				w.WriteNumber("_strokeWidth", Math.Max(0.5, sym.StrokeWidth));
 				w.WriteNumber("_pointRadius", Math.Max(3, sym.PointSize / 2.0));

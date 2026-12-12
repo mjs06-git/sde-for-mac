@@ -94,6 +94,52 @@ public class StyleGuardTests
 	[Fact]
 	public void NoParagraphs() => AssertNone(Find(new Regex("\\bText=\"[^\"{]{201,}\"")), "paragraphs over 200 characters");
 
+	/// <summary>A colour written in C#: Color.Parse/FromRgb/FromArgb/FromUInt32, Colors.X or a "#RRGGBB" string.</summary>
+	private static readonly Regex CodeColour = new Regex("\\bColor\\.Parse\\(\\s*\"|\\bColor\\.(FromRgb|FromArgb|FromUInt32)\\(\\s*(0x)?[0-9]|\\bColors\\.[A-Z]|\"#[0-9A-Fa-f]{6,8}\"");
+
+	/// <summary>The only C# files that may hold a colour, each with the reason. Everything else looks colours up from the tokens.</summary>
+	private static readonly Dictionary<string, string> CodeColourAllowed = new()
+	{
+		["MapColors.cs"] = "stand-ins for a missing token, and colours baked into files, web pages and printed maps",
+		["SystemAccent.cs"] = "computes accent shades from the Mac's accent colour",
+		["TeamSheetViewModel.cs"] = "the palette a team colour is picked from (saved as hex)",
+		["PhotoMarkupSheetViewModel.cs"] = "the palette a markup colour is picked from (saved as hex)",
+	};
+
+	[Fact]
+	public void NoColoursInCode()
+	{
+		List<string> found = new();
+		foreach (string file in Directory.GetFiles(Path.Combine(TestPaths.Root, "src", "Sde.App"), "*.cs", SearchOption.AllDirectories))
+		{
+			string rel = Path.GetRelativePath(TestPaths.Root, file);
+			if (rel.Contains("/obj/") || rel.Contains("/bin/") || CodeColourAllowed.ContainsKey(Path.GetFileName(file)))
+			{
+				continue;
+			}
+			string[] lines = File.ReadAllLines(file);
+			for (int i = 0; i < lines.Length; i++)
+			{
+				if (CodeColour.IsMatch(lines[i]))
+				{
+					found.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+				}
+			}
+		}
+		Assert.True(found.Count == 0, $"{found.Count} colour literals in C# (look up a token, or add the file to CodeColourAllowed with a reason):\n" + string.Join("\n", found));
+	}
+
+	[Theory]
+	[InlineData("var c = Color.Parse(\"#C62828\");", true)]
+	[InlineData("var c = Color.FromArgb(50, a.R, a.G, a.B);", true)]
+	[InlineData("var c = Colors.Gray;", true)]
+	[InlineData("string s = \"#2F6FB3\";", true)]
+	[InlineData("var c = Color.FromArgb(c.A, c.R, c.G, c.B);", false)]
+	[InlineData("var c = SKColors.White;", false)]
+	[InlineData("var c = (Color)Resource(\"Accent\");", false)]
+	[InlineData("string s = \"#fff\";", false)]
+	public void TheCodeGuardCatchesLiterals(string code, bool caught) => Assert.Equal(caught, CodeColour.IsMatch(code));
+
 	/// <summary>The guard itself: each rule catches what it should and lets tokens through.</summary>
 	[Theory]
 	[InlineData("<TextBlock FontSize=\"12\" />", true)]

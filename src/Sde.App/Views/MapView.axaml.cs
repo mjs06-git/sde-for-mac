@@ -413,10 +413,10 @@ public partial class MapView : UserControl
 		LinearGradientBrush ramp = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative) };
 		for (int i = 0; i < MapAnalysis.HeatStopKeys.Length; i++)
 		{
-			Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : Colors.SteelBlue;
+			Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : MapColors.MissingHeat;
 			if (i == 0)
 			{
-				c = Color.FromArgb(60, c.R, c.G, c.B);
+				c = MapColors.WithAlpha(c, 60);
 			}
 			ramp.GradientStops.Add(new GradientStop(c, MapAnalysis.HeatStopPositions[i]));
 		}
@@ -482,7 +482,7 @@ public partial class MapView : UserControl
 			IBrush fill = markers[i].Fill ?? Brushes.Gray;
 			if (!frozen.TryGetValue(fill, out IBrush still))
 			{
-				Color c = fill is ISolidColorBrush solid ? solid.Color : Colors.Gray;
+				Color c = fill is ISolidColorBrush solid ? solid.Color : MapColors.Missing;
 				still = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(c, fill.Opacity);
 				frozen[fill] = still;
 			}
@@ -526,7 +526,7 @@ public partial class MapView : UserControl
 	}
 
 	private static IBrush Frozen(IBrush brush) =>
-		new Avalonia.Media.Immutable.ImmutableSolidColorBrush(brush is ISolidColorBrush s ? s.Color : Colors.Gray, brush?.Opacity ?? 1);
+		new Avalonia.Media.Immutable.ImmutableSolidColorBrush(brush is ISolidColorBrush s ? s.Color : MapColors.Missing, brush?.Opacity ?? 1);
 
 	/// <summary>The printed legend: the structures (by result, or by the field they are coloured by), then each layer shown, top first.</summary>
 	private List<MapLegendGroup> PrintLegend()
@@ -545,7 +545,7 @@ public partial class MapView : UserControl
 			string[] words = { "Fewest", "", "", "Most" };
 			for (int i = 0; i < MapAnalysis.HeatStopKeys.Length; i++)
 			{
-				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : Colors.SteelBlue;
+				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : MapColors.MissingHeat;
 				if (words[i].Length > 0)
 				{
 					items.Add(new MapLegendItem(words[i], MapLegendShape.Area, $"#{c.R:X2}{c.G:X2}{c.B:X2}{(i == 0 ? 0x50 : 0xCC):X2}", $"#{c.R:X2}{c.G:X2}{c.B:X2}FF"));
@@ -594,7 +594,7 @@ public partial class MapView : UserControl
 	/// <summary>"#RRGGBBAA" for a solid brush (grey otherwise).</summary>
 	private static string Hex(IBrush brush)
 	{
-		Color c = brush is ISolidColorBrush s ? s.Color : Colors.Gray;
+		Color c = brush is ISolidColorBrush s ? s.Color : MapColors.Missing;
 		return $"#{c.R:X2}{c.G:X2}{c.B:X2}{(byte)Math.Round(c.A * (brush?.Opacity ?? 1)):X2}";
 	}
 }

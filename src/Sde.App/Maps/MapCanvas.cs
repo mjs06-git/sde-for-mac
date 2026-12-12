@@ -848,12 +848,12 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		bool sameTheme = nextTheme.Equals(_theme);
 		_theme = nextTheme;
 		IBrush accent = Resource("Accent") ?? Brushes.DodgerBlue;
-		Avalonia.Media.Color a = accent is ISolidColorBrush s ? s.Color : Colors.DodgerBlue;
+		Avalonia.Media.Color a = accent is ISolidColorBrush s ? s.Color : MapColors.MissingAccent;
 		_box.Stroke = accent;
-		_box.Fill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(50, a.R, a.G, a.B));
+		_box.Fill = new SolidColorBrush(MapColors.WithAlpha(a, 50));
 		_sketchLine.Stroke = accent;
 		_sketchArea.Stroke = accent;
-		_sketchArea.Fill = new SolidColorBrush(Avalonia.Media.Color.FromArgb(45, a.R, a.G, a.B));
+		_sketchArea.Fill = new SolidColorBrush(MapColors.WithAlpha(a, 45));
 		if (_control == null)
 		{
 			return;
