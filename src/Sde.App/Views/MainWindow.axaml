@@ -40,6 +40,7 @@
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
+          <NativeMenuItem Header="Print…" Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
           <NativeMenuItem Header="Open Structure in New Window" Command="{Binding OpenInNewWindowCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Import SDE Data…" Gesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />
@@ -50,8 +51,8 @@
       </NativeMenuItem>
       <NativeMenuItem Header="Edit">
         <NativeMenu>
-          <NativeMenuItem Header="Undo" Gesture="Cmd+Z" Click="OnUndo" />
-          <NativeMenuItem Header="Redo" Gesture="Cmd+Shift+Z" Click="OnRedo" />
+          <NativeMenuItem Header="{Binding UndoMenuText}" IsEnabled="{Binding UndoMenuEnabled}" Gesture="Cmd+Z" Click="OnUndo" />
+          <NativeMenuItem Header="{Binding RedoMenuText}" IsEnabled="{Binding RedoMenuEnabled}" Gesture="Cmd+Shift+Z" Click="OnRedo" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Cut" Gesture="Cmd+X" Click="OnCut" />
           <NativeMenuItem Header="Copy" Gesture="Cmd+C" Click="OnCopy" />
@@ -71,8 +72,11 @@
           <NativeMenuItem Header="Hide or Show Inspector" Gesture="Alt+Cmd+I" Command="{Binding Structures.ToggleInspectorCommand}" />
           <NativeMenuItem Header="Search and Commands…" Gesture="Cmd+K" Command="{Binding Palette.OpenCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Previous Step" Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-          <NativeMenuItem Header="Next Step" Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+          <NativeMenuItem Header="Back" Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+          <NativeMenuItem Header="Forward" Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Previous Step" Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+          <NativeMenuItem Header="Next Step" Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Event">
@@ -88,6 +92,8 @@
         <NativeMenu>
           <NativeMenuItem Header="Minimize" Gesture="Cmd+M" Click="OnMinimize" />
           <NativeMenuItem Header="Zoom" Click="OnZoom" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Bring All to Front" Click="OnBringAllToFront" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Help">
@@ -204,8 +210,11 @@
     <KeyBinding Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
     <KeyBinding Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
     <KeyBinding Gesture="Cmd+O" Command="{Binding Settings.OpenDatabaseCommand}" />
-    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+    <KeyBinding Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
+    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
   </Window.KeyBindings>
 
   <Panel>

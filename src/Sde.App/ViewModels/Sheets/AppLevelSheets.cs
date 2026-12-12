@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
@@ -19,10 +20,28 @@ public sealed partial class WhatsNewSheetViewModel() : SheetViewModel("What's Ne
 	public string Heading => WhatsNew.Heading;
 
 	/// <summary>The groups of changes, each shown as a card.</summary>
-	public IReadOnlyList<WhatsNewGroup> Groups => WhatsNew.Groups;
+	public IReadOnlyList<WhatsNewGroupView> Groups => _groups ??= WhatsNew.Groups
+		.Select(g => new WhatsNewGroupView(g.Heading, g.Icon, g.Items.Select(i => new WhatsNewLine(i, t => Close(t))).ToList())).ToList();
+
+	private IReadOnlyList<WhatsNewGroupView> _groups;
 
 	[RelayCommand]
 	private void Done() => Close(true);
+}
+
+/// <summary>A card of the What's New sheet.</summary>
+public sealed record WhatsNewGroupView(string Heading, string Icon, IReadOnlyList<WhatsNewLine> Items);
+
+/// <summary>A line of the What's New sheet. "Show me" closes the sheet with the <see cref="WhatsNewTarget"/> as its result.</summary>
+public sealed class WhatsNewLine(WhatsNewItem item, Action<WhatsNewTarget> showMe)
+{
+	public string Text => item.Text;
+
+	public bool HasTarget => item.Target != null;
+
+	public string ShowMeName => "Show me: " + item.Text;
+
+	public ICommand ShowMeCommand { get; } = new RelayCommand(() => showMe(item.Target));
 }
 
 /// <summary>

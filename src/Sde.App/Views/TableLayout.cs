@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 
@@ -50,7 +53,9 @@ public static class TableLayout
 	{
 		if (e.Source is Visual source && source.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) != null)
 		{
-			Remember((DataGrid)sender);
+			DataGrid grid = (DataGrid)sender;
+			Remember(grid);
+			Dispatcher.UIThread.Post(() => Remember(grid)); // the click's sort lands after the release
 		}
 	}
 
@@ -87,6 +92,14 @@ public static class TableLayout
 				column.Width = width;
 			}
 		}
+		if (main.TableSort(table) is { } sort && grid.CollectionView is { } view && view.SortDescriptions.Count == 0)
+		{
+			DataGridColumn column = grid.Columns.FirstOrDefault(c => ColumnKey(c) == sort.Key);
+			if (column?.SortMemberPath != null)
+			{
+				view.SortDescriptions.Add(DataGridSortDescription.FromPath(column.SortMemberPath, sort.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending));
+			}
+		}
 	}
 
 	/// <summary>Keeps the widths that differ from the view's.</summary>
@@ -109,6 +122,8 @@ public static class TableLayout
 			}
 		}
 		main.SetColumnWidths(table, widths);
+		DataGridSortDescription sort = grid.CollectionView?.SortDescriptions.FirstOrDefault();
+		main.SetTableSort(table, sort?.PropertyPath, sort?.Direction == ListSortDirection.Descending);
 	}
 
 	private static bool Same(DataGridLength a, DataGridLength b) => a.UnitType == b.UnitType && Math.Abs(a.Value - b.Value) < 0.5;
