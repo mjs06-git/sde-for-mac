@@ -125,13 +125,39 @@ public class AppLevelUiTests
 		foreach (WhatsNewGroup g in WhatsNew.Groups)
 		{
 			Assert.False(string.IsNullOrEmpty(g.Icon));
-			Assert.All(g.Items, line =>
+			Assert.All(g.Items.Select(i => i.Text), line =>
 			{
 				Assert.DoesNotContain('—', line);
 				Assert.InRange(line.Length, 5, 80);
 				Assert.False(line.EndsWith('.'), line);
 			});
 		}
+	}
+
+	[AvaloniaFact]
+	public void WhatsNew_ShowMe_ClosesTheSheet_AndOpensTheFeature()
+	{
+		using UiSession ui = new UiSession();
+		Assert.Contains(WhatsNew.Groups.SelectMany(g => g.Items), i => i.Target != null);
+		Assert.Contains(WhatsNew.Groups.SelectMany(g => g.Items), i => i.Target == null);
+
+		_ = ui.Main.ShowWhatsNew();
+		ui.Pump();
+		WhatsNewSheetViewModel sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
+		WhatsNewLine agenda = sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Agenda", StringComparison.Ordinal));
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Show me");
+		agenda.ShowMeCommand.Execute(null);
+		ui.Pump();
+		Assert.False(ui.Main.Sheets.HasSheet);
+		Assert.Equal(Page.Agenda, ui.Main.ActivePage);
+
+		_ = ui.Main.ShowWhatsNew();
+		ui.Pump();
+		sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
+		sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Appearance", StringComparison.Ordinal)).ShowMeCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(Page.Settings, ui.Main.ActivePage);
+		Assert.Equal(SettingsCategory.Appearance, ui.Main.Settings.SelectedCategory.Category);
 	}
 
 	[AvaloniaTheory]

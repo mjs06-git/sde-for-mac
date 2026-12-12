@@ -98,7 +98,31 @@ public sealed partial class MainViewModel
 
 	/// <summary>Help, then What's New in SDE (and Settings, About's What's New).</summary>
 	[RelayCommand]
-	public Task ShowWhatsNew() => Sheets.ShowAsync(new WhatsNewSheetViewModel());
+	public async Task ShowWhatsNew()
+	{
+		if (await Sheets.ShowAsync(new WhatsNewSheetViewModel()) is WhatsNewTarget target)
+		{
+			OpenWhatsNewTarget(target);
+		}
+	}
+
+	/// <summary>A What's New "Show me": the page, Settings at the category, or the action.</summary>
+	public void OpenWhatsNewTarget(WhatsNewTarget target)
+	{
+		if (target.Page is Page page)
+		{
+			Show(page);
+		}
+		else if (target.Settings is SettingsCategory category)
+		{
+			Show(Page.Settings);
+			Settings.Show(category);
+		}
+		else
+		{
+			target.Run?.Invoke(this);
+		}
+	}
 
 	/// <summary>
 	/// Help, then Check for Updates…: asks GitHub for the latest release now, because it was chosen. Nothing else in SDE

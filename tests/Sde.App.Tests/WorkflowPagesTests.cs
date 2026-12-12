@@ -163,11 +163,12 @@ public class WorkflowPagesTests
 		Assert.DoesNotContain(r.Findings, f => f.RuleId == QaRuleIds.DuplicateParcel && !f.IsDismissed);
 		Assert.Equal(1, Sidebar(ui, Page.Trash).Count);
 
-		// Undo puts both structures back.
-		r.UndoMergeCommand.Execute(r.LastMergeBatchId);
+		// Undo puts both structures back (the Edit menu's Undo says so, and Command-Z does the same).
+		Assert.Equal("Undo Merge", ui.Main.UndoMenuText);
+		ui.Main.UndoCommand.Execute(null);
 		Assert.Equal(structures, ui.Store.Counts().Properties);
 		Assert.Equal(copy, ui.Store.LoadAssessment(copyAssessment).Property.PropertyID);
-		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Merge undone:", StringComparison.Ordinal));
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Undid merge:", StringComparison.Ordinal));
 		Assert.False(Sidebar(ui, Page.Trash).HasCount);
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}

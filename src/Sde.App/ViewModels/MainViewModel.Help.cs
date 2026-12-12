@@ -18,6 +18,9 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private void ShowUserGuide() => _ = Sheets.ShowAsync(new UserGuideSheetViewModel());
 
+	/// <summary>The user guide open at one section (from the ⌘K palette).</summary>
+	public void ShowUserGuideSection(Sde.App.Help.GuideSection section) => _ = Sheets.ShowAsync(new UserGuideSheetViewModel(section));
+
 	/// <summary>
 	/// Help, then Install Command Line Tool: shows the one Terminal line that links <c>sde</c> into /usr/local/bin and
 	/// offers to copy it. SDE never runs it itself, because /usr/local/bin usually needs an administrator.

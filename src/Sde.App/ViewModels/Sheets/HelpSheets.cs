@@ -128,12 +128,12 @@ public sealed partial class UserGuideSheetViewModel : SheetViewModel
 	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
-	/// <param name="section">A heading (or part of one) to open at, such as "Automatic backups"; the first section when none matches.</param>
-	public UserGuideSheetViewModel(string section = null)
+	/// <summary>The guide, with <paramref name="section"/> chosen (the first when null).</summary>
+	public UserGuideSheetViewModel(GuideSection section = null)
 		: base("SDE User Guide")
 	{
 		Sections = UserGuide.Sections;
-		Selected = (section == null ? null : Sections.FirstOrDefault(s => s.Title.Contains(section, StringComparison.OrdinalIgnoreCase))) ?? Sections.FirstOrDefault();
+		Selected = section ?? Sections.FirstOrDefault();
 	}
 
 	/// <summary>The sections whose heading or text has every word of the search.</summary>
