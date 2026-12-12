@@ -71,6 +71,7 @@ public sealed partial class MapViewModel
 	/// </summary>
 	public void SelectStructures(IReadOnlyCollection<Guid> propertyIds, bool add)
 	{
+		LastArea = null;
 		HashSet<Guid> wanted = propertyIds as HashSet<Guid> ?? propertyIds.ToHashSet();
 		HashSet<Guid> ids = _all.Where(p => wanted.Contains(p.Id) && p.AssessmentID != null).Select(p => p.AssessmentID!.Value).ToHashSet();
 		if (add)
@@ -162,6 +163,7 @@ public sealed partial class MapViewModel
 			return;
 		}
 		layer.Select(features.Select(f => f.Id), add);
+		LastArea = null;
 		Message = layer.SelectedCount == 0 ? $"Nothing selected in {layer.Name}." : $"{layer.SelectedCount} selected in {layer.Name}.";
 		LayerSelectionChanged(layer);
 	}
@@ -173,12 +175,7 @@ public sealed partial class MapViewModel
 		{
 			return;
 		}
-		Coordinate[] ring = corners.Select(c => new Coordinate(c.Longitude, c.Latitude)).Append(new Coordinate(corners[0].Longitude, corners[0].Latitude)).ToArray();
-		Geometry area = GisSetup.Factory.CreatePolygon(ring);
-		if (!area.IsValid)
-		{
-			area = area.Buffer(0);
-		}
+		Geometry area = PolygonOf(corners);
 		if (RunPendingLocation(area))
 		{
 			// The area was drawn for a select-by-location query.
@@ -187,9 +184,8 @@ public sealed partial class MapViewModel
 		MapLayerViewModel target = SelectTarget ?? StructuresLayer;
 		if (target == null || target.IsStructures)
 		{
-			List<Guid> ids = SpatialSelect.ByLocation(StructureFeatures.Features, new[] { area }, SpatialRelation.Intersects)
-				.Select(f => StructureOf(f.Id)).Where(p => p != null).Select(p => p.Id).ToList();
-			SelectArea(ids, add);
+			SelectArea(StructuresIn(area), add);
+			NoteArea(corners);
 			return;
 		}
 		if (target.Data != null)
@@ -197,6 +193,18 @@ public sealed partial class MapViewModel
 			SelectFeatures(target.Key, SpatialSelect.ByLocation(target.Data.Features, new[] { area }, SpatialRelation.Intersects), add);
 		}
 	}
+
+	/// <summary>An area drawn on the map as a polygon (WGS 84), made valid.</summary>
+	private static Geometry PolygonOf(IReadOnlyList<LatLon> corners)
+	{
+		Coordinate[] ring = corners.Select(c => new Coordinate(c.Longitude, c.Latitude)).Append(new Coordinate(corners[0].Longitude, corners[0].Latitude)).ToArray();
+		Geometry area = GisSetup.Factory.CreatePolygon(ring);
+		return area.IsValid ? area : area.Buffer(0);
+	}
+
+	/// <summary>The structures on the map that lie in (or touch) an area.</summary>
+	private List<Guid> StructuresIn(Geometry area) => SpatialSelect.ByLocation(StructureFeatures.Features, new[] { area }, SpatialRelation.Intersects)
+		.Select(f => StructureOf(f.Id)).Where(p => p != null).Select(p => p.Id).ToList();
 
 	/// <summary>A corner was added to the line or polygon being drawn, or the shape was finished.</summary>
 	public void SketchChanged(IReadOnlyList<LatLon> points, bool finished)

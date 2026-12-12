@@ -507,11 +507,19 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial bool IsLoading { get; private set; }
 
+	/// <summary>True when the last background read failed (the page shows an error state with Try Again).</summary>
+	[ObservableProperty]
+	public partial bool LoadFailed { get; private set; }
+
+	/// <summary>Tests set this to run (or fail) first inside the background read.</summary>
+	internal Action BeforeRead { get; set; }
+
 	private int _loadId;
 
 	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
 	private ReviewData Read()
 	{
+		BeforeRead?.Invoke();
 		(int Version, long Commits) stamp = _app.Quality.Stamp;
 		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
 		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
@@ -541,6 +549,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	{
 		_loadId++;
 		IsLoading = false;
+		LoadFailed = false;
 		Apply(Read());
 	}
 
@@ -552,6 +561,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	{
 		int id = ++_loadId;
 		IsLoading = true;
+		LoadFailed = false;
 		ReviewData data;
 		try
 		{
@@ -563,6 +573,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			if (id == _loadId)
 			{
 				IsLoading = false;
+				LoadFailed = true;
 			}
 			return;
 		}
@@ -572,6 +583,10 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			Apply(data);
 		}
 	}
+
+	/// <summary>The error state's Try Again.</summary>
+	[RelayCommand]
+	private Task Retry() => ReloadAsync();
 
 	/// <summary>Shows what <see cref="Read"/> found, keeping the checked and selected assessments.</summary>
 	private void Apply(ReviewData data)

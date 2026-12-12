@@ -356,4 +356,18 @@
   <Style Selector="CalendarDatePicker /template/ TextBox">
     <Setter Property="AutomationProperties.Name" Value="{Binding $parent[CalendarDatePicker].(AutomationProperties.Name)}" />
   </Style>
+
+  <!-- Skeleton rows pulse only under the window's "motion" class -->
+  <Style Selector=":is(Window).motion c|SkeletonRows /template/ StackPanel.skeleton">
+    <Style.Animations>
+      <Animation Duration="{StaticResource MotionPulse}" IterationCount="INFINITE" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="1" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="0.45" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
 </Styles>

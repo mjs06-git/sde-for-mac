@@ -4,12 +4,12 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.PrintMapSheetView"
              x:DataType="sh:PrintMapSheetViewModel">
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Title" />
       <TextBox Text="{Binding MapTitle}" AutomationProperties.Name="Title of the printed map" />
     </StackPanel>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Page" />
       <ListBox Classes="segmented" SelectedIndex="{Binding OrientationIndex}" HorizontalAlignment="Left" AutomationProperties.Name="Portrait or landscape">
         <ListBoxItem Content="Portrait" />

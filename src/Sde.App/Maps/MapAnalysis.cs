@@ -267,9 +267,9 @@ public static class MapAnalysis
 	/// <summary>The cluster count's colour: whichever of the two inks has more contrast with the circle's fill.</summary>
 	public static IBrush InkFor(IBrush fill, IBrush lightInk, IBrush darkInk)
 	{
-		Color f = fill is ISolidColorBrush s ? s.Color : Colors.Gray;
-		Color l = lightInk is ISolidColorBrush ls ? ls.Color : Colors.White;
-		Color d = darkInk is ISolidColorBrush ds ? ds.Color : Colors.Black;
+		Color f = fill is ISolidColorBrush s ? s.Color : MapColors.Missing;
+		Color l = lightInk is ISolidColorBrush ls ? ls.Color : MapColors.MissingLightInk;
+		Color d = darkInk is ISolidColorBrush ds ? ds.Color : MapColors.MissingDarkInk;
 		return Contrast(f, l) >= Contrast(f, d) ? lightInk : darkInk;
 	}
 

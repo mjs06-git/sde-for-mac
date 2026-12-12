@@ -5,8 +5,8 @@
              x:Class="Sde.App.Views.UpdateSheetView"
              x:DataType="sh:UpdateSheetViewModel">
   <!-- A badge and the answer in a line or two, then the buttons for that answer. -->
-  <StackPanel Spacing="20">
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+  <StackPanel Spacing="{StaticResource Space20}">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space16}">
       <Panel>
         <Border Classes="statusBadge" IsVisible="{Binding IsChecking}">
           <c:Icon Kind="Globe" />
@@ -30,11 +30,11 @@
           <c:Icon Kind="WarningCircle" />
         </Border>
       </Panel>
-      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
         <TextBlock Classes="statusHeadline" Text="{Binding Headline}" Name="UpdateHeadline" />
         <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" Name="UpdateDetail" />
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChecking}" Margin="0,8,0,0" AutomationProperties.Name="Checking" />
-        <TextBlock Classes="secondary" Text="{Binding OpeningNote}" TextWrapping="Wrap" IsVisible="{Binding IsDownloaded}" Margin="0,8,0,0" Name="UpdateOpeningNote" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChecking}" Margin="{StaticResource SpaceAbove8}" AutomationProperties.Name="Checking" />
+        <TextBlock Classes="secondary" Text="{Binding OpeningNote}" TextWrapping="Wrap" IsVisible="{Binding IsDownloaded}" Margin="{StaticResource SpaceAbove8}" Name="UpdateOpeningNote" />
       </StackPanel>
     </Grid>
     <!-- Checking: Cancel. Up to date: Done. Newer: Not Now, Open the Download Page and Download and Verify. Downloading: progress and Cancel. Downloaded: Done. -->

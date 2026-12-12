@@ -255,6 +255,12 @@ public sealed class MacWebView : NativeControlHost
 			{
 				return;
 			}
+			if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+			{
+				// WKWebView refuses file URLs through loadRequest:; it needs read access granted, and the file alone is enough.
+				SendPtrPtrPtr(webView, Sel("loadFileURL:allowingReadAccessToURL:"), nsUrl, nsUrl);
+				return;
+			}
 			IntPtr request = SendPtrPtr(Cls("NSURLRequest"), Sel("requestWithURL:"), nsUrl);
 			if (request != IntPtr.Zero)
 			{
@@ -428,6 +434,9 @@ public sealed class MacWebView : NativeControlHost
 
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	private static extern IntPtr SendPtrPtr(IntPtr receiver, IntPtr selector, IntPtr arg1);
+
+	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
+	private static extern IntPtr SendPtrPtrPtr(IntPtr receiver, IntPtr selector, IntPtr arg1, IntPtr arg2);
 
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	private static extern IntPtr SendPtrBool(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool arg1);

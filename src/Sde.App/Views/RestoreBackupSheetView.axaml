@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.RestoreBackupSheetView"
              x:DataType="sh:RestoreBackupSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
     <ListBox Classes="sheetList" ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}" MaxHeight="320" IsVisible="{Binding HasBackups}"
              AutomationProperties.Name="Backups">

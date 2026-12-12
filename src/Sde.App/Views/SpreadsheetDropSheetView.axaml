@@ -5,9 +5,9 @@
              x:Class="Sde.App.Views.SpreadsheetDropSheetView"
              x:DataType="sh:SpreadsheetDropSheetViewModel">
   <!-- The file's name, one choice for each import that reads it, then Cancel and Continue. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <DockPanel>
-      <c:Icon DockPanel.Dock="Left" Kind="Table" Classes="accent" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <c:Icon DockPanel.Dock="Left" Kind="Table" Classes="accent" VerticalAlignment="Center" Margin="{StaticResource GapAfter8}" />
       <TextBlock Classes="semibold" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Name="DroppedFileName" />
     </DockPanel>
     <ItemsControl ItemsSource="{Binding Choices}" Name="SpreadsheetChoices">

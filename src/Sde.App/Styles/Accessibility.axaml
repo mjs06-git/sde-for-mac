@@ -28,7 +28,7 @@
   <Style Selector=":is(Window).motion ToggleSwitch">
     <Setter Property="KnobTransitions">
       <Transitions>
-        <DoubleTransition Easing="CubicEaseOut" Property="Canvas.Left" Duration="0:0:0.2" />
+        <DoubleTransition Easing="CubicEaseOut" Property="Canvas.Left" Duration="{StaticResource MotionLong}" />
       </Transitions>
     </Setter>
   </Style>

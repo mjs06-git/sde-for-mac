@@ -5,9 +5,9 @@
              x:Class="Sde.App.Views.PermitImportSheetView"
              x:DataType="sh:PermitImportSheetViewModel">
   <!-- Import Permit List: pick the columns, check the preview, add the matched permits -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="Choose the column that holds each thing. Leave a column as (not imported) when the list has none. Each permit needs a permit number and a parcel number or an address." TextWrapping="Wrap" />
-    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+    <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space12}" RowSpacing="{StaticResource Space8}">
       <TextBlock Text="Permit number" VerticalAlignment="Center" />
       <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding PermitColumn}" HorizontalAlignment="Stretch" AutomationProperties.Name="Permit number column" />
       <TextBlock Grid.Column="2" Text="Parcel number" VerticalAlignment="Center" />
@@ -41,8 +41,8 @@
               <DataTemplate x:DataType="sh:PermitRowViewModel">
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="1*,2*,2*">
-                    <TextBlock Classes="medium" Text="{Binding Permit}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Where}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Classes="medium" Text="{Binding Permit}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Where}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
                     <TextBlock Grid.Column="2" Text="{Binding Result}" VerticalAlignment="Center" TextWrapping="Wrap"
                                Classes="secondary" Classes.issue="{Binding IsProblem}" Classes.recommended="{Binding IsProblem}" />
                   </Grid>

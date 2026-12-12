@@ -6,10 +6,10 @@
              x:Class="Sde.App.Views.ScenarioSheetView"
              x:DataType="sh:ScenarioSheetViewModel">
   <!-- Summary, then What If…: one change to every assessment, in memory, and the structures it would flip. Nothing is saved. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" TextWrapping="Wrap"
                Text="Try one change on every assessment the Summary page counts, and see which determinations would flip. Nothing is saved." />
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Change" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="{Binding AmountLabel}" IsVisible="{Binding !IsRating}" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Depreciation rating to use" IsVisible="{Binding IsRating}" />
@@ -28,7 +28,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="sh:ScenarioFlip">
               <Border Classes="sheetTableRow" Padding="14,8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
                   <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Change}" VerticalAlignment="Center" />
                 </Grid>

@@ -35,16 +35,16 @@
   <Style Selector=":is(Window).motion Button /template/ ContentPresenter#PART_ContentPresenter, :is(Window).motion ToggleButton /template/ ContentPresenter#PART_ContentPresenter, :is(Window).motion RepeatButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" />
+        <BrushTransition Property="BorderBrush" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>
   <Style Selector=":is(Window).motion DropDownButton /template/ Border#RootBorder">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" />
+        <BrushTransition Property="BorderBrush" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>
