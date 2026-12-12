@@ -5,7 +5,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.TaxFactorsSheetView"
              x:DataType="sh:TaxFactorsSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" TextWrapping="Wrap"
                Text="Fills in the tax factor adjustment on assessments whose building value is the adjusted tax value and whose factor is blank. Each gets the factor for the year of its damage date." />
     <Border Classes="sheetTable">
@@ -47,7 +47,7 @@
               <DataTemplate DataType="data:TaxFactorChange">
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="*,80,80">
-                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="{StaticResource GapAfter12}" />
                     <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Year}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Factor, StringFormat=0.00}" VerticalAlignment="Center" />
                   </Grid>

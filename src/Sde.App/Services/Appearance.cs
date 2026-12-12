@@ -5,6 +5,14 @@ using Avalonia.Styling;
 
 namespace Sde.App.Services;
 
+/// <summary>The text sizes Settings, Appearance offers. The numbers are what the picker lists, in order.</summary>
+public enum TextSize
+{
+	Default = 0,
+	Larger = 1,
+	Largest = 2,
+}
+
 /// <summary>
 /// Settings, Appearance: light or dark, SDE's accent or the Mac's, Increase Contrast, and the Comfortable or Compact
 /// sizes. All of them change at once: the sizes are looked up as DynamicResource, so open pages resize too.
@@ -18,8 +26,10 @@ public static class Appearance
 
 	private static readonly Uri LargerTextSource = new Uri("avares://SDE/Styles/Text.Larger.axaml");
 
-	/// <summary>Start with larger text. Set before the app's styles load, like <see cref="StartCompact"/>.</summary>
-	public static bool StartLargerText { get; set; }
+	private static readonly Uri LargestTextSource = new Uri("avares://SDE/Styles/Text.Largest.axaml");
+
+	/// <summary>Start with this text size. Set before the app's styles load, like <see cref="StartCompact"/>.</summary>
+	public static TextSize StartTextSize { get; set; }
 
 	/// <summary>Start with the Compact sizes. Set before the app's styles load (Program, and the tests that look at Compact).</summary>
 	public static bool StartCompact { get; set; }
@@ -31,11 +41,15 @@ public static class Appearance
 	public static void ApplyDensity(Application app)
 	{
 		SetDensity(app, StartCompact);
-		SetLargerText(app, StartLargerText);
+		SetTextSize(app, StartTextSize);
 	}
 
-	/// <summary>Merges the larger text sizes over the tokens, or takes them out again.</summary>
-	public static void SetLargerText(Application app, bool larger) => SetMerged(app, LargerTextSource, larger);
+	/// <summary>Merges the Larger or Largest text sizes over the tokens, or takes both out for Default.</summary>
+	public static void SetTextSize(Application app, TextSize size)
+	{
+		SetMerged(app, LargerTextSource, size == TextSize.Larger);
+		SetMerged(app, LargestTextSource, size == TextSize.Largest);
+	}
 
 	private static void SetMerged(Application app, Uri source, bool on)
 	{
@@ -71,6 +85,7 @@ public static class Appearance
 	{
 		app.RequestedThemeVariant = ThemeOf(settings.Theme);
 		HighContrast.Apply(app, settings.IncreaseContrast);
+		DifferentiateWithoutColor.Follow(app);
 		if (settings.UseMacAccent && OperatingSystem.IsMacOS())
 		{
 			SystemAccent.Follow(app);

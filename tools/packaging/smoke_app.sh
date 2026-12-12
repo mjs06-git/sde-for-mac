@@ -18,6 +18,10 @@ for RID in $RIDS; do
   echo "== $RID"
   codesign --verify --deep --strict "$APP" || fail "signature does not verify"
 
+  plutil -lint "$APP/Contents/Info.plist" >/dev/null || fail "Info.plist is not valid"
+  plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$APP/Contents/Info.plist" | grep -qx sde || fail "the sde:// link scheme is not registered"
+  plutil -extract CFBundleDocumentTypes.1.LSItemContentTypes.0 raw "$APP/Contents/Info.plist" >/dev/null || fail "the document types are not registered"
+
   TMP="$(mktemp -d)"
   DB="$TMP/smoke.sqlite"
   SDE="$APP/Contents/Resources/bin/sde"

@@ -4,12 +4,12 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.NewLayerSheetView"
              x:DataType="sh:NewLayerSheetViewModel">
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBox Text="{Binding LayerName}" AutomationProperties.Name="Name of the new layer" />
     </StackPanel>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="It holds" />
       <ListBox Classes="segmented" SelectedIndex="{Binding KindIndex}" HorizontalAlignment="Left" AutomationProperties.Name="What the layer holds: points, lines or areas">
         <ListBoxItem Content="Points" />

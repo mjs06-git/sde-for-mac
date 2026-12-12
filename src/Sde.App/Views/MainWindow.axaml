@@ -127,6 +127,7 @@
     <DataTemplate DataType="vm:ComplianceViewModel"><v:ComplianceView /></DataTemplate>
     <DataTemplate DataType="vm:CaseFileViewModel"><v:CaseFileView /></DataTemplate>
     <DataTemplate DataType="sh:PrintCaseFileSheetViewModel"><v:PrintCaseFileSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ReportPreviewSheetViewModel"><v:ReportPreviewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:DocumentsSheetViewModel"><v:DocumentsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:QuickLookSheetViewModel"><v:QuickLookSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CompareAssessmentsSheetViewModel"><v:CompareAssessmentsSheetView /></DataTemplate>
@@ -215,7 +216,7 @@
         structure list, Pinned opens a structure, a saved view or an event scopes the list, Workflow and Data are pages,
         and Settings sits at the foot. The host clips the sidebar while it slides in or out (only with motion on).
       -->
-      <Panel Name="SidebarHost" Classes="sidebarHost">
+      <Panel Name="SidebarHost" Classes="sidebarHost" AutomationProperties.LandmarkType="Navigation">
       <Border Classes="sidebar onFrame" Width="{Binding SidebarWidth}" Name="Sidebar">
         <Border.Styles>
           <StyleInclude Source="avares://SDE/Styles/Scope.Frame.axaml" />
@@ -246,7 +247,7 @@
             <ListBox Classes="steps" Margin="0" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" AutomationProperties.Name="Steps">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="ed:SectionViewModel">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" ToolTip.Tip="{Binding StatusText}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space10}" ToolTip.Tip="{Binding StatusText}">
                     <Border Classes="stepBadge" Classes.required="{Binding HasRequiredIssues}" Classes.done="{Binding IsDone}">
                       <TextBlock Classes="stepNumber" Text="{Binding Number}" />
                     </Border>
@@ -404,7 +405,7 @@
           The unified toolbar: under the window's title bar, so its empty parts drag the window. On the left the back
           button (above an assessment), the title and the database; on the right the view switch, New and search.
         -->
-        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" AutomationProperties.LandmarkType="Banner" chrome:WindowDecorationProperties.ElementRole="TitleBar">
           <!-- The title gives up width, ending in an ellipsis, only when the toolbar needs it after the search box has narrowed -->
           <c:TitleBandPanel>
             <DockPanel HorizontalSpacing="6" VerticalAlignment="Center">
@@ -422,11 +423,11 @@
               </StackPanel>
             </DockPanel>
             <!-- The actions (always full width), then the search box (it narrows first, from 220 down to 120) -->
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
               <!-- The open assessment's actions: save state, status, steps, comments, assessments, reports, more -->
               <Panel IsVisible="{Binding IsEditorPage}">
-                <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
-                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
+                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="{StaticResource GapAfter4}" />
                   <DropDownButton Classes="sm" AutomationProperties.Name="{Binding StatusLabel, StringFormat='Status: {0}. Change status'}"
                           ToolTip.Tip="Where this assessment is in review. Final and Letter sent lock it." Content="{Binding StatusLabel}">
                     <DropDownButton.Flyout>
@@ -457,7 +458,7 @@
                     <c:Icon Kind="History" Size="16" />
                     <DropDownButton.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
-                        <StackPanel Spacing="4" MinWidth="240">
+                        <StackPanel Spacing="{StaticResource Space4}" MinWidth="240">
                           <ItemsControl ItemsSource="{Binding OtherAssessments}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="ed:AssessmentChoice">
@@ -504,6 +505,7 @@
                         <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" IsVisible="{Binding IsPinned}" />
                         <MenuItem Header="Improvements and SI…" Command="{Binding ShowImprovementsCommand}" />
                         <MenuItem Header="Case File" Command="{Binding ShowCaseFileCommand}" IsEnabled="{Binding !IsDraft}" />
+                        <MenuItem Header="Copy Link" Command="{Binding CopyLinkCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Documents…" Command="{Binding ShowDocumentsCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Compare Assessments…" Command="{Binding CompareAssessmentsCommand}" IsEnabled="{Binding CanCompareAssessments}"
                                   ToolTip.Tip="{Binding CompareAssessmentsTip}" ToolTip.ShowOnDisabled="True" />
@@ -534,7 +536,7 @@
                 <ListBoxItem AutomationProperties.Name="Summary" ToolTip.Tip="Summary (⌘3)"><c:Icon Kind="Dashboard" Size="16" /></ListBoxItem>
               </ListBox>
               <DropDownButton Classes="toolbar newButton" Name="NewButton" AutomationProperties.Name="New" ToolTip.Tip="New">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                   <c:Icon Kind="Plus" Size="14" VerticalAlignment="Center" />
                   <TextBlock Text="New" />
                 </StackPanel>
@@ -552,10 +554,10 @@
                 </DropDownButton.Flyout>
               </DropDownButton>
             </StackPanel>
-            <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
+            <TextBox Classes="toolbarSearch" Name="SearchBox" AutomationProperties.LandmarkType="Search" Text="{Binding Structures.Search}" PlaceholderText="Search"
                      IsVisible="{Binding IsListPage}" VerticalAlignment="Center" AutomationProperties.Name="Search structures">
               <TextBox.InnerLeftContent>
-                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
+                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="{StaticResource GapBefore8}" />
               </TextBox.InnerLeftContent>
             </TextBox>
           </c:TitleBandPanel>
@@ -575,7 +577,7 @@
                   Text="{Binding WorkPackageText}" AutomationProperties.Name="Work package notice">
           <Button Classes="link" Content="Send Back to the Office…" Command="{Binding SendBackCommand}" />
         </c:Banner>
-        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" />
+        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" AutomationProperties.LandmarkType="Main" />
         </DockPanel>
         <!-- The rounded corner where the panel meets the frame (Styles/Shell.axaml), only while the sidebar shows -->
         <Path Classes="contentCorner" IsVisible="{Binding IsSidebarVisible}" />
@@ -620,7 +622,7 @@
     <ItemsControl Name="ToastList" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{StaticResource ToastMargin}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <StackPanel Spacing="8" />
+          <StackPanel Spacing="{StaticResource Space8}" />
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -634,9 +636,9 @@
 
     <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. Hidden when idle; tasks that already ended are listed under the running one. -->
     <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Tasks">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="{StaticResource Space8}">
         <StackPanel IsVisible="{Binding Jobs.IsBusy}">
-         <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
+         <StackPanel Spacing="{StaticResource Space8}" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
           <TextBlock Classes="jobTitle" Text="{Binding Title}" />
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
           <DockPanel>
@@ -648,10 +650,10 @@
         <ItemsControl ItemsSource="{Binding Jobs.Waiting}" AutomationProperties.Name="Waiting tasks">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="svc:JobViewModel">
-              <DockPanel Margin="0,0,0,4">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
                 <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" AutomationProperties.Name="Remove from the queue" Command="{Binding StopCommand}" />
                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted" Text="Waiting" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Classes="muted" Text="Waiting" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center" />
               </DockPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -659,10 +661,10 @@
         <ItemsControl ItemsSource="{Binding Jobs.Finished}" AutomationProperties.Name="Finished tasks">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="svc:FinishedJob">
-              <DockPanel Margin="0,0,0,4">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
                 <Button DockPanel.Dock="Right" Classes="subtle" Content="Reveal" AutomationProperties.Name="Show in Finder" IsVisible="{Binding HasOutput}" Command="{Binding RevealCommand}" />
                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="muted" Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBlock Classes="muted" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center">
                   <Run Text="{Binding Result}" /><Run Text=", " /><Run Text="{Binding FinishedText}" />
                 </TextBlock>
               </DockPanel>

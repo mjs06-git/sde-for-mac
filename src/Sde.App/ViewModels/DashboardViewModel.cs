@@ -218,25 +218,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 	/// <summary>Reads the database again and rebuilds every number and bar.</summary>
 	public void Reload()
 	{
-		List<Guid> ids;
-		List<StructureSummary> inEvent = null;
-		if (_app.Scope.IsAll)
-		{
-			ids = _app.Store.ListMapPoints().Where(r => r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToList();
-		}
-		else
-		{
-			// Each structure's latest assessment in the event.
-			inEvent = _app.Store.ListStructures().Where(r => r.AssessmentID != null && _app.Scope.Includes(r.AssessmentID))
-				.GroupBy(r => r.PropertyID)
-				.Select(g => g.OrderByDescending(r => r.DateofInspection).ThenByDescending(r => r.LastUpdate).First())
-				.ToList();
-			ids = inEvent.Select(r => r.AssessmentID!.Value).ToList();
-		}
-		_files = _app.Store.LoadAssessmentHeaders(ids);
-		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
-		Summary = EventSummary.Build(_files, _app.Scope.IsAll ? _app.Store.GetProperties() : null, Title, _app.Store.Reference,
-			methods.SubstantialPercent, methods.ClosePercent, details: _app.Scope.Event?.ToDetails(), qa: methods.Qa);
+		(Summary, _files, List<StructureSummary> inEvent) = Compute(_app.Scope.Event, Title);
 		Show(Summary);
 		if (inEvent != null)
 		{
@@ -244,11 +226,41 @@ public sealed partial class DashboardViewModel : ViewModelBase
 			StructuresNote = "With an assessment in this event";
 			ShowStatuses(inEvent);
 		}
+		LoadCompare();
 		LoadCompliance();
 		LoadTeams();
 		OnPropertyChanged(nameof(IsAllEvents));
 		OnPropertyChanged(nameof(Subtitle));
 		OnPropertyChanged(nameof(ProgressTitle));
+	}
+
+	/// <summary>
+	/// The summary of one event (null: the whole database), the way the page shows it: each structure's latest assessment
+	/// in the event, or every mapped assessment for the whole database. Compare Events uses it for each side.
+	/// </summary>
+	private (EventSummary Summary, List<AssessmentFile> Files, List<StructureSummary> InEvent) Compute(EventRecord ev, string title)
+	{
+		List<Guid> ids;
+		List<StructureSummary> inEvent = null;
+		if (ev == null)
+		{
+			ids = _app.Store.ListMapPoints().Where(r => r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToList();
+		}
+		else
+		{
+			HashSet<Guid> members = _app.Store.AssessmentsInEvent(ev.EventID);
+			// Each structure's latest assessment in the event.
+			inEvent = _app.Store.ListStructures().Where(r => r.AssessmentID != null && members.Contains(r.AssessmentID.Value))
+				.GroupBy(r => r.PropertyID)
+				.Select(g => g.OrderByDescending(r => r.DateofInspection).ThenByDescending(r => r.LastUpdate).First())
+				.ToList();
+			ids = inEvent.Select(r => r.AssessmentID!.Value).ToList();
+		}
+		List<AssessmentFile> files = _app.Store.LoadAssessmentHeaders(ids);
+		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
+		EventSummary summary = EventSummary.Build(files, ev == null ? _app.Store.GetProperties() : null, title, _app.Store.Reference,
+			methods.SubstantialPercent, methods.ClosePercent, details: ev?.ToDetails(), qa: methods.Qa);
+		return (summary, files, inEvent);
 	}
 
 	/// <summary>How far the event's assessments have got through review.</summary>

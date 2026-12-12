@@ -108,6 +108,8 @@
 
   <!-- The toolbar: a large white title and a quiet subtitle, 32 px items, the view switch, New and the search field -->
   <Style Selector="TextBlock.toolbarTitle">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="FontWeight" Value="Bold" />

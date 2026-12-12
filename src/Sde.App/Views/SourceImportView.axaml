@@ -14,20 +14,20 @@
     <!-- One record of the preview: what it is, what it will do, its result and anything to know -->
     <DataTemplate x:Key="PreviewRow" x:DataType="vm:SourcePreviewRowViewModel">
       <Border Classes="previewRow" Classes.split="{Binding IsSplit}">
-        <Grid ColumnDefinitions="32,180,1.4*,150,250,1.6*" ColumnSpacing="8">
+        <Grid ColumnDefinitions="32,180,1.4*,150,250,1.6*" ColumnSpacing="{StaticResource Space8}">
           <CheckBox IsChecked="{Binding Include}" IsEnabled="{Binding CanInclude}" VerticalAlignment="Top" AutomationProperties.Name="{Binding Record, StringFormat='Import {0}'}" />
-          <Panel Grid.Column="1" VerticalAlignment="Top" Margin="0,4,0,0">
+          <Panel Grid.Column="1" VerticalAlignment="Top" Margin="{StaticResource SpaceAbove4}">
             <TextBlock Classes="recordCell" Text="{Binding Record}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsSplit}" />
             <TextBlock Classes="recordCell medium" Text="{Binding Building}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsSplit}" ToolTip.Tip="{Binding Record}" />
           </Panel>
-          <TextBlock Grid.Column="2" Text="{Binding Address}" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
-          <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="secondary" VerticalAlignment="Top" Margin="0,4,0,0" />
-          <StackPanel Grid.Column="4" Classes="result" Orientation="Horizontal" Spacing="7" VerticalAlignment="Top" Margin="0,4,0,0">
+          <TextBlock Grid.Column="2" Text="{Binding Address}" VerticalAlignment="Top" TextTrimming="CharacterEllipsis" Margin="{StaticResource SpaceAbove4}" />
+          <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="secondary" VerticalAlignment="Top" Margin="{StaticResource SpaceAbove4}" />
+          <StackPanel Grid.Column="4" Classes="result" Orientation="Horizontal" Spacing="7" VerticalAlignment="Top" Margin="{StaticResource SpaceAbove4}">
             <Ellipse Classes="dot" app:ThemeBrush.Fill="{Binding State, Converter={x:Static app:Converters.StatusDotKey}}" />
             <TextBlock Text="{Binding Result}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <TextBlock Grid.Column="5" Text="{Binding Note}" Classes="issue" Classes.required="{Binding IsProblem}" Classes.recommended="{Binding !IsProblem}"
-                     VerticalAlignment="Top" TextWrapping="Wrap" Margin="0,4,0,0" />
+                     VerticalAlignment="Top" TextWrapping="Wrap" Margin="{StaticResource SpaceAbove4}" />
         </Grid>
       </Border>
     </DataTemplate>
@@ -37,13 +37,13 @@
        column of white cards: the file and how it's laid out, the profile with its column mapping as a table, the file's
        words, the problems, then the preview grouped by the row of the file. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="{StaticResource PagePadding}" Spacing="20" MaxWidth="1160" HorizontalAlignment="Stretch">
+    <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}" MaxWidth="1160" HorizontalAlignment="Stretch">
       <!-- No file yet -->
       <Border Classes="dropCard" IsVisible="{Binding !HasFile}" Name="NoFileCard"
               ToolTip.Tip="Inspections from a permit system or a spreadsheet become assessments; a parcel list or assessor roll becomes structures. Importing an updated file later only changes what changed in it.">
         <Panel>
           <Rectangle Classes="dropOutline" />
-          <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+          <StackPanel Spacing="{StaticResource Space12}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
             <Border Classes="dropIcon"><c:Icon Kind="Import" /></Border>
             <TextBlock Classes="dropTitle" Text="Drop a spreadsheet here" />
             <TextBlock Classes="secondary" Text="Excel, CSV or DBF" HorizontalAlignment="Center" />
@@ -52,11 +52,11 @@
         </Panel>
       </Border>
 
-      <StackPanel Spacing="20" IsVisible="{Binding HasFile}">
+      <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding HasFile}">
         <!-- The file, and what it is -->
         <Border Classes="dataCard" Name="FileCard">
           <StackPanel Spacing="14">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space12}">
               <c:Icon Classes="cardIcon" Kind="Table" Margin="0" />
               <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                 <TextBlock Classes="cardHeading" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}" />
@@ -69,7 +69,7 @@
               </StackPanel>
             </Grid>
             <Border Classes="hairline" />
-            <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+            <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space10}">
               <TextBlock Classes="fieldLabel" Text="Source" />
               <TextBox Grid.Column="1" Text="{Binding SourceName}" PlaceholderText="e.g. Permits, County assessor"
                        ToolTip.Tip="The system or list the file comes from. It's shown next to each record ID and keeps two sources' record IDs apart."
@@ -113,7 +113,7 @@
               <TextBlock Grid.Row="4" Grid.Column="3" Classes="fieldLabel" Text="Item's value" IsVisible="{Binding IsChecklistLayout}" />
               <ComboBox Grid.Row="4" Grid.Column="4" ItemsSource="{Binding RawColumns}" SelectedItem="{Binding ValueColumn}" HorizontalAlignment="Stretch" IsVisible="{Binding IsChecklistLayout}" AutomationProperties.Name="Checklist value column" />
             </Grid>
-            <StackPanel Spacing="6" IsVisible="{Binding HasFilter}">
+            <StackPanel Spacing="{StaticResource Space6}" IsVisible="{Binding HasFilter}">
               <TextBlock Classes="fieldLabel" Text="Values to import" ToolTip.Tip="None checked imports every row" />
               <ItemsControl ItemsSource="{Binding FilterValues}">
                 <ItemsControl.ItemsPanel>
@@ -129,7 +129,7 @@
 
             <!-- A record that covers several buildings -->
             <Border Classes="hairline" />
-            <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" Name="SplitSettings">
+            <Grid ColumnDefinitions="150,*,24,150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="{StaticResource Space10}" Name="SplitSettings">
               <TextBlock Classes="fieldLabel" Text="One row is"
                          ToolTip.Tip="A row that covers several buildings becomes one structure each. Importing the file again updates the same structures; a building no longer listed is reported, never deleted." />
               <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:SourceImportViewModel.SplitModeChoices}" SelectedIndex="{Binding SplitModeIndex}" HorizontalAlignment="Stretch"
@@ -161,23 +161,23 @@
               <TextBlock Classes="cardHeading" Text="Profile" ToolTip.Tip="Remembers how a source maps to SDE, by its record ID column" />
             </DockPanel>
             <WrapPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,24,8">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,0,24,8">
                 <ComboBox ItemsSource="{Binding SavedProfiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="220" PlaceholderText="None saved yet" AutomationProperties.Name="Saved profile" />
                 <Button Classes="link" Content="Delete" Command="{Binding DeleteProfileCommand}" VerticalAlignment="Center"
                         IsVisible="{Binding SelectedProfile, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,24,8">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,0,24,8">
                 <TextBlock Text="Save as" VerticalAlignment="Center" Classes="secondary" />
                 <TextBox Text="{Binding ProfileName}" Width="200" AutomationProperties.Name="Profile name" />
                 <Button Content="Save Profile" Command="{Binding SaveProfileCommand}" />
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="{StaticResource SpaceBelow8}">
                 <TextBlock Text="Start from an example" VerticalAlignment="Center" Classes="secondary" />
                 <ComboBox ItemsSource="{Binding ExampleProfiles}" SelectedItem="{Binding SelectedExample}" MinWidth="200" PlaceholderText="Choose an example"
                           AutomationProperties.Name="Example profile" />
               </StackPanel>
             </WrapPanel>
-            <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,-8,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}" Margin="0,-8,0,0">
               <Button Classes="link" Content="Use a Profile Someone Shared…" Command="{Binding ImportProfileCommand}" />
               <Button Classes="link" Content="Show Profiles in Finder" Command="{Binding ShowProfilesFolderCommand}" />
             </StackPanel>
@@ -188,7 +188,7 @@
             <Border Classes="previewCard" ToolTip.Tip="A column or a fixed value for each field. Anything left out can be filled in later.">
               <StackPanel>
                 <Border Classes="previewHead">
-                  <Grid ColumnDefinitions="220,280,200,*" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="220,280,200,*" ColumnSpacing="{StaticResource Space10}">
                     <TextBlock Text="SDE field" />
                     <TextBlock Grid.Column="1" Text="Column" />
                     <TextBlock Grid.Column="2" Text="Or always" />
@@ -200,7 +200,7 @@
                     <DataTemplate x:DataType="vm:SourceFieldGroupViewModel">
                       <StackPanel IsVisible="{Binding IsShown}">
                         <ToggleButton Classes="groupToggle" IsChecked="{Binding IsExpanded}" AutomationProperties.Name="{Binding Header}">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
+                          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                             <Panel Width="14">
                               <c:Icon Kind="CaretRight" Size="12" IsVisible="{Binding !IsExpanded}" />
                               <c:Icon Kind="CaretDown" Size="12" IsVisible="{Binding IsExpanded}" />
@@ -212,8 +212,8 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:SourceFieldRowViewModel">
                               <Border Classes="previewRow">
-                                <StackPanel Spacing="4">
-                                  <Grid ColumnDefinitions="220,280,200,*" ColumnSpacing="10">
+                                <StackPanel Spacing="{StaticResource Space4}">
+                                  <Grid ColumnDefinitions="220,280,200,*" ColumnSpacing="{StaticResource Space10}">
                                     <TextBlock Text="{Binding Label}" TextWrapping="Wrap"
                                                FontWeight="{Binding IsMapped, Converter={x:Static app:Converters.BoldIf}}" />
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding Column}" HorizontalAlignment="Stretch"
@@ -222,7 +222,7 @@
                                              AutomationProperties.Name="{Binding Label, StringFormat='Value of {0} for every record'}" />
                                     <TextBlock Grid.Column="3" Text="{Binding Sample}" Classes="secondary" TextTrimming="CharacterEllipsis" />
                                   </Grid>
-                                  <Grid ColumnDefinitions="220,280" ColumnSpacing="10" IsVisible="{Binding HasColumn}">
+                                  <Grid ColumnDefinitions="220,280" ColumnSpacing="{StaticResource Space10}" IsVisible="{Binding HasColumn}">
                                     <TextBlock Text="holds" Classes="secondary" HorizontalAlignment="Right" IsVisible="{Binding HasModes}" />
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" HorizontalAlignment="Stretch" IsVisible="{Binding HasModes}"
                                               AutomationProperties.Name="{Binding Label, StringFormat='What the {0} column holds'}">
@@ -241,9 +241,9 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border Classes="previewFoot">
-                  <StackPanel Spacing="8">
+                  <StackPanel Spacing="{StaticResource Space8}">
                     <CheckBox Content="Start new records from my default values, with the file's on top" IsChecked="{Binding UseDefaultValues}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsInspectionsMode}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding IsInspectionsMode}">
                       <TextBlock Text="Copy the record ID into" VerticalAlignment="Center" />
                       <ComboBox ItemsSource="{Binding CustomFieldChoices}" SelectedIndex="{Binding RecordIdCustomField}" MinWidth="200"
                                 ToolTip.Tip="A custom field is included in the FEMA export, so the state can see each assessment's record ID"
@@ -258,7 +258,7 @@
 
         <!-- Values to match -->
         <Border Classes="dataCard" IsVisible="{Binding HasValues}" Name="ValuesCard">
-          <StackPanel Spacing="12">
+          <StackPanel Spacing="{StaticResource Space12}">
             <DockPanel Classes="cardHead" Margin="0">
               <c:Icon Classes="cardIcon" Kind="List" />
               <TextBlock Classes="cardHeading" Text="The file's words, SDE's choices" ToolTip.Tip="{Binding ValuesSummary}" />
@@ -267,7 +267,7 @@
             <Border Classes="previewCard">
               <StackPanel>
                 <Border Classes="previewHead">
-                  <Grid ColumnDefinitions="200,240,130,*" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="200,240,130,*" ColumnSpacing="{StaticResource Space10}">
                     <TextBlock Text="Field" />
                     <TextBlock Grid.Column="1" Text="In the file" />
                     <TextBlock Grid.Column="3" Text="Means in SDE" />
@@ -277,7 +277,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SourceValueRowViewModel">
                       <Border Classes="previewRow">
-                        <Grid ColumnDefinitions="200,240,130,*" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="200,240,130,*" ColumnSpacing="{StaticResource Space10}">
                           <TextBlock Text="{Binding FieldLabel}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Classes="medium" Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="secondary num" />
@@ -297,13 +297,13 @@
 
         <!-- What stops the import, what is worth knowing, and structures a row no longer lists -->
         <Border Classes="dataCard" IsVisible="{Binding HasIssues}" Name="ProblemsCard">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="{StaticResource Space10}">
             <DockPanel Classes="cardHead" Margin="0">
               <c:Icon Classes="cardIcon" Kind="WarningCircle" />
               <TextBlock Classes="cardHeading" Text="To check before importing" />
             </DockPanel>
             <Border Classes="subtle" Padding="14,10" IsVisible="{Binding NeedsBuildingValueConfirmation}">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
                 <TextBlock Classes="medium" Text="{Binding BuildingValueQuestion}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Confirm Building Value…" Command="{Binding ConfirmBuildingValueCommand}" />
               </Grid>
@@ -311,7 +311,7 @@
             <ItemsControl ItemsSource="{Binding MappingProblemLines}" Name="ProblemList">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <DockPanel Classes="issueLine required" Margin="0,2">
+                  <DockPanel Classes="issueLine required" Margin="{StaticResource LineInset}">
                     <c:Icon DockPanel.Dock="Left" />
                     <TextBlock Classes="issue required" Text="{Binding}" />
                   </DockPanel>
@@ -321,19 +321,19 @@
             <ItemsControl ItemsSource="{Binding ShapeNoteLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <DockPanel Classes="issueLine recommended" Margin="0,2">
+                  <DockPanel Classes="issueLine recommended" Margin="{StaticResource LineInset}">
                     <c:Icon DockPanel.Dock="Left" Kind="Warning" />
                     <TextBlock Classes="issue recommended" Text="{Binding}" />
                   </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <StackPanel Spacing="4" IsVisible="{Binding HasMissingSplitStructures}" Name="MissingSplitList">
+            <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasMissingSplitStructures}" Name="MissingSplitList">
               <TextBlock Classes="medium" Text="No longer in the file" ToolTip.Tip="Made earlier from a row that now lists fewer buildings. They stay as they are; SDE never deletes them for you." />
               <ItemsControl ItemsSource="{Binding MissingSplitStructures}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <DockPanel Classes="issueLine suggested" Margin="0,2">
+                    <DockPanel Classes="issueLine suggested" Margin="{StaticResource LineInset}">
                       <c:Icon DockPanel.Dock="Left" Kind="Info" />
                       <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" />
                     </DockPanel>
@@ -346,7 +346,7 @@
 
         <!-- Preview and import -->
         <Border Classes="dataCard" Name="PreviewCard">
-          <StackPanel Spacing="12">
+          <StackPanel Spacing="{StaticResource Space12}">
             <DockPanel Classes="cardHead" Margin="0">
               <c:Icon Classes="cardIcon" Kind="Review" />
               <TextBlock Classes="cardHeading" Text="What will happen" ToolTip.Tip="Records match by source and IDs. Final assessments are never changed." />
@@ -356,7 +356,7 @@
             <Border Classes="previewCard">
               <DockPanel>
                 <Border DockPanel.Dock="Top" Classes="previewHead">
-                  <Grid ColumnDefinitions="32,180,1.4*,150,250,1.6*" ColumnSpacing="8">
+                  <Grid ColumnDefinitions="32,180,1.4*,150,250,1.6*" ColumnSpacing="{StaticResource Space8}">
                     <TextBlock Grid.Column="1" Text="Record ID" />
                     <TextBlock Grid.Column="2" Text="Structure" />
                     <TextBlock Grid.Column="3" Text="Will be" />
@@ -369,7 +369,7 @@
                       <DataTemplate x:DataType="vm:SourcePreviewGroupViewModel">
                         <StackPanel>
                           <Border Classes="groupHead" IsVisible="{Binding IsSplit}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                               <c:Icon Kind="Structures" Size="14" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
                               <TextBlock Classes="medium num" Text="{Binding Header}" />
                             </StackPanel>

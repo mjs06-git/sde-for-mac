@@ -68,6 +68,48 @@ public class AppServicesTests
 		}
 	}
 
+	/// <summary>A file from the release with only the Larger text switch on reads as Larger; a chosen size is kept, and the old switch still follows it.</summary>
+	[Fact]
+	public void Settings_TextSize_ReadsTheOldSwitch_AndKeepsWritingIt()
+	{
+		WithSettingsFolder(path =>
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+			File.WriteAllText(path, "{\"LargerText\":true}");
+			Assert.Equal(TextSize.Larger, AppSettings.Load(path).TextSize);
+			File.WriteAllText(path, "{}");
+			Assert.Equal(TextSize.Default, AppSettings.Load(path).TextSize);
+
+			AppSettings settings = AppSettings.Load(path);
+			settings.TextSize = TextSize.Largest;
+			settings.Save(path);
+			Assert.True(AppSettings.Load(path).LargerText);
+			Assert.Equal(TextSize.Largest, AppSettings.Load(path).TextSize);
+			settings.TextSize = TextSize.Default;
+			settings.Save(path);
+			Assert.Equal(TextSize.Default, AppSettings.Load(path).TextSize);
+			Assert.False(AppSettings.Load(path).LargerText);
+		});
+	}
+
+	/// <summary>Largest has every key Larger has, and each is bigger.</summary>
+	[AvaloniaFact]
+	public void TextLargest_IsBiggerThanLarger_ForEveryKey()
+	{
+		Avalonia.Application app = Avalonia.Application.Current!;
+		Dictionary<string, double> Sizes(TextSize size)
+		{
+			Appearance.SetTextSize(app, size);
+			var loaded = (Avalonia.Controls.ResourceDictionary)((Avalonia.Markup.Xaml.Styling.ResourceInclude)app.Resources.MergedDictionaries.Last()).Loaded;
+			return loaded.ToDictionary(kv => (string)kv.Key, kv => (double)kv.Value);
+		}
+		Dictionary<string, double> larger = Sizes(TextSize.Larger);
+		Dictionary<string, double> largest = Sizes(TextSize.Largest);
+		Appearance.SetTextSize(app, TextSize.Default);
+		Assert.Equal(larger.Keys.Order(), largest.Keys.Order());
+		Assert.All(larger, kv => Assert.True(largest[kv.Key] > kv.Value, kv.Key));
+	}
+
 	[Theory]
 	[InlineData("cut short")]
 	[InlineData("empty")]

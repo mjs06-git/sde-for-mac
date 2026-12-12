@@ -18,16 +18,16 @@
       </Grid>
       <Border DockPanel.Dock="Top" Classes="divider" />
       <Border DockPanel.Dock="Bottom" Classes="paletteFooter">
-        <StackPanel Orientation="Horizontal" Spacing="16">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
             <Border Classes="kbd"><TextBlock Text="↑↓" /></Border>
             <TextBlock Classes="muted" Text="to move" VerticalAlignment="Center" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
             <Border Classes="kbd"><TextBlock Text="↩" /></Border>
             <TextBlock Classes="muted" Text="to open" VerticalAlignment="Center" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
             <Border Classes="kbd"><TextBlock Text="esc" /></Border>
             <TextBlock Classes="muted" Text="to close" VerticalAlignment="Center" />
           </StackPanel>

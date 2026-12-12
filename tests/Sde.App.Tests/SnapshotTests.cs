@@ -51,6 +51,7 @@ public class SnapshotTests
 	[InlineData("high-contrast")]
 	[InlineData("compact")]
 	[InlineData("larger-text")]
+	[InlineData("largest-text")]
 	[InlineData("minimum-window")]
 	public void KeyViews_MatchTheirBaselines(string look)
 	{
@@ -63,7 +64,7 @@ public class SnapshotTests
 			// Set every switch, so neither another test nor SDE_TEST_COMPACT changes the look.
 			HighContrast.Set(app, look == "high-contrast");
 			Appearance.SetDensity(app, look == "compact");
-			Appearance.SetLargerText(app, look == "larger-text");
+			Appearance.SetTextSize(app, look == "larger-text" ? TextSize.Larger : look == "largest-text" ? TextSize.Largest : TextSize.Default);
 			using (UiSession ui = new UiSession(look == "dark" ? ThemeVariant.Dark : ThemeVariant.Light, small ? 1100 : 1440, small ? 680 : 900))
 			{
 				ScreenTourTests.AddSamples(ui.Store);
@@ -121,7 +122,7 @@ public class SnapshotTests
 		{
 			HighContrast.Set(app, false);
 			Appearance.SetDensity(app, Appearance.StartCompact);
-			Appearance.SetLargerText(app, false);
+			Appearance.SetTextSize(app, TextSize.Default);
 			app.RequestedThemeVariant = ThemeVariant.Light;
 		}
 		Assert.True(problems.Count == 0, string.Join("\n", problems));

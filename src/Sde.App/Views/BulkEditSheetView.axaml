@@ -4,8 +4,8 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.BulkEditSheetView"
              x:DataType="sh:BulkEditSheetViewModel">
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Field" />
       <ComboBox ItemsSource="{Binding Fields}" SelectedItem="{Binding SelectedField}" HorizontalAlignment="Stretch" MaxDropDownHeight="420"
                 PlaceholderText="Choose a field" AutomationProperties.Name="Field to set" />

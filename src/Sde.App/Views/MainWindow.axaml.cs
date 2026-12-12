@@ -39,6 +39,8 @@ public partial class MainWindow : Window, IDialogs
 			Classes.Add(Motion.Class);
 		}
 		this.FindControl<ItemsControl>("ToastList").ItemsSource = Toasts.Items;
+		// The Mac sends no appearance change for Differentiate Without Color, so read it again on coming back from System Settings
+		Activated += (_, _) => DifferentiateWithoutColor.Refresh();
 		SetUpWindowDrops();
 		SetUpSidebarReorder();
 		// Tab always moves on; a sheet or the palette keeps Tab inside it and gives focus back when it closes.
@@ -53,6 +55,7 @@ public partial class MainWindow : Window, IDialogs
 					if (e.Property == Avalonia.Controls.Presenters.ContentPresenter.ChildProperty)
 					{
 						ShowPageToolbar(pages.Content, presenter.Child);
+						FadeIn(presenter.Child);
 					}
 				};
 			}
@@ -68,13 +71,30 @@ public partial class MainWindow : Window, IDialogs
 		bar.Content = view is null ? null : PageChrome.GetToolbar(view);
 	}
 
+	/// <summary>A page that opens fades in over the MotionFast time (only with motion on).</summary>
+	private void FadeIn(Control view)
+	{
+		if (view is null || !Classes.Contains(Motion.Class) || !IsLoaded || this.FindResource("MotionFast") is not TimeSpan duration)
+		{
+			return;
+		}
+		Animation fade = new Animation
+		{
+			Duration = duration,
+			Easing = new CubicEaseOut(),
+			Children =
+			{
+				new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0d) } },
+				new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1d) } },
+			},
+		};
+		_ = fade.RunAsync(view);
+	}
+
 	/// <summary>The toasts shown at the bottom of the window (<see cref="Notify(string, string, bool)"/> adds one).</summary>
 	public ToastHost Toasts { get; } = new ToastHost();
 
 	// ───────────── Shell: the sidebar, the palette ─────────────
-
-	/// <summary>How long the sidebar takes to slide in or out (only with motion on).</summary>
-	private static readonly TimeSpan SidebarSlide = TimeSpan.FromMilliseconds(180);
 
 	/// <summary>
 	/// Shows or hides the sidebar. With motion on, its width slides between nothing and its full width (the host clips
@@ -84,7 +104,7 @@ public partial class MainWindow : Window, IDialogs
 	{
 		Panel host = this.FindControl<Panel>("SidebarHost");
 		bool visible = main.IsSidebarVisible;
-		if (!animate || !Classes.Contains(Motion.Class) || !IsLoaded)
+		if (!animate || !Classes.Contains(Motion.Class) || !IsLoaded || this.FindResource("MotionStandard") is not TimeSpan slideTime)
 		{
 			host.IsVisible = visible;
 			return;
@@ -92,7 +112,7 @@ public partial class MainWindow : Window, IDialogs
 		double full = main.SidebarWidth;
 		Animation slide = new Animation
 		{
-			Duration = SidebarSlide,
+			Duration = slideTime,
 			Easing = new CubicEaseOut(),
 			Children =
 			{
@@ -367,9 +387,16 @@ public partial class MainWindow : Window, IDialogs
 		// The Dock icon's menu (macOS) lists the same databases, and is kept in step with them.
 		if (Application.Current != null)
 		{
-			NativeMenu dock = new NativeMenu();
+			// Refilled in place: setting a second menu makes Avalonia's macOS exporter throw ("The menu being updated
+			// does not match") on every database switch.
+			NativeMenu dock = NativeDock.GetMenu(Application.Current);
+			if (dock == null)
+			{
+				dock = new NativeMenu();
+				NativeDock.SetMenu(Application.Current, dock);
+			}
+			dock.Items.Clear();
 			RecentItems(main).ForEach(dock.Items.Add);
-			NativeDock.SetMenu(Application.Current, dock);
 		}
 		NativeMenu menu = NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "File")?.Menu?
 			.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "Open Recent")?.Menu;
@@ -463,6 +490,8 @@ public partial class MainWindow : Window, IDialogs
 		Toasts.Show(title, message, isError ? Tone.Danger : Tone.Success, actionText, action);
 
 	public void Open(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { path }, UseShellExecute = false });
+
+	public bool CanPreviewPdf => Controls.MacWebView.IsSupportedFor(this);
 
 	public void Reveal(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", path }, UseShellExecute = false });
 

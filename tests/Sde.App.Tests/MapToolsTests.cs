@@ -305,6 +305,70 @@ public class MapToolsTests
 	}
 
 	[AvaloniaFact]
+	public async Task Zones_AreSavedFromADrawnArea_ShownSelectedAndAssignedToATeam()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+		map.SetModeCommand.Execute(MapMode.Select);
+		map.IsPolygonSelect = true;
+		ui.Pump();
+		Assert.False(map.HasLastArea);
+
+		// Draw around River only, then keep the area as a zone.
+		Draw(ui, view, Box(39.100, -84.515, 39.106, -84.508));
+		Assert.True(map.HasLastArea);
+		Task saving = map.SaveZoneCommand.ExecuteAsync(null);
+		ui.Pump();
+		NameSheetViewModel name = Assert.IsType<NameSheetViewModel>(ui.Main.Sheets.Current);
+		name.Name = "River bank";
+		name.OkCommand.Execute(null);
+		await saving;
+		MapZoneViewModel zone = Assert.Single(map.Zones);
+		Assert.Equal("River bank", Assert.Single(ui.Store.GetMapZones()).Name);
+		Assert.Equal("No team yet", zone.TeamText);
+
+		// Shown on the map as a layer both renderers draw; hidden again, it is gone.
+		Assert.Equal("zones", Assert.Single(map.MapLayers().OfType<MapFeatureLayer>()).Key);
+		zone.IsShown = false;
+		Assert.Empty(map.MapLayers().OfType<MapFeatureLayer>());
+
+		// Select picks the structures inside, as drawing the area did.
+		map.ClearCheckedCommand.Execute(null);
+		Assert.False(map.HasLastArea);
+		zone.SelectCommand.Execute(null);
+		Assert.Equal("River", ui.Store.GetProperty(Assert.Single(map.SelectedStructures())).StreetName);
+		Guid river = Assert.Single(map.StructuresInZone(zone));
+
+		// Assign goes through the same sheet and store call as a selection, and the zone remembers the team.
+		Task assigning = zone.AssignCommand.ExecuteAsync(null);
+		ui.Pump();
+		AssignTeamSheetViewModel team = Assert.IsType<AssignTeamSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal("Assign 1 structure to a team", team.Title);
+		team.Team = team.Teams.Single(t => t.IsNew);
+		team.NewTeamName = "North crew";
+		team.AssignCommand.Execute(null);
+		await assigning;
+		AssignmentRecord assignment = Assert.Single(ui.Store.GetAssignments());
+		Assert.Equal((river, AssignmentStatuses.Assigned), (assignment.PropertyID, assignment.Status));
+		Assert.Equal("North crew", zone.TeamText);
+		Assert.Equal(assignment.TeamID, Assert.Single(ui.Store.GetMapZones()).TeamID);
+
+		// A box drawn with the select tool can be kept too (the canvas reports its corners).
+		map.IsPolygonSelect = false;
+		view.Map.SelectBox(new Rect(view.Map.ToScreen(39.112, -84.505), view.Map.ToScreen(39.108, -84.495)), add: false);
+		Assert.True(map.HasLastArea);
+
+		// Rename in the list, then delete.
+		zone.Name = "River bank east";
+		Assert.Equal("River bank east", Assert.Single(ui.Store.GetMapZones()).Name);
+		zone.DeleteCommand.Execute(null);
+		Assert.Empty(ui.Store.GetMapZones());
+		Assert.False(map.HasZones);
+	}
+
+	[AvaloniaFact]
 	public void Bookmarks_SaveTheView_GoBackToIt_AndStayWithTheDatabase()
 	{
 		using UiSession ui = new UiSession();

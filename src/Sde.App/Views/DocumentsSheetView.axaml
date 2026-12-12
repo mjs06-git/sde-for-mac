@@ -10,7 +10,7 @@
     <Border Classes="sheetTable" IsVisible="{Binding HasRows}" Name="DocumentsTable">
       <StackPanel>
         <Border Classes="sheetTableHead">
-          <Grid ColumnDefinitions="*,140,92,100,100" ColumnSpacing="10">
+          <Grid ColumnDefinitions="*,140,92,100,100" ColumnSpacing="{StaticResource Space10}">
             <TextBlock Classes="colHead" Text="Document" />
             <TextBlock Grid.Column="1" Classes="colHead" Text="Kind" />
             <TextBlock Grid.Column="2" Classes="colHead" Text="Added" />
@@ -22,7 +22,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="sh:DocumentRowViewModel">
                 <Border Classes="sheetTableRow documentRow" Background="Transparent" DoubleTapped="OnRowDoubleTapped">
-                  <Grid ColumnDefinitions="*,140,92,100,100" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="*,140,92,100,100" ColumnSpacing="{StaticResource Space10}">
                     <StackPanel VerticalAlignment="Center" Spacing="1">
                       <TextBlock Classes="medium" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
                       <TextBlock Classes="secondary sm" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}" />
@@ -30,7 +30,7 @@
                     <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding KindText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding AddedText}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="3" Classes="secondary" Text="{Binding AddedBy}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource Space2}" HorizontalAlignment="Right">
                       <Button Classes="icon" Command="{Binding Sheet.OpenCommand}" CommandParameter="{Binding}"
                               AutomationProperties.Name="{Binding OpenLabel}" ToolTip.Tip="Open">
                         <c:Icon Kind="OpenExternal" Size="15" />
@@ -55,7 +55,7 @@
 
     <!-- No documents yet: where they can go -->
     <Border Classes="dropZone" IsVisible="{Binding !HasRows}" Name="DocumentsDropZone">
-      <StackPanel HorizontalAlignment="Center" Spacing="8">
+      <StackPanel HorizontalAlignment="Center" Spacing="{StaticResource Space8}">
         <c:Icon Kind="Attachment" Size="26" Classes="tertiary" HorizontalAlignment="Center" />
         <TextBlock Classes="medium" Text="Drag a document here" HorizontalAlignment="Center" />
         <TextBlock Classes="muted" Text="PDFs, pictures and office files" HorizontalAlignment="Center" />
@@ -64,19 +64,19 @@
 
     <!-- A file chosen or dropped: its kind and title, then Keep -->
     <Border Classes="pendingDocument" IsVisible="{Binding IsAdding}" Name="PendingDocument">
-      <StackPanel Spacing="12">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel Spacing="{StaticResource Space12}">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
           <c:Icon Kind="Attachment" Size="16" VerticalAlignment="Center" />
           <TextBlock Classes="semibold" Text="{Binding PendingName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </StackPanel>
-        <Grid ColumnDefinitions="200,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <Grid ColumnDefinitions="200,*" ColumnSpacing="{StaticResource Space12}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Kind" />
           <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Title" />
           <ComboBox Grid.Row="1" ItemsSource="{x:Static sh:DocumentsSheetViewModel.Kinds}" SelectedItem="{Binding PendingKind}" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Kind of document" Name="PendingKindBox" />
           <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PendingTitle}" AutomationProperties.Name="Title of the document" MaxLength="120" Name="PendingTitleBox" />
         </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
           <Button Content="Don't Add" Command="{Binding DiscardCommand}" MinWidth="90" HorizontalContentAlignment="Center" />
           <Button Classes="primary" Content="Keep with the Structure" Command="{Binding KeepCommand}" HorizontalContentAlignment="Center" Name="KeepDocumentButton" />
         </StackPanel>

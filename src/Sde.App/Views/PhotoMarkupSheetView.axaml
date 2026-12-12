@@ -7,10 +7,10 @@
              x:DataType="sh:PhotoMarkupSheetViewModel">
   <!-- Marking up a photo: the tools, the photo, and in the footer Clear All (red), Undo and the count. A locked
        assessment's photo can only be looked at, so its footer is a single Done. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" Text="{Binding Instruction}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
 
-    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" IsVisible="{Binding IsEditable}">
+    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space12}" IsVisible="{Binding IsEditable}">
       <ListBox Classes="segmented" ItemsSource="{x:Static sh:PhotoMarkupSheetViewModel.ToolNames}" SelectedIndex="{Binding ToolIndex}"
                AutomationProperties.Name="What to draw" VerticalAlignment="Center" />
       <ListBox Grid.Column="1" Classes="segmented" ItemsSource="{x:Static sh:PhotoMarkupSheetViewModel.Colours}" SelectedItem="{Binding Colour}"
@@ -40,7 +40,7 @@
     <c:SheetFooter LeadingText="Clear All" LeadingCommand="{Binding ClearAllCommand}" IsLeadingDestructive="True"
                    IsLeadingVisible="{Binding IsEditable}" IsLeadingEnabled="{Binding HasMarks}" LeadingAutomationName="Take every mark off the photo"
                    IsDone="{Binding !IsEditable}" PrimaryText="Save" PrimaryCommand="{Binding SaveCommand}">
-      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsEditable}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}" IsVisible="{Binding IsEditable}">
         <Button Content="Undo" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" ToolTip.Tip="Take back the last change" />
         <TextBlock Classes="muted" Text="{Binding CountText}" VerticalAlignment="Center" />
       </StackPanel>

@@ -5,7 +5,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.ErrorSheetView"
              x:DataType="svc:ErrorSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <TextBox Classes="mono" Text="{Binding Details, Mode=OneWay}" IsReadOnly="True" IsVisible="{Binding ShowDetails}" TextWrapping="Wrap" MaxHeight="260"
              AutomationProperties.Name="Error details" />

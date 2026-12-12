@@ -15,7 +15,7 @@
     <!-- A group of fields, two to a row (one when the editor is narrow), on a hairline -->
     <DataTemplate DataType="ed:FieldGroupViewModel">
       <Border Classes="formGroup" IsVisible="{Binding IsVisible}">
-        <StackPanel Spacing="12">
+        <StackPanel Spacing="{StaticResource Space12}">
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasTitle}">
             <TextBlock Classes="h3" Text="{Binding Title}" ToolTip.Tip="{Binding Note}" VerticalAlignment="Center" />
             <Button Grid.Column="1" Classes="link" Content="{Binding ActionText}" Command="{Binding ActionCommand}" IsVisible="{Binding HasAction}" VerticalAlignment="Top" />
@@ -35,7 +35,7 @@
         <TextBlock Classes="stepHeading" Text="{Binding Title}" />
 
         <Border Classes="formGroup">
-          <StackPanel Spacing="12">
+          <StackPanel Spacing="{StaticResource Space12}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="h3" Text="Square footage" VerticalAlignment="Center" ToolTip.Tip="Rectangles (length × width × stories), or a total." />
               <TextBlock Classes="xl semibold num" Grid.Column="1" Text="{Binding Editor.SquareFootage, Converter={x:Static app:Converters.SquareFeet}}" VerticalAlignment="Center" Margin="12,0,0,0" />
@@ -43,7 +43,7 @@
             <ItemsControl ItemsSource="{Binding Editor.Shapes}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="ed:ShapeViewModel">
-                  <Border Classes="subtle" Margin="0,0,0,8">
+                  <Border Classes="subtle" Margin="{StaticResource SpaceBelow8}">
                     <Grid ColumnDefinitions="88,*,Auto,Auto" RowDefinitions="Auto,Auto">
                       <TextBlock Classes="medium" Text="{Binding Kind}" VerticalAlignment="Center" />
                       <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Description (optional)" AutomationProperties.Name="Shape description" />
@@ -52,8 +52,8 @@
                               Command="{Binding RemoveCommand}">
                         <c:Icon Kind="Close" Size="14" />
                       </Button>
-                      <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="6" Margin="0,8,0,0">
-                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsTotalOnly}">
+                      <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="{StaticResource Space6}" Margin="{StaticResource SpaceAbove8}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" IsVisible="{Binding !IsTotalOnly}">
                           <TextBlock Text="A" Width="12" VerticalAlignment="Center" Classes="caption semibold" />
                           <NumericUpDown Value="{Binding LengthA}" AutomationProperties.Name="Part A length" PlaceholderText="Length" Width="84" ShowButtonSpinner="False" Minimum="0" FormatString="0.##" />
                           <TextBlock Text="×" VerticalAlignment="Center" Classes="muted" />
@@ -62,7 +62,7 @@
                           <NumericUpDown Value="{Binding StoriesA}" AutomationProperties.Name="Part A stories" PlaceholderText="Stories" Width="76" Minimum="1" Maximum="99" FormatString="0" />
                           <TextBlock Text="stories" VerticalAlignment="Center" Classes="muted" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasB}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" IsVisible="{Binding HasB}">
                           <TextBlock Text="B" Width="12" VerticalAlignment="Center" Classes="caption semibold" />
                           <NumericUpDown Value="{Binding LengthB}" AutomationProperties.Name="Part B length" PlaceholderText="Length" Width="84" ShowButtonSpinner="False" Minimum="0" FormatString="0.##" />
                           <TextBlock Text="×" VerticalAlignment="Center" Classes="muted" />
@@ -71,7 +71,7 @@
                           <NumericUpDown Value="{Binding StoriesB}" AutomationProperties.Name="Part B stories" PlaceholderText="Stories" Width="76" Minimum="1" Maximum="99" FormatString="0" />
                           <TextBlock Text="stories" VerticalAlignment="Center" Classes="muted" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasC}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" IsVisible="{Binding HasC}">
                           <TextBlock Text="C" Width="12" VerticalAlignment="Center" Classes="caption semibold" />
                           <NumericUpDown Value="{Binding LengthC}" AutomationProperties.Name="Part C length" PlaceholderText="Length" Width="84" ShowButtonSpinner="False" Minimum="0" FormatString="0.##" />
                           <TextBlock Text="×" VerticalAlignment="Center" Classes="muted" />
@@ -114,7 +114,7 @@
 
         <Border Classes="formGroup" IsVisible="{Binding Editor.CostAdjustments.Count, Converter={x:Static app:Converters.IsPositive}}">
           <StackPanel>
-            <TextBlock Classes="h3" Text="Cost adjustments" Margin="0,0,0,12" ToolTip.Tip="Features that add to the replacement cost." />
+            <TextBlock Classes="h3" Text="Cost adjustments" Margin="{StaticResource SpaceBelow12}" ToolTip.Tip="Features that add to the replacement cost." />
             <Border Classes="tableHead">
               <Grid ColumnDefinitions="*,52,104,128,104">
                 <TextBlock Classes="colHead" Text="Item" />
@@ -129,10 +129,10 @@
                 <DataTemplate x:DataType="ed:CostAdjustmentRowViewModel">
                   <Border Classes="tableRow">
                     <Grid ColumnDefinitions="*,52,104,128,104">
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
                       <TextBlock Grid.Column="1" Text="{Binding Units}" Classes="muted" VerticalAlignment="Center" />
-                      <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} quantity'}" ShowButtonSpinner="False" Minimum="0" FormatString="0.##" Margin="0,0,8,0" Classes="number" />
-                      <NumericUpDown Grid.Column="3" Value="{Binding UnitCost}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} unit cost'}" ShowButtonSpinner="False" FormatString="N2" Margin="0,0,8,0" Classes="number">
+                      <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} quantity'}" ShowButtonSpinner="False" Minimum="0" FormatString="0.##" Margin="{StaticResource GapAfter8}" Classes="number" />
+                      <NumericUpDown Grid.Column="3" Value="{Binding UnitCost}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} unit cost'}" ShowButtonSpinner="False" FormatString="N2" Margin="{StaticResource GapAfter8}" Classes="number">
                         <NumericUpDown.InnerLeftContent><TextBlock Classes="adorn" Text="$" Margin="10,0,0,0" /></NumericUpDown.InnerLeftContent>
                       </NumericUpDown>
                       <TextBlock Grid.Column="4" Text="{Binding TotalCost, Converter={x:Static app:Converters.Money}}" Classes="money" VerticalAlignment="Center" />
@@ -146,7 +146,7 @@
 
         <Border Classes="formGroup">
           <StackPanel>
-            <TextBlock Classes="h3" Text="Additional adjustments" Margin="0,0,0,12" ToolTip.Tip="Up to 7 lines." />
+            <TextBlock Classes="h3" Text="Additional adjustments" Margin="{StaticResource SpaceBelow12}" ToolTip.Tip="Up to 7 lines." />
             <Border Classes="tableHead">
               <Grid ColumnDefinitions="*,104,128,104">
                 <TextBlock Classes="colHead" Text="Description" />
@@ -160,9 +160,9 @@
                 <DataTemplate x:DataType="ed:AdditionalAdjustmentRowViewModel">
                   <Border Classes="tableRow">
                     <Grid ColumnDefinitions="*,104,128,104">
-                      <TextBox Text="{Binding Name}" PlaceholderText="{Binding Number, StringFormat='Adjustment {0}'}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} name'}" Margin="0,0,8,0" />
-                      <NumericUpDown Grid.Column="1" Value="{Binding Quantity}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} quantity'}" ShowButtonSpinner="False" FormatString="0.##" Margin="0,0,8,0" Classes="number" />
-                      <NumericUpDown Grid.Column="2" Value="{Binding UnitCost}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} unit cost'}" ShowButtonSpinner="False" FormatString="N2" Margin="0,0,8,0" Classes="number">
+                      <TextBox Text="{Binding Name}" PlaceholderText="{Binding Number, StringFormat='Adjustment {0}'}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} name'}" Margin="{StaticResource GapAfter8}" />
+                      <NumericUpDown Grid.Column="1" Value="{Binding Quantity}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} quantity'}" ShowButtonSpinner="False" FormatString="0.##" Margin="{StaticResource GapAfter8}" Classes="number" />
+                      <NumericUpDown Grid.Column="2" Value="{Binding UnitCost}" AutomationProperties.Name="{Binding Number, StringFormat='Additional adjustment {0} unit cost'}" ShowButtonSpinner="False" FormatString="N2" Margin="{StaticResource GapAfter8}" Classes="number">
                         <NumericUpDown.InnerLeftContent><TextBlock Classes="adorn" Text="$" Margin="10,0,0,0" /></NumericUpDown.InnerLeftContent>
                       </NumericUpDown>
                       <TextBlock Grid.Column="3" Text="{Binding TotalCost, Converter={x:Static app:Converters.Money}}" Classes="money" VerticalAlignment="Center" />
@@ -180,13 +180,13 @@
           <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
             <TextBlock Grid.Row="0" Text="Base cost × square footage × geographic adjustment" Classes="secondary" />
             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Editor.Cost, Converter={x:Static app:Converters.Money}}" Classes="money" />
-            <TextBlock Grid.Row="1" Text="+ Adjustments" Classes="secondary" Margin="0,6,0,0" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Editor.Assessment.TotalAdjustments, Converter={x:Static app:Converters.Money}}" Classes="money" Margin="0,6,0,0" />
+            <TextBlock Grid.Row="1" Text="+ Adjustments" Classes="secondary" Margin="{StaticResource SpaceAbove6}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Editor.Assessment.TotalAdjustments, Converter={x:Static app:Converters.Money}}" Classes="money" Margin="{StaticResource SpaceAbove6}" />
             <Border Grid.Row="2" Grid.ColumnSpan="2" Classes="rule" Margin="0,10,0,0" />
             <TextBlock Classes="semibold" Grid.Row="2" Text="Replacement cost" Margin="0,20,0,0" />
             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Editor.Assessment.TotalReplacementCost, Converter={x:Static app:Converters.Money}}" Classes="money semibold" Margin="0,20,0,0" />
-            <TextBlock Grid.Row="3" Text="− Depreciation" Classes="secondary" Margin="0,6,0,0" />
-            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Editor.Assessment.DepreciationValue, Converter={x:Static app:Converters.Percent}}" Classes="money" Margin="0,6,0,0" />
+            <TextBlock Grid.Row="3" Text="− Depreciation" Classes="secondary" Margin="{StaticResource SpaceAbove6}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Editor.Assessment.DepreciationValue, Converter={x:Static app:Converters.Percent}}" Classes="money" Margin="{StaticResource SpaceAbove6}" />
             <TextBlock Classes="semibold" Grid.Row="4" Text="Actual cash value (pre-damage)" Margin="0,10,0,0" />
             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Editor.Assessment.ComputedActualCashValue, Converter={x:Static app:Converters.Money}}" Classes="money semibold" Margin="0,10,0,0" />
           </Grid>
@@ -201,10 +201,10 @@
         <c:Banner Tone="Violet" Icon="Info" Margin="0,0,0,16" IsVisible="{Binding Editor.IsUndetermined}"
                   Text="Damage is undetermined (Inspection step), so these values don't affect the result." />
         <Border Classes="formGroup" IsVisible="{Binding Editor.HasDepthTables}">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="{StaticResource Space10}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="h3" Text="Depth table" VerticalAlignment="Center" ToolTip.Tip="{Binding Editor.DepthHelperText}" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Top" Margin="12,0,0,0">
                 <ComboBox ItemsSource="{Binding Editor.DepthTableChoices}" SelectedItem="{Binding Editor.SelectedDepthTable}" IsVisible="{Binding Editor.HasSeveralDepthTables}"
                           Width="200" AutomationProperties.Name="Depth table to use">
                   <ComboBox.ItemTemplate>
@@ -258,9 +258,9 @@
                         <ColumnDefinition Width="1.1*" />
                         <ColumnDefinition Width="100" />
                       </Grid.ColumnDefinitions>
-                      <StackPanel VerticalAlignment="Center" Margin="0,0,8,0" Spacing="2">
+                      <StackPanel VerticalAlignment="Center" Margin="{StaticResource GapAfter8}" Spacing="{StaticResource Space2}">
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSuggested}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding IsSuggested}">
                           <TextBlock Classes="accent xs" Text="Suggested" ToolTip.Tip="{Binding SuggestedLabel}" VerticalAlignment="Center" />
                           <Button Classes="link sm" Content="Accept" Command="{Binding AcceptSuggestionCommand}" VerticalAlignment="Center"
                                   AutomationProperties.Name="{Binding AcceptLabel}" />
@@ -268,7 +268,7 @@
                       </StackPanel>
                       <TextBlock Grid.Column="1" Text="{Binding Share, Converter={x:Static app:Converters.Percent}}" Classes="money secondary" VerticalAlignment="Center" Margin="0,0,10,0" />
                       <NumericUpDown Grid.Column="2" Value="{Binding UserDamage}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} percent damaged'}" Minimum="0" Maximum="100" Increment="5" FormatString="0.##" ShowButtonSpinner="False" Classes="number" Width="64" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <NumericUpDown.InnerRightContent><TextBlock Classes="adorn" Text="%" Margin="0,0,8,0" /></NumericUpDown.InnerRightContent>
+                        <NumericUpDown.InnerRightContent><TextBlock Classes="adorn" Text="%" Margin="{StaticResource GapAfter8}" /></NumericUpDown.InnerRightContent>
                       </NumericUpDown>
                       <Slider Grid.Column="3" Classes="small" Minimum="0" Maximum="100" Value="{Binding UserDamageDouble}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0} percent damaged'}" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="12,0,6,0" ToolTip.Tip="Drag, or type an exact value. 0 to 4 jump to 0, 25, 50, 75 and 100." />
                       <TextBlock Grid.Column="4" Text="{Binding DamageValue, Converter={x:Static app:Converters.Money}}" Classes="money" VerticalAlignment="Center"
@@ -296,7 +296,7 @@
         <TextBlock Classes="stepHeading" Text="{Binding Title}" ToolTip.Tip="Percent damaged = cost of repairs ÷ value of the building before the damage" />
 
         <Border Classes="formGroup">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="{StaticResource Space10}">
             <TextBlock Classes="h3" Text="Value of the building (before damage)" />
             <RadioButton GroupName="value" IsChecked="{Binding Editor.IsValueAcv, Mode=OneWay}" Command="{Binding Editor.SetValueBasisCommand}" CommandParameter="390"
                          AutomationProperties.Name="Computed actual cash value">
@@ -315,12 +315,12 @@
                 <TextBlock Classes="muted" Text="{Binding Editor.AdjustedTaxValue, Converter={x:Static app:Converters.Money}, StringFormat='Tax assessed value × factor adjustment: {0}'}" />
               </StackPanel>
             </RadioButton>
-            <ContentControl Content="{Binding ValueInputs}" Margin="0,6,0,0" />
+            <ContentControl Content="{Binding ValueInputs}" Margin="{StaticResource SpaceAbove6}" />
           </StackPanel>
         </Border>
 
         <Border Classes="formGroup">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="{StaticResource Space10}">
             <TextBlock Classes="h3" Text="Cost of repairs" />
             <RadioButton GroupName="repair" IsChecked="{Binding Editor.IsRepairComputed, Mode=OneWay}" Command="{Binding Editor.SetRepairBasisCommand}" CommandParameter="393"
                          AutomationProperties.Name="Computed damages">
@@ -335,7 +335,7 @@
             <RadioButton GroupName="repair" IsChecked="{Binding Editor.IsRepairCommunity, Mode=OneWay}" Command="{Binding Editor.SetRepairBasisCommand}" CommandParameter="395">
               <TextBlock Classes="medium" Text="Community's estimate" />
             </RadioButton>
-            <ContentControl Content="{Binding RepairInputs}" Margin="0,6,0,0" />
+            <ContentControl Content="{Binding RepairInputs}" Margin="{StaticResource SpaceAbove6}" />
           </StackPanel>
         </Border>
       </StackPanel>
@@ -348,7 +348,7 @@
         <Border Classes="formGroup">
           <StackPanel Spacing="14">
             <Border Name="DropZone" Classes="dropZone" DragDrop.AllowDrop="True">
-              <StackPanel HorizontalAlignment="Center" Spacing="8">
+              <StackPanel HorizontalAlignment="Center" Spacing="{StaticResource Space8}">
                 <c:Icon Kind="Camera" Size="28" Classes="tertiary" HorizontalAlignment="Center" />
                 <TextBlock Classes="medium" Text="Drag photos here" HorizontalAlignment="Center" />
                 <Button Content="Choose Photos…" HorizontalAlignment="Center" Command="{Binding Editor.ChoosePhotosCommand}" />
@@ -356,7 +356,7 @@
               </StackPanel>
             </Border>
             <c:Banner Classes="stacked" Tone="Accent" Icon="Image" IsVisible="{Binding Editor.HasPhotoOffer}" Text="{Binding Editor.PhotoOfferText}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                 <Button Content="Use as the Structure's Location" Command="{Binding Editor.UsePhotoLocationCommand}" IsVisible="{Binding Editor.CanUsePhotoLocation}" />
                 <Button Content="Use as the Inspection Date" Command="{Binding Editor.UsePhotoDateCommand}" IsVisible="{Binding Editor.CanUsePhotoDate}" />
                 <Button Classes="subtle" Content="Not Now" Command="{Binding Editor.DismissPhotoOfferCommand}" />
@@ -369,7 +369,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="ed:PhotoViewModel">
                   <Border Classes="card compact photoCard" Width="236" Margin="0,0,12,12" Padding="8" DragDrop.AllowDrop="True">
-                    <StackPanel Spacing="6">
+                    <StackPanel Spacing="{StaticResource Space6}">
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                         <Border Classes="dragHandle" Background="Transparent" Padding="4,0" Cursor="SizeAll" ToolTip.Tip="Drag to change the order" VerticalAlignment="Center">
                           <c:Icon Kind="DragHandle" Size="16" Classes="tertiary" />
@@ -410,7 +410,7 @@
                       <Grid ColumnDefinitions="*,Auto">
                         <ToggleButton Classes="star" IsChecked="{Binding IsDefault, Mode=OneWay}" Command="{Binding MakeDefaultCommand}"
                                       AutomationProperties.Name="{Binding DefaultLabel}" ToolTip.Tip="{Binding DefaultLabel}">
-                          <StackPanel Orientation="Horizontal" Spacing="4">
+                          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
                             <c:Icon Kind="Star" Size="14" VerticalAlignment="Center" Classes.tertiary="{Binding !IsDefault}" />
                             <TextBlock Text="Report photo" IsVisible="{Binding IsDefault}" />
                             <TextBlock Text="Use on reports" IsVisible="{Binding !IsDefault}" />
@@ -426,7 +426,7 @@
           </StackPanel>
         </Border>
         <Border Classes="formGroup">
-          <StackPanel Spacing="12">
+          <StackPanel Spacing="{StaticResource Space12}">
             <TextBlock Classes="h3" Text="Your fields" ToolTip.Tip="Rename these in Settings (for example “Permit number”)." />
             <ItemsControl Classes="fields" ItemsSource="{Binding Editor.CustomFields}">
               <ItemsControl.ItemsPanel>
@@ -453,17 +453,17 @@
       <StackPanel>
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="stepHeading" Text="{Binding Title}" VerticalAlignment="Top" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Top">
             <Button Command="{Binding ElevationCertificateCommand}" IsVisible="{Binding HasElevationCertificate}" AutomationProperties.Name="Elevation certificate"
                     ToolTip.Tip="Read FEMA's elevation certificate (or type its values) and keep the PDF with the structure. You choose what to use.">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                 <c:Icon Kind="Pdf" Size="14" />
                 <TextBlock Text="Elevation certificate…" />
               </StackPanel>
             </Button>
             <Button Command="{Binding OnlineLookupCommand}" IsVisible="{Binding HasOnlineLookup}" AutomationProperties.Name="Look up online"
                     ToolTip.Tip="Coordinates from the Census geocoder and the flood zone from FEMA's flood map. You choose what to use.">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                 <c:Icon Kind="Globe" Size="14" />
                 <TextBlock Text="Look up online…" />
               </StackPanel>
@@ -494,14 +494,14 @@
           </c:Banner>
           <c:Banner Classes="stacked" Tone="Warning" Margin="0,0,0,16" IsVisible="{Binding HasConflict}" Text="{Binding ConflictText}"
                     AutomationProperties.Name="Changed elsewhere">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
               <Button Content="Use Theirs" Command="{Binding UseTheirsCommand}" AutomationProperties.Name="Use their values" />
               <Button Content="Keep Mine" Command="{Binding KeepMineCommand}" AutomationProperties.Name="Keep my values" />
             </StackPanel>
           </c:Banner>
           <c:Banner Classes="stacked" Tone="Info" Icon="Event" Margin="0,0,0,16" IsVisible="{Binding HasEventSuggestion}" Text="{Binding EventSuggestionText}"
                     AutomationProperties.Name="Event suggestion">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
               <Button Classes="primary" Content="Add to Event" Command="{Binding AddToSuggestedEventCommand}" />
               <Button Content="Not Now" Command="{Binding DismissEventSuggestionCommand}" />
             </StackPanel>
@@ -521,7 +521,7 @@
                           ToolTip.Tip="{Binding StateHint}" />
 
             <Border Classes="sideCard" Name="MarginCard" IsVisible="{Binding MarginLines.Count, Converter={x:Static app:Converters.IsPositive}}">
-              <StackPanel Spacing="4">
+              <StackPanel Spacing="{StaticResource Space4}">
                 <TextBlock Classes="cardTitle" Text="What would make it substantial" />
                 <ItemsControl ItemsSource="{Binding MarginLines}">
                   <ItemsControl.ItemTemplate>
@@ -548,14 +548,14 @@
 
             <!-- Cumulative damage (Settings; off by default). A separate finding: FEMA's result above never changes. -->
             <Border Classes="sideCard" IsVisible="{Binding ShowCumulative}" Name="CumulativeCard">
-              <StackPanel Spacing="4">
+              <StackPanel Spacing="{StaticResource Space4}">
                 <TextBlock Classes="cardTitle" Text="Cumulative damage" />
                 <TextBlock Classes="semibold" Text="{Binding CumulativeTitle}" TextWrapping="Wrap"
                            app:ThemeBrush.Foreground="{Binding CumulativeState, Converter={x:Static app:Converters.PercentForegroundKey}}"
                            ToolTip.Tip="Damage from the events in the look-back period added together, as set in Settings. FEMA's reports and exports keep FEMA's own result." />
                 <TextBlock Classes="sm" Text="{Binding CumulativeVerdict}" TextWrapping="Wrap" />
                 <TextBlock Classes="xs secondary" TextWrapping="Wrap" Text="A separate finding: the result above doesn't change." />
-                <Expander Header="How this was worked out" HorizontalAlignment="Stretch" Margin="0,4,0,0" AutomationProperties.Name="How cumulative damage was worked out">
+                <Expander Header="How this was worked out" HorizontalAlignment="Stretch" Margin="{StaticResource SpaceAbove4}" AutomationProperties.Name="How cumulative damage was worked out">
                   <ItemsControl ItemsSource="{Binding CumulativeLines}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="x:String">
@@ -568,35 +568,35 @@
             </Border>
 
             <Border Classes="sideCard">
-              <StackPanel Spacing="8">
+              <StackPanel Spacing="{StaticResource Space8}">
                 <TextBlock Classes="cardTitle" Text="Costs" />
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Replacement cost" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Replacement cost" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.TotalReplacementCost, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Depreciation" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Depreciation" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.DepreciationValue, Converter={x:Static app:Converters.Percent}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Actual cash value" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Actual cash value" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.ComputedActualCashValue, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Damages" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Damages" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding Assessment.ComputedDamages, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
                 <!-- Which figures the percentage uses, said only when they aren't FEMA's computed ones above -->
-                <StackPanel Spacing="1" Margin="0,4,0,0" IsVisible="{Binding !IsRepairComputed}">
+                <StackPanel Spacing="1" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding !IsRepairComputed}">
                   <TextBlock Classes="caption" Text="Repair cost used" />
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                     <TextBlock Classes="sm" Text="{Binding RepairBasisName}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding RepairBasisAmount, Converter={x:Static app:Converters.MoneyWhole}}" />
                   </Grid>
                 </StackPanel>
-                <StackPanel Spacing="1" Margin="0,4,0,0" IsVisible="{Binding !IsValueAcv}">
+                <StackPanel Spacing="1" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding !IsValueAcv}">
                   <TextBlock Classes="caption" Text="Building value used" />
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                     <TextBlock Classes="sm" Text="{Binding ValueBasisName}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding ValueBasisAmount, Converter={x:Static app:Converters.MoneyWhole}}" />
                   </Grid>
@@ -605,7 +605,7 @@
             </Border>
 
             <Border Classes="sideCard">
-              <StackPanel Spacing="6">
+              <StackPanel Spacing="{StaticResource Space6}">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="cardTitle" Text="To check" />
                   <TextBlock Grid.Column="1" Classes="danger sm semibold" VerticalAlignment="Center" Text="{Binding RequiredIssueCount, StringFormat='{}{0} required'}"

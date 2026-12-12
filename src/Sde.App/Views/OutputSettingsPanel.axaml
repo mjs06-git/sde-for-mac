@@ -4,9 +4,9 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.OutputSettingsPanel"
              x:DataType="vm:OutputSettingsViewModel">
-  <StackPanel Spacing="20">
+  <StackPanel Spacing="{StaticResource Space20}">
     <Border Classes="card">
-      <StackPanel Spacing="12">
+      <StackPanel Spacing="{StaticResource Space12}">
         <TextBlock Classes="h3" Text="Substantial improvement"
                    ToolTip.Tip="How improvement projects count. NFIP minimum: 50% of market value, each project on its own." />
         <WrapPanel>
@@ -35,7 +35,7 @@
     </Border>
 
     <Border Classes="card">
-      <StackPanel Spacing="12">
+      <StackPanel Spacing="{StaticResource Space12}">
         <TextBlock Classes="h3" Text="Compliance deadlines"
                    ToolTip.Tip="Sets a case's deadline for you when something happens. A deadline you type is never changed." />
         <TextBlock Classes="secondary" TextWrapping="Wrap"
@@ -43,12 +43,12 @@
         <ItemsControl ItemsSource="{Binding DeadlineRows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DeadlineRuleRow">
-              <StackPanel Spacing="4" Margin="0,0,0,8">
+              <StackPanel Spacing="{StaticResource Space4}" Margin="{StaticResource SpaceBelow8}">
                 <WrapPanel>
                   <CheckBox IsChecked="{Binding Enabled}" Content="{Binding Title}" Margin="0,0,16,0" AutomationProperties.Name="{Binding EnabledName}" />
                   <NumericUpDown Value="{Binding Amount}" Minimum="1" Maximum="999" FormatString="0" Increment="1" ShowButtonSpinner="False" Classes="number"
                                  IsEnabled="{Binding Enabled}" AutomationProperties.Name="{Binding AmountName}" />
-                  <ComboBox ItemsSource="{x:Static vm:DeadlineRuleRow.Units}" SelectedIndex="{Binding UnitIndex}" IsEnabled="{Binding Enabled}" Margin="8,0,0,0"
+                  <ComboBox ItemsSource="{x:Static vm:DeadlineRuleRow.Units}" SelectedIndex="{Binding UnitIndex}" IsEnabled="{Binding Enabled}" Margin="{StaticResource GapBefore8}"
                             AutomationProperties.Name="{Binding UnitName}" />
                 </WrapPanel>
                 <TextBlock Classes="secondary" Text="{Binding Explanation}" TextWrapping="Wrap" />
@@ -64,15 +64,15 @@
     </Border>
 
     <Border Classes="card">
-      <StackPanel Spacing="12">
+      <StackPanel Spacing="{StaticResource Space12}">
         <TextBlock Classes="h3" Text="Owner letters"
                    ToolTip.Tip="Word templates for owner letters. Placeholders such as «OwnerName» are filled in." />
-        <StackPanel Spacing="2">
+        <StackPanel Spacing="{StaticResource Space2}">
           <TextBlock Classes="fieldLabel" Text="Templates folder" />
           <SelectableTextBlock Text="{Binding TemplatesFolder}" TextWrapping="Wrap" />
-          <TextBlock Classes="secondary" Text="{Binding TemplatesText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+          <TextBlock Classes="secondary" Text="{Binding TemplatesText}" TextWrapping="Wrap" Margin="{StaticResource SpaceAbove4}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
           <Button Content="Create Starter Templates" Command="{Binding CreateStarterTemplatesCommand}"
                   ToolTip.Tip="Adds the three starter letters. Templates already in the folder are never overwritten." />
           <Button Content="Show Folder" Command="{Binding ShowTemplatesFolderCommand}" />
@@ -83,15 +83,42 @@
     </Border>
 
     <Border Classes="card">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-        <StackPanel Spacing="4">
+      <StackPanel Spacing="{StaticResource Space12}">
+        <TextBlock Classes="h3" Text="Detail report"
+                   ToolTip.Tip="Choose and order the sections of the detailed report. The header and the signature lines always print." />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="Tick the sections to print and move them up or down. The trace page and the Methods appendix print on pages of their own. The Detailed report with explanation always adds the trace page." />
+        <ItemsControl ItemsSource="{Binding DetailRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DetailSectionRow">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,2">
+                <CheckBox IsChecked="{Binding Included}" Content="{Binding Title}" AutomationProperties.Name="{Binding IncludedName}" />
+                <Button Grid.Column="1" Content="Up" Margin="{StaticResource GapAfter4}" AutomationProperties.Name="{Binding UpName}"
+                        Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionUpCommand}" CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Content="Down" AutomationProperties.Name="{Binding DownName}"
+                        Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionDownCommand}" CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Classes="field" Width="340">
+          <TextBlock Classes="fieldLabel" Text="Photos per page" ToolTip.Tip="4 and 6 print every photo, two across, on pages of their own." />
+          <ComboBox ItemsSource="{x:Static vm:OutputSettingsViewModel.PhotoLayouts}" SelectedIndex="{Binding PhotosPerPageIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Photos per page in the detailed report" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
+        <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="h3" Text="Report logo" />
           <TextBlock Classes="secondary" TextWrapping="Wrap"
                      Text="Shown at the top left of every PDF report from this database, on every Mac that opens it. A PNG or JPEG of 1 MB or less." />
-          <Image Source="{Binding LogoPreview}" IsVisible="{Binding HasLogo}" Height="32" HorizontalAlignment="Left" Margin="0,6,0,0"
+          <Image Source="{Binding LogoPreview}" IsVisible="{Binding HasLogo}" Height="32" HorizontalAlignment="Left" Margin="{StaticResource SpaceAbove6}"
                  AutomationProperties.Name="The report logo" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Top">
           <Button Content="Remove" Command="{Binding RemoveLogoCommand}" IsVisible="{Binding HasLogo}" AutomationProperties.Name="Remove the report logo" />
           <Button Content="Choose…" Name="ChooseLogoButton" Command="{Binding ChooseLogoCommand}" AutomationProperties.Name="Choose the report logo" />
         </StackPanel>
@@ -99,7 +126,7 @@
     </Border>
 
     <Border Classes="card">
-      <StackPanel Spacing="12">
+      <StackPanel Spacing="{StaticResource Space12}">
         <TextBlock Classes="h3" Text="Cumulative damage"
                    ToolTip.Tip="Only if your ordinance adds damage across events. A separate finding: FEMA's result, reports and exports don't change." />
         <ToggleSwitch IsChecked="{Binding CumulativeEnabled}" OnContent="" OffContent="" AutomationProperties.Name="Count damage cumulatively">

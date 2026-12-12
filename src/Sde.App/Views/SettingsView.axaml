@@ -18,7 +18,7 @@
     <ControlTemplate x:Key="MiniApp">
       <Border Classes="miniFrame" Width="220" Height="92">
         <Grid ColumnDefinitions="46,*" RowDefinitions="16,*">
-          <StackPanel Grid.RowSpan="2" Margin="8,22,8,0" Spacing="6">
+          <StackPanel Grid.RowSpan="2" Margin="8,22,8,0" Spacing="{StaticResource Space6}">
             <Border Classes="miniLine selected" Width="28" />
             <Border Classes="miniLine onFrame" Width="22" />
             <Border Classes="miniLine onFrame" Width="26" />
@@ -26,9 +26,9 @@
           </StackPanel>
           <Border Grid.Column="1" Classes="miniLine onFrame" Width="44" Margin="4,0,0,0" VerticalAlignment="Center" />
           <Border Grid.Column="1" Grid.Row="1" Classes="miniContent">
-            <Grid ColumnDefinitions="*,44" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,44" ColumnSpacing="{StaticResource Space6}">
               <Border Classes="miniCard">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="{StaticResource Space6}">
                   <Border Classes="miniLine" Width="56" />
                   <Border Classes="miniLine" Width="80" />
                   <Border Classes="miniLine" Width="64" />
@@ -47,7 +47,7 @@
     <!-- A group of default values: a white card of fields, three to a row -->
     <DataTemplate DataType="ed:FieldGroupViewModel">
       <Border Classes="card">
-        <StackPanel Spacing="16">
+        <StackPanel Spacing="{StaticResource Space16}">
           <TextBlock Classes="h3" Text="{Binding Title}" />
           <ItemsControl Classes="fields" ItemsSource="{Binding Fields}">
             <ItemsControl.ItemsPanel>
@@ -65,13 +65,13 @@
   <Grid ColumnDefinitions="Auto,*">
     <Border Classes="settingsRail" Name="SettingsRail">
       <DockPanel>
-      <TextBox DockPanel.Dock="Top" Text="{Binding CategorySearch}" PlaceholderText="Search Settings" Margin="0,0,0,8"
+      <TextBox DockPanel.Dock="Top" Text="{Binding CategorySearch}" PlaceholderText="Search Settings" Margin="{StaticResource SpaceBelow8}"
                AutomationProperties.Name="Search settings" ToolTip.Tip="Shows the categories that have it, such as dark, PIN or backup" />
       <TextBlock DockPanel.Dock="Top" Classes="sm secondary" Text="No settings match." Margin="8,4" IsVisible="{Binding HasNoCategoryMatches}" />
       <ListBox Classes="steps" ItemsSource="{Binding VisibleCategories}" SelectedItem="{Binding SelectedCategory}" AutomationProperties.Name="Settings categories">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsCategoryItem">
-            <StackPanel Orientation="Horizontal" Spacing="10" ToolTip.Tip="{Binding Subtitle}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space10}" ToolTip.Tip="{Binding Subtitle}">
               <Border Classes="stepIcon">
                 <c:Icon Kind="{Binding Icon}" Size="16" />
               </Border>
@@ -87,15 +87,15 @@
       <!-- A column at most 840 wide, against the left edge, the same width in every category -->
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="840" /></Grid.ColumnDefinitions>
-        <StackPanel Margin="{StaticResource PagePadding}" Spacing="20">
+        <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}">
           <TextBlock Classes="pageHeading" Text="{Binding ShownCategory.Title}" ToolTip.Tip="{Binding ShownCategory.Subtitle}" Name="CategoryHeading" />
 
           <!-- General -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsGeneral}">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsGeneral}">
             <Border Classes="card settings">
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
                     <TextBlock Classes="medium" Text="Your name" VerticalAlignment="Center" ToolTip.Tip="Shown in History next to your changes" />
                     <TextBox Grid.Column="1" Text="{Binding YourName}" Width="260" VerticalAlignment="Center" AutomationProperties.Name="Your name, shown in edit history" />
                   </Grid>
@@ -112,7 +112,7 @@
             </Border>
 
             <Border Classes="card">
-              <StackPanel Spacing="16">
+              <StackPanel Spacing="{StaticResource Space16}">
                 <TextBlock Classes="h3" Text="Your fields" ToolTip.Tip="Three extra fields on every assessment" />
                 <ItemsControl Classes="fields" ItemsSource="{Binding CustomFieldNames}">
                   <ItemsControl.ItemsPanel>
@@ -131,11 +131,11 @@
             </Border>
 
             <Border Classes="card">
-              <StackPanel Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Spacing="{StaticResource Space16}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
                   <TextBlock Classes="h3" Text="Note snippets" VerticalAlignment="Center" ToolTip.Tip="Text to insert into notes" />
                   <Button Grid.Column="1" Command="{Binding AddSnippetCommand}" AutomationProperties.Name="Add snippet">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                       <c:Icon Kind="Plus" Size="12" />
                       <TextBlock Text="Add Snippet" />
                     </StackPanel>
@@ -145,7 +145,7 @@
                 <ItemsControl ItemsSource="{Binding Snippets}" IsVisible="{Binding Snippets.Count, Converter={x:Static app:Converters.IsPositive}}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SnippetViewModel">
-                      <Grid ColumnDefinitions="200,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="200,*,Auto" ColumnSpacing="{StaticResource Space10}" Margin="{StaticResource SpaceBelow8}">
                         <TextBox Text="{Binding Name}" MaxLength="50" VerticalAlignment="Top" AutomationProperties.Name="Snippet name" />
                         <TextBox Grid.Column="1" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="34" AutomationProperties.Name="{Binding Name, StringFormat='Text of snippet {0}'}" />
                         <Button Grid.Column="2" Classes="icon" VerticalAlignment="Top" ToolTip.Tip="Delete"
@@ -162,9 +162,9 @@
           </StackPanel>
 
           <!-- Appearance -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsAppearance}" Name="AppearancePanel">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsAppearance}" Name="AppearancePanel">
             <Border Classes="card">
-              <StackPanel Spacing="16">
+              <StackPanel Spacing="{StaticResource Space16}">
                 <TextBlock Classes="h3" Text="Light or dark" ToolTip.Tip="Changes at once" />
                 <ListBox Classes="themeTiles" Name="ThemeTiles" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Appearance: match the Mac, light or dark">
                   <ListBoxItem AutomationProperties.Name="Match System" ToolTip.Tip="Light or dark, as the Mac is set in System Settings">
@@ -219,7 +219,7 @@
             <Border Classes="card settings">
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
                     <TextBlock Classes="medium" Text="Accent color" VerticalAlignment="Center" ToolTip.Tip="The color of buttons, links and selected rows. Changes at once." />
                     <ListBox Grid.Column="1" Classes="segmented" Name="AccentChoice" SelectedIndex="{Binding AccentIndex}" VerticalAlignment="Center"
                              AutomationProperties.Name="Accent color">
@@ -240,12 +240,12 @@
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <ToggleSwitch IsChecked="{Binding LargerText}" OnContent="" OffContent="" Name="LargerTextSwitch" AutomationProperties.Name="Larger text"
-                                ToolTip.Tip="Every text size about 2 points larger, for easier reading.">
-                    <ToggleSwitch.Content>
-                      <TextBlock Classes="medium" Text="Larger text" />
-                    </ToggleSwitch.Content>
-                  </ToggleSwitch>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
+                        ToolTip.Tip="Larger is about 2 points up, Largest about 4, for easier reading.">
+                    <TextBlock Classes="medium" Text="Text size" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" Name="TextSizeChoice" ItemsSource="{Binding TextSizeChoices}" SelectedItem="{Binding TextSize}"
+                              MinWidth="140" AutomationProperties.Name="Text size" />
+                  </Grid>
                 </Border>
                 <Border Classes="settingsRow">
                   <ToggleSwitch IsChecked="{Binding IncreaseContrast}" OnContent="" OffContent="" Name="IncreaseContrastSwitch" AutomationProperties.Name="Increase contrast"
@@ -256,8 +256,8 @@
                   </ToggleSwitch>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
+                    <StackPanel Spacing="{StaticResource Space2}" VerticalAlignment="Center">
                       <TextBlock Classes="medium" Text="Density" />
                       <TextBlock Classes="rowDetail" Text="{x:Static vm:SettingsViewModel.DensityNote}" Name="DensityNote" />
                     </StackPanel>
@@ -273,7 +273,7 @@
           </StackPanel>
 
           <!-- Defaults -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsDefaults}">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsDefaults}">
             <Border Classes="card settings">
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
@@ -288,7 +288,7 @@
             </Border>
             <ItemsControl ItemsSource="{Binding DefaultGroups}">
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><StackPanel Spacing="{StaticResource Space20}" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
           </StackPanel>
@@ -297,7 +297,7 @@
           <Panel IsVisible="{Binding IsReportsAndLetters}"><v:OutputSettingsPanel DataContext="{Binding Outputs}" /></Panel>
 
           <!-- Online services -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsOnlineServices}">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsOnlineServices}">
             <Border Classes="card settings">
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
@@ -356,11 +356,11 @@
           <Panel IsVisible="{Binding IsMethods}"><v:MethodsPanel DataContext="{Binding Methods}" /></Panel>
 
           <!-- Backups -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsBackups}">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsBackups}">
             <Border Classes="card settings">
               <StackPanel Classes="settingsGroup">
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
                     <StackPanel Spacing="1">
                       <TextBlock Classes="medium" Text="Database file" />
                       <SelectableTextBlock Classes="sm secondary" Text="{Binding DatabasePath}" TextWrapping="Wrap" />
@@ -375,19 +375,19 @@
                   </StackPanel>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" ToolTip.Tip="{Binding BackupsText}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}" ToolTip.Tip="{Binding BackupsText}">
                     <TextBlock Classes="medium" Text="Automatic backups" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding BackupsState}" VerticalAlignment="Center" />
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
                         ToolTip.Tip="Another disk keeps backups safe if this Mac's disk fails. Backups already made stay where they are.">
                     <StackPanel Spacing="1">
                       <TextBlock Classes="medium" Text="Backups folder" />
                       <SelectableTextBlock Classes="sm secondary" Text="{Binding BackupsFolderText}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
                       <Button Content="Use Default" Command="{Binding UseDefaultBackupFolderCommand}" IsVisible="{Binding HasChosenBackupFolder}"
                               AutomationProperties.Name="Back up beside the database again" />
                       <Button Content="Choose…" Command="{Binding ChooseBackupFolderCommand}" AutomationProperties.Name="Choose the backups folder" />
@@ -395,14 +395,14 @@
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
                         ToolTip.Tip="Every backup is also copied here, such as to an external disk or a cloud folder. If it isn't there, the main backup still goes ahead.">
                     <StackPanel Spacing="1">
                       <TextBlock Classes="medium" Text="Second backups folder" />
                       <SelectableTextBlock Classes="sm secondary" Text="{Binding SecondBackupFolderText}" TextWrapping="Wrap" />
                       <TextBlock Classes="sm secondary" Text="{Binding SecondBackupStatus}" IsVisible="{Binding HasSecondBackupFolder}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
                       <Button Content="Remove" Command="{Binding RemoveSecondBackupFolderCommand}" IsVisible="{Binding HasSecondBackupFolder}"
                               AutomationProperties.Name="Stop copying backups to the second folder" />
                       <Button Content="Choose…" Command="{Binding ChooseSecondBackupFolderCommand}" AutomationProperties.Name="Choose the second backups folder" />
@@ -410,14 +410,14 @@
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
                         ToolTip.Tip="Backups not checked for a week are checked again in the background, at most once a day.">
                     <TextBlock Classes="medium" Text="Last backup check" />
                     <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding BackupCheckText}" TextWrapping="Wrap" MaxWidth="360" />
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
                         ToolTip.Tip="For every database on this Mac. After each new backup, the oldest beyond this number are removed.">
                     <TextBlock Classes="medium" Text="Backups to keep" VerticalAlignment="Center" />
                     <ComboBox Grid.Column="1" Name="BackupsToKeepChoice" ItemsSource="{Binding BackupCountChoices}" SelectedItem="{Binding BackupsToKeep}"
@@ -425,7 +425,7 @@
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16"
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
                         ToolTip.Tip="For this database, on every Mac that opens it. Counted from when each item was deleted, including what's in Recently Deleted now.">
                     <TextBlock Classes="medium" Text="Keep deleted items for" VerticalAlignment="Center" />
                     <ComboBox Grid.Column="1" Name="TrashDaysChoice" ItemsSource="{Binding TrashDaysChoices}" SelectedItem="{Binding TrashKeepDays}"
@@ -436,12 +436,12 @@
             </Border>
 
             <Border Classes="card">
-              <StackPanel Spacing="12">
+              <StackPanel Spacing="{StaticResource Space12}">
                 <TextBlock Classes="h3" Text="Storage" />
                 <ItemsControl ItemsSource="{Binding StorageLines}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:StorageLine">
-                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,2">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}" Margin="{StaticResource LineInset}">
                         <TextBlock Classes="medium" Text="{Binding Name}" />
                         <TextBlock Grid.Column="1" Classes="secondary num" Text="{Binding Detail}" />
                       </Grid>
@@ -451,10 +451,10 @@
                 <TextBlock Classes="sm secondary" TextWrapping="Wrap"
                            Text="Backups count their database and layers copies. Their photos and documents are links to the same files, so they aren't counted again." />
                 <WrapPanel>
-                  <Button Margin="0,0,8,8" Content="Find Unused Files…" Command="{Binding FindUnusedFilesCommand}"
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="Find Unused Files…" Command="{Binding FindUnusedFilesCommand}"
                           ToolTip.Tip="Lists photo and document files nothing in this database uses. They go to the Trash only after you confirm." />
                 </WrapPanel>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}"
                       ToolTip.Tip="Saves JPEG photos longer than this again at a smaller size. A backup is made first.">
                   <TextBlock Classes="medium" Text="Shrink stored photos to" VerticalAlignment="Center" />
                   <ComboBox Grid.Column="1" Name="PhotoSizeChoice" ItemsSource="{Binding PhotoSizeChoices}" SelectedItem="{Binding PhotoSize}"
@@ -465,33 +465,33 @@
             </Border>
 
             <Border Classes="card">
-              <StackPanel Spacing="16">
+              <StackPanel Spacing="{StaticResource Space16}">
                 <TextBlock Classes="h3" Text="This database" ToolTip.Tip="Tip: one database per event; share through Import &amp; Export" />
                 <WrapPanel>
-                  <Button Margin="0,0,8,8" Content="Save a Copy…" Command="{Binding BackUpCommand}" />
-                  <Button Margin="0,0,8,8" Content="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
-                  <Button Margin="0,0,8,8" Content="Move…" Command="{Binding MoveDatabaseCommand}" AutomationProperties.Name="Move the database" />
-                  <Button Margin="0,0,8,8" Content="Open Another…" Command="{Binding OpenDatabaseCommand}" />
-                  <Button Margin="0,0,8,8" Content="New Empty Database…" Command="{Binding NewDatabaseCommand}" />
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="Save a Copy…" Command="{Binding BackUpCommand}" />
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="Move…" Command="{Binding MoveDatabaseCommand}" AutomationProperties.Name="Move the database" />
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="Open Another…" Command="{Binding OpenDatabaseCommand}" />
+                  <Button Margin="{StaticResource GapAfterBelow8}" Content="New Empty Database…" Command="{Binding NewDatabaseCommand}" />
                 </WrapPanel>
               </StackPanel>
             </Border>
           </StackPanel>
 
           <!-- About -->
-          <StackPanel Spacing="20" IsVisible="{Binding IsAbout}" Name="AboutPanel">
+          <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsAbout}" Name="AboutPanel">
             <Border Classes="card">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space24}">
                 <c:Icon Classes="aboutMark" Kind="BrandMark" AutomationProperties.Name="SDE" />
-                <StackPanel Grid.Column="1" Spacing="6">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space6}">
                   <TextBlock Classes="aboutName" Text="{x:Static vm:SettingsViewModel.ProductName}" />
                   <TextBlock Classes="secondary num" Name="AboutVersion"><Run Text="Version " /><Run Text="{Binding Version}" /></TextBlock>
-                  <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{x:Static vm:SettingsViewModel.AboutNote}" Margin="0,6,0,0" />
+                  <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{x:Static vm:SettingsViewModel.AboutNote}" Margin="{StaticResource SpaceAbove6}" />
                   <WrapPanel Margin="0,10,0,0">
-                    <Button Margin="0,0,8,8" Classes="primary" Content="What's New" Command="{Binding OpenWhatsNewCommand}" IsVisible="{Binding HasWhatsNew}" />
-                    <Button Margin="0,0,8,8" Content="SDE Help" Command="{Binding ShowHelpCommand}" ToolTip.Tip="Every field's help, in a list you can search" />
-                    <Button Margin="0,0,8,8" Content="SDE User Guide" Command="{Binding ShowUserGuideCommand}" ToolTip.Tip="The user guide, in sections you can search" />
-                    <Button Margin="0,0,8,8" Content="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
+                    <Button Margin="{StaticResource GapAfterBelow8}" Classes="primary" Content="What's New" Command="{Binding OpenWhatsNewCommand}" IsVisible="{Binding HasWhatsNew}" />
+                    <Button Margin="{StaticResource GapAfterBelow8}" Content="SDE Help" Command="{Binding ShowHelpCommand}" ToolTip.Tip="Every field's help, in a list you can search" />
+                    <Button Margin="{StaticResource GapAfterBelow8}" Content="SDE User Guide" Command="{Binding ShowUserGuideCommand}" ToolTip.Tip="The user guide, in sections you can search" />
+                    <Button Margin="{StaticResource GapAfterBelow8}" Content="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
                   </WrapPanel>
                 </StackPanel>
               </Grid>

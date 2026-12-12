@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.ConfirmSheetView"
              x:DataType="sh:ConfirmSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <c:SheetFooter PrimaryText="{Binding ConfirmText}" PrimaryCommand="{Binding ConfirmCommand}" IsPrimaryDestructive="{Binding IsDestructive}" />
   </StackPanel>
