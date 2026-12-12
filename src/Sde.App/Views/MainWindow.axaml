@@ -483,6 +483,7 @@
                         <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" IsVisible="{Binding IsPinned}" />
                         <MenuItem Header="Improvements and SI…" Command="{Binding ShowImprovementsCommand}" />
                         <MenuItem Header="Case File" Command="{Binding ShowCaseFileCommand}" IsEnabled="{Binding !IsDraft}" />
+                        <MenuItem Header="Copy Link" Command="{Binding CopyLinkCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Documents…" Command="{Binding ShowDocumentsCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Compare Assessments…" Command="{Binding CompareAssessmentsCommand}" IsEnabled="{Binding CanCompareAssessments}"
                                   ToolTip.Tip="{Binding CompareAssessmentsTip}" ToolTip.ShowOnDisabled="True" />
