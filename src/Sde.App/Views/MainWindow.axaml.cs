@@ -244,6 +244,16 @@ public partial class MainWindow : Window, IDialogs
 
 	private void OnZoom(object sender, EventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+	/// <summary>Window, then Bring All to Front. Avalonia's menu has no built-in item for it, so this raises the app's own windows.</summary>
+	private void OnBringAllToFront(object sender, EventArgs e)
+	{
+		foreach (Window w in (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Windows ?? new[] { this }.ToList())
+		{
+			w.Activate();
+		}
+		Activate();
+	}
+
 	// ───────────── File, then Open Recent ─────────────
 
 	protected override void OnDataContextChanged(EventArgs e)
@@ -254,6 +264,8 @@ public partial class MainWindow : Window, IDialogs
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
 			Closed += (_, _) => main.CancelLayoutSave();
+			// The Edit menu leaves Undo on while a text box has the cursor (it undoes its own typing).
+			GotFocus += (_, _) => main.SetTextFocused(FocusedTextBox != null);
 			// Others' saves are checked for while the window is active (and at once when it becomes active).
 			Activated += (_, _) => main.WindowActivated(true);
 			Deactivated += (_, _) => main.WindowActivated(false);

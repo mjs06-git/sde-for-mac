@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -353,6 +355,41 @@ public class ShellLayoutTests
 		DataGridLength parsed = TableLayout.Parse("1.5*")!.Value;
 		Assert.Equal((1.5, DataGridLengthUnitType.Star), (parsed.Value, parsed.UnitType));
 		Assert.Null(TableLayout.Parse("wide"));
+	}
+
+	[AvaloniaTheory]
+	[InlineData(Page.Review, "Queue", "Review")]
+	[InlineData(Page.Compliance, "Cases", "Compliance")]
+	public void ColumnWidthAndSort_OnReviewComplianceAndAssignments_SurviveARestart(Page page, string gridName, string table)
+	{
+		using UiSession ui = WithSamples();
+		ui.Main.ShowCommand.Execute(page);
+		ui.Pump();
+		DataGrid grid = Named<DataGrid>(ui, gridName);
+		Assert.Equal(table, TableLayout.GetKey(grid));
+		DataGridColumn column = grid.Columns.Where(c => c.SortMemberPath != null && c.CanUserResize).Last();
+		DataGridLength before = column.Width;
+		column.Width = new DataGridLength(222);
+		grid.CollectionView!.SortDescriptions.Add(DataGridSortDescription.FromPath(column.SortMemberPath, ListSortDirection.Descending));
+		TableLayout.Remember(grid);
+		ui.Main.SaveLayout();
+		AppSettings saved = AppSettings.Load(Path.Combine(ui.Folder, "app-settings.json"));
+		Assert.Equal("222", saved.Layout.ColumnWidths[table][column.SortMemberPath]);
+		Assert.Equal("-" + column.SortMemberPath, saved.Layout.Sorts[table]);
+
+		// The window forgets everything, as a new launch does, then loads what the settings file kept.
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Pump();
+		ui.Main.RestoreLayout(new LayoutState());
+		ui.Main.RestoreLayout(saved.Layout);
+		ui.Main.ShowCommand.Execute(page);
+		ui.Pump();
+		grid = Named<DataGrid>(ui, gridName);
+		column = grid.Columns.Single(c => c.SortMemberPath == column.SortMemberPath);
+		Assert.Equal(222, column.Width.Value);
+		Assert.NotEqual(before.UnitType == DataGridLengthUnitType.Pixel ? before.Value : -1, column.Width.Value);
+		DataGridSortDescription sort = Assert.Single(grid.CollectionView!.SortDescriptions);
+		Assert.Equal((column.SortMemberPath, ListSortDirection.Descending), (sort.PropertyPath, sort.Direction));
 	}
 
 	[AvaloniaFact]

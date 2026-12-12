@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
@@ -8,6 +9,32 @@ namespace Sde.App.ViewModels;
 public sealed partial class MainViewModel
 {
 	private static readonly char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
+
+	/// <summary>
+	/// The print or report action of the page showing, or null when it has none: the open assessment's Summary report,
+	/// the structure list's Percent Damaged List, the map, the case file, the Summary page's PDF.
+	/// </summary>
+	private (System.Windows.Input.ICommand Command, object Parameter)? PageReport() => ActivePage switch
+	{
+		Page.Editor when Editor != null => (Editor.PrintCommand, "Summary"),
+		Page.Structures => (Structures.PrintCommand, "PercentDamaged"),
+		Page.Map => (Map.PrintMapCommand, null),
+		Page.CaseFile when CaseFilePage != null => (CaseFilePage.PrintCommand, null),
+		Page.Dashboard => (Dashboard.SummaryPdfCommand, null),
+		_ => null,
+	};
+
+	private bool CanPrintPage() => PageReport() is { } r && r.Command.CanExecute(r.Parameter);
+
+	/// <summary>File, then Print… (⌘P): the page's own print or report action, as its toolbar or menu offers.</summary>
+	[RelayCommand(CanExecute = nameof(CanPrintPage))]
+	private void PrintPage()
+	{
+		if (PageReport() is { } r)
+		{
+			r.Command.Execute(r.Parameter);
+		}
+	}
 
 	/// <summary>
 	/// Renders one of FEMA's reports to a PDF and opens it in Preview, where it can be printed. Where the app can show a PDF itself
