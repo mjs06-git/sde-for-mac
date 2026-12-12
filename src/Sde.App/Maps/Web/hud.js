@@ -316,13 +316,14 @@
     placeSelectionBar();
   };
 
-  const hudButton = (label, onclick, { active, disabled, className } = {}) => {
+  const hudButton = (label, onclick, { active, disabled, className, title } = {}) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "hud-btn" + (className ? ` ${className}` : "") + (active ? " active" : "");
     if (active !== undefined) b.setAttribute("aria-pressed", String(!!active));
     b.disabled = !!disabled;
     b.textContent = label;
+    if (title) b.title = title;
     b.onclick = onclick;
     return b;
   };
@@ -355,6 +356,9 @@
     modeBar.append(
       tools,
       hudButton("Snap", () => post({ type: "editSnap", on: !ed.snap }), { active: ed.snap }),
+      hudButton("Undo", () => post({ type: "editUndo" }), { disabled: !ed.canUndo, title: ed.undoText }),
+      hudButton("Redo", () => post({ type: "editRedo" }), { disabled: !ed.canRedo, title: ed.redoText }),
+      hudButton("Delete Shape", () => post({ type: "editDeleteShape" }), { disabled: !ed.shape, title: "Delete the picked shape" }),
       Object.assign(document.createElement("span"), { className: "hud-text", textContent: ed.status }),
       hudButton("Discard…", () => post({ type: "editDiscard" }), { disabled: !ed.hasUnsaved }),
       hudButton("Save", () => post({ type: "editSave" }), { disabled: !ed.hasUnsaved, className: "primary" }),

@@ -126,4 +126,99 @@ public class MapWebEditTests
 			Assert.Equal("Saved 1 change to Debris piles.", map.Message);
 		}
 	}
+
+	private static System.Text.Json.JsonElement EditState(MapView view) =>
+		System.Text.Json.JsonSerializer.SerializeToElement(view.WebEditState(), new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase });
+
+	[AvaloniaFact]
+	public async Task APickedShape_IsSentWithItsCornersAndMiddleDots_AndCornersAreMovedAddedAndTakenAway()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await MapEditTests.EditParcels();
+		using (ui)
+		{
+			MapViewModel map = ui.Main.Map;
+			Feature first = Parcel(parcels, "CF-0001");
+			Assert.Equal(System.Text.Json.JsonValueKind.Null, EditState(view).GetProperty("shape").ValueKind);
+			Send(view, "editPick", "\"id\":" + first.Id);
+			Assert.Equal(first.Id, map.EditFeature?.Id);
+			Assert.Same(map.EditFeature, view.Map.EditFeature);
+			System.Text.Json.JsonElement shape = EditState(view).GetProperty("shape");
+			Assert.Equal("Polygon", shape.GetProperty("kind").GetString());
+			Assert.Equal(4, shape.GetProperty("vertices").GetArrayLength());
+			Assert.Equal(4, shape.GetProperty("mids").GetArrayLength());
+
+			// A corner dropped a few pixels from CF-0002's corner lands exactly on it, as a Classic drag does.
+			Coordinate target = new Coordinate(-84.0492, 39.62);
+			(double lat, double lon) = Near(view, target, 4, -3);
+			Send(view, "editMoveVertex", "\"part\":0,\"ring\":0,\"index\":1,\"lat\":" + D(lat) + ",\"lon\":" + D(lon));
+			Assert.True(GeometryEdit.VertexAt(map.EditFeature.Geometry, new VertexRef(0, 0, 1)).Equals2D(target));
+			Assert.Equal("Undo move corner", map.UndoEditText);
+			Assert.Equal(1, map.Session.ChangeCount);
+
+			// A middle dot dragged adds a corner after the edge's first corner.
+			Send(view, "editInsertVertex", "\"part\":0,\"ring\":0,\"index\":2,\"lat\":39.6204,\"lon\":-84.0494");
+			Assert.Equal(5, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
+			Assert.Equal(39.6204, GeometryEdit.VertexAt(map.EditFeature.Geometry, new VertexRef(0, 0, 3)).Y, 4);
+			Assert.Equal("Undo add corner", map.UndoEditText);
+
+			// Option-click or Delete on a corner takes it away; a triangle's corners can't go.
+			Send(view, "editDeleteVertex", "\"part\":0,\"ring\":0,\"index\":3");
+			Assert.Equal(4, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
+			Send(view, "editDeleteVertex", "\"part\":0,\"ring\":0,\"index\":0");
+			Assert.Equal(3, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
+			Send(view, "editDeleteVertex", "\"part\":0,\"ring\":0,\"index\":0");
+			Assert.Equal(3, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
+			Assert.StartsWith("A line needs at least two corners and an area three.", map.Message);
+			// A corner the shape doesn't have is ignored.
+			Send(view, "editDeleteVertex", "\"part\":0,\"ring\":0,\"index\":9");
+			Assert.Equal(3, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task AShapeMoved_DeletedAndUndone_FromThePage()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await MapEditTests.EditParcels();
+		using (ui)
+		{
+			MapViewModel map = ui.Main.Map;
+			Feature first = Parcel(parcels, "CF-0001");
+			Send(view, "editPick", "\"id\":" + first.Id);
+			Envelope before = map.EditFeature.Geometry.EnvelopeInternal;
+
+			// Dragged 0.0002 degrees east and north: the shape moves as a whole (in metres, as Classic does).
+			Send(view, "editMoveShape", "\"fromLat\":39.6201,\"fromLon\":-84.0498,\"toLat\":39.6203,\"toLon\":-84.0496");
+			Envelope after = map.EditFeature.Geometry.EnvelopeInternal;
+			Assert.Equal(before.MinX + 0.0002, after.MinX, 7);
+			Assert.Equal(before.Width, after.Width, 9);
+			Assert.Equal("Undo move shape", map.UndoEditText);
+
+			// Delete removes the picked shape; Undo and Redo are the bar's buttons (and Cmd-Z).
+			Send(view, "editDeleteShape");
+			Assert.Null(map.EditFeature);
+			Assert.Null(map.Session.Find(first.Id));
+			Send(view, "editUndo");
+			Assert.NotNull(map.Session.Find(first.Id));
+			Send(view, "editUndo");
+			Assert.Equal(0, map.Session.ChangeCount);
+			Assert.True(map.CanRedoEdit);
+			Send(view, "editRedo");
+			Assert.Equal(1, map.Session.ChangeCount);
+			System.Text.Json.JsonElement bar = EditState(view);
+			Assert.True(bar.GetProperty("canUndo").GetBoolean());
+			Assert.True(bar.GetProperty("canRedo").GetBoolean());
+			Assert.Equal("Undo move shape", bar.GetProperty("undoText").GetString());
+
+			// Clicking away lets go of the shape, and then there is nothing to move.
+			Send(view, "editPick", "\"id\":null");
+			Assert.Null(map.EditFeature);
+			Send(view, "editMoveShape", "\"fromLat\":39.6201,\"fromLon\":-84.0498,\"toLat\":39.6203,\"toLon\":-84.0496");
+			Assert.Equal(1, map.Session.ChangeCount);
+
+			// Drawing tools don't pick shapes.
+			Send(view, "editTool", "\"tool\":\"AddArea\"");
+			Send(view, "editPick", "\"id\":" + first.Id);
+			Assert.Null(map.EditFeature);
+		}
+	}
 }

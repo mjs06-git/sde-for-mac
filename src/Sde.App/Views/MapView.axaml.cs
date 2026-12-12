@@ -249,6 +249,7 @@ public partial class MapView : UserControl
 				break;
 			case nameof(MapViewModel.EditFeature):
 				Surface.EditFeature = _vm.EditFeature;
+				QueueWebPush();
 				break;
 			case nameof(MapViewModel.Selected):
 				Surface.Highlighted = _vm.Selected?.Id;

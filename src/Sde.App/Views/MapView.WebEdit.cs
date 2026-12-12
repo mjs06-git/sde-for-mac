@@ -3,6 +3,7 @@ using NetTopologySuite.Geometries;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.Gis;
+using Sde.Gis.Editing;
 using Sde.Gis.Features;
 
 namespace Sde.App.Views;
@@ -15,7 +16,7 @@ namespace Sde.App.Views;
 public partial class MapView
 {
 	/// <summary>The "edit" part of the state pushed to the page: null outside Edit mode.</summary>
-	private object WebEditState()
+	internal object WebEditState()
 	{
 		if (_vm == null || !_vm.IsEdit)
 		{
@@ -30,6 +31,32 @@ public partial class MapView
 			snap = _vm.SnapToShapes,
 			status = _vm.EditStatus,
 			hasUnsaved = _vm.HasUnsavedEdits,
+			canUndo = _vm.CanUndoEdit,
+			canRedo = _vm.CanRedoEdit,
+			undoText = _vm.UndoEditText,
+			redoText = _vm.RedoEditText,
+			shape = _vm.EditTool == MapEditTool.Change ? WebEditShape(_vm.EditFeature) : null,
+		};
+	}
+
+	/// <summary>The picked shape for the page: its corners, and the middle of each edge (found in metres, as Classic does).</summary>
+	private static object WebEditShape(Feature picked)
+	{
+		Geometry g = picked?.Geometry;
+		if (g == null || g.IsEmpty)
+		{
+			return null;
+		}
+		return new
+		{
+			id = picked.Id,
+			kind = FeatureLayer.KindOf(g).ToString(),
+			vertices = GeometryEdit.Vertices(g).Select(v => new { part = v.Ref.Part, ring = v.Ref.Ring, index = v.Ref.Index, lat = v.At.Y, lon = v.At.X }).ToArray(),
+			mids = GeometryEdit.Edges(BuiltFeatureLayer.ToMetres(g)).Select(e =>
+			{
+				(double lon, double lat) = WebMercator.FromMetres((e.A.X + e.B.X) / 2, (e.A.Y + e.B.Y) / 2);
+				return new { part = e.From.Part, ring = e.From.Ring, index = e.From.Index, lat, lon };
+			}).ToArray(),
 		};
 	}
 
@@ -64,6 +91,32 @@ public partial class MapView
 				(double pLat, double pLon, bool snapped) = SnapForEdit(root);
 				WebSnapRing(snapped ? (pLat, pLon) : null);
 				break;
+			case "editPick":
+				if (_vm.EditTool == MapEditTool.Change)
+				{
+					_vm.PickEditFeature(root.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.Number ? _vm.Session?.Find(id.GetInt64()) : null);
+				}
+				break;
+			case "editMoveVertex" or "editInsertVertex" or "editDeleteVertex":
+				ChangeCorner(type, root);
+				break;
+			case "editMoveShape":
+				if (PickedShape() is Geometry shape)
+				{
+					(double x1, double y1) = WebMercator.ToMetres(root.GetProperty("fromLon").GetDouble(), root.GetProperty("fromLat").GetDouble());
+					(double x2, double y2) = WebMercator.ToMetres(root.GetProperty("toLon").GetDouble(), root.GetProperty("toLat").GetDouble());
+					_vm.ChangeEditShape(BuiltFeatureLayer.ToWgs84(GeometryEdit.Translate(BuiltFeatureLayer.ToMetres(shape), x2 - x1, y2 - y1)), "Move shape");
+				}
+				break;
+			case "editDeleteShape":
+				_vm.DeleteEditFeatureCommand.Execute(null);
+				break;
+			case "editUndo":
+				_vm.UndoEditCommand.Execute(null);
+				break;
+			case "editRedo":
+				_vm.RedoEditCommand.Execute(null);
+				break;
 			case "editSave":
 				_vm.SaveEditsCommand.Execute(null);
 				break;
@@ -74,6 +127,32 @@ public partial class MapView
 				return false;
 		}
 		return true;
+	}
+
+	/// <summary>The shape picked to change, or null (not while a drawing tool is chosen).</summary>
+	private Geometry PickedShape() => _vm.EditTool == MapEditTool.Change ? _vm.EditFeature?.Geometry : null;
+
+	/// <summary>A corner of the picked shape moved, added on an edge (after the corner named) or taken away.</summary>
+	private void ChangeCorner(string type, JsonElement root)
+	{
+		if (PickedShape() is not Geometry shape)
+		{
+			return;
+		}
+		VertexRef at = new VertexRef(root.GetProperty("part").GetInt32(), root.GetProperty("ring").GetInt32(), root.GetProperty("index").GetInt32());
+		if (GeometryEdit.VertexAt(shape, at) == null)
+		{
+			return;
+		}
+		if (type == "editDeleteVertex")
+		{
+			Surface.DeleteCorner(at);
+			return;
+		}
+		bool moving = type == "editMoveVertex";
+		(double lat, double lon, _) = Surface.SnapLatLon(root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble(), onPicked: true, moving ? at : null);
+		Coordinate to = new Coordinate(lon, lat);
+		_vm.ChangeEditShape(moving ? GeometryEdit.MoveVertex(shape, at, to) : GeometryEdit.InsertVertex(shape, at, to), moving ? "Move corner" : "Add corner");
 	}
 
 	/// <summary>The message's "lat" and "lon" snapped as a click on the Classic map would be.</summary>

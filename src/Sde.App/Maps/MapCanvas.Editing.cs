@@ -177,7 +177,8 @@ public sealed partial class MapCanvas
 		}
 	}
 
-	private void DeleteCorner(VertexRef v)
+	/// <summary>Takes a corner off the picked shape (the interactive map's Option-click and Delete use this too).</summary>
+	internal void DeleteCorner(VertexRef v)
 	{
 		Geometry fewer = GeometryEdit.DeleteVertex(_editFeature.Geometry, v);
 		if (fewer == null)

@@ -46,9 +46,9 @@ public partial class MapView
 
 	/// <summary>
 	/// True when the native MapLibre WKWebView should be active on screen (real macOS window, user hasn't switched
-	/// back to Classic Mapsui, and not currently in Edit mode where MapCanvas's vertex editor runs).
+	/// back to Classic Mapsui). Edit mode runs on it too; the hidden MapCanvas does the snapping.
 	/// </summary>
-	private bool IsWebMapActive => _webSupported && _preferWebMap && (_vm == null || !_vm.IsEdit);
+	private bool IsWebMapActive => _webSupported && _preferWebMap;
 
 	private void InitWebMapHooks()
 	{
@@ -916,6 +916,9 @@ public partial class MapView
 				break;
 			case "s":
 				_hostMain.SaveCommand.Execute(null);
+				break;
+			case "z":
+				(shift ? _hostMain.RedoCommand : _hostMain.UndoCommand).Execute(null);
 				break;
 			case "n":
 				_hostMain.Structures.NewStructureCommand.Execute(shift ? "2" : "1");

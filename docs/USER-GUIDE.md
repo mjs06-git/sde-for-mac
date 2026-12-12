@@ -897,7 +897,7 @@ through the structures in address order (the map says which one, and brings it i
 
 The map is drawn with MapLibre, which uses the Mac's graphics card. **More > Interactive Map (MapLibre)** switches it
 off and on; with it off, the Classic map draws instead, and SDE remembers the choice. Drawing and changing shapes
-(**Edit**) always uses the Classic map. If the interactive map can't start, SDE shows the Classic map and says why;
+(**Edit**) works on either map. If the interactive map can't start, SDE shows the Classic map and says why;
 choose **More > Interactive Map (MapLibre)** to try again.
 
 Labels (addresses, or a layer's label field set in **Style…**) sit above the dots and on the shapes. Where labels would
