@@ -491,14 +491,16 @@ public partial class MapView : UserControl
 			markers[i] = markers[i] with { Fill = still };
 		}
 		(double x, double y, double resolution) = Surface.ViewInMetres;
+		// The interactive map prints the area it shows: the size of its own view, not of the canvas behind it.
+		Size screen = IsWebMapActive && WebMap.Bounds.Width > 0 ? WebMap.Bounds.Size : Surface.Bounds.Size;
 		IReadOnlyList<object> layers = _vm.MapLayers();
 		return new MapPrintScene
 		{
 			CenterX = x,
 			CenterY = y,
 			Resolution = resolution,
-			ScreenWidth = Surface.Bounds.Width,
-			ScreenHeight = Surface.Bounds.Height,
+			ScreenWidth = screen.Width,
+			ScreenHeight = screen.Height,
 			Basemap = _vm.Basemap,
 			Overlays = layers.OfType<MapTileLayer>().Where(l => l.Visible).ToList(),
 			Layers = layers.OfType<MapFeatureLayer>().Where(l => l.Visible).ToList(),

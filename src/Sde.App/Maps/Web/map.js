@@ -1025,8 +1025,10 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.metaKey) {
-      const k = e.key.toLowerCase();
-      if (k === "k" || k === "s" || k === "1" || k === "2" || k === "3" || k === "n" || k === "z") {
+      // The Command shortcuts the app's menus define; the keys are read by position so Option doesn't change them.
+      const code = e.code || "";
+      const k = code.startsWith("Key") ? code.slice(3).toLowerCase() : code.startsWith("Digit") ? code.slice(5) : code === "BracketLeft" ? "[" : code === "BracketRight" ? "]" : "";
+      if (k && "kosiefnz[]123456789".includes(k)) {
         e.preventDefault();
         post({ type: "shortcut", key: k, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey });
       }

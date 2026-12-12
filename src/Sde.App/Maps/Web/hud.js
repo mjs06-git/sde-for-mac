@@ -268,6 +268,23 @@
         copyBtn.className = "hud-btn";
         copyBtn.textContent = "Copy Values…";
         copyBtn.onclick = () => post({ type: "copyValues" });
+        const zoneBtn = state.hasLastArea ? hudButton("Save as Zone…", () => post({ type: "saveZone" })) : null;
+        const moreBtn = hudButton("More ▾", () => {
+          const r = moreBtn.getBoundingClientRect();
+          const report = (label, kind) => ({ label, run: () => post({ type: "printSelection", kind }) });
+          showMenu(r.left, r.top - 4, [
+            report("Summary Report", "Summary"),
+            report("Summary Report, No Photos", "Summary-NoPhotos"),
+            report("Detailed Report", "Detail"),
+            report("Detailed Report, No Photos", "Detail-NoPhotos"),
+            report("Structure & Percent Damaged List", "PercentDamaged"),
+            report("Community Report", "Community"),
+            { separator: true },
+            { label: "Add to Web Map…", run: () => post({ type: "webMapOfSelection" }) },
+          ], true);
+        });
+        moreBtn.setAttribute("aria-haspopup", "menu");
+        moreBtn.title = "Reports and more for the selected structures";
         const rule = document.createElement("div");
         rule.className = "map-rule vertical";
         const clr = document.createElement("button");
@@ -275,7 +292,7 @@
         clr.className = "hud-btn ghost";
         clr.textContent = "Clear";
         clr.onclick = () => post({ type: "clearChecked" });
-        selBar.append(cnt, showBtn, fieldBtn, teamBtn, copyBtn, rule, clr);
+        selBar.append(cnt, showBtn, fieldBtn, teamBtn, ...(zoneBtn ? [zoneBtn] : []), copyBtn, moreBtn, rule, clr);
       } else if (state.hasLayerSelection) {
         const cnt = document.createElement("span");
         cnt.className = "hud-strong";
@@ -417,7 +434,8 @@
       menuEl = null;
     }
   };
-  const showMenu = (x, y, items) => {
+  // above: y is the bottom edge of the menu (a menu opened from a bar at the bottom of the map goes up).
+  const showMenu = (x, y, items, above = false) => {
     hideMenu();
     const menu = document.createElement("div");
     menu.className = "map-float context-menu";
@@ -458,7 +476,7 @@
     document.body.appendChild(menu);
     const r = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(above ? y - r.height : y, window.innerHeight - r.height - 4))}px`;
     menuEl = menu;
     if (buttons.length) buttons[0].focus();
   };

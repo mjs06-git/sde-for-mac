@@ -474,6 +474,7 @@ public partial class MapView
 			surfaceLegendTitle = _vm.SurfaceLegendTitle ?? "",
 			surfaceLegendRows = surfaceRows,
 			hasChecked = _vm.HasChecked,
+			hasLastArea = _vm.HasLastArea,
 			selectionText = _vm.SelectionText ?? "",
 			hasLayerSelection = _vm.HasLayerSelection,
 			layerSelectionText = _vm.LayerSelectionText ?? "",
@@ -592,6 +593,12 @@ public partial class MapView
 		WebMap.ExecuteScript(script);
 	}
 
+	/// <summary>
+	/// MapLibre's zoom 0 is a world 512 pixels wide and Classic's is 256, so the same place at the same size has a zoom
+	/// one higher in Classic. Without this the hidden Classic canvas (which Print Map draws from) showed twice the area.
+	/// </summary>
+	private const double MapLibreZoomOffset = 1;
+
 	private void SyncWebMapViewportFromSurface()
 	{
 		if (!IsWebMapActive || !_webJsReady)
@@ -600,7 +607,7 @@ public partial class MapView
 		}
 		string script = string.Create(
 			System.Globalization.CultureInfo.InvariantCulture,
-			$"window.sdeMap && window.sdeMap.setViewImmediate({Surface.CenterLatitude:R},{Surface.CenterLongitude:R},{Surface.Zoom:R});");
+			$"window.sdeMap && window.sdeMap.setViewImmediate({Surface.CenterLatitude:R},{Surface.CenterLongitude:R},{Surface.Zoom - MapLibreZoomOffset:R});");
 		WebMap.ExecuteScript(script);
 	}
 
@@ -657,7 +664,7 @@ public partial class MapView
 						double maxLat = root.GetProperty("maxLat").GetDouble();
 						_vm.ViewExtent = new MapExtent(minLon, minLat, maxLon, maxLat);
 						// Keep hidden MapCanvas synced so Print Map… (200-DPI MapPrinter) and Edit mode match exactly.
-						Surface.SetView(cLat, cLon, zoom);
+						Surface.SetView(cLat, cLon, zoom + MapLibreZoomOffset);
 						_analysis.ViewChanged();
 						RequestSnapshot();
 					}
@@ -838,6 +845,23 @@ public partial class MapView
 					}
 					break;
 
+				case "printSelection":
+					// The reports the Classic bar's Reports menu lists.
+					string kind = root.GetProperty("kind").GetString();
+					if (_vm != null && kind is "Summary" or "Summary-NoPhotos" or "Detail" or "Detail-NoPhotos" or "PercentDamaged" or "Community")
+					{
+						_vm.PrintSelectionCommand.Execute(kind);
+					}
+					break;
+
+				case "webMapOfSelection":
+					_vm?.WebMapOfSelectionCommand.Execute(null);
+					break;
+
+				case "saveZone":
+					_vm?.SaveZoneCommand.Execute(null);
+					break;
+
 				case "showChecked":
 					_vm?.ShowCheckedCommand.Execute(null);
 					break;
@@ -892,40 +916,46 @@ public partial class MapView
 		}
 	}
 
-	private void HandleForwardedShortcut(JsonElement root)
+	/// <summary>
+	/// A Command shortcut the window's menus define, pressed while the page has the focus (the page doesn't pass key
+	/// presses on to the app, so it sends the ones the menus use). The digits are the sidebar's pages in its order.
+	/// </summary>
+	internal void HandleForwardedShortcut(JsonElement root)
 	{
-		if (_hostMain == null)
+		MainViewModel main = _hostMain ?? TopLevel.GetTopLevel(this)?.DataContext as MainViewModel;
+		if (main == null)
 		{
 			return;
 		}
 		string key = root.TryGetProperty("key", out JsonElement k) ? k.GetString() : null;
 		bool shift = root.TryGetProperty("shift", out JsonElement s) && s.GetBoolean();
-		switch (key)
+		bool alt = root.TryGetProperty("alt", out JsonElement a) && a.GetBoolean();
+		bool ctrl = root.TryGetProperty("ctrl", out JsonElement c) && c.GetBoolean();
+		System.Windows.Input.ICommand command = key switch
 		{
-			case "k":
-				_hostMain.Palette.OpenCommand.Execute(null);
-				break;
-			case "1":
-				_hostMain.LibraryView = 0;
-				break;
-			case "2":
-				_hostMain.LibraryView = 1;
-				break;
-			case "3":
-				_hostMain.LibraryView = 2;
-				break;
-			case "s":
-				_hostMain.SaveCommand.Execute(null);
-				break;
-			case "z":
-				(shift ? _hostMain.RedoCommand : _hostMain.UndoCommand).Execute(null);
-				break;
-			case "n":
-				_hostMain.Structures.NewStructureCommand.Execute(shift ? "2" : "1");
-				break;
-			case "escape":
-				_hostMain.EscapeCommand.Execute(null);
-				break;
+			"k" => main.Palette.OpenCommand,
+			"s" => ctrl ? main.ToggleSidebarCommand : main.SaveCommand,
+			"i" => alt ? main.Structures.ToggleInspectorCommand : shift ? main.OpenSourceImportCommand : main.ImportExport.ChooseSdeFolderCommand,
+			"e" => main.ImportExport.ExportAllCommand,
+			"o" => main.Settings.OpenDatabaseCommand,
+			"f" => main.FindCommand,
+			"z" => shift ? main.RedoCommand : main.UndoCommand,
+			"[" => main.PreviousStepCommand,
+			"]" => main.NextStepCommand,
+			"escape" => main.EscapeCommand,
+			_ => null,
+		};
+		if (key == "n")
+		{
+			main.Structures.NewStructureCommand.Execute(shift ? "2" : "1");
+		}
+		else if (key?.Length == 1 && char.IsAsciiDigit(key[0]) && main.SidebarItems.FirstOrDefault(i => i.Number == key[0] - '0') is Sde.App.ViewModels.Shell.NavItemViewModel item)
+		{
+			main.ShowCommand.Execute(item.Page);
+		}
+		else
+		{
+			command?.Execute(null);
 		}
 	}
 
