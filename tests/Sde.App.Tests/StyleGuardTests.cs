@@ -131,7 +131,7 @@ public class StyleGuardTests
 
 	/// <summary>An empty state is a short grey line, not a paragraph.</summary>
 	[Fact]
-	public void EmptyStatesAreShort() => AssertNone(Find(new Regex("<c:EmptyState[^>]*\\bText=\"[^\"{]{61,}\"")), "empty states with a paragraph (60 characters at most)");
+	public void EmptyStatesAreShort() => AssertNone(Find(new Regex("<c:(EmptyState|ErrorState)[^>]*\\bText=\"[^\"{]{61,}\"")), "empty states with a paragraph (60 characters at most)");
 
 	/// <summary>No paragraphs of explanation in the window: the user guide and the field help hold those.</summary>
 	[Fact]

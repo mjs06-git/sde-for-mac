@@ -43,6 +43,7 @@
   <x:TimeSpan x:Key="MotionShort">0:0:0.14</x:TimeSpan>
   <x:TimeSpan x:Key="MotionStandard">0:0:0.18</x:TimeSpan>
   <x:TimeSpan x:Key="MotionLong">0:0:0.2</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionPulse">0:0:1.1</x:TimeSpan> <!-- one slow half-beat of the loading placeholder -->
 
   <!-- Spacing (a 4 px grid) -->
   <x:Double x:Key="Space2">2</x:Double>
