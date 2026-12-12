@@ -436,7 +436,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		{
 			EventSummaryReport.RenderToFile(summary, options, path);
 			return true;
-		}, "Couldn't write the event summary");
+		}, "Couldn't write the event summary", resultPath: _ => path);
 		if (result.Completed)
 		{
 			LastResult = "Saved " + Path.GetFileName(path) + ".";

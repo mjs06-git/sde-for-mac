@@ -413,7 +413,7 @@ public sealed class AppServices
 		Dialogs = dialogs;
 		Sheets = new SheetHost();
 		Errors = new ErrorPresenter(Sheets);
-		Jobs = new JobRunner(Errors);
+		Jobs = new JobRunner(Errors, dialogs.Reveal);
 		Writes = new AssessmentWriteCoordinator(this);
 		Changes = new ExternalChangeMonitor(this);
 		Quality = new QualityMonitor(this);

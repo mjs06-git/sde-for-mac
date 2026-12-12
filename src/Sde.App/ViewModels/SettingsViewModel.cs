@@ -483,7 +483,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 			IProgress<(int Done, int Total)> files = new Progress<(int Done, int Total)>(x => progress.Report(new JobProgress(x.Done, x.Total, "Copying photos and documents")));
 			Sde.Data.DatabaseFiles.Copy(database, Path.Combine(target, "sde.sqlite"), files);
 			return target;
-		}, "Couldn't back up", canStop: false);
+		}, "Couldn't back up", canStop: false, resultPath: v => v);
 		if (outcome.Completed)
 		{
 			_app.Dialogs.Notify("Backup saved", outcome.Value);

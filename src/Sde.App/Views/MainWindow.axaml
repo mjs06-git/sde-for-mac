@@ -612,14 +612,43 @@
     </Panel>
 
     <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. -->
-    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Task in progress">
-      <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
-        <TextBlock Classes="jobTitle" Text="{Binding Title}" />
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
-          <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+    <Border Classes="jobCard" IsVisible="{Binding Jobs.ShowCard}" AutomationProperties.Name="Tasks">
+      <StackPanel Spacing="8">
+        <StackPanel IsVisible="{Binding Jobs.IsBusy}">
+         <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
+          <TextBlock Classes="jobTitle" Text="{Binding Title}" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
+            <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+         </StackPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Jobs.Waiting}" AutomationProperties.Name="Waiting tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:JobViewModel">
+              <DockPanel Margin="0,0,0,4">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" AutomationProperties.Name="Remove from the queue" Command="{Binding StopCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="Waiting" Margin="8,0,0,0" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Jobs.Finished}" AutomationProperties.Name="Finished tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:FinishedJob">
+              <DockPanel Margin="0,0,0,4">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Reveal" AutomationProperties.Name="Show in Finder" IsVisible="{Binding HasOutput}" Command="{Binding RevealCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Margin="8,0,0,0" VerticalAlignment="Center">
+                  <Run Text="{Binding Result}" /><Run Text=", " /><Run Text="{Binding FinishedText}" />
+                </TextBlock>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="subtle" HorizontalAlignment="Right" Content="Clear" IsVisible="{Binding Jobs.HasFinished}" Command="{Binding Jobs.ClearFinishedCommand}" AutomationProperties.Name="Clear finished tasks" />
       </StackPanel>
     </Border>
   </Panel>

@@ -896,7 +896,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Diagnostics.Write(path, _app.Settings, _app.Store);
 			return true;
-		}, "Couldn't write the diagnostics");
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
 		if (result.Completed)
 		{
 			_app.Dialogs.Reveal(path);

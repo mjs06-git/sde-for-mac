@@ -170,15 +170,58 @@ public class AppServicesTests
 		});
 		await started.Task;
 		Assert.True(jobs.IsBusy);
-		JobOutcome<int> refused = await jobs.RunAsync("Second", (p, ct) => 1);
-		Assert.Equal(JobOutcomeKind.Failed, refused.Kind);
-		ui.Main.Sheets.Current?.Cancel();
 		jobs.Current.StopCommand.Execute(null);
 		Assert.Equal(JobOutcomeKind.Stopped, (await running).Kind);
 
 		JobOutcome<int> failed = await jobs.RunAsync<int>("Breaking", (p, ct) => throw new IOException("disk"));
 		Assert.Equal(JobOutcomeKind.Failed, failed.Kind);
 		Assert.Equal("Couldn't finish breaking", Assert.IsType<ErrorSheetViewModel>(ui.Main.Sheets.Current).Title);
+	}
+
+	[AvaloniaFact]
+	public async Task SecondJob_WaitsItsTurn_AndStopRemovesAWaitingJob()
+	{
+		using UiSession ui = new UiSession();
+		JobRunner jobs = ui.Services.Jobs;
+		TaskCompletionSource started = new TaskCompletionSource();
+		ManualResetEventSlim release = new ManualResetEventSlim();
+		Task<JobOutcome<int>> first = jobs.RunAsync("First", (p, ct) =>
+		{
+			started.SetResult();
+			release.Wait(TimeSpan.FromSeconds(10));
+			return 1;
+		});
+		await started.Task;
+		bool secondRan = false;
+		bool thirdRan = false;
+		Task<JobOutcome<int>> second = jobs.RunAsync("Second", (p, ct) => { secondRan = true; return 2; }, resultPath: v => "/tmp/second-" + v);
+		Task<JobOutcome<int>> third = jobs.RunAsync("Third", (p, ct) => { thirdRan = true; return 3; });
+		Assert.Equal(2, jobs.Waiting.Count);
+		Assert.True(jobs.Waiting[0].IsWaiting);
+		Assert.Equal("Waiting", jobs.Waiting[0].ProgressText);
+		Assert.False(secondRan);
+
+		JobViewModel waitingThird = jobs.Waiting[1];
+		waitingThird.StopCommand.Execute(null);
+		Assert.Equal(JobOutcomeKind.Stopped, (await third).Kind);
+		Assert.Single(jobs.Waiting);
+		Assert.False(thirdRan);
+
+		release.Set();
+		Assert.True((await first).Completed);
+		JobOutcome<int> two = await second;
+		Assert.True(two.Completed);
+		Assert.True(secondRan);
+		Assert.False(jobs.IsBusy);
+		Assert.Empty(jobs.Waiting);
+
+		Assert.Equal(new[] { "Second", "First", "Third" }, jobs.Finished.Select(f => f.Title).ToArray());
+		FinishedJob done = jobs.Finished[0];
+		Assert.Equal("Second", done.Title);
+		Assert.Equal("Done", done.Result);
+		Assert.Equal("/tmp/second-2", done.OutputPath);
+		Assert.Equal("Stopped", jobs.Finished.Single(f => f.Title == "Third").Result);
+		Assert.False(jobs.Finished.Single(f => f.Title == "First").HasOutput);
 	}
 
 	[AvaloniaFact]
