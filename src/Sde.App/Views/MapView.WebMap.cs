@@ -389,6 +389,7 @@ public partial class MapView
 				lat = m.Latitude,
 				lon = m.Longitude,
 				color = CssColor(m.Fill),
+				shape = ShapeName(m.Shape),
 				label = m.Label ?? "",
 				address = pt?.Address ?? "",
 				detail = pt?.Detail ?? "",
@@ -1060,6 +1061,9 @@ public partial class MapView
 		double a = c.A / 255.0 * (brush?.Opacity ?? 1);
 		return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"rgba({c.R}, {c.G}, {c.B}, {a:0.###})");
 	}
+
+	/// <summary>The dot shape's name for map.js ("circle", "square", "triangle", "diamond", "triangledown"); only non-circles while Differentiate Without Color is on.</summary>
+	internal static string ShapeName(Services.MarkerShape shape) => shape.ToString().ToLowerInvariant();
 
 	private static string CssColor(IBrush brush)
 	{

@@ -19,6 +19,10 @@ public sealed class DamageHistogram : ChartBase
 	public static readonly StyledProperty<double> ThresholdProperty =
 		AvaloniaProperty.Register<DamageHistogram, double>(nameof(Threshold), 50);
 
+	/// <summary>The smallest top the count axis may have, so two histograms side by side share one scale (0: this chart's own tallest bar).</summary>
+	public static readonly StyledProperty<int> ScaleMaxProperty =
+		AvaloniaProperty.Register<DamageHistogram, int>(nameof(ScaleMax));
+
 	// The drawing's own geometry
 	private const double BarShare = 0.68;
 	private const double BarRadius = 4;
@@ -26,7 +30,7 @@ public sealed class DamageHistogram : ChartBase
 
 	static DamageHistogram()
 	{
-		AffectsRender<DamageHistogram>(BinsProperty, ThresholdProperty);
+		AffectsRender<DamageHistogram>(BinsProperty, ThresholdProperty, ScaleMaxProperty);
 	}
 
 	public DamageHistogram() => UpdateSpokenName();
@@ -36,6 +40,13 @@ public sealed class DamageHistogram : ChartBase
 	{
 		get => GetValue(BinsProperty);
 		set => SetValue(BinsProperty, value);
+	}
+
+	/// <inheritdoc cref="ScaleMaxProperty"/>
+	public int ScaleMax
+	{
+		get => GetValue(ScaleMaxProperty);
+		set => SetValue(ScaleMaxProperty, value);
 	}
 
 	/// <inheritdoc cref="ThresholdProperty"/>
@@ -61,6 +72,11 @@ public sealed class DamageHistogram : ChartBase
 		}
 	}
 
+	public override IReadOnlyList<string> Headers { get; } = new[] { "Percent damaged", "Assessments" };
+
+	public override IReadOnlyList<ChartRow> Rows => (Bins ?? Array.Empty<HistogramBin>())
+		.Select(b => new ChartRow($"{b.From.ToString("0", Us)} to {b.To.ToString("0", Us)} percent", new[] { b.Count.ToString("N0", Us) })).ToList();
+
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
 	{
 		base.OnPropertyChanged(change);
@@ -73,6 +89,7 @@ public sealed class DamageHistogram : ChartBase
 	public override void Render(DrawingContext context)
 	{
 		IReadOnlyList<HistogramBin> bins = Bins;
+		ResetParts(context);
 		if (bins == null || bins.Count == 0 || Bounds.Width < 40 || Bounds.Height < 40)
 		{
 			return;
@@ -80,7 +97,7 @@ public sealed class DamageHistogram : ChartBase
 		IBrush quiet = Brush("TextTertiary", Brushes.Gray);
 		IBrush ink = Brush("TextSecondary", Brushes.Gray);
 		double labelHeight = Caption("0", quiet).Height;
-		(int step, int top) = NiceScale(bins.Max(b => b.Count));
+		(int step, int top) = NiceScale(Math.Max(ScaleMax, bins.Max(b => b.Count)));
 		double left = AxisWidth(top);
 		// Room at the top for the line's label and, under it, the tallest bar's count; at the bottom for the percent labels
 		double row = labelHeight + LabelGap;
@@ -106,6 +123,11 @@ public sealed class DamageHistogram : ChartBase
 				double r = Math.Min(BarRadius, Math.Min(barWidth / 2, h / 2));
 				context.DrawRectangle(fill, null, new RoundedRect(bar, r));
 				context.DrawRectangle(fill, null, new Rect(bar.X, bar.Bottom - r, bar.Width, r));
+				if (Services.DifferentiateWithoutColor.IsOn)
+				{
+					Services.ColorCues.DrawPattern(context, bar, Services.ColorCues.PatternFor(bin.ColourKey), Brush("BgSurface", Brushes.White));
+				}
+				AddPart(i, bar);
 				FormattedText count = Caption(bin.Count.ToString("N0", Us), ink, FontWeight.SemiBold);
 				context.DrawText(count, new Point(x + barWidth / 2 - count.Width / 2, bar.Y - LabelGap / 2 - count.Height));
 			}
@@ -129,5 +151,6 @@ public sealed class DamageHistogram : ChartBase
 		context.DrawRectangle(red, null, new RoundedRect(new Rect(lineX, plot.Top - LabelGap / 2, LineWidth, plot.Bottom - plot.Top + LabelGap / 2), LineWidth / 2));
 		FormattedText mark = Caption(Threshold.ToString("0.#", Us) + "% line", Brush("DangerFg", Brushes.Red), FontWeight.SemiBold);
 		context.DrawText(mark, new Point(Math.Min(lineX + LabelGap, Bounds.Width - mark.Width), 0));
+		DrawMarks(context);
 	}
 }

@@ -16,11 +16,42 @@
       <TextBlock Classes="viewerCount" Text="{Binding PositionText}" Name="QuickLookPosition" />
     </StackPanel>
 
+    <!-- The thumbnails, the one showing selected; Command-click or the menu's Compare With picks the second photo. -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}" Margin="{StaticResource SpaceAbove8}"
+          IsVisible="{Binding HasFilmstrip}">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Filmstrip}" Name="QuickLookFilmstrip">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sh:FilmstripItem">
+              <Button Classes="filmThumb" Classes.current="{Binding IsCurrent}" Classes.compare="{Binding IsCompare}"
+                      AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+                <Button.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Compare With" Command="{ReflectionBinding $parent[UserControl].DataContext.CompareWithCommand}" CommandParameter="{Binding}" />
+                  </ContextMenu>
+                </Button.ContextMenu>
+                <Image Source="{Binding Photo.Thumbnail}" Stretch="UniformToFill" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <Button Grid.Column="1" Content="{Binding CompareText}" Command="{Binding ToggleCompareCommand}" VerticalAlignment="Center" Name="QuickLookCompare"
+              AutomationProperties.Name="Show two photos side by side" ToolTip.Tip="Command-click a thumbnail to choose the second photo" />
+    </Grid>
+
     <!-- The photo, fitted to the stage, with the chevrons on its sides -->
     <Border Classes="viewerStage" Name="Stage" MinHeight="300">
       <Grid>
-        <Image Source="{Binding Image}" Stretch="Uniform" Margin="64,16" IsVisible="{Binding HasImage}" Name="QuickLookImage"
-               AutomationProperties.Name="{Binding AccessibleName}" />
+        <UniformGrid Rows="1" Margin="64,16" ColumnSpacing="{StaticResource Space12}">
+          <c:ZoomImage Source="{Binding Image}" IsVisible="{Binding HasImage}" Name="QuickLookImage" AutomationProperties.Name="{Binding AccessibleName}" />
+          <c:ZoomImage Source="{Binding CompareImage}" IsVisible="{Binding IsComparing}" Name="QuickLookCompareImage" AutomationProperties.Name="{Binding CompareName}" />
+        </UniformGrid>
         <TextBlock Classes="viewerEmpty" Text="Loading…" IsVisible="{Binding IsLoading}" />
         <TextBlock Classes="viewerEmpty" Text="{Binding FileName, StringFormat='{}{0} can’t be shown'}" IsVisible="{Binding IsUnreadable}" />
         <Button Classes="viewerChevron" HorizontalAlignment="Left" Command="{Binding PreviousCommand}" Name="QuickLookPrevious"

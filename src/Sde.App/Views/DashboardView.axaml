@@ -3,6 +3,7 @@
              xmlns:vm="using:Sde.App.ViewModels"
              xmlns:v="using:Sde.App.Views"
              xmlns:c="using:Sde.App.Controls"
+             xmlns:data="using:Sde.Data"
              x:Class="Sde.App.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <UserControl.Resources>
@@ -33,6 +34,20 @@
         </Button>
         <ContentControl IsVisible="{Binding !CanOpen}" Content="{Binding}" ContentTemplate="{StaticResource BarContent}" />
       </Panel>
+    </DataTemplate>
+    <!-- One side of Compare Events: the event's name as the heading, then counts, results and the distribution -->
+    <DataTemplate x:Key="CompareColumn" x:DataType="vm:EventColumnViewModel">
+      <Border Classes="sheetBlock">
+        <StackPanel Spacing="{StaticResource Space12}">
+          <TextBlock Classes="sheetTitle" Text="{Binding Heading}" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="num" Text="{Binding Structures}" />
+          <TextBlock Classes="muted" Text="Results" />
+          <ItemsControl ItemsSource="{Binding Split}" ItemTemplate="{StaticResource BarContent}" Grid.IsSharedSizeScope="True" />
+          <TextBlock Classes="muted" Text="Damage distribution" />
+          <v:DamageHistogram Classes="chart" Bins="{Binding Bins}" ScaleMax="{Binding BinMax}" Threshold="{Binding Line}" IsVisible="{Binding HasDistribution}" />
+          <TextBlock Classes="muted" Text="No results yet" IsVisible="{Binding !HasDistribution}" />
+        </StackPanel>
+      </Border>
     </DataTemplate>
   </UserControl.Resources>
 
@@ -95,9 +110,27 @@
           <TextBlock Classes="secondary" Text="{Binding LastResult}" IsVisible="{Binding HasResult}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
+        <!-- Compare Events: shown with two or more events; on, two events side by side replace the cards -->
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}" IsVisible="{Binding CanCompare}" Name="CompareBar">
+          <ToggleButton Content="Compare Events" IsChecked="{Binding Comparing, Mode=TwoWay}" AutomationProperties.Name="Compare Events"
+                        ToolTip.Tip="Show two events side by side: counts, results and damage distribution" />
+          <ComboBox ItemsSource="{Binding CompareEvents}" SelectedItem="{Binding CompareA}" IsVisible="{Binding Comparing}" MinWidth="200"
+                    AutomationProperties.Name="First event to compare" Name="CompareAPicker">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="data:EventRecord"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <ComboBox ItemsSource="{Binding CompareEvents}" SelectedItem="{Binding CompareB}" IsVisible="{Binding Comparing}" MinWidth="200"
+                    AutomationProperties.Name="Second event to compare" Name="CompareBPicker">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="data:EventRecord"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" IsVisible="{Binding Comparing}" Name="CompareColumns">
+          <ContentControl Content="{Binding ColumnA}" ContentTemplate="{StaticResource CompareColumn}" Name="ColumnA" />
+          <ContentControl Grid.Column="1" Content="{Binding ColumnB}" ContentTemplate="{StaticResource CompareColumn}" Name="ColumnB" />
+        </Grid>
+
         <!-- The headline band: how many are substantially damaged, the share on a big gauge, and the money and the share
              assessed beside it, all in one dark band -->
-        <Border Classes="heroBand" Name="Headline">
+        <Border Classes="heroBand" Name="Headline" IsVisible="{Binding NotComparing}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
             <StackPanel Spacing="{StaticResource Space20}" VerticalAlignment="Center">
               <TextBlock Classes="heroHeadline" Text="{Binding HeadlineText}" ToolTip.Tip="{Binding SubstantialNote}" />
@@ -124,24 +157,36 @@
         </Border>
 
         <!-- The cards, two to a row: the two charts first, then the counts -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space20}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space20}" IsVisible="{Binding NotComparing}">
           <Border Classes="sheetBlock" Name="DistributionCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Damage distribution" ToolTip.Tip="Assessments with a result, by percent damaged in 10-point bands" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding DistributionNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="DistributionTableToggle" Content="Show as Table" IsVisible="{Binding HasDistribution}"
+                              AutomationProperties.Name="Show the damage distribution as a table" />
               </Grid>
-              <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding HasDistribution}" Name="Distribution" />
+              <Panel IsVisible="{Binding HasDistribution}">
+                <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding !#DistributionTableToggle.IsChecked}" Name="Distribution" />
+                <v:ChartTable Source="{Binding #Distribution}" IsVisible="{Binding #DistributionTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Damage distribution table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No results yet" IsVisible="{Binding !HasDistribution}" />
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="sheetBlock" Name="ProgressCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Progress over time" ToolTip.Tip="Completed assessments by inspection date" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding ProgressNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="ProgressTableToggle" Content="Show as Table" IsVisible="{Binding HasProgressSeries}"
+                              AutomationProperties.Name="Show progress over time as a table" />
               </Grid>
-              <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding HasProgressSeries}" Name="ProgressOverTime" />
+              <Panel IsVisible="{Binding HasProgressSeries}">
+                <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding !#ProgressTableToggle.IsChecked}" Name="ProgressOverTime" />
+                <v:ChartTable Source="{Binding #ProgressOverTime}" IsVisible="{Binding #ProgressTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Progress over time table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No inspection dates yet" IsVisible="{Binding !HasProgressSeries}" />
             </StackPanel>
           </Border>

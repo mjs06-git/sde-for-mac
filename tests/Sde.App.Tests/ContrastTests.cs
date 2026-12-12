@@ -287,6 +287,108 @@ public class ContrastTests
 		Assert.True(process.ExitCode == 0, output + error.GetAwaiter().GetResult());
 	}
 
+	/// <summary>
+	/// Colours that must be told apart from one another at a glance (the result dots and the chart colours), by palette.
+	/// The map and the legends use the result dots; the stacked bars the dots and the accent; the histogram the gauge colours.
+	/// </summary>
+	public static readonly (string Palette, string[] Keys)[] Palettes =
+	{
+		("result dots", new[] { "StatusSubstantialDot", "StatusCloseDot", "StatusNotSubstantialDot", "StatusIncompleteDot", "StatusUndeterminedDot" }),
+		("histogram bands", new[] { "GaugeWater", "GaugeNear", "GaugeDanger" }),
+		("progress bars", new[] { "Accent", "StatusIncompleteDot" }),
+		("cumulative line", new[] { "Accent", "DangerFg" }),
+	};
+
+	/// <summary>Machado, Oliveira and Fernandes (2009), full severity, applied to linear RGB: protanopia, deuteranopia, tritanopia.</summary>
+	private static readonly (string Name, double[] M)[] Deficiencies =
+	{
+		("protanopia", new[] { 0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998 }),
+		("deuteranopia", new[] { 0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881 }),
+		("tritanopia", new[] { 1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900 }),
+	};
+
+	/// <summary>The smallest CIE76 distance (Lab, D65) allowed between two colours of a palette as a colour-blind person sees them. Marker shapes and bar patterns add to it; this is the colour's own share.</summary>
+	private const double MinColourDistance = 10;
+
+	private static double Linear(byte v)
+	{
+		double s = v / 255.0;
+		return s <= 0.04045 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+	}
+
+	/// <summary>CIE Lab of a colour after a colour-vision deficiency is simulated (null: normal vision).</summary>
+	private static (double L, double A, double B) Lab(Color c, double[] m)
+	{
+		double r = Linear(c.R), g = Linear(c.G), b = Linear(c.B);
+		if (m != null)
+		{
+			(r, g, b) = (m[0] * r + m[1] * g + m[2] * b, m[3] * r + m[4] * g + m[5] * b, m[6] * r + m[7] * g + m[8] * b);
+		}
+		r = Math.Clamp(r, 0, 1);
+		g = Math.Clamp(g, 0, 1);
+		b = Math.Clamp(b, 0, 1);
+		double x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
+		double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+		double z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883;
+		static double F(double t) => t > 0.008856 ? Math.Cbrt(t) : 7.787 * t + 16.0 / 116;
+		return (116 * F(y) - 16, 500 * (F(x) - F(y)), 200 * (F(y) - F(z)));
+	}
+
+	private static double Distance(Color a, Color b, double[] m)
+	{
+		(double l1, double a1, double b1) = Lab(a, m);
+		(double l2, double a2, double b2) = Lab(b, m);
+		return Math.Sqrt((l1 - l2) * (l1 - l2) + (a1 - a2) * (a1 - a2) + (b1 - b2) * (b1 - b2));
+	}
+
+	/// <summary>Every pair in every palette stays apart under simulated protanopia, deuteranopia and tritanopia, in both themes and with Increase Contrast.</summary>
+	[AvaloniaFact]
+	public void PalettesStayDistinguishable_ForColourBlindViewers()
+	{
+		IResourceProvider hc = HighContrast.Load();
+		List<string> failures = new();
+		foreach (ThemeVariant theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+		{
+			foreach (bool high in new[] { false, true })
+			{
+				foreach ((string palette, string[] keys) in Palettes)
+				{
+					for (int i = 0; i < keys.Length; i++)
+					{
+						for (int j = i + 1; j < keys.Length; j++)
+						{
+							Color a = high ? HighContrastColorOf(hc, keys[i], theme) : ColorOf(keys[i], theme);
+							Color b = high ? HighContrastColorOf(hc, keys[j], theme) : ColorOf(keys[j], theme);
+							foreach ((string name, double[] m) in Deficiencies)
+							{
+								double d = Distance(a, b, m);
+								if (d < MinColourDistance)
+								{
+									failures.Add($"{theme}{(high ? " high contrast" : "")}, {palette}: {keys[i]} and {keys[j]} are {d:0.0} apart as {name} (needs {MinColourDistance})");
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		Assert.True(failures.Count == 0, string.Join("\n", failures));
+	}
+
+	[Fact]
+	public void TheColourVisionSimulation_KeepsGreyGrey_AndCollapsesRedAgainstGreen()
+	{
+		Color grey = Color.Parse("#808080");
+		foreach ((string _, double[] m) in Deficiencies)
+		{
+			(double _, double a, double b) = Lab(grey, m);
+			Assert.True(Math.Abs(a) < 1 && Math.Abs(b) < 1);
+		}
+		Color red = Color.Parse("#FF0000");
+		Color green = Color.Parse("#00FF00");
+		Assert.True(Distance(red, green, Deficiencies[1].M) < Distance(red, green, null) / 2);
+	}
+
 	[Fact]
 	public void TheRatioIsComputedAsWcagSays()
 	{

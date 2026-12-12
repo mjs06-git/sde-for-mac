@@ -38,6 +38,8 @@ public partial class MainWindow : Window, IDialogs
 			Classes.Add(Motion.Class);
 		}
 		this.FindControl<ItemsControl>("ToastList").ItemsSource = Toasts.Items;
+		// The Mac sends no appearance change for Differentiate Without Color, so read it again on coming back from System Settings
+		Activated += (_, _) => DifferentiateWithoutColor.Refresh();
 		SetUpWindowDrops();
 		// Tab always moves on; a sheet or the palette keeps Tab inside it and gives focus back when it closes.
 		KeyboardFocus.Attach(this, "SheetLayer", "SheetCard", "PaletteLayer");

@@ -85,6 +85,7 @@ public static class Appearance
 	{
 		app.RequestedThemeVariant = ThemeOf(settings.Theme);
 		HighContrast.Apply(app, settings.IncreaseContrast);
+		DifferentiateWithoutColor.Follow(app);
 		if (settings.UseMacAccent && OperatingSystem.IsMacOS())
 		{
 			SystemAccent.Follow(app);
