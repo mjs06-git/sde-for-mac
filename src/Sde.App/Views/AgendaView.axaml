@@ -117,11 +117,11 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelection}">
           <StackPanel Classes="inspectorStack">
             <Border Classes="sideCard" Name="DateCard">
-              <StackPanel Spacing="14" DataContext="{Binding Selected}" x:DataType="vm:AgendaEntryViewModel">
+              <StackPanel Spacing="{StaticResource Space12}" DataContext="{Binding Selected}" x:DataType="vm:AgendaEntryViewModel">
                 <TextBlock Classes="cardTitle" Text="{Binding Heading}" TextWrapping="Wrap" />
                 <Grid Classes="facts" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto">
                   <TextBlock Classes="factLabel" Text="Date" />
-                  <StackPanel Grid.Column="1" Spacing="1">
+                  <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
                     <TextBlock Text="{Binding FullDate}" TextWrapping="Wrap" />
                     <TextBlock Classes="danger" Text="{Binding LateText}" IsVisible="{Binding IsOverdue}" />
                   </StackPanel>
@@ -131,7 +131,7 @@
                   <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetailText}" TextWrapping="Wrap" />
                 </Grid>
                 <Border Classes="hairline" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                   <Button Content="Case File" Command="{ReflectionBinding DataContext.ShowCaseFileCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"
                           CommandParameter="{Binding}" IsEnabled="{Binding HasStructure}" AutomationProperties.Name="Open the structure's case file" />
                   <Button Classes="primary" Content="Open" Command="{ReflectionBinding DataContext.OpenSelectedCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"

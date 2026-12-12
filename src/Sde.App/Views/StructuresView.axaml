@@ -336,7 +336,7 @@
                     <Panel Tag="Status">
                       <TextBlock Classes="cell secondary" Text="{Binding Status}" IsVisible="{Binding !IsEditingStatus}" ToolTip.Tip="Double-click or press Return to change the status" />
                       <ComboBox Classes="sm" IsVisible="{Binding IsEditingStatus}" ItemsSource="{x:Static vm:StructuresViewModel.EditStatusChoices}" PlaceholderText="{Binding Status}"
-                                HorizontalAlignment="Stretch" Margin="4,0" SelectionChanged="OnStatusChosen" DropDownClosed="OnChoiceClosed"
+                                HorizontalAlignment="Stretch" Margin="{StaticResource SideInset4}" SelectionChanged="OnStatusChosen" DropDownClosed="OnChoiceClosed"
                                 AutomationProperties.Name="{Binding Address, StringFormat='Status of {0}'}" />
                     </Panel>
                   </DataTemplate>
@@ -348,7 +348,7 @@
                     <Panel Tag="Team">
                       <TextBlock Classes="cell secondary" Text="{Binding Team}" IsVisible="{Binding !IsEditingTeam}" ToolTip.Tip="Double-click or press Return to change the team" />
                       <ComboBox Classes="sm" IsVisible="{Binding IsEditingTeam}" PlaceholderText="{Binding Team}"
-                                HorizontalAlignment="Stretch" Margin="4,0" SelectionChanged="OnTeamChosen" DropDownClosed="OnChoiceClosed"
+                                HorizontalAlignment="Stretch" Margin="{StaticResource SideInset4}" SelectionChanged="OnTeamChosen" DropDownClosed="OnChoiceClosed"
                                 AutomationProperties.Name="{Binding Address, StringFormat='Team of {0}'}" />
                     </Panel>
                   </DataTemplate>
