@@ -474,6 +474,7 @@ public class WorkflowPagesTests
 		ui.Pump();
 		ComplianceCaseSheetViewModel sheet = Assert.IsType<ComplianceCaseSheetViewModel>(ui.Main.Sheets.Current);
 		Assert.Equal(deadline.Entry.CaseId, sheet.CaseId);
+		Assert.Same(deadline, agenda.Selected);
 		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
 		await opening;
 
@@ -497,6 +498,30 @@ public class WorkflowPagesTests
 		Assert.All(agenda.Shown, x => Assert.True(x.EventId == e.EventID || x.PropertyId == Row(ui, "123").Summary.PropertyID));
 		Assert.Contains(agenda.Shown, x => x.Kind == AgendaEntryKind.EventStart);
 		Assert.Equal(1, item.Count);
+	}
+
+	[AvaloniaFact]
+	public void Agenda_ShowsTheSelectedDateInTheInspector()
+	{
+		using UiSession ui = WithSamples();
+		AgendaCases(ui);
+		AgendaViewModel agenda = ShowAgenda(ui);
+		Assert.False(agenda.HasSelection);
+		AgendaEntryViewModel late = agenda.Groups[0].Entries[0];
+		agenda.Selected = late;
+		Assert.Same(late, agenda.Selected);
+		Assert.True(late.IsSelected);
+		Assert.Equal(late.Entry.Address, late.AddressText);
+
+		AgendaEntryViewModel next = agenda.Groups[1].Entries[0];
+		agenda.Selected = next;
+		Assert.False(late.IsSelected);
+
+		// Switching the range reads the agenda again and keeps the date selected.
+		agenda.RangeIndex = 2;
+		Assert.Equal(next.Entry.RecordId, agenda.Selected.Entry.RecordId);
+		ui.Pump();
+		Assert.NotNull(ui.Window.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "DateCard"));
 	}
 
 	[AvaloniaFact]
