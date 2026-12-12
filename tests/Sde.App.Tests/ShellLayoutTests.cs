@@ -39,13 +39,14 @@ public class ShellLayoutTests
 	/// usual window size the search box is full width.
 	/// </summary>
 	[AvaloniaTheory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public void TheTitleBand_FitsTheMinimumWindow(bool largerText)
+	[InlineData(TextSize.Default)]
+	[InlineData(TextSize.Larger)]
+	[InlineData(TextSize.Largest)]
+	public void TheTitleBand_FitsTheMinimumWindow(TextSize size)
 	{
 		try
 		{
-			Appearance.SetLargerText(Application.Current!, largerText);
+			Appearance.SetTextSize(Application.Current!, size);
 			using UiSession ui = WithSamples(1100, 680);
 			double inside = ui.Window.Bounds.Width - 16;
 			TextBox search = Named<TextBox>(ui, "SearchBox");
@@ -64,7 +65,7 @@ public class ShellLayoutTests
 		}
 		finally
 		{
-			Appearance.SetLargerText(Application.Current!, false);
+			Appearance.SetTextSize(Application.Current!, TextSize.Default);
 		}
 	}
 

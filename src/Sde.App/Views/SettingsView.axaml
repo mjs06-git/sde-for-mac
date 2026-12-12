@@ -240,12 +240,12 @@
                   </Grid>
                 </Border>
                 <Border Classes="settingsRow">
-                  <ToggleSwitch IsChecked="{Binding LargerText}" OnContent="" OffContent="" Name="LargerTextSwitch" AutomationProperties.Name="Larger text"
-                                ToolTip.Tip="Every text size about 2 points larger, for easier reading.">
-                    <ToggleSwitch.Content>
-                      <TextBlock Classes="medium" Text="Larger text" />
-                    </ToggleSwitch.Content>
-                  </ToggleSwitch>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}"
+                        ToolTip.Tip="Larger is about 2 points up, Largest about 4, for easier reading.">
+                    <TextBlock Classes="medium" Text="Text size" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" Name="TextSizeChoice" ItemsSource="{Binding TextSizeChoices}" SelectedItem="{Binding TextSize}"
+                              MinWidth="140" AutomationProperties.Name="Text size" />
+                  </Grid>
                 </Border>
                 <Border Classes="settingsRow">
                   <ToggleSwitch IsChecked="{Binding IncreaseContrast}" OnContent="" OffContent="" Name="IncreaseContrastSwitch" AutomationProperties.Name="Increase contrast"

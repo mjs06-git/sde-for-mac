@@ -458,11 +458,11 @@
                   <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding HasAssessment}">
                     <TextBlock Classes="cardTitle" Text="Costs" />
                     <Grid Classes="facts" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
-                      <TextBlock Classes="factLabel" Text="Replacement cost" />
+                      <TextBlock Classes="factLabel" Text="Replacement cost" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Classes="money" Text="{Binding ReplacementCost, Converter={x:Static app:Converters.MoneyWhole}}" />
-                      <TextBlock Grid.Row="1" Classes="factLabel" Text="Actual cash value" />
+                      <TextBlock Grid.Row="1" Classes="factLabel" Text="Actual cash value" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Row="1" Grid.Column="1" Classes="money" Text="{Binding ActualCashValue, Converter={x:Static app:Converters.MoneyWhole}}" />
-                      <TextBlock Grid.Row="2" Classes="factLabel" Text="Damages" />
+                      <TextBlock Grid.Row="2" Classes="factLabel" Text="Damages" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="money semibold" Text="{Binding Damages, Converter={x:Static app:Converters.MoneyWhole}}" />
                     </Grid>
                   </StackPanel>
