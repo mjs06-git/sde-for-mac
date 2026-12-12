@@ -141,6 +141,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 				text.Snippets = snippets;
 			}
 		}
+		LoadFieldHistory();
 		Recalculate();
 		SelectedSection = Sections[0];
 		SaveState = "Saved";
@@ -573,6 +574,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			return;
 		}
 		_app.LastEntered[field.HelpKey] = field.RawValue;
+		field.HistoryText = "Last changed by you, just now.";
 		_applying = true;
 		try
 		{
@@ -594,6 +596,26 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			_applying = false;
 		}
 		Edited();
+	}
+
+	/// <summary>Reads the assessment's history once and tells each field who last changed it, when, and what it was before.</summary>
+	private void LoadFieldHistory()
+	{
+		if (IsDraft)
+		{
+			return;
+		}
+		Dictionary<string, EditHistoryRecord> latest = EditHistoryReading.LatestPerField(_app.Store.GetHistory(Assessment.AssessmentID));
+		foreach (FieldViewModel f in _fields)
+		{
+			if (latest.TryGetValue(f.HelpKey, out EditHistoryRecord h))
+			{
+				string was = string.IsNullOrEmpty(h.OldValue) ? "blank" : h.OldValue.Length > 60 ? h.OldValue[..57] + "…" : h.OldValue;
+				string by = string.IsNullOrEmpty(h.ChangedBy) ? "someone" : h.ChangedBy;
+				string via = h.Via is null or SaveVia.App ? "" : $" ({h.Via})";
+				f.HistoryText = $"Last changed by {by}{via} on {h.ChangedOn:MMM d, yyyy h:mm tt}. Was: {was}.";
+			}
+		}
 	}
 
 	/// <summary>

@@ -5,7 +5,9 @@
              x:Class="Sde.App.Views.HistorySheetView"
              x:DataType="sh:HistorySheetViewModel">
   <StackPanel Spacing="16">
-    <TextBlock Classes="secondary" Text="Nothing has been recorded for this assessment yet." IsVisible="{Binding IsEmpty}" />
+    <CheckBox Content="Changed since Reviewed" IsChecked="{Binding ShowChangedSinceReviewed}" IsEnabled="{Binding HasReviewed}"
+              ToolTip.Tip="Only the fields changed after this assessment was last marked Reviewed. Needs a Reviewed status first." />
+    <TextBlock Classes="secondary" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" />
     <Border Classes="sheetTable" IsVisible="{Binding !IsEmpty}">
       <DockPanel>
         <Border DockPanel.Dock="Top" Classes="sheetTableHead">

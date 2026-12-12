@@ -43,6 +43,12 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
+            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+              <c:Icon Kind="History" Size="14" />
+              <Button.Flyout>
+                <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
         </DockPanel>
         <TextBox Text="{Binding Text}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Help}" PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}"
@@ -65,6 +71,12 @@
             <Button Classes="help" IsVisible="{Binding HasHelp}" Command="{Binding ShowHelpCommand}"
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
+            </Button>
+            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+              <c:Icon Kind="History" Size="14" />
+              <Button.Flyout>
+                <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
+              </Button.Flyout>
             </Button>
           </StackPanel>
         </DockPanel>
@@ -96,6 +108,12 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
+            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+              <c:Icon Kind="History" Size="14" />
+              <Button.Flyout>
+                <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
         </DockPanel>
         <c:DateField SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Help}" IsEnabled="{Binding IsEnabled}"
@@ -118,6 +136,12 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
+            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+              <c:Icon Kind="History" Size="14" />
+              <Button.Flyout>
+                <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
         </DockPanel>
         <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" MaxWidth="280" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Help}" IsEnabled="{Binding IsEnabled}"
@@ -139,6 +163,12 @@
           <Button Classes="help" IsVisible="{Binding HasHelp}" Command="{Binding ShowHelpCommand}"
                   AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
             <c:Icon Kind="Info" Size="14" />
+          </Button>
+          <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+            <c:Icon Kind="History" Size="14" />
+            <Button.Flyout>
+              <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
+            </Button.Flyout>
           </Button>
         </StackPanel>
       </StackPanel>

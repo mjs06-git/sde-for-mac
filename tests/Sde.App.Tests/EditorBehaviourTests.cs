@@ -8,7 +8,9 @@ using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Fields;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
+using Sde.Core.Records;
 using Sde.Data;
 
 namespace Sde.App.Tests;
@@ -325,6 +327,58 @@ public class EditorBehaviourTests
 	{
 		Assert.Null(DamagePaste.Parse(text, out string error));
 		Assert.NotNull(error);
+	}
+
+	[Fact]
+	public void DamagePaste_KeepsDecimalsAsPercents() => Assert.Equal(new[] { 0.4m, 12.5m }, DamagePaste.Parse("0.4\n12.5%", out _));
+
+	[AvaloniaFact]
+	public void AFieldShowsWhoLastChangedIt_AndHistoryCanBeLimitedToSinceReviewed()
+	{
+		using UiSession ui = new UiSession();
+		DateTime now = new DateTime(2026, 10, 1, 9, 0, 0);
+		ui.Store.Clock = () => now;
+		ui.Store.UserName = "Pat";
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		Guid id = f.Assessment.AssessmentID;
+		now = now.AddMinutes(30);
+		ui.Store.SetStatus(id, AssessmentStatus.Reviewed);
+		now = now.AddMinutes(30);
+		ui.Store.UserName = "Lee";
+		AssessmentFile again = ui.Store.LoadAssessment(id);
+		again.Assessment.InspectorName = "Lee Park";
+		ui.Store.SaveAssessment(again);
+
+		ui.Main.OpenAssessment(id);
+		ui.Pump();
+		AssessmentEditorViewModel e = ui.Main.Editor;
+		TextFieldViewModel inspector = Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName));
+		Assert.Contains("Last changed by Lee on Oct 1, 2026 10:00 AM", inspector.HistoryText);
+		Assert.Contains("Was: Inspector A.", inspector.HistoryText);
+		Assert.Null(Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorPhoneNumber)).HistoryText);
+
+		e.SelectedSection = e.Sections[2];
+		ui.Pump();
+		Button button = ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Last change to Inspector");
+		Assert.NotNull(button.Flyout);
+		Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Last change to Inspector phone");
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		// An edit made now replaces the text without reading the history again.
+		inspector.Text = "Lee P.";
+		Assert.Equal("Last changed by you, just now.", inspector.HistoryText);
+
+		e.Save();
+		e.ShowHistoryCommand.Execute(null);
+		ui.Pump();
+		HistorySheetViewModel history = Assert.IsType<HistorySheetViewModel>(ui.Main.Sheets.Current);
+		Assert.True(history.HasReviewed);
+		int all = history.Rows.Count;
+		history.ShowChangedSinceReviewed = true;
+		Assert.All(history.Rows, r => Assert.Equal("Lee", r.Row.ChangedBy));
+		Assert.Contains(history.Rows, r => r.Row.Field == "Assessment.InspectorName");
+		Assert.True(history.Rows.Count < all);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 	}
 
 	[AvaloniaFact]
