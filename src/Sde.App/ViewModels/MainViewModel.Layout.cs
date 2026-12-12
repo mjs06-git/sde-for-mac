@@ -20,6 +20,7 @@ public sealed partial class MainViewModel
 	private double _sidebarWidth = DefaultSidebarWidth;
 	private double _inspectorWidth = DefaultInspectorWidth;
 	private Dictionary<string, Dictionary<string, string>> _columnWidths = new();
+	private Dictionary<string, string> _tableSorts = new();
 	private DispatcherTimer _layoutTimer;
 	private bool _restoringLayout;
 
@@ -111,6 +112,31 @@ public sealed partial class MainViewModel
 		LayoutChanged();
 	}
 
+	/// <summary>A table's remembered sort (column key, descending), or null.</summary>
+	public (string Key, bool Descending)? TableSort(string table) =>
+		table != null && _tableSorts.TryGetValue(table, out string text) && text.Length > 1 && (text[0] == '+' || text[0] == '-')
+			? (text[1..], text[0] == '-')
+			: null;
+
+	/// <summary>Remembers a table's sort; a null key forgets it.</summary>
+	public void SetTableSort(string table, string key, bool descending)
+	{
+		string text = key == null ? null : (descending ? "-" : "+") + key;
+		if (string.IsNullOrEmpty(table) || _tableSorts.GetValueOrDefault(table) == text)
+		{
+			return;
+		}
+		if (text == null)
+		{
+			_tableSorts.Remove(table);
+		}
+		else
+		{
+			_tableSorts[table] = text;
+		}
+		LayoutChanged();
+	}
+
 	/// <summary>The layout as it is now, for the app settings.</summary>
 	public LayoutState CaptureLayout() => new LayoutState
 	{
@@ -119,6 +145,7 @@ public sealed partial class MainViewModel
 		InspectorVisible = Structures.IsInspectorVisible,
 		InspectorWidth = InspectorWidth,
 		ColumnWidths = _columnWidths.ToDictionary(t => t.Key, t => new Dictionary<string, string>(t.Value)),
+		Sorts = new Dictionary<string, string>(_tableSorts),
 	};
 
 	/// <summary>Puts back a remembered layout (widths kept within their limits); null keeps the defaults.</summary>
@@ -137,6 +164,7 @@ public sealed partial class MainViewModel
 			Structures.IsInspectorVisible = state.InspectorVisible;
 			_columnWidths = state.ColumnWidths?.Where(t => t.Key != null && t.Value != null)
 				.ToDictionary(t => t.Key, t => new Dictionary<string, string>(t.Value)) ?? new Dictionary<string, Dictionary<string, string>>();
+			_tableSorts = state.Sorts?.Where(t => t.Key != null && t.Value != null).ToDictionary(t => t.Key, t => t.Value) ?? new Dictionary<string, string>();
 		}
 		finally
 		{

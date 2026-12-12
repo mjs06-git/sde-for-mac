@@ -381,6 +381,9 @@ public sealed class LayoutState
 	public double InspectorWidth { get; set; }
 
 	public Dictionary<string, Dictionary<string, string>> ColumnWidths { get; set; } = new();
+
+	/// <summary>Each table's sort: "+Key" ascending or "-Key" descending.</summary>
+	public Dictionary<string, string> Sorts { get; set; } = new();
 }
 
 /// <summary>Where a database was left: a sidebar page ("Review") and the structure chosen in the list.</summary>
