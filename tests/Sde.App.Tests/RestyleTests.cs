@@ -75,7 +75,7 @@ public class RestyleTests
 		Assert.DoesNotContain(palette.Results, r => r.Title == "Phone form");   // not listed until something is typed
 		palette.Query = "phone form";
 		ui.Pump();
-		PaletteItem item = Assert.Single(palette.Results, r => r.Group == "Pages");
+		PaletteItem item = Assert.Single(palette.Results, r => r.Group == "Settings");
 		Assert.Equal("Phone form", item.Title);
 		palette.Run(item);
 		ui.Pump();

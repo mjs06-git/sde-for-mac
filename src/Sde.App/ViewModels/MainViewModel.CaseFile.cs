@@ -91,6 +91,7 @@ public sealed partial class MainViewModel
 		ActivePage = Page.CaseFile;
 		CurrentPage = page;
 		RefreshStatus();
+		RecordPlace();
 	}
 
 	/// <summary>The case file's back button: the open assessment it came from, or the page.</summary>

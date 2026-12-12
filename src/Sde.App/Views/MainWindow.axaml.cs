@@ -244,6 +244,16 @@ public partial class MainWindow : Window, IDialogs
 
 	private void OnZoom(object sender, EventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+	/// <summary>Window, then Bring All to Front. Avalonia's menu has no built-in item for it, so this raises the app's own windows.</summary>
+	private void OnBringAllToFront(object sender, EventArgs e)
+	{
+		foreach (Window w in (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Windows ?? new[] { this }.ToList())
+		{
+			w.Activate();
+		}
+		Activate();
+	}
+
 	// ───────────── File, then Open Recent ─────────────
 
 	protected override void OnDataContextChanged(EventArgs e)
