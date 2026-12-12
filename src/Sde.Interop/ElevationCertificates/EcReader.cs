@@ -20,6 +20,9 @@ public enum EcSource
 	/// <summary>A scan, a print or a flattened copy: no form data to read.</summary>
 	NoFormData,
 
+	/// <summary>A scan: its values were read by text recognition (not from form data) and need checking by eye.</summary>
+	Scan,
+
 	/// <summary>A PDF form, but not FEMA's elevation certificate.</summary>
 	NotAnElevationCertificate,
 
@@ -32,7 +35,7 @@ public sealed class EcReadResult
 {
 	public EcSource Source { get; init; }
 
-	/// <summary>The certificate's values; null unless <see cref="Source"/> is XfaForm or AcroForm.</summary>
+	/// <summary>The certificate's values; null unless <see cref="Source"/> is XfaForm, AcroForm or Scan.</summary>
 	public ElevationCertificateValues Values { get; init; }
 
 	/// <summary>A plain-English sentence for the import sheet.</summary>

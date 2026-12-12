@@ -808,7 +808,9 @@ SDE reads FEMA's fillable elevation certificate (FEMA Form FF-206-FY-22-152) onc
 4. Tick the values to use and click **Save**, or click **Keep the PDF Only** to keep the certificate without changing
    any value.
 
-If SDE can't read the PDF, for example a scan or a copy printed to PDF, it shows an entry sheet instead. Type the
+On a Mac, a scanned certificate is read by text recognition instead. SDE takes the base flood elevation, the C2 datum, the building diagram number, and the elevations of the bottom floor and lowest adjacent grade only when the label and one number are on the same line (or the number is alone on the next line). The sheet says the values came from a scan, and none is ticked until you have checked it against the certificate, because recognition can misread digits. Check boxes can't be read from a scan, so a datum is filled only when the line names one, and feet are assumed (with a note) when no unit is written.
+
+If SDE can't read the PDF at all, for example a scan with no recognizable values or a copy printed to PDF, it shows an entry sheet instead. Type the
 values from the certificate and click **Save**. Either way, SDE keeps the PDF with the structure and records the
 changes in history as an EC import.
 

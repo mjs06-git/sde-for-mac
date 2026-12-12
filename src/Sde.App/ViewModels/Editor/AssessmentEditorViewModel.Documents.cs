@@ -33,7 +33,7 @@ public sealed partial class AssessmentEditorViewModel
 			return;
 		}
 		Guid id = Assessment.AssessmentID;
-		if (await _app.Sheets.ShowAsync(new EcImportSheetViewModel(_app, id, picked[0])) is EcImportResult result)
+		if (await _app.Sheets.ShowAsync(new EcImportSheetViewModel(_app, id, picked[0], await EcImportSheetViewModel.ReadAsync(picked[0]))) is EcImportResult result)
 		{
 			_app.Dialogs.Notify("Elevation certificate kept", result.Changed == 0
 				? "The PDF is kept with the structure; no values changed."
