@@ -68,7 +68,7 @@ public sealed partial class MainViewModel
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			_app.Errors.Show("Couldn't create the report", ex);
-			TryDelete(path);
+			TryDelete(path, preview);
 			return;
 		}
 		if (!preview)
@@ -91,16 +91,24 @@ public sealed partial class MainViewModel
 			// Preview may still have the file open; macOS clears the temporary folder later.
 			if (sheet?.OpenedInPreview != true)
 			{
-				TryDelete(path);
+				TryDelete(path, withFolder: true);
 			}
 		}
 	}
 
-	private static void TryDelete(string path)
+	/// <summary>Deletes the file, or with <paramref name="withFolder"/> the preview's own temporary folder holding it.</summary>
+	private static void TryDelete(string path, bool withFolder = false)
 	{
 		try
 		{
-			File.Delete(path);
+			if (withFolder)
+			{
+				Directory.Delete(Path.GetDirectoryName(path), recursive: true);
+			}
+			else
+			{
+				File.Delete(path);
+			}
 		}
 		catch (IOException)
 		{

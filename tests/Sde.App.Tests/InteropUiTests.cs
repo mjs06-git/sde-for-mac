@@ -48,7 +48,7 @@ public class InteropUiTests
 		Assert.StartsWith("Summary report", Path.GetFileName(temp), StringComparison.Ordinal);
 		sheet.Cancel();
 		await printing;
-		Assert.False(File.Exists(temp));
+		Assert.False(Directory.Exists(Path.GetDirectoryName(temp)));
 		Assert.Empty(ui.Dialogs.Opened);
 
 		// Open in Preview: Preview may still hold the file, so it is kept after Close.
