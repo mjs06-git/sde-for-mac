@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -267,6 +268,23 @@ public class ContrastTests
 		Assert.Equal(ColorOf("BgSurface", ThemeVariant.Light), SystemAccent.LightSurface);
 		Assert.Equal(ColorOf("BgSidebar", ThemeVariant.Dark), SystemAccent.DarkSidebar);
 		Assert.Equal(ColorOf("BgSurface", ThemeVariant.Dark), SystemAccent.DarkSurface);
+	}
+
+	/// <summary>Styles/Contrast.High.axaml is written by tools/make_high_contrast.py: a hand edit or a changed token leaves it stale.</summary>
+	[Fact]
+	public void HighContrastFile_MatchesWhatTheScriptWritesFromTheTokens()
+	{
+		ProcessStartInfo start = new("python3", "tools/make_high_contrast.py --check")
+		{
+			WorkingDirectory = TestPaths.Root,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
+		using Process process = Process.Start(start)!;
+		Task<string> error = process.StandardError.ReadToEndAsync();
+		string output = process.StandardOutput.ReadToEnd();
+		process.WaitForExit();
+		Assert.True(process.ExitCode == 0, output + error.GetAwaiter().GetResult());
 	}
 
 	[Fact]
