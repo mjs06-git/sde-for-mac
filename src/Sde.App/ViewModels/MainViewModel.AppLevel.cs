@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
 			BackupInfo good = problems.Count == 0 ? null
 				: (_app.Backups?.List() ?? new List<BackupInfo>()).FirstOrDefault(b => BackupService.Check(Path.Combine(b.Folder, "sde.sqlite")) == "ok");
 			return (problems, good);
-		}, "Couldn't check the database");
+		}, "Couldn't check the database", guideSection: "Checking the database");
 		if (!result.Completed)
 		{
 			return;

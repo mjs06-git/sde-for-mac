@@ -105,6 +105,7 @@
           <NativeMenuItem Header="Show Log Folder" Command="{Binding ShowLogsCommand}" />
           <NativeMenuItem Header="Install Command Line Tool…" Command="{Binding InstallCommandLineToolCommand}" />
           <NativeMenuItem Header="Export Diagnostics…" Command="{Binding ExportDiagnosticsCommand}" />
+          <NativeMenuItem Header="Report a Problem…" Command="{Binding ReportProblemCommand}" />
         </NativeMenu>
       </NativeMenuItem>
     </NativeMenu>

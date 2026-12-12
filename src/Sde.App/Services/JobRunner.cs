@@ -153,7 +153,7 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 	/// <paramref name="resultPath"/> names the file the value points at, for the finished list's Reveal button.
 	/// </summary>
 	public async Task<JobOutcome<T>> RunAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, T> work,
-		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null)
+		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null)
 	{
 		JobViewModel job = new JobViewModel(title, canStop);
 		if (Current != null)
@@ -194,7 +194,7 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			errors.Show(failureTitle ?? "Couldn't finish " + title.ToLowerInvariant(), ex);
+			errors.Show(failureTitle ?? "Couldn't finish " + title.ToLowerInvariant(), ex, guideSection);
 			return new JobOutcome<T>(JobOutcomeKind.Failed, default, ex);
 		}
 		finally
@@ -220,6 +220,6 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 
 	/// <summary>Async work (online look-ups); same rules as the synchronous overload.</summary>
 	public Task<JobOutcome<T>> RunTaskAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, Task<T>> work,
-		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null) =>
-		RunAsync<T>(title, (p, ct) => work(p, ct).GetAwaiter().GetResult(), failureTitle, canStop, resultPath);
+		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null) =>
+		RunAsync<T>(title, (p, ct) => work(p, ct).GetAwaiter().GetResult(), failureTitle, canStop, resultPath, guideSection);
 }

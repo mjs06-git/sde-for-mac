@@ -311,6 +311,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Show the walkthrough", "Info", null, _main.ShowWalkthroughCommand);
 		yield return Command("Open sample database", "Database", null, _main.OpenSampleDatabaseCommand, keywords: "practice");
 		yield return Command("Show log folder", "Folder", null, _main.ShowLogsCommand, keywords: "logs problem");
+		yield return Command("Report a problem", "Folder", null, _main.ReportProblemCommand, keywords: "bug issue github support");
 		yield return Command("Export diagnostics", "Folder", null, _main.ExportDiagnosticsCommand, keywords: "logs problem report support zip");
 	}
 }

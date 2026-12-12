@@ -412,7 +412,14 @@ public sealed class AppServices
 	{
 		Dialogs = dialogs;
 		Sheets = new SheetHost();
-		Errors = new ErrorPresenter(Sheets);
+		Errors = new ErrorPresenter(Sheets)
+		{
+			CopyText = async text =>
+			{
+				await dialogs.CopyTextAsync(text);
+				dialogs.Notify("Copied", "The error details are on the clipboard.");
+			},
+		};
 		Jobs = new JobRunner(Errors, dialogs.Reveal);
 		Writes = new AssessmentWriteCoordinator(this);
 		Changes = new ExternalChangeMonitor(this);

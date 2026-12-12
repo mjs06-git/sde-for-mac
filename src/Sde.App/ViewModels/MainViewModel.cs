@@ -53,6 +53,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		_app = app;
 		app.Writes.Attach(this);
+		app.Errors.ExportDiagnostics = () => ExportDiagnosticsCommand.ExecuteAsync(null);
+		app.Errors.OpenGuide = section => _ = Sheets.ShowAsync(new UserGuideSheetViewModel(section));
 		Structures = new StructuresViewModel(app, this);
 		ImportExport = new ImportExportViewModel(app, this);
 		SourceImport = new SourceImportViewModel(app, this);
@@ -882,6 +884,30 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Directory.CreateDirectory(AppLog.Folder);
 		_app.Dialogs.Reveal(AppLog.Folder);
 	}
+
+	/// <summary>
+	/// Help, then Report a Problem: opens the new-issue form on SDE's GitHub repository (the one the update check reads
+	/// releases from) and writes the diagnostics zip into the log folder, shown in Finder, ready to attach.
+	/// </summary>
+	[RelayCommand]
+	private async Task ReportProblem()
+	{
+		_app.Dialogs.Open(ReportProblemUrl);
+		Directory.CreateDirectory(AppLog.Folder);
+		string path = Path.Combine(AppLog.Folder, "SDE diagnostics " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip");
+		await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
+		{
+			Diagnostics.Write(path, _app.Settings, _app.Store);
+			return true;
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
+		if (File.Exists(path))
+		{
+			_app.Dialogs.Reveal(path);
+		}
+	}
+
+	/// <summary>The repository's new-issue form.</summary>
+	public static string ReportProblemUrl => "https://github.com/" + Sde.Interop.Online.UpdateChecker.Repository + "/issues/new";
 
 	/// <summary>Help, then Export Diagnostics: the logs, settings and versions in one zip, shown in Finder.</summary>
 	[RelayCommand]

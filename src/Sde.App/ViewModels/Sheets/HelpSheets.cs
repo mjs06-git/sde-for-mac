@@ -128,11 +128,12 @@ public sealed partial class UserGuideSheetViewModel : SheetViewModel
 	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
-	public UserGuideSheetViewModel()
+	/// <param name="section">A heading (or part of one) to open at, such as "Automatic backups"; the first section when none matches.</param>
+	public UserGuideSheetViewModel(string section = null)
 		: base("SDE User Guide")
 	{
 		Sections = UserGuide.Sections;
-		Selected = Sections.FirstOrDefault();
+		Selected = (section == null ? null : Sections.FirstOrDefault(s => s.Title.Contains(section, StringComparison.OrdinalIgnoreCase))) ?? Sections.FirstOrDefault();
 	}
 
 	/// <summary>The sections whose heading or text has every word of the search.</summary>
