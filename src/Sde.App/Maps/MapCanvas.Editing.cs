@@ -177,7 +177,8 @@ public sealed partial class MapCanvas
 		}
 	}
 
-	private void DeleteCorner(VertexRef v)
+	/// <summary>Takes a corner off the picked shape (the interactive map's Option-click and Delete use this too).</summary>
+	internal void DeleteCorner(VertexRef v)
 	{
 		Geometry fewer = GeometryEdit.DeleteVertex(_editFeature.Geometry, v);
 		if (fewer == null)
@@ -492,6 +493,28 @@ public sealed partial class MapCanvas
 		(double x, double y) = Viewport.ScreenToWorldXY(at.X, at.Y);
 		(double _, double _, bool _, Coordinate lonLat) = SnapWorld(x, y, null, null, null);
 		return (lonLat.Y, lonLat.X);
+	}
+
+	/// <summary>
+	/// A position in longitude and latitude snapped the way a click is (for the interactive map, which sends positions
+	/// rather than screen points). <paramref name="onPicked"/> leaves the picked shape's own outline out as a target but
+	/// keeps its corners other than <paramref name="corner"/> (the one being moved; none: all of them stay targets).
+	/// </summary>
+	public (double Latitude, double Longitude, bool Snapped) SnapLatLon(double latitude, double longitude, bool onPicked = false, VertexRef? corner = null)
+	{
+		(double x, double y) = WebMercator.ToMetres(longitude, latitude);
+		long? skip = null;
+		Geometry own = null;
+		Geometry ownLonLat = null;
+		if (onPicked && _editFeature != null && _editMetres != null)
+		{
+			VertexRef except = corner ?? new VertexRef(-1, -1, -1);
+			skip = _editFeature.Id;
+			own = OtherCorners(_editMetres, except);
+			ownLonLat = OtherCorners(_editFeature.Geometry, except);
+		}
+		(double _, double _, bool snapped, Coordinate lonLat) = SnapWorld(x, y, skip, own, ownLonLat);
+		return (lonLat.Y, lonLat.X, snapped);
 	}
 
 	/// <summary>

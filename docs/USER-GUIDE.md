@@ -817,7 +817,9 @@ SDE reads FEMA's fillable elevation certificate (FEMA Form FF-206-FY-22-152) onc
 4. Tick the values to use and click **Save**, or click **Keep the PDF Only** to keep the certificate without changing
    any value.
 
-If SDE can't read the PDF, for example a scan or a copy printed to PDF, it shows an entry sheet instead. Type the
+On a Mac, a scanned certificate is read by text recognition instead. SDE takes the base flood elevation, the C2 datum, the building diagram number, and the elevations of the bottom floor and lowest adjacent grade only when the label and one number are on the same line (or the number is alone on the next line). The sheet says the values came from a scan, and none is ticked until you have checked it against the certificate, because recognition can misread digits. Check boxes can't be read from a scan, so a datum is filled only when the line names one, and feet are assumed (with a note) when no unit is written.
+
+If SDE can't read the PDF at all, for example a scan with no recognizable values or a copy printed to PDF, it shows an entry sheet instead. Type the
 values from the certificate and click **Save**. Either way, SDE keeps the PDF with the structure and records the
 changes in history as an EC import.
 
@@ -893,6 +895,12 @@ Selected structures are also checked in the Structures list. Use the status bar 
 in Structures**, **Set a Field…**, **Assign to Team…**, or **More** for **Reports**, **Add to Web Map…** and **Copy
 Values…**. The status bar also shows the result of the last action.
 
+Right after you draw an area (box, polygon or lasso) that selects structures, **Save as Zone…** names it and keeps it
+with this database. The **Zones** button in the toolbar lists the saved zones. Tick a zone to outline it on the map
+(both the interactive and Classic maps), rename it by editing its name, or delete it. **Select** checks the structures
+inside it now, and **Assign to Team…** gives those structures to a team the same way a selection does. The list shows
+the zone's team, but nothing is assigned until you ask, so structures added later are not assigned on their own.
+
 When the map has focus, use the arrow keys to move it and = and - to zoom. On the interactive map, **]** and **[** step
 through the structures in address order (the map says which one, and brings it into view), and Return opens it. In the toolbar, use the zoom buttons or
 **Show All Structures** (the house) to change the view. **Bookmarks** saves a view so you can return to it. Choose
@@ -900,7 +908,7 @@ through the structures in address order (the map says which one, and brings it i
 
 The map is drawn with MapLibre, which uses the Mac's graphics card. **More > Interactive Map (MapLibre)** switches it
 off and on; with it off, the Classic map draws instead, and SDE remembers the choice. Drawing and changing shapes
-(**Edit**) always uses the Classic map. If the interactive map can't start, SDE shows the Classic map and says why;
+(**Edit**) works on either map. If the interactive map can't start, SDE shows the Classic map and says why;
 choose **More > Interactive Map (MapLibre)** to try again.
 
 Labels (addresses, or a layer's label field set in **Style…**) sit above the dots and on the shapes. Where labels would

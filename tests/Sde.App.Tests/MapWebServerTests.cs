@@ -39,7 +39,7 @@ public class MapWebServerTests
 		Assert.Equal("nosniff", Assert.Single(html.Headers.GetValues("X-Content-Type-Options")));
 
 		// Valid token prefix serves bundled MapLibre, HUD, map script, styles and Public Sans fonts
-		foreach (string path in new[] { "maplibre-gl.js", "maplibre-gl.css", "errors.js", "hud.js", "map.js", "map.css", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf" })
+		foreach (string path in new[] { "maplibre-gl.js", "maplibre-gl.css", "errors.js", "edit.js", "hud.js", "map.js", "map.css", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf" })
 		{
 			using HttpResponseMessage res = await client.GetAsync($"{server.EntryUrl}{path}", ct);
 			Assert.Equal(HttpStatusCode.OK, res.StatusCode);
