@@ -4,8 +4,8 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.PrintCaseFileSheetView"
              x:DataType="sh:PrintCaseFileSheetViewModel">
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="8">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space8}">
       <CheckBox Content="Include the timeline" IsChecked="{Binding IncludeTimeline}" Name="IncludeTimelineBox" />
       <CheckBox Content="{Binding EditsLabel}" IsChecked="{Binding IncludeEdits}" IsEnabled="{Binding IncludeTimeline}" Margin="24,0,0,0"
                 Name="IncludeEditsBox" AutomationProperties.Name="Include field changes"

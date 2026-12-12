@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.ReportPreviewSheetView"
              x:DataType="sh:ReportPreviewSheetViewModel">
   <!-- Report preview: the rendered PDF in a native web view, before it is saved -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <c:MacWebView Name="Web" Height="560" AutomationProperties.Name="Report preview" />
     <c:SheetFooter PrimaryText="Save…" PrimaryCommand="{Binding SaveCommand}" CancelText="Close"
                    LeadingText="Open in Preview" LeadingCommand="{Binding OpenInPreviewCommand}" />

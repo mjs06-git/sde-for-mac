@@ -6,7 +6,7 @@
              x:DataType="sh:CompareAssessmentsSheetViewModel">
   <StackPanel Spacing="14">
     <!-- The two to compare, and their results with the difference between them -->
-    <Grid ColumnDefinitions="*,112,*" RowDefinitions="Auto,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="*,112,*" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space10}">
       <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Left}" HorizontalAlignment="Stretch" Name="LeftChoice"
                 AutomationProperties.Name="First assessment" />
       <ComboBox Grid.Column="2" ItemsSource="{Binding Choices}" SelectedItem="{Binding Right}" HorizontalAlignment="Stretch" Name="RightChoice"
@@ -14,7 +14,7 @@
       <c:ResultHero Grid.Row="1" Name="LeftResult" DataContext="{Binding LeftSide}" x:DataType="sh:CompareSideViewModel"
                     Label="{Binding Label}" PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
                     IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding Value}" Threshold="{Binding Threshold}" />
-      <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Spacing="2" Name="Difference"
+      <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space2}" Name="Difference"
                   AutomationProperties.Name="{Binding DifferenceNote, StringFormat='Difference: {0}'}">
         <TextBlock Classes="differenceFigure" Text="{Binding DifferenceText}" Name="DifferenceFigure" />
         <TextBlock Classes="secondary sm" Text="{Binding DifferenceNote}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
@@ -34,7 +34,7 @@
     <Border Classes="sheetTable" IsVisible="{Binding HasRows}" Name="CompareTable">
       <StackPanel>
         <Border Classes="sheetTableHead">
-          <Grid ColumnDefinitions="1.3*,*,*" ColumnSpacing="12">
+          <Grid ColumnDefinitions="1.3*,*,*" ColumnSpacing="{StaticResource Space12}">
             <TextBlock Classes="colHead" Text="Field" />
             <TextBlock Grid.Column="1" Classes="colHead" Text="{Binding LeftSide.Label}" />
             <TextBlock Grid.Column="2" Classes="colHead" Text="{Binding RightSide.Label}" />
@@ -52,7 +52,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="sh:CompareRowViewModel">
                         <Border Classes="sheetTableRow" AutomationProperties.Name="{Binding AccessibleName}">
-                          <Grid ColumnDefinitions="1.3*,*,*" ColumnSpacing="12">
+                          <Grid ColumnDefinitions="1.3*,*,*" ColumnSpacing="{StaticResource Space12}">
                             <TextBlock Classes="secondary" Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             <Grid Grid.Column="1" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                               <TextBlock Classes.unchanged="{Binding !Differs}" Text="{Binding Left}" TextWrapping="Wrap" VerticalAlignment="Center" />

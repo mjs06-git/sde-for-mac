@@ -4,8 +4,8 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.NameSheetView"
              x:DataType="sh:NameSheetViewModel">
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="{Binding Label}" />
       <TextBox Text="{Binding Name}" PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Label}" />
     </StackPanel>

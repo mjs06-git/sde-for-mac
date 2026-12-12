@@ -63,7 +63,7 @@
   <Style Selector=":is(Window).motion DataGridRow /template/ Rectangle#BackgroundRectangle">
     <Setter Property="Transitions">
       <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+        <DoubleTransition Property="Opacity" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>

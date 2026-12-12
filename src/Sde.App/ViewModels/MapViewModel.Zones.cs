@@ -225,7 +225,7 @@ public sealed partial class MapViewModel
 			Key = "zones",
 			Name = "Zones",
 			Data = data,
-			Style = LayerStyle.SingleSymbol(new Symbol { Fill = "#D9770633", Stroke = "#B45309", StrokeWidth = 2 }),
+			Style = LayerStyle.SingleSymbol(new Symbol { Fill = MapColors.ZoneFill, Stroke = MapColors.ZoneStroke, StrokeWidth = 2 }),
 			Revision = _zoneRevision,
 		};
 	}

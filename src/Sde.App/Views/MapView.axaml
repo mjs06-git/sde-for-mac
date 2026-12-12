@@ -18,7 +18,7 @@
         <c:Icon Kind="Bookmark" Size="16" />
         <DropDownButton.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight">
-            <StackPanel Spacing="8" Width="280">
+            <StackPanel Spacing="{StaticResource Space8}" Width="280">
               <TextBlock Classes="secondary" Text="No Bookmarks" IsVisible="{Binding !HasBookmarks}" />
               <ItemsControl ItemsSource="{Binding Bookmarks}">
                 <ItemsControl.ItemTemplate>
@@ -33,7 +33,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space6}">
                 <TextBox Text="{Binding NewBookmarkName}" PlaceholderText="Name this view" AutomationProperties.Name="Name for the new bookmark">
                   <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter" Command="{Binding AddBookmarkCommand}" />
@@ -49,20 +49,20 @@
         <c:Icon Kind="Selection" Size="16" />
         <DropDownButton.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight">
-            <StackPanel Spacing="8" Width="360">
+            <StackPanel Spacing="{StaticResource Space8}" Width="360">
               <TextBlock Classes="secondary" TextWrapping="Wrap" Text="No zones yet. Draw an area, then choose Save as Zone." IsVisible="{Binding !HasZones}" />
               <ItemsControl ItemsSource="{Binding Zones}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MapZoneViewModel">
-                    <StackPanel Spacing="2" Margin="0,0,0,8">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <StackPanel Spacing="{StaticResource Space2}" Margin="{StaticResource SpaceBelow8}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space6}">
                         <CheckBox IsChecked="{Binding IsShown}" AutomationProperties.Name="{Binding ShowName}" ToolTip.Tip="Show on the map" />
                         <TextBox Grid.Column="1" Text="{Binding Name}" AutomationProperties.Name="Zone name" />
                         <Button Grid.Column="2" Classes="icon sm" Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}">
                           <c:Icon Kind="Close" />
                         </Button>
                       </Grid>
-                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space6}">
                         <TextBlock Classes="secondary" Text="{Binding TeamText}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="sm" Content="Select" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding SelectName}" />
                         <Button Grid.Column="2" Classes="sm" Content="Assign to Team…" Command="{Binding AssignCommand}" AutomationProperties.Name="{Binding AssignName}" />
@@ -122,7 +122,7 @@
           <Panel>
             <DockPanel>
               <Border DockPanel.Dock="Top" Classes="drawerHeader">
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space10}">
                   <TextBlock Classes="cardTitle" Text="Attribute table" VerticalAlignment="Center" Margin="0" />
                   <ComboBox Grid.Column="1" Classes="sm" ItemsSource="{Binding SelectableLayers}" SelectedItem="{Binding TableLayer}" MinWidth="160" VerticalAlignment="Center"
                             AutomationProperties.Name="Layer shown in the table">
@@ -157,7 +157,7 @@
           <Panel Name="ClassicMapFloats" Margin="12">
           <!-- The tools: what a click or a drag does (the mode) -->
           <Border Name="ToolPalette" Classes="mapFloat" HorizontalAlignment="Left" VerticalAlignment="Top">
-            <StackPanel Spacing="2">
+            <StackPanel Spacing="{StaticResource Space2}">
               <RadioButton Classes="mapTool" GroupName="MapMode" IsChecked="{Binding IsBrowse, Mode=OneWay}"
                            Command="{Binding SetModeCommand}" CommandParameter="{x:Static vm:MapMode.Browse}"
                            ToolTip.Tip="Open: click a structure to open it" AutomationProperties.Name="Open mode: click a structure to open it">
@@ -189,7 +189,7 @@
           <!-- The mode's options: one floating bar at the top (what a click does is its tooltip) -->
           <Panel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="56,0">
             <Border Classes="mapFloat mapBar" IsVisible="{Binding IsSelect}" ToolTip.Tip="{Binding Hint}">
-              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
                 <TextBlock Classes="secondary" Text="Select in" VerticalAlignment="Center" />
                 <ComboBox Classes="sm" ItemsSource="{Binding SelectableLayers}" SelectedItem="{Binding SelectTarget}" PlaceholderText="Structures" MinWidth="150"
                           AutomationProperties.Name="Layer that clicks, boxes and areas select in">
@@ -205,7 +205,7 @@
               </StackPanel>
             </Border>
             <Border Classes="mapFloat mapBar" IsVisible="{Binding IsSetLocation}" ToolTip.Tip="{Binding Hint}">
-              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
                 <TextBlock Classes="secondary" Text="Structure to place" VerticalAlignment="Center" />
                 <ComboBox Classes="sm" ItemsSource="{Binding PlaceChoices}" SelectedItem="{Binding PlaceTarget}" Width="280"
                           PlaceholderText="Structures without coordinates" AutomationProperties.Name="Structure to place">
@@ -218,7 +218,7 @@
               </StackPanel>
             </Border>
             <Border Classes="mapFloat mapBar" IsVisible="{Binding IsMeasure}" ToolTip.Tip="{Binding Hint}">
-              <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}" VerticalAlignment="Center">
                 <ListBox Classes="segmented" SelectedIndex="{Binding MeasureKindIndex}" ToolTip.Tip="{Binding MeasureMethod}" AutomationProperties.Name="Measure a distance or an area">
                   <ListBoxItem Content="Distance" />
                   <ListBoxItem Content="Area" />
@@ -231,7 +231,7 @@
             </Border>
             <!-- Edit: wraps only in a narrow window; nothing in it comes and goes while shapes are picked, so it never jumps -->
             <Border Name="EditBar" Classes="mapFloat mapBar" IsVisible="{Binding IsEdit}" ToolTip.Tip="{Binding Hint}">
-              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="12">
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space12}">
                 <WrapPanel ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
                   <ComboBox Classes="sm" ItemsSource="{Binding EditableLayers}" SelectedItem="{Binding EditLayer}" PlaceholderText="Layer to Edit" MinWidth="140"
                             VerticalAlignment="Center" IsVisible="{Binding HasEditableLayers}" AutomationProperties.Name="Layer to edit">
@@ -245,7 +245,7 @@
                            IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}"
                            AutomationProperties.Name="Edit tool: change shapes or add new ones" />
                   <Button Classes="sm" Content="New Layer…" Command="{Binding NewLayerCommand}" VerticalAlignment="Center" AutomationProperties.Name="Make a new layer to draw on" />
-                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" VerticalAlignment="Center" IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <CheckBox Classes="compact" Content="Snap" IsChecked="{Binding SnapToShapes}" ToolTip.Tip="New corners snap to nearby corners and edges, and to structures"
                               AutomationProperties.Name="Snap new corners to nearby corners, edges and structures" />
                     <Button Classes="icon sm" Command="{Binding UndoEditCommand}" ToolTip.Tip="{Binding UndoEditText}" AutomationProperties.Name="{Binding UndoEditText}">
@@ -260,7 +260,7 @@
                     </Button>
                   </StackPanel>
                 </WrapPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center" IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <TextBlock Classes="muted" Text="{Binding EditStatus}" MinWidth="110" TextAlignment="Right" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                   <Button Classes="sm" Content="Discard…" Command="{Binding DiscardEditsCommand}" AutomationProperties.Name="Discard the unsaved edits" />
                   <Button Classes="sm primary" Content="Save" Command="{Binding SaveEditsCommand}" AutomationProperties.Name="Save the edits to the map layers file" />
@@ -271,8 +271,8 @@
 
           <!-- The legend: what the colours mean in the way the structures are shown, then the water surface -->
           <Border Name="LegendCard" Classes="mapFloat mapLegend" HorizontalAlignment="Left" VerticalAlignment="Bottom">
-            <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <StackPanel Spacing="{StaticResource Space8}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space6}">
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Classes="legendTitle" Text="{Binding LegendTitle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LegendTitle}" />
                   <TextBlock Classes="muted num" Text="{Binding CountText}" />
@@ -285,12 +285,12 @@
                   </Panel>
                 </Button>
               </Grid>
-              <StackPanel Spacing="8" IsVisible="{Binding IsLegendOpen}">
+              <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding IsLegendOpen}">
                 <!-- By result (dots or clusters) -->
                 <ItemsControl Name="ResultLegendList" ItemsSource="{Binding ResultLegend}" IsVisible="{Binding ShowsResultLegend}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:MapLegendLine">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,2">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="{StaticResource LineInset}">
                         <Ellipse Classes="legendDot" app:ThemeBrush.Fill="{Binding ColourKey}" />
                         <TextBlock Grid.Column="1" Classes="sm" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="muted num" Text="{Binding Count}" VerticalAlignment="Center" />
@@ -308,7 +308,7 @@
                   </ItemsControl.IsVisible>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:LegendLineViewModel">
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}" Margin="{StaticResource LineInset}">
                         <Ellipse Classes="legendDot" Fill="{Binding Fill}" />
                         <TextBlock Grid.Column="1" Classes="sm" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
                       </Grid>
@@ -316,7 +316,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <!-- The heat map's ramp (its colours are set from the theme in MapView.axaml.cs) -->
-                <StackPanel Spacing="4" IsVisible="{Binding IsHeatmap}">
+                <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding IsHeatmap}">
                   <Border Name="HeatRamp" Classes="legendRamp" />
                   <Grid ColumnDefinitions="*,*">
                     <TextBlock Classes="muted" Text="Less" />
@@ -325,13 +325,13 @@
                   <TextBlock Classes="secondary sm" Text="{Binding HeatLegendNote}" />
                 </StackPanel>
                 <!-- The water surface: an elevation in the marks' datum, in five classes for the area in view -->
-                <StackPanel Name="SurfaceLegendPanel" Spacing="4" IsVisible="{Binding ShowsSurface}">
+                <StackPanel Name="SurfaceLegendPanel" Spacing="{StaticResource Space4}" IsVisible="{Binding ShowsSurface}">
                   <Border Classes="hairline" Margin="0,2,0,4" />
                   <TextBlock Classes="legendTitle" Text="{Binding SurfaceLegendTitle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="Estimated from the high-water marks; not a depth" />
                   <ItemsControl ItemsSource="{Binding SurfaceLegend}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:MapLegendLine">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}" Margin="{StaticResource LineInset}">
                           <Border Classes="legendSwatch" app:ThemeBrush.Background="{Binding ColourKey}" />
                           <TextBlock Grid.Column="1" Classes="sm num" Text="{Binding Label}" VerticalAlignment="Center" />
                         </Grid>
@@ -353,9 +353,9 @@
                 <Binding Path="HasStatusMessage" />
               </MultiBinding>
             </Border.IsVisible>
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasChecked}">
-                <TextBlock Classes="selectionCount" Text="{Binding SelectionText}" AutomationProperties.LiveSetting="Polite" Margin="0,0,4,0" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding HasChecked}">
+                <TextBlock Classes="selectionCount" Text="{Binding SelectionText}" AutomationProperties.LiveSetting="Polite" Margin="{StaticResource GapAfter4}" />
                 <Button Classes="sm" Content="Show in Structures" Command="{Binding ShowCheckedCommand}" AutomationProperties.Name="Show the selected structures in the Structures list" />
                 <Button Classes="sm" Content="Set a Field…" Command="{Binding SetFieldOnSelectionCommand}" AutomationProperties.Name="Set a field on the selected structures" />
                 <Button Classes="sm" Content="Assign to Team…" Command="{Binding AssignSelectionCommand}" AutomationProperties.Name="Assign the selected structures to a team" />
@@ -380,8 +380,8 @@
                 <Border Classes="mapRule vertical" />
                 <Button Classes="ghost sm" Content="Clear" Command="{Binding ClearCheckedCommand}" AutomationProperties.Name="Clear the selected structures" />
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasLayerSelection}">
-                <TextBlock Classes="selectionCount" Text="{Binding LayerSelectionText}" AutomationProperties.LiveSetting="Polite" Margin="0,0,4,0" />
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding HasLayerSelection}">
+                <TextBlock Classes="selectionCount" Text="{Binding LayerSelectionText}" AutomationProperties.LiveSetting="Polite" Margin="{StaticResource GapAfter4}" />
                 <Button Classes="sm" Content="Show in Table" Command="{Binding ShowSelectionInTableCommand}" AutomationProperties.Name="Show the selected features in the attribute table" />
                 <Border Classes="mapRule vertical" />
                 <Button Classes="ghost sm" Content="Clear" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear the selected features" />
@@ -392,8 +392,8 @@
           </Border>
 
           <!-- Zoom, and show every structure -->
-          <Border Name="ZoomCard" Classes="mapFloat" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,12">
-            <StackPanel Spacing="2">
+          <Border Name="ZoomCard" Classes="mapFloat" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="{StaticResource SpaceBelow12}">
+            <StackPanel Spacing="{StaticResource Space2}">
               <Button Name="ZoomInButton" Classes="icon mapTool" ToolTip.Tip="Zoom In (=)" AutomationProperties.Name="Zoom in">
                 <c:Icon Kind="Plus" Size="16" />
               </Button>
@@ -437,13 +437,13 @@
           <Panel>
             <!-- Layers: a card with the list (top first), then the water surface -->
             <DockPanel IsVisible="{Binding IsLayersPanel}">
-              <c:Banner DockPanel.Dock="Top" Classes="stacked" Tone="Warning" Margin="0,0,0,12" IsVisible="{Binding HasLayersWarning}" Text="{Binding LayersWarning}">
+              <c:Banner DockPanel.Dock="Top" Classes="stacked" Tone="Warning" Margin="{StaticResource SpaceBelow12}" IsVisible="{Binding HasLayersWarning}" Text="{Binding LayersWarning}">
                 <Button Classes="link" Content="These Layers Belong to This Database" Command="{Binding KeepLayersCommand}" HorizontalAlignment="Left"
                         AutomationProperties.Name="Keep these map layers with this database" />
               </c:Banner>
-              <Border DockPanel.Dock="Top" Name="SurfaceCard" Classes="sideCard" Margin="0,0,0,12">
-                <StackPanel Spacing="6">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding CanShowWaterSurface}">
+              <Border DockPanel.Dock="Top" Name="SurfaceCard" Classes="sideCard" Margin="{StaticResource SpaceBelow12}">
+                <StackPanel Spacing="{StaticResource Space6}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}" IsVisible="{Binding CanShowWaterSurface}">
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock Classes="cardTitle" Text="Water surface" Margin="0" />
                       <TextBlock Classes="muted" Text="{Binding WaterSurfaceSource}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding WaterSurfaceSource}" />
@@ -484,10 +484,10 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:MapLayerViewModel">
                           <Border Classes="listRow" Padding="16,8,10,8">
-                            <StackPanel Spacing="4">
+                            <StackPanel Spacing="{StaticResource Space4}">
                               <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                                 <CheckBox Classes="compact" IsChecked="{Binding IsVisible}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Show {0}'}" />
-                                <Border Grid.Column="1" Width="12" Height="12" CornerRadius="3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                <Border Grid.Column="1" Width="12" Height="12" CornerRadius="3" Margin="{StaticResource GapAfter8}" VerticalAlignment="Center"
                                         Background="{Binding SwatchFill}" BorderBrush="{Binding SwatchStroke}" BorderThickness="1.5"
                                         IsVisible="{Binding IsFeatures}" />
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
@@ -517,7 +517,7 @@
                                   </Button.Flyout>
                                 </Button>
                               </Grid>
-                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="20,0,0,0" IsVisible="{Binding !IsStructures}">
+                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="20,0,0,0" IsVisible="{Binding !IsStructures}">
                                 <TextBlock Classes="muted" Text="Opacity" VerticalAlignment="Center" />
                                 <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding OpacityPercent}" VerticalAlignment="Center"
                                         AutomationProperties.Name="{Binding Name, StringFormat='Opacity of {0}'}" />
@@ -526,7 +526,7 @@
                               <ItemsControl ItemsSource="{Binding Legend}" IsVisible="{Binding HasLegend}" Margin="20,0,0,0">
                                 <ItemsControl.ItemTemplate>
                                   <DataTemplate x:DataType="vm:LegendLineViewModel">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,1">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}" Margin="0,1">
                                       <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Fill}" BorderBrush="{Binding Stroke}" BorderThickness="1" VerticalAlignment="Center" />
                                       <TextBlock Grid.Column="1" Classes="secondary sm" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
                                     </Grid>
@@ -545,15 +545,15 @@
 
             <!-- Structures: how they are shown, which results, and the list -->
             <DockPanel IsVisible="{Binding IsStructuresPanel}">
-              <Border DockPanel.Dock="Top" Name="ShowAsCard" Classes="sideCard" Margin="0,0,0,12">
-                <StackPanel Spacing="8">
+              <Border DockPanel.Dock="Top" Name="ShowAsCard" Classes="sideCard" Margin="{StaticResource SpaceBelow12}">
+                <StackPanel Spacing="{StaticResource Space8}">
                   <TextBlock Classes="cardTitle" Text="Show as" Margin="0" />
                   <ListBox Name="ShowAsControl" Classes="segmented fill" SelectedIndex="{Binding ShowAsIndex}" AutomationProperties.Name="Show the structures as markers, clusters or a heat map">
                     <ListBoxItem Content="Markers" />
                     <ListBoxItem Content="Clusters" />
                     <ListBoxItem Content="Heat map" />
                   </ListBox>
-                  <StackPanel Spacing="4" IsVisible="{Binding IsHeatmap}">
+                  <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding IsHeatmap}">
                     <TextBlock Classes="secondary sm" Text="Weight" />
                     <ListBox Classes="segmented fill" SelectedIndex="{Binding HeatWeightIndex}" AutomationProperties.Name="Weight the heat map by percent damaged, or count each structure once">
                       <ListBoxItem Content="Percent damaged" />
@@ -562,8 +562,8 @@
                   </StackPanel>
                 </StackPanel>
               </Border>
-              <Border DockPanel.Dock="Top" Classes="sideCard" Margin="0,0,0,12">
-                <StackPanel Spacing="8">
+              <Border DockPanel.Dock="Top" Classes="sideCard" Margin="{StaticResource SpaceBelow12}">
+                <StackPanel Spacing="{StaticResource Space8}">
                   <TextBlock Classes="cardTitle" Text="Show" Margin="0" />
                   <ItemsControl ItemsSource="{Binding Classes}">
                     <ItemsControl.ItemTemplate>
@@ -571,21 +571,21 @@
                         <CheckBox Classes="compact" IsChecked="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,1"
                                   AutomationProperties.Name="{Binding SpokenName}">
                           <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <Ellipse Width="10" Height="10" Margin="{StaticResource GapAfter8}" VerticalAlignment="Center"
                                      app:ThemeBrush.Fill="{Binding ColourKey}" />
                             <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Count}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Count}" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center" />
                           </Grid>
                         </CheckBox>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <StackPanel Spacing="4" Margin="0,4,0,0" IsVisible="{Binding HasStructureLegend}">
+                  <StackPanel Spacing="{StaticResource Space4}" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding HasStructureLegend}">
                     <TextBlock Classes="secondary sm semibold" Text="{Binding StructureLegendHeader}" />
                     <ItemsControl ItemsSource="{Binding StructureLegend}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:LegendLineViewModel">
-                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,1">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}" Margin="0,1">
                             <Ellipse Width="10" Height="10" Fill="{Binding Fill}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
                           </Grid>
@@ -595,13 +595,13 @@
                   </StackPanel>
                   <CheckBox Classes="compact" IsChecked="{Binding ShowAddressLabels}" Content="Show addresses" Margin="0,2,0,0"
                             ToolTip.Tip="Beside the dots, when zoomed in" AutomationProperties.Name="Show addresses beside the dots when zoomed in" />
-                  <StackPanel Orientation="Horizontal" Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                     <Button Classes="sm" Content="Style…" Command="{Binding StyleLayerCommand}" CommandParameter="{Binding StructuresLayer}"
                             AutomationProperties.Name="Choose what the structure dots are colored and labeled by" />
                     <Button Classes="sm" Content="Table" Command="{Binding ShowTableCommand}" CommandParameter="{Binding StructuresLayer}"
                             AutomationProperties.Name="Show the structures in the attribute table" />
                   </StackPanel>
-                  <StackPanel Spacing="2" Margin="0,4,0,0" IsVisible="{Binding HasUnplaced}">
+                  <StackPanel Spacing="{StaticResource Space2}" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding HasUnplaced}">
                     <TextBlock Classes="secondary" Text="{Binding UnplacedText}" TextWrapping="Wrap" />
                     <Button Classes="link" Content="Add Coordinates in Import &amp; Export" Command="{Binding ShowCoordinateToolsCommand}" HorizontalAlignment="Left"
                             AutomationProperties.Name="Open Import and export to add coordinates in bulk" />
@@ -640,8 +640,8 @@
                 IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
           <Border Name="IdentifyCard" Classes="sideCard" VerticalAlignment="Stretch">
             <DockPanel>
-              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,10">
-                <StackPanel Spacing="2">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,0,0,10">
+                <StackPanel Spacing="{StaticResource Space2}">
                   <TextBlock Classes="cardTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0" />
                   <TextBlock Classes="secondary sm" Text="{Binding LayerName}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -650,14 +650,14 @@
                   <c:Icon Kind="Close" />
                 </Button>
               </Grid>
-              <Border DockPanel.Dock="Top" Classes="hairline" Margin="0,0,0,8" />
+              <Border DockPanel.Dock="Top" Classes="hairline" Margin="{StaticResource SpaceBelow8}" />
               <Button DockPanel.Dock="Bottom" Classes="sm" Content="Show in Table" Command="{Binding $parent[UserControl].((vm:MapViewModel)DataContext).ShowIdentifiedInTableCommand}"
                       Margin="0,12,0,0" HorizontalAlignment="Left" AutomationProperties.Name="Select this feature and show it in the attribute table" />
               <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Lines}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:IdentifyLine">
-                      <Grid ColumnDefinitions="100,*" ColumnSpacing="8" Margin="0,3" AutomationProperties.Name="{Binding SpokenName}">
+                      <Grid ColumnDefinitions="100,*" ColumnSpacing="{StaticResource Space8}" Margin="0,3" AutomationProperties.Name="{Binding SpokenName}">
                         <TextBlock Classes="factLabel" Text="{Binding Field}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Field}" />
                         <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
                       </Grid>

@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.CrashRecoverySheetView"
              x:DataType="sh:CrashRecoverySheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <c:SheetFooter LeadingText="Export Diagnostics…" LeadingCommand="{Binding ExportDiagnosticsCommand}" CancelText="Not Now"
                    PrimaryText="Reopen" PrimaryCommand="{Binding ReopenCommand}" />

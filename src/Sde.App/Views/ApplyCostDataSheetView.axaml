@@ -6,9 +6,9 @@
              x:Class="Sde.App.Views.ApplyCostDataSheetView"
              x:DataType="sh:ApplyCostDataSheetViewModel">
   <!-- Apply a cost data set: pick a set, see each assessment's base cost and percent damaged before and after -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
-    <StackPanel Spacing="4" IsVisible="{Binding HasSets}">
+    <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasSets}">
       <TextBlock Classes="fieldLabel" Text="Cost data set" />
       <ComboBox ItemsSource="{Binding Sets}" SelectedItem="{Binding SelectedSet}" HorizontalAlignment="Stretch" IsEnabled="{Binding !Applied}"
                 AutomationProperties.Name="Cost data set to apply">
@@ -37,8 +37,8 @@
               <DataTemplate x:DataType="sh:CostDataRowViewModel">
                 <Border Classes="sheetTableRow" AutomationProperties.Name="{Binding Name}">
                   <Grid ColumnDefinitions="1.4*,1.4*,1.4*">
-                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding BaseCostText}" Classes.secondary="{Binding Skipped}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Grid.Column="1" Text="{Binding BaseCostText}" Classes.secondary="{Binding Skipped}" VerticalAlignment="Center" Margin="{StaticResource GapAfter8}" />
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                       <TextBlock Text="{Binding PercentText}" Classes.secondary="{Binding Skipped}" />
                       <TextBlock Classes="issue recommended" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />

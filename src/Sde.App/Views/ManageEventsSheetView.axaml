@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.ManageEventsSheetView"
              x:DataType="sh:ManageEventsSheetViewModel">
   <!-- Event, Manage Events: the events as one small table, each with Edit; New Event at the foot's left, Done applies nothing -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" Text="No events yet." IsVisible="{Binding IsEmpty}"
                ToolTip.Tip="An event groups one disaster's assessments. Add one for each disaster you assess." />
     <Border Classes="sheetTable" IsVisible="{Binding !IsEmpty}" ToolTip.Tip="An event groups one disaster's assessments.">
@@ -15,7 +15,7 @@
             <DataTemplate DataType="sh:EventRowViewModel">
               <Border Classes="sheetTableRow" Padding="14,10">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <c:Icon Kind="Event" Size="16" Classes="secondary" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <c:Icon Kind="Event" Size="16" Classes="secondary" VerticalAlignment="Center" Margin="{StaticResource GapAfter12}" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Classes="medium" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />

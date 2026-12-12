@@ -7,8 +7,8 @@
              x:DataType="sh:WalkthroughSheetViewModel">
   <!-- The welcome: the brand mark and a large title (the sheet chrome hides its own), then every page as a numbered row,
        the one being read in the soft accent. All rows always show, so Back and Next never move. -->
-  <StackPanel Spacing="20">
-    <StackPanel Spacing="12" Margin="0,-6,0,0">
+  <StackPanel Spacing="{StaticResource Space20}">
+    <StackPanel Spacing="{StaticResource Space12}" Margin="0,-6,0,0">
       <c:Icon Classes="welcomeMark" Kind="BrandMark" Size="44" />
       <TextBlock Classes="welcomeTitle" Text="{Binding Title}" />
     </StackPanel>
@@ -22,7 +22,7 @@
                 <Binding Path="$parent[ItemsControl].((sh:WalkthroughSheetViewModel)DataContext).Current" />
               </MultiBinding>
             </Classes.current>
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
               <Border Classes="welcomeNumber">
                 <TextBlock>
                   <TextBlock.Text>
@@ -33,7 +33,7 @@
                   </TextBlock.Text>
                 </TextBlock>
               </Border>
-              <StackPanel Grid.Column="1" Spacing="2">
+              <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
                 <TextBlock Classes="semibold" Text="{Binding Heading}" />
                 <TextBlock Classes="welcomeBody" Text="{Binding Body}" />
               </StackPanel>

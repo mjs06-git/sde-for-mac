@@ -20,7 +20,7 @@
                       Command="{ReflectionBinding DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
           </ContextMenu>
         </Border.ContextMenu>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
           <StackPanel Spacing="1">
             <TextBlock Classes="medium" Text="{Binding Title}" TextWrapping="Wrap" />
             <TextBlock Classes="secondary sm" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
@@ -42,16 +42,16 @@
   </v:PageChrome.Toolbar>
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" Name="CaseFileScroll">
-    <StackPanel Margin="{StaticResource PagePadding}" Spacing="20">
+    <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}">
       <!-- The hero band: who and where the structure is, and its current result -->
       <Border Classes="heroBand" Name="CaseFileHero">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
           <StackPanel Spacing="22" VerticalAlignment="Center">
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="{StaticResource Space4}">
               <TextBlock Classes="heroHeadline" Text="{Binding Address}" Name="CaseFileAddress" />
               <TextBlock Classes="heroNote" Text="{Binding CityStateZip}" IsVisible="{Binding HasCityStateZip}" />
             </StackPanel>
-            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="32">
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space32}">
               <StackPanel Spacing="3">
                 <TextBlock Classes="heroLabel" Text="Owner" />
                 <TextBlock Classes="heroValue" Text="{Binding Owner}" Name="CaseFileOwner" />
@@ -73,7 +73,7 @@
                             IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}"
                             Hint="{Binding LatestText}" ShowHint="{Binding HasLatest}" />
               <TextBlock Classes="heroNote" Classes.danger="{Binding CumulativeMeetsThreshold}" Text="{Binding CumulativeText}"
-                         IsVisible="{Binding HasCumulative}" Margin="0,6,0,0" Name="CumulativeLine" />
+                         IsVisible="{Binding HasCumulative}" Margin="{StaticResource SpaceAbove6}" Name="CumulativeLine" />
             </StackPanel>
           </Border>
         </Grid>
@@ -81,7 +81,7 @@
 
       <!-- Cumulative damage over the events: bars for each event, the running total against the threshold -->
       <Border Classes="sheetBlock" Name="CumulativeChartCard" IsVisible="{Binding ShowChart}">
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource Space6}">
           <TextBlock Classes="sheetTitle" Text="Cumulative damage by event" Margin="0" />
           <c:CumulativeChart Name="CumulativeChart" Height="90" Points="{Binding ChartPoints}" Threshold="{Binding ChartThreshold}"
                              AutomationProperties.Name="{Binding ChartSpokenName}" />
@@ -89,7 +89,7 @@
         </StackPanel>
       </Border>
 
-      <Grid ColumnDefinitions="3*,2*" ColumnSpacing="20">
+      <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{StaticResource Space20}">
         <!-- The timeline, newest first, under month headings -->
         <Border Classes="sheetBlock" Name="TimelineCard" VerticalAlignment="Top">
           <StackPanel>
@@ -124,7 +124,7 @@
                     </Panel>
                     <Button Grid.Column="2" Classes="subtle caseRow" Margin="0,0,0,6" Command="{Binding Open}" CommandParameter="{Binding}"
                             IsEnabled="{Binding CanOpen}" AutomationProperties.Name="{Binding AccessibleName}">
-                      <StackPanel Spacing="2">
+                      <StackPanel Spacing="{StaticResource Space2}">
                         <TextBlock Classes="timelineTitle" Classes.edit="{Binding IsEdit}" Text="{Binding Title}" />
                         <TextBlock Classes="secondary sm" Text="{Binding Detail}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
                                    IsVisible="{Binding HasDetail}" />
@@ -135,12 +135,12 @@
                 </DataTemplate>
               </ItemsControl.DataTemplates>
             </ItemsControl>
-            <TextBlock Classes="muted" Text="Nothing recorded yet" IsVisible="{Binding !HasTimeline}" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" Text="Nothing recorded yet" IsVisible="{Binding !HasTimeline}" Margin="{StaticResource SpaceAbove8}" />
           </StackPanel>
         </Border>
 
         <!-- The cards: each is left out when it has nothing -->
-        <StackPanel Grid.Column="1" Classes="caseCards" Spacing="16">
+        <StackPanel Grid.Column="1" Classes="caseCards" Spacing="{StaticResource Space16}">
           <Border Classes="sideCard" Name="AssessmentsCard" IsVisible="{Binding HasAssessments}">
             <StackPanel>
               <Grid Classes="cardHead" ColumnDefinitions="*,Auto">
@@ -164,11 +164,11 @@
                                     Command="{ReflectionBinding DataContext.CopyLineCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}" />
                         </ContextMenu>
                       </Button.ContextMenu>
-                      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="2" ColumnSpacing="12">
+                      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space2}" ColumnSpacing="{StaticResource Space12}">
                         <TextBlock Classes="semibold" Text="{Binding EventText}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Row="1" Classes="secondary sm" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                          <TextBlock Classes="cellFigure" Margin="0,0,8,0" Text="{Binding PercentText}"
+                          <TextBlock Classes="cellFigure" Margin="{StaticResource GapAfter8}" Text="{Binding PercentText}"
                                      app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.PercentForegroundKey}}" />
                           <c:StaffGauge Classes="cellGauge" Margin="0" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" IsEmpty="{Binding !HasPercent}" />
                         </StackPanel>
@@ -186,28 +186,28 @@
 
           <Border Classes="sideCard" Name="ComplianceCard" IsVisible="{Binding HasCompliance}">
             <StackPanel>
-              <TextBlock Classes="cardTitle" Text="Compliance" Margin="0,0,0,8" />
+              <TextBlock Classes="cardTitle" Text="Compliance" Margin="{StaticResource SpaceBelow8}" />
               <ItemsControl ItemsSource="{Binding Compliance}" ItemTemplate="{StaticResource CaseLine}" />
             </StackPanel>
           </Border>
 
           <Border Classes="sideCard" Name="LettersCard" IsVisible="{Binding HasLetters}">
             <StackPanel>
-              <TextBlock Classes="cardTitle" Text="Letters" Margin="0,0,0,8" />
+              <TextBlock Classes="cardTitle" Text="Letters" Margin="{StaticResource SpaceBelow8}" />
               <ItemsControl ItemsSource="{Binding Letters}" ItemTemplate="{StaticResource CaseLine}" />
             </StackPanel>
           </Border>
 
           <Border Classes="sideCard" Name="AppealsCard" IsVisible="{Binding HasAppeals}">
             <StackPanel>
-              <TextBlock Classes="cardTitle" Text="Appeals and bids" Margin="0,0,0,8" />
+              <TextBlock Classes="cardTitle" Text="Appeals and bids" Margin="{StaticResource SpaceBelow8}" />
               <ItemsControl ItemsSource="{Binding Appeals}" ItemTemplate="{StaticResource CaseLine}" />
             </StackPanel>
           </Border>
 
           <Border Classes="sideCard" Name="ImprovementsCard" IsVisible="{Binding HasImprovements}">
             <StackPanel>
-              <TextBlock Classes="cardTitle" Text="Improvements and SI determinations" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <TextBlock Classes="cardTitle" Text="Improvements and SI determinations" TextWrapping="Wrap" Margin="{StaticResource SpaceBelow8}" />
               <ItemsControl ItemsSource="{Binding Improvements}" ItemTemplate="{StaticResource CaseLine}" />
             </StackPanel>
           </Border>

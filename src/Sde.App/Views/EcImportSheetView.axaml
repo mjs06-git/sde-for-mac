@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.EcImportSheetView"
              x:DataType="sh:EcImportSheetViewModel">
   <!-- Elevation Certificate: the values read from the PDF beside the assessment's, as a small table to tick -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <c:Banner Tone="Warning" Icon="Warning" Text="{Binding AddressWarning}" IsVisible="{Binding HasAddressWarning}" AutomationProperties.Name="Address check" />
 
@@ -25,8 +25,8 @@
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="36,2*,2*,3*">
                     <CheckBox IsChecked="{Binding IsChecked}" IsVisible="{Binding IsReadOnly}" AutomationProperties.Name="{Binding CheckName}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="medium" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Current}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Classes="medium" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Current}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
                     <TextBlock Grid.Column="3" Text="{Binding Proposed}" IsVisible="{Binding IsReadOnly}" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <TextBox Grid.Column="3" Text="{Binding Value}" IsVisible="{Binding IsEditable}" AutomationProperties.Name="{Binding Label}" />
                   </Grid>
@@ -39,12 +39,12 @@
     </Border>
 
     <Border Classes="card" IsVisible="{Binding HasNotes}">
-      <StackPanel Spacing="4">
+      <StackPanel Spacing="{StaticResource Space4}">
         <TextBlock Classes="sheetSection" Text="Left out" />
         <ItemsControl ItemsSource="{Binding Notes}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+              <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" Margin="{StaticResource LineInset}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

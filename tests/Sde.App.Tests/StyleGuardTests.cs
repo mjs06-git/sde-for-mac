@@ -32,6 +32,21 @@ public class StyleGuardTests
 	private static void AssertNone(List<string> found, string what) =>
 		Assert.True(found.Count == 0, $"{found.Count} {what} in Views (use the tokens and classes in Styles/):\n" + string.Join("\n", found));
 
+	/// <summary>
+	/// The most literal Margin, Padding, Spacing, RowSpacing and ColumnSpacing values the views may hold (a value that does
+	/// not start with "{"; "0" counts as a literal). Use the Gap, Space and Space* tokens in Styles/Tokens.axaml instead.
+	/// </summary>
+	private const int MaxSpacingLiterals = 258;
+
+	private static readonly Regex SpacingLiteral = new("\\b(Margin|Padding|Spacing|RowSpacing|ColumnSpacing)=\"(?!\\{)[^\"]*\"");
+
+	[Fact]
+	public void LiteralSpacingOnlyGoesDown()
+	{
+		int count = Find(SpacingLiteral).Count;
+		Assert.True(count <= MaxSpacingLiterals, $"{count} literal spacing values in Views, more than the {MaxSpacingLiterals} allowed: use the tokens in Styles/Tokens.axaml (GapAfter8, SpaceAbove6, Space8 ...) or add one. When the count drops, lower MaxSpacingLiterals to the new count.");
+	}
+
 	[Fact]
 	public void TheViewsAreFound() => Assert.True(ViewFiles().Count() > 20);
 
@@ -79,6 +94,52 @@ public class StyleGuardTests
 	[Fact]
 	public void NoParagraphs() => AssertNone(Find(new Regex("\\bText=\"[^\"{]{201,}\"")), "paragraphs over 200 characters");
 
+	/// <summary>A colour written in C#: Color.Parse/FromRgb/FromArgb/FromUInt32, Colors.X or a "#RRGGBB" string.</summary>
+	private static readonly Regex CodeColour = new Regex("\\bColor\\.Parse\\(\\s*\"|\\bColor\\.(FromRgb|FromArgb|FromUInt32)\\(\\s*(0x)?[0-9]|\\bColors\\.[A-Z]|\"#[0-9A-Fa-f]{6,8}\"");
+
+	/// <summary>The only C# files that may hold a colour, each with the reason. Everything else looks colours up from the tokens.</summary>
+	private static readonly Dictionary<string, string> CodeColourAllowed = new()
+	{
+		["MapColors.cs"] = "stand-ins for a missing token, and colours baked into files, web pages and printed maps",
+		["SystemAccent.cs"] = "computes accent shades from the Mac's accent colour",
+		["TeamSheetViewModel.cs"] = "the palette a team colour is picked from (saved as hex)",
+		["PhotoMarkupSheetViewModel.cs"] = "the palette a markup colour is picked from (saved as hex)",
+	};
+
+	[Fact]
+	public void NoColoursInCode()
+	{
+		List<string> found = new();
+		foreach (string file in Directory.GetFiles(Path.Combine(TestPaths.Root, "src", "Sde.App"), "*.cs", SearchOption.AllDirectories))
+		{
+			string rel = Path.GetRelativePath(TestPaths.Root, file);
+			if (rel.Contains("/obj/") || rel.Contains("/bin/") || CodeColourAllowed.ContainsKey(Path.GetFileName(file)))
+			{
+				continue;
+			}
+			string[] lines = File.ReadAllLines(file);
+			for (int i = 0; i < lines.Length; i++)
+			{
+				if (CodeColour.IsMatch(lines[i]))
+				{
+					found.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+				}
+			}
+		}
+		Assert.True(found.Count == 0, $"{found.Count} colour literals in C# (look up a token, or add the file to CodeColourAllowed with a reason):\n" + string.Join("\n", found));
+	}
+
+	[Theory]
+	[InlineData("var c = Color.Parse(\"#C62828\");", true)]
+	[InlineData("var c = Color.FromArgb(50, a.R, a.G, a.B);", true)]
+	[InlineData("var c = Colors.Gray;", true)]
+	[InlineData("string s = \"#2F6FB3\";", true)]
+	[InlineData("var c = Color.FromArgb(c.A, c.R, c.G, c.B);", false)]
+	[InlineData("var c = SKColors.White;", false)]
+	[InlineData("var c = (Color)Resource(\"Accent\");", false)]
+	[InlineData("string s = \"#fff\";", false)]
+	public void TheCodeGuardCatchesLiterals(string code, bool caught) => Assert.Equal(caught, CodeColour.IsMatch(code));
+
 	/// <summary>The guard itself: each rule catches what it should and lets tokens through.</summary>
 	[Theory]
 	[InlineData("<TextBlock FontSize=\"12\" />", true)]
@@ -89,6 +150,12 @@ public class StyleGuardTests
 	[InlineData("<Border Background=\"Transparent\" />", false)]
 	[InlineData("<Border Background=\"{DynamicResource CardBg}\" />", false)]
 	[InlineData("<Button Content=\"Export ▾\" />", true)]
+	[InlineData("<StackPanel Margin=\"0,6,0,0\" />", true)]
+	[InlineData("<StackPanel Spacing=\"8\" />", true)]
+	[InlineData("<Grid ColumnSpacing=\"16\" RowSpacing=\"4\" />", true)]
+	[InlineData("<Border Padding=\"0\" />", true)]
+	[InlineData("<StackPanel Margin=\"{StaticResource SpaceAbove6}\" />", false)]
+	[InlineData("<StackPanel Spacing=\"{StaticResource Space8}\" />", false)]
 	public void TheGuardCatchesLiterals(string xaml, bool caught)
 	{
 		Regex[] rules =
@@ -98,6 +165,7 @@ public class StyleGuardTests
 			new Regex("\\bFontSize=\"(?!\\{)[^\"]*\""),
 			new Regex("\\bFontWeight=\"(?!\\{)[^\"]*\""),
 			new Regex("[▾⋯]"),
+			SpacingLiteral,
 		};
 		Assert.Equal(caught, rules.Any(r => r.IsMatch(xaml)));
 	}

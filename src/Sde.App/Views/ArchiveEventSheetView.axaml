@@ -5,9 +5,9 @@
              x:Class="Sde.App.Views.ArchiveEventSheetView"
              x:DataType="sh:ArchiveEventSheetViewModel">
   <!-- Event, Archive Event: pick the event, optionally move its assessments to Recently Deleted afterward -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
-    <StackPanel Spacing="4" IsVisible="{Binding HasEvents}">
+    <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasEvents}">
       <TextBlock Classes="fieldLabel" Text="Event" />
       <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" AutomationProperties.Name="Event to archive" />
     </StackPanel>
