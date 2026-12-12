@@ -27,7 +27,7 @@
   <Style Selector=":is(Window).motion TextBox /template/ Border#PART_BorderElement">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+        <BrushTransition Property="BorderBrush" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>

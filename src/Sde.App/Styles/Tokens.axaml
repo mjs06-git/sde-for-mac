@@ -35,6 +35,15 @@
   <FontWeight x:Key="FontWeightSemiBold">SemiBold</FontWeight>
   <FontWeight x:Key="FontWeightBold">Bold</FontWeight>
 
+  <!-- Motion: how long things move. Used only inside styles under the window's "motion" class (Services/Motion), so
+       nothing moves with Reduce Motion on. Fast is the hover and state fade, Short the command palette, Standard the sheets
+       and the page change, Long the switch knob. The one easing is CubicEaseOut, kept literal on each animation
+       (an Easing is not a resource in Avalonia 12). -->
+  <x:TimeSpan x:Key="MotionFast">0:0:0.12</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionShort">0:0:0.14</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionStandard">0:0:0.18</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionLong">0:0:0.2</x:TimeSpan>
+
   <!-- Spacing (a 4 px grid) -->
   <x:Double x:Key="Space2">2</x:Double>
   <x:Double x:Key="Space4">4</x:Double>
