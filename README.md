@@ -49,7 +49,7 @@ You need a Mac with **macOS 12 Monterey or later** (Apple silicon or Intel) and 
 3. **Open it.** Double-click **SDE** in Applications. If macOS says it can't check SDE for malicious software, click
    **Done**, open **System Settings > Privacy & Security**, scroll to **Security**, click **Open Anyway** and confirm
    with your password or Touch ID. This happens once.
-4. **Take the short walkthrough** that appears the first time. It ends with an offer to open the sample database.
+4. **Work through the setup checklist** that appears while the database is empty. It also offers the sample database.
 
 An internet connection is needed only for online maps, layers and look-ups. SDE checks for updates only when you choose
 **Help > Check for Updates**, and installs nothing by itself.

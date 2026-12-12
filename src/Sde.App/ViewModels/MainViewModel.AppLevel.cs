@@ -118,8 +118,8 @@ public sealed partial class MainViewModel
 
 	/// <summary>
 	/// On launch: What's New, once, when this version differs from the one last seen. Not on a brand-new install, where
-	/// the walkthrough shows instead (the version is only recorded), and never when SDE_DATABASE chose the database
-	/// (tests and training sessions), like the walkthrough. Call before <see cref="ShowWalkthroughIfFirstRun"/>.
+	/// the setup checklist shows instead (the version is only recorded), and never when SDE_DATABASE chose the database
+	/// (tests and training sessions), like the checklist. Call before <see cref="ShowSetupChecklistIfEmpty"/>.
 	/// </summary>
 	public Task ShowWhatsNewIfUpdated() =>
 		string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"))

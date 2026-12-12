@@ -4,7 +4,7 @@ using Sde.App.ViewModels.Sheets;
 
 namespace Sde.App.ViewModels;
 
-/// <summary>The Help menu: SDE Help, the manual, the sample database and the walkthrough.</summary>
+/// <summary>The Help menu: SDE Help, the manual, the sample database and the setup checklist.</summary>
 public sealed partial class MainViewModel
 {
 	/// <summary>The open database is the practice one; every page shows a banner saying so.</summary>
@@ -88,21 +88,33 @@ public sealed partial class MainViewModel
 		}
 	}
 
-	/// <summary>Help, then Show the Walkthrough. Choosing "Open the sample database" there opens it.</summary>
+	/// <summary>
+	/// Help, then Setup Checklist. A line's button opens its Settings category; "Open the sample database" opens the
+	/// practice database.
+	/// </summary>
 	[RelayCommand]
-	public async Task ShowWalkthrough()
+	public async Task ShowSetupChecklist()
 	{
-		object result = await Sheets.ShowAsync(new WalkthroughSheetViewModel());
-		if (result as string == WalkthroughSheetViewModel.OpenSampleResult)
+		object result = await Sheets.ShowAsync(new SetupChecklistSheetViewModel(_app));
+		if (result as string == SetupChecklistSheetViewModel.OpenSampleResult)
 		{
 			await OpenSampleDatabase();
 		}
+		else if (result is SettingsCategory category)
+		{
+			ShowCommand.Execute(Page.Settings);
+			Settings.Show(category);
+		}
 	}
 
-	/// <summary>On launch: shows the walkthrough the first time only (see <see cref="AppServices.ShouldShowWalkthrough"/>).</summary>
-	public Task ShowWalkthroughIfFirstRun()
+	/// <summary>
+	/// On launch: shows the setup checklist while the database has no structures and a line is not done (never when
+	/// SDE_DATABASE chose the database). It also records that SDE has launched before, which What's New reads to tell a
+	/// new install from an update; the lines themselves are read from state each time, not from that record.
+	/// </summary>
+	public Task ShowSetupChecklistIfEmpty()
 	{
-		if (!_app.ShouldShowWalkthrough)
+		if (!_app.IsLaunchChecklistAllowed)
 		{
 			return Task.CompletedTask;
 		}
@@ -113,8 +125,8 @@ public sealed partial class MainViewModel
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
-			AppLog.Write("Couldn't remember that the walkthrough was shown", ex);
+			AppLog.Write("Couldn't remember that SDE has launched before", ex);
 		}
-		return ShowWalkthrough();
+		return SetupChecklistSheetViewModel.ShouldShowAtLaunch(_app) ? ShowSetupChecklist() : Task.CompletedTask;
 	}
 }

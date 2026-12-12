@@ -308,7 +308,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		yield return Command("Keyboard shortcuts", "Keyboard", null, _main.ShowShortcutsCommand);
 		yield return Command("SDE help", "Help", null, _main.ShowHelpCommand);
 		yield return Command("FEMA SDE user manual", "Report", null, _main.OpenManualCommand);
-		yield return Command("Show the walkthrough", "Info", null, _main.ShowWalkthroughCommand);
+		yield return Command("Setup checklist", "Info", null, _main.ShowSetupChecklistCommand, keywords: "walkthrough welcome first run");
 		yield return Command("Open sample database", "Database", null, _main.OpenSampleDatabaseCommand, keywords: "practice");
 		yield return Command("Show log folder", "Folder", null, _main.ShowLogsCommand, keywords: "logs problem");
 		yield return Command("Report a problem", "Folder", null, _main.ReportProblemCommand, keywords: "bug issue github support");

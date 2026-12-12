@@ -409,7 +409,7 @@ public class AppLevelUiTests
 	[AvaloniaFact]
 	public void NothingAsksForUpdates_AtStartUp()
 	{
-		// The real start-up: services, the main view model and window, then What's New and the walkthrough.
+		// The real start-up: services, the main view model and window, then What's New and the setup checklist.
 		using TempDatabase db = new TempDatabase();
 		Environment.SetEnvironmentVariable("SDE_DATABASE", db.Database.FilePath);
 		AppServices services = null;
@@ -433,7 +433,7 @@ public class AppLevelUiTests
 				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 			}
 			_ = main.ShowWhatsNewIfUpdated("3.5.0", isFirstRun: false);
-			_ = main.ShowWalkthroughIfFirstRun();
+			_ = main.ShowSetupChecklistIfEmpty();
 			_ = main.ShowWhatsNewIfUpdated();
 			Thread.Sleep(50);
 			Dispatcher.UIThread.RunJobs();
