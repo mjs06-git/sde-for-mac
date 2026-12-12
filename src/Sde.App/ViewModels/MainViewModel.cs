@@ -53,6 +53,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		_app = app;
 		app.Writes.Attach(this);
+		app.ListUndo.Changed += RaiseUndoMenu;
 		Structures = new StructuresViewModel(app, this);
 		ImportExport = new ImportExportViewModel(app, this);
 		SourceImport = new SourceImportViewModel(app, this);
@@ -813,6 +814,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.UndoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Undo();
+		}
 	}
 
 	[RelayCommand]
@@ -826,7 +831,46 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.RedoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Redo();
+		}
 	}
+
+	private bool _textFocused;
+
+	/// <summary>Off the editor and the map's edit mode, Undo and Redo act on the list actions.</summary>
+	private bool UndoIsForLists => !(CurrentPage == Editor && Editor != null) && !(CurrentPage == Map && Map.IsEdit);
+
+	/// <summary>The Edit menu's Undo: "Undo Bulk Edit" for the newest list action, otherwise plain "Undo" (the editor's own text is unchanged).</summary>
+	public string UndoMenuText => UndoIsForLists && _app.ListUndo.UndoLabel is string label ? "Undo " + label : "Undo";
+
+	public string RedoMenuText => UndoIsForLists && _app.ListUndo.RedoLabel is string label ? "Redo " + label : "Redo";
+
+	/// <summary>Disabled when a list page has nothing to undo, unless a text box has the cursor (it undoes its own typing).</summary>
+	public bool UndoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.UndoLabel != null;
+
+	public bool RedoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.RedoLabel != null;
+
+	/// <summary>The window tells whether a text box has the cursor, so the menu leaves Undo on for typing.</summary>
+	public void SetTextFocused(bool focused)
+	{
+		if (_textFocused != focused)
+		{
+			_textFocused = focused;
+			RaiseUndoMenu();
+		}
+	}
+
+	private void RaiseUndoMenu()
+	{
+		OnPropertyChanged(nameof(UndoMenuText));
+		OnPropertyChanged(nameof(RedoMenuText));
+		OnPropertyChanged(nameof(UndoMenuEnabled));
+		OnPropertyChanged(nameof(RedoMenuEnabled));
+	}
+
+	partial void OnCurrentPageChanged(ViewModelBase value) => RaiseUndoMenu();
 
 	/// <summary>Edit, then Find (Cmd+F): the Structures search box.</summary>
 	[RelayCommand]

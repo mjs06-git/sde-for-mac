@@ -418,6 +418,7 @@ public sealed class AppServices
 		Errors = new ErrorPresenter(Sheets);
 		Jobs = new JobRunner(Errors);
 		Writes = new AssessmentWriteCoordinator(this);
+		ListUndo = new ListUndo(this);
 		Changes = new ExternalChangeMonitor(this);
 		Quality = new QualityMonitor(this);
 		PhoneForm = new PhoneFormService(this);
@@ -471,6 +472,9 @@ public sealed class AppServices
 
 	/// <summary>Changes to assessments made outside the editor.</summary>
 	public AssessmentWriteCoordinator Writes { get; }
+
+	/// <summary>The list actions Command-Z takes back (bulk edit, delete, merge, tag), for this session only.</summary>
+	public ListUndo ListUndo { get; }
 
 	/// <summary>Undo and redo for assessments.</summary>
 	public UndoService Undo { get; } = new UndoService();
@@ -642,6 +646,7 @@ public sealed class AppServices
 			Optimize(Store.Database);
 		}
 		Store = store;
+		ListUndo.Clear();
 		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
 		Scope.Restore(store);
 		StartWatching(store);

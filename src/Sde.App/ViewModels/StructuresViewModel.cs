@@ -1407,24 +1407,39 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		DeletedItemRecord deleted = _app.Store.GetDeletedItems().FirstOrDefault(d => row.AssessmentID is Guid aid && d.AssessmentID == aid && d.Value == DeletedKind.Assessment
 			|| d.PropertyID == row.Summary.PropertyID && d.Value == DeletedKind.Structure);
+		ListUndoEntry entry = TrashEntry(row, deleted);
+		_app.ListUndo.Push(entry);
 		_app.Dialogs.Notify("Moved to Recently Deleted", $"{row.Address} can be restored from Recently Deleted for {_app.Store.GetTrashKeepDays()} days.",
-			"Undo", () => UndoTrash(deleted, row.Address));
+			"Undo", () => _app.ListUndo.Undo(entry));
 	}
 
-	/// <summary>The toast's Undo after moving a structure or assessment to Recently deleted: puts it back.</summary>
-	private void UndoTrash(DeletedItemRecord deleted, string address)
+	/// <summary>Command-Z after a delete restores it from Recently Deleted; redo moves it there again.</summary>
+	private ListUndoEntry TrashEntry(StructureRowViewModel row, DeletedItemRecord deleted)
 	{
-		if (deleted == null)
-		{
-			return;
-		}
-		try
-		{
-			_app.Writes.Write(deleted.AssessmentID is Guid id ? new[] { id } : null, () => _app.Store.Restore(deleted.ItemKey));
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			_app.Errors.Show("Couldn't put back " + address, ex);
-		}
+		bool assessmentOnly = deleted?.Value == DeletedKind.Assessment;
+		return new ListUndoEntry("Delete",
+			() =>
+			{
+				if (deleted == null)
+				{
+					throw new InvalidOperationException($"{row.Address} isn't in Recently Deleted any more.");
+				}
+				_app.Writes.Write(deleted.AssessmentID is Guid id ? new[] { id } : null, () => _app.Store.Restore(deleted.ItemKey));
+				return $"{row.Address} is back from Recently Deleted.";
+			},
+			() =>
+			{
+				if (assessmentOnly && row.AssessmentID is Guid id)
+				{
+					_app.Writes.Write(new[] { id }, () => _app.Store.TrashAssessment(id));
+				}
+				else
+				{
+					_app.Writes.Write(row.AssessmentID is Guid only ? new[] { only } : null, () => _app.Store.TrashProperty(row.Summary.PropertyID));
+				}
+				deleted = _app.Store.GetDeletedItems().FirstOrDefault(d => row.AssessmentID is Guid aid && d.AssessmentID == aid && d.Value == DeletedKind.Assessment
+					|| d.PropertyID == row.Summary.PropertyID && d.Value == DeletedKind.Structure);
+				return $"{row.Address} is in Recently Deleted again.";
+			});
 	}
 }

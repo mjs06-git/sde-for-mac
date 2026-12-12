@@ -234,4 +234,66 @@ public class ListPowerUiTests
 		DataGridRow first = grid.GetVisualDescendants().OfType<DataGridRow>().First();
 		Assert.InRange(first.GetVisualDescendants().OfType<DataGridCell>().Count(), grid.Columns.Count, grid.Columns.Count + 1); // plus the filler at the end
 	}
+	[AvaloniaFact]
+	public void CommandZ_OffTheEditor_UndoesTheLastListAction_AndRedoPutsItBack()
+	{
+		using UiSession ui = WithSamples();
+		MainViewModel main = ui.Main;
+		StructuresViewModel s = main.Structures;
+		Assert.Equal("Undo", main.UndoMenuText);
+		Assert.False(main.UndoMenuEnabled);
+		Assert.False(main.RedoMenuEnabled);
+
+		// Bulk edit two structures, then Command-Z puts both values back.
+		s.Rows[0].IsChecked = true;
+		s.Rows[1].IsChecked = true;
+		List<Guid> ids = s.Rows.Where(r => r.IsChecked).Select(r => r.AssessmentID!.Value).ToList();
+		Dictionary<Guid, string> before = ids.ToDictionary(id => id, id => ui.Store.LoadAssessment(id).Assessment.InspectorName);
+		_ = s.BulkEditCommand.ExecuteAsync(null);
+		ui.Pump();
+		BulkEditSheetViewModel sheet = Assert.IsType<BulkEditSheetViewModel>(main.Sheets.Current);
+		sheet.SelectedField = sheet.Fields.Single(f => f.Field.Member == nameof(AssessmentRecord.InspectorName));
+		Assert.IsType<TextFieldViewModel>(sheet.Input).Text = "Team B";
+		sheet.ApplyCommand.Execute(null);
+		Assert.Equal("Undo Bulk Edit", main.UndoMenuText);
+		Assert.True(main.UndoMenuEnabled);
+		Assert.All(ids, id => Assert.Equal("Team B", ui.Store.LoadAssessment(id).Assessment.InspectorName));
+
+		main.UndoCommand.Execute(null);
+		Assert.All(ids, id => Assert.Equal(before[id], ui.Store.LoadAssessment(id).Assessment.InspectorName));
+		Assert.Equal("Undo", main.UndoMenuText);
+		Assert.Equal("Redo Bulk Edit", main.RedoMenuText);
+
+		main.RedoCommand.Execute(null);
+		Assert.All(ids, id => Assert.Equal("Team B", ui.Store.LoadAssessment(id).Assessment.InspectorName));
+		main.UndoCommand.Execute(null);
+
+		// Delete, then Command-Z restores it from Recently Deleted.
+		StructureRowViewModel row = s.Rows.First(r => r.Address.StartsWith("700"));
+		s.TrashCommand.Execute(row);
+		ui.Pump();
+		Assert.Single(ui.Store.GetDeletedItems());
+		Assert.Equal("Undo Delete", main.UndoMenuText);
+		main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Empty(ui.Store.GetDeletedItems());
+		Assert.Contains(s.Rows, r => r.Address.StartsWith("700"));
+
+		// Tag: Command-Z takes the tag off again.
+		long tag = ui.Store.CreateTag("Revisit", "Blue").TagID;
+		Guid property = s.Rows[0].Summary.PropertyID;
+		s.AddTag(tag, new[] { property });
+		Assert.Equal("Undo Tag", main.UndoMenuText);
+		Assert.Single(ui.Store.GetTagsForMany(new[] { property })[property]);
+		main.UndoCommand.Execute(null);
+		Assert.Empty(ui.Store.GetTagsForMany(new[] { property })[property]);
+
+		// A text box with the cursor keeps Undo on for its own typing; a new database starts empty.
+		main.SetTextFocused(true);
+		Assert.True(main.UndoMenuEnabled);
+		main.SetTextFocused(false);
+		s.AddTag(tag, new[] { property });
+		ui.Services.ListUndo.Clear();
+		Assert.False(main.UndoMenuEnabled);
+	}
 }
