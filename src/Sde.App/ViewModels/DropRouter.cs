@@ -218,7 +218,7 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 	}
 
 	/// <summary>An SDE database: File, then Open Database's open, after asking (it replaces the database on screen).</summary>
-	private async Task OpenDatabaseAsync(string path)
+	public async Task OpenDatabaseAsync(string path)
 	{
 		string name = Path.GetFileName(path);
 		if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(app.Store.Database.FilePath), StringComparison.Ordinal))

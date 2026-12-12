@@ -147,13 +147,13 @@ public static class EventSummaryReport
 		Kit.Note(sec, "Building value and repair cost add up only the assessments that have an amount. Results use the percentages in the table above.", 6);
 		if (o.Methods != null)
 		{
-			MethodsSection(sec, s, o.Methods);
+			MethodsSection(sec, o.Methods);
 		}
 		return doc;
 	}
 
-	/// <summary>The Methods appendix: the limits in use (changed ones marked), then the values no setting changes.</summary>
-	private static void MethodsSection(Section sec, EventSummary s, MethodsSettings m)
+	/// <summary>The Methods appendix: the limits in use (changed ones marked), then the values no setting changes. Also the Detail report's.</summary>
+	internal static void MethodsSection(Section sec, MethodsSettings m)
 	{
 		QaOptions q = m.Qa ?? new QaOptions();
 		QaOptions dq = new QaOptions();

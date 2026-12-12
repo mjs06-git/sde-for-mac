@@ -78,6 +78,9 @@ public sealed class TestDialogs : IDialogs
 
 	public void Notify(string title, string message, bool isError = false) => Notifications.Add((isError ? "ERROR " : "") + title + ": " + message);
 
+	/// <summary>Set to make the report flow show its preview sheet, as where the native web view exists.</summary>
+	public bool CanPreviewPdf { get; set; }
+
 	public void Open(string path) => Opened.Add(path);
 
 	public void Reveal(string path) => Opened.Add("reveal:" + path);

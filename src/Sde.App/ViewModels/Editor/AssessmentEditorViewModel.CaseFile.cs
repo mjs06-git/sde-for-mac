@@ -30,6 +30,10 @@ public sealed partial class AssessmentEditorViewModel
 		}
 	}
 
+	/// <summary>⋯, then Copy Link: an sde:// link to this structure.</summary>
+	[RelayCommand]
+	private void CopyLink() => _main.CopyStructureLinkCommand.Execute(Property.PropertyID);
+
 	/// <summary>⋯, then Documents…: the structure's documents, to open, add or remove.</summary>
 	[RelayCommand]
 	private async Task ShowDocuments()
