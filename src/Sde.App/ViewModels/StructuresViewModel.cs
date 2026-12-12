@@ -1362,20 +1362,18 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 	}
 
-	/// <summary>Change, then Set tax factors: fills in blank tax factor adjustments by damage year, for the checked assessments (or all shown).</summary>
+	/// <summary>
+	/// Change, then Set tax factors: fills in blank tax factor adjustments by damage year, for the checked assessments
+	/// (or all shown). With none, it still opens so the table can be saved before any structures are in.
+	/// </summary>
 	[RelayCommand]
 	private async Task SetTaxFactors()
 	{
 		IReadOnlyList<Guid> ids = TargetIds();
-		if (ids.Count == 0)
-		{
-			_app.Dialogs.Notify("Nothing to change", "Check some structures first, or clear the search.");
-			return;
-		}
 		if (await _app.Sheets.ShowAsync(new TaxFactorsSheetViewModel(_app, ids)) is BulkResult result)
 		{
 			_app.RaiseDataChanged();
-			_app.Dialogs.Notify("Tax factors set", $"{result.Changed:N0} assessment{(result.Changed == 1 ? "" : "s")} changed."
+			_app.Dialogs.Notify("Tax factors set", result.Changed == 0 && result.Locked.Count == 0 ? "The table is saved." : $"{result.Changed:N0} assessment{(result.Changed == 1 ? "" : "s")} changed."
 				+ (result.Locked.Count > 0 ? $" {result.Locked.Count:N0} Final, Letter sent or checked out {(result.Locked.Count == 1 ? "was" : "were")} left alone." : ""));
 		}
 	}

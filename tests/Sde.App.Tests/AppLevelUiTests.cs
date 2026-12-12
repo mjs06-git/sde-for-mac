@@ -435,7 +435,7 @@ public class AppLevelUiTests
 	[AvaloniaFact]
 	public void NothingAsksForUpdates_AtStartUp()
 	{
-		// The real start-up: services, the main view model and window, then What's New and the walkthrough.
+		// The real start-up: services, the main view model and window, then What's New and the setup checklist.
 		using TempDatabase db = new TempDatabase();
 		Environment.SetEnvironmentVariable("SDE_DATABASE", db.Database.FilePath);
 		AppServices services = null;
@@ -459,7 +459,7 @@ public class AppLevelUiTests
 				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 			}
 			_ = main.ShowWhatsNewIfUpdated("3.5.0", isFirstRun: false);
-			_ = main.ShowWalkthroughIfFirstRun();
+			_ = main.ShowSetupChecklistIfEmpty();
 			_ = main.ShowWhatsNewIfUpdated();
 			Thread.Sleep(50);
 			Dispatcher.UIThread.RunJobs();
@@ -560,6 +560,33 @@ public class AppLevelUiTests
 		AssertDropIcon(ui, overlay, "BgSubtle", "TextSecondary");
 		ui.Snapshot("95b-drop-overlay-refused");
 		Drag(ui, RawDragEventType.DragLeave, odd);
+	}
+
+	[AvaloniaFact]
+	public async Task AFileDraggedOutOfTheApp_DoesNotLightTheOverlay_OrImportItself()
+	{
+		using UiSession ui = new UiSession();
+		DropOverlay overlay = ui.Window.DropOverlayView;
+		DataTransfer export = Files(ui, LegacyFixtures.WriteSde2Export(ui.Folder));
+		FileDragOut.InProgress = true;
+		try
+		{
+			Drag(ui, RawDragEventType.DragEnter, export);
+			Drag(ui, RawDragEventType.DragOver, export);
+			Assert.False(overlay.IsVisible);
+			Drag(ui, RawDragEventType.Drop, export);
+			await Task.Delay(50);
+			ui.Pump();
+			Assert.NotEqual(Page.ImportExport, ui.Main.ActivePage);
+		}
+		finally
+		{
+			FileDragOut.InProgress = false;
+		}
+		// The same drag from outside the app still shows it.
+		Drag(ui, RawDragEventType.DragOver, export);
+		Assert.True(overlay.IsVisible);
+		Drag(ui, RawDragEventType.DragLeave, export);
 	}
 
 	/// <summary>The overlay's icon badge and icon use these colour tokens.</summary>

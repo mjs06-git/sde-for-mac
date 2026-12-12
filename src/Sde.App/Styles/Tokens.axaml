@@ -71,6 +71,7 @@
   <Thickness x:Key="SpaceAbove4">0,4,0,0</Thickness>
   <Thickness x:Key="SpaceAbove6">0,6,0,0</Thickness>
   <Thickness x:Key="SpaceAbove8">0,8,0,0</Thickness>
+  <Thickness x:Key="SpaceBelow4">0,0,0,4</Thickness>
   <Thickness x:Key="SpaceBelow8">0,0,0,8</Thickness>
   <Thickness x:Key="SpaceBelow12">0,0,0,12</Thickness>
   <Thickness x:Key="LineInset">0,2</Thickness>

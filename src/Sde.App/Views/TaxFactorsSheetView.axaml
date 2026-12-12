@@ -58,7 +58,7 @@
         </ScrollViewer>
       </DockPanel>
     </Border>
-    <c:SheetFooter PrimaryText="Set Factors" PrimaryCommand="{Binding ApplyCommand}"
-                   PrimaryToolTip="Fills in the blank factors listed above, as one batch in History that can be reverted" />
+    <c:SheetFooter PrimaryText="{Binding ApplyText}" PrimaryCommand="{Binding ApplyCommand}"
+                   PrimaryToolTip="Saves the table and fills in the blank factors listed above, as one batch in History that can be reverted" />
   </StackPanel>
 </UserControl>

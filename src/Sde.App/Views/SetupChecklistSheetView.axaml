@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:v="using:Sde.App.Views"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.SetupChecklistSheetView"
+             x:DataType="sh:SetupChecklistSheetViewModel">
+  <!-- The checklist: the brand mark and a large title (the sheet chrome hides its own), then a row for each thing to set
+       up with whether it is done and a button to the Settings category that sets it. -->
+  <StackPanel Spacing="{StaticResource Space20}">
+    <StackPanel Spacing="{StaticResource Space12}" Margin="0,-6,0,0">
+      <c:Icon Classes="welcomeMark" Kind="BrandMark" Size="44" />
+      <TextBlock Classes="welcomeTitle" Text="{Binding Title}" />
+    </StackPanel>
+    <ItemsControl ItemsSource="{Binding Steps}" Margin="-12,0" AutomationProperties.Name="Setup steps">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="sh:SetupStep">
+          <Border Classes="welcomeStep">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space12}">
+              <Border Classes="welcomeNumber">
+                <TextBlock Text="{Binding Mark}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
+                <TextBlock Classes="semibold" Text="{Binding Title}" />
+                <TextBlock Classes="welcomeBody" Text="{Binding Detail}" />
+              </StackPanel>
+              <Button Grid.Column="2" VerticalAlignment="Center" Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ButtonName}"
+                      Command="{Binding $parent[ItemsControl].((sh:SetupChecklistSheetViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <c:SheetFooter LeadingText="Open the Sample Database" LeadingCommand="{Binding OpenSampleCommand}" IsDone="True" DoneText="Done">
+      <TextBlock Classes="secondary num" Text="{Binding ProgressText}" />
+    </c:SheetFooter>
+  </StackPanel>
+</UserControl>

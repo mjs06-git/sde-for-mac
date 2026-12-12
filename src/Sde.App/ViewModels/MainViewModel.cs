@@ -54,6 +54,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_app = app;
 		app.Writes.Attach(this);
 		app.ListUndo.Changed += RaiseUndoMenu;
+		app.Errors.ExportDiagnostics = () => ExportDiagnosticsCommand.ExecuteAsync(null);
+		app.Errors.OpenGuide = heading => ShowUserGuideSection(Sde.App.Help.UserGuide.Sections.FirstOrDefault(s => s.Title.Contains(heading, StringComparison.OrdinalIgnoreCase)));
 		Structures = new StructuresViewModel(app, this);
 		ImportExport = new ImportExportViewModel(app, this);
 		SourceImport = new SourceImportViewModel(app, this);
@@ -279,7 +281,9 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	private IReadOnlyList<NavItemViewModel> BuildPages()
 	{
 		int n = 0;
-		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p));
+		// The pages in the sidebar's Workflow and Data sections can be hidden; Structures and Settings cannot.
+		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p),
+			page is Page.Structures or Page.Map or Page.Dashboard or Page.Settings ? null : HidePage);
 		return new[]
 		{
 			Item(Page.Structures, "Structures", "Structures"),
@@ -310,15 +314,23 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		RebuildEventRows();
 		Events.Events.CollectionChanged += (_, _) => RebuildEventRows();
 		NavItemViewModel Page_(Page page) => SidebarItems.Single(i => i.Page == page);
+		SourceSectionViewModel Section(string title, System.Collections.ObjectModel.ObservableCollection<object> rows) =>
+			new SourceSectionViewModel(title, rows, _app.Settings.CollapsedSidebarSections.Contains(title), RememberCollapsed);
+		_workflowPages = new[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) };
+		_dataPages = new[] { Page_(Page.ImportExport), Page_(Page.Trash) };
+		SourceSectionViewModel workflow = Section("Workflow", new());
+		SourceSectionViewModel data = Section("Data", new());
+		_pageSections = new[] { (workflow, _workflowPages), (data, _dataPages) };
+		ShowVisiblePages();
 		return new[]
 		{
-			new SourceSectionViewModel("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
-			new SourceSectionViewModel("Pinned", _pinnedRows),
-			new SourceSectionViewModel("Saved Views", _savedViewRows),
-			new SourceSectionViewModel("Tags", _tagRows),
-			new SourceSectionViewModel("Events", _eventRows),
-			new SourceSectionViewModel("Workflow", new(new object[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) })),
-			new SourceSectionViewModel("Data", new(new object[] { Page_(Page.ImportExport), Page_(Page.Trash) })),
+			Section("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
+			Section("Pinned", _pinnedRows),
+			Section("Saved Views", _savedViewRows),
+			Section("Tags", _tagRows),
+			Section("Events", _eventRows),
+			workflow,
+			data,
 		};
 	}
 
@@ -934,6 +946,30 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_app.Dialogs.Reveal(AppLog.Folder);
 	}
 
+	/// <summary>
+	/// Help, then Report a Problem: opens the new-issue form on SDE's GitHub repository (the one the update check reads
+	/// releases from) and writes the diagnostics zip into the log folder, shown in Finder, ready to attach.
+	/// </summary>
+	[RelayCommand]
+	private async Task ReportProblem()
+	{
+		_app.Dialogs.Open(ReportProblemUrl);
+		Directory.CreateDirectory(AppLog.Folder);
+		string path = Path.Combine(AppLog.Folder, "SDE diagnostics " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip");
+		await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
+		{
+			Diagnostics.Write(path, _app.Settings, _app.Store);
+			return true;
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
+		if (File.Exists(path))
+		{
+			_app.Dialogs.Reveal(path);
+		}
+	}
+
+	/// <summary>The repository's new-issue form.</summary>
+	public static string ReportProblemUrl => "https://github.com/" + Sde.Interop.Online.UpdateChecker.Repository + "/issues/new";
+
 	/// <summary>Help, then Export Diagnostics: the logs, settings and versions in one zip, shown in Finder.</summary>
 	[RelayCommand]
 	private async Task ExportDiagnostics()
@@ -947,7 +983,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Diagnostics.Write(path, _app.Settings, _app.Store);
 			return true;
-		}, "Couldn't write the diagnostics");
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
 		if (result.Completed)
 		{
 			_app.Dialogs.Reveal(path);

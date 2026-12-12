@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using Avalonia.Headless.XUnit;
 using Sde.App.Services;
+using Sde.App.ViewModels.Sheets;
 
 namespace Sde.App.Tests;
 
@@ -42,5 +43,44 @@ public class DiagnosticsUiTests
 		await ui.Main.ExportDiagnosticsCommand.ExecuteAsync(null);
 		Assert.Empty(ui.Dialogs.Opened);
 		Assert.Empty(Directory.GetFiles(ui.Folder, "*.zip"));
+	}
+
+	[AvaloniaFact]
+	public async Task ErrorSheet_CopiesDetails_ExportsDiagnostics_AndLinksTheGuideWhenKnown()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Errors.Show("Couldn't back up", new IOException("disk gone"), "Automatic backups");
+		ErrorSheetViewModel sheet = Assert.IsType<ErrorSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.True(sheet.HasGuide);
+
+		await sheet.CopyDetailsCommand.ExecuteAsync(null);
+		string copied = Assert.Single(ui.Dialogs.Copied);
+		Assert.Contains("SDE for Mac " + AppVersion.Running, copied);
+		Assert.Contains("Couldn't back up", copied);
+		Assert.Contains("System.IO.IOException", copied);
+
+		string path = Path.Combine(ui.Folder, "from-error.zip");
+		ui.Dialogs.Answers.Enqueue(path);
+		await sheet.ExportDiagnosticsCommand.ExecuteAsync(null);
+		Assert.True(File.Exists(path));
+
+		sheet.OpenGuideCommand.Execute(null);
+		UserGuideSheetViewModel guide = Assert.IsType<UserGuideSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Contains("Automatic backups", guide.Selected.Title);
+
+		ui.Services.Errors.Show("Couldn't do something", new IOException("x"));
+		Assert.False(Assert.IsType<ErrorSheetViewModel>(ui.Main.Sheets.Current).HasGuide);
+	}
+
+	[AvaloniaFact]
+	public async Task ReportProblem_OpensTheIssueForm_AndRevealsTheDiagnosticsFile()
+	{
+		using UiSession ui = new UiSession();
+		await ui.Main.ReportProblemCommand.ExecuteAsync(null);
+		Assert.Equal("https://github.com/mjs06-git/sde-for-mac/issues/new", ui.Dialogs.Opened[0]);
+		string revealed = Assert.Single(ui.Dialogs.Opened, o => o.StartsWith("reveal:", StringComparison.Ordinal));
+		string zip = revealed["reveal:".Length..];
+		Assert.True(File.Exists(zip));
+		Assert.EndsWith(".zip", zip, StringComparison.Ordinal);
 	}
 }
