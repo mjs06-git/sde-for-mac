@@ -154,3 +154,21 @@ public class SourceMatchingTests
 		Assert.Equal(("Site Address", "Year Built"), (p["StreetName"].Column, p["YearOfConstruction"].Column));
 	}
 }
+
+public class SourceValueCacheTests
+{
+	[Fact]
+	public void TheLookupCache_StopsGrowingWhenFull_AndStillAnswers()
+	{
+		using TempDatabase t = new TempDatabase();
+		Sde.Core.ReferenceData reference = t.Store.Reference;
+		int type = reference.Lookups[0].LookupTypeID;
+		for (int i = 0; i < SourceValues.MaxCachedMatches + 50; i++)
+		{
+			SourceValues.MatchLookup("no such choice " + i, type, reference);
+		}
+		Assert.Equal(SourceValues.MaxCachedMatches, SourceValues.CachedMatches(reference));
+		Assert.Null(SourceValues.MatchLookup("another unknown", type, reference));
+		Assert.Equal(SourceValues.MaxCachedMatches, SourceValues.CachedMatches(reference));
+	}
+}
