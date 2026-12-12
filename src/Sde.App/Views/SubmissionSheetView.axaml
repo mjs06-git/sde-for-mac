@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.SubmissionSheetView"
              x:DataType="sh:SubmissionSheetViewModel">
   <!-- Export, then Submission Folder: what goes in the folder, then progress, then any warnings -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="semibold" Text="{Binding Submission.Count}"
                ToolTip.Tip="A PDF report per assessment, the percent damaged list, the community report, the FEMA package (SDE_1) and results.csv" />
 
@@ -23,7 +23,7 @@
 
     <StackPanel Classes="sheetGroup" IsEnabled="{Binding !Submission.IsWriting}" Name="AlsoInclude">
       <TextBlock Classes="fieldLabel" Text="Also include" />
-      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
+      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space16}">
         <CheckBox Content="Owner letters" IsChecked="{Binding Submission.IncludeLetters}" ToolTip.Tip="The letters written for these assessments, in Letters" />
         <CheckBox Grid.Column="1" Content="Documents" IsChecked="{Binding Submission.IncludeDocuments}" ToolTip.Tip="The documents kept with these structures, in Documents" />
         <CheckBox Grid.Row="1" Content="Compliance report" IsChecked="{Binding Submission.IncludeComplianceReport}" ToolTip.Tip="The compliance report of these structures' cases" />
@@ -34,7 +34,7 @@
                 ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
     </StackPanel>
 
-    <StackPanel Spacing="4" IsVisible="{Binding Submission.ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+    <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding Submission.ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <ProgressBar Value="{Binding Submission.ProgressValue}" Maximum="100" Height="6" IsVisible="{Binding Submission.IsWriting}" AutomationProperties.Name="Progress" />
       <TextBlock Classes="muted" Text="{Binding Submission.ProgressText}" TextTrimming="CharacterEllipsis" />
     </StackPanel>

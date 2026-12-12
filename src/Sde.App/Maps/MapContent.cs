@@ -1,11 +1,12 @@
 using Avalonia.Media;
+using Sde.App.Services;
 using Sde.Gis.Features;
 using Sde.Gis.Styles;
 
 namespace Sde.App.Maps;
 
-/// <summary>A dot on the map: which structure, where, what colour, and (optionally) its label.</summary>
-public readonly record struct MapMarker(Guid Id, double Latitude, double Longitude, IBrush Fill, string Label = null);
+/// <summary>A dot on the map: which structure, where, what colour, and (optionally) its label and shape (not a circle while Differentiate Without Color is on).</summary>
+public readonly record struct MapMarker(Guid Id, double Latitude, double Longitude, IBrush Fill, string Label = null, MarkerShape Shape = MarkerShape.Circle);
 
 /// <summary>What dragging does on the map.</summary>
 public enum MapDrag

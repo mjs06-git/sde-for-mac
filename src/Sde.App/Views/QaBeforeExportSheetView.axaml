@@ -6,7 +6,7 @@
              x:DataType="sh:QaBeforeExportSheetViewModel">
   <!-- Before an SDE export or a submission folder: open quality errors among the assessments. Exporting anyway is the
        action at the left; showing them on Review is the default. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <Border Classes="card">
       <ItemsControl ItemsSource="{Binding Examples}">

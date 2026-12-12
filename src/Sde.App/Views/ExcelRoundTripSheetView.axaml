@@ -5,7 +5,7 @@
              x:Class="Sde.App.Views.ExcelRoundTripSheetView"
              x:DataType="sh:ExcelRoundTripSheetViewModel">
   <!-- An edited Excel export: what it would change, field by field, and what is not imported -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="medium" Text="{Binding FileName}" />
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
     <TextBlock Classes="issue recommended" Text="{Binding OwnerNote}" TextWrapping="Wrap" IsVisible="{Binding HasOwnerNote}" />
@@ -25,9 +25,9 @@
               <DataTemplate x:DataType="sh:RoundTripChangeRowViewModel">
                 <Border Classes="sheetTableRow" AutomationProperties.Name="{Binding Name}">
                   <Grid ColumnDefinitions="1.4*,1.2*,1.2*,1.2*">
-                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Field}" TextWrapping="Wrap" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding OldValue}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Field}" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding OldValue}" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
                     <TextBlock Grid.Column="3" Text="{Binding NewValue}" TextWrapping="Wrap" />
                   </Grid>
                 </Border>
@@ -50,7 +50,7 @@
         </ItemsControl>
       </ScrollViewer>
     </Border>
-    <StackPanel Spacing="4" IsVisible="{Binding HasNotImported}">
+    <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasNotImported}">
       <TextBlock Classes="fieldLabel" Text="{Binding NotImportedHeading}" />
       <ItemsControl ItemsSource="{Binding NotImportedLines}">
         <ItemsControl.ItemTemplate>

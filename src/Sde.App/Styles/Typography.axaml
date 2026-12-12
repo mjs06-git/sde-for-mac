@@ -11,18 +11,24 @@
     The weight classes also work on buttons and other controls (they set TextElement.FontWeight).
   -->
 
-  <!-- Roles -->
+  <!-- Roles. h1 is a level 1 heading for VoiceOver (heading rotor), h2 and h3 are level 2; set here so no view repeats it. -->
   <Style Selector="TextBlock.h1">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.h2">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="TextBlock.h3">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />

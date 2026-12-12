@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Sde.App.Controls;
 using Sde.App.ViewModels.Sheets;
 
 namespace Sde.App.Views;
@@ -16,12 +17,23 @@ public partial class QuickLookSheetView : UserControl
 	/// <summary>The room the window keeps above and below the stage: the title band, the sheet's margins, title and footer.</summary>
 	private const double Chrome = 250;
 
+	/// <summary>The extra room the filmstrip takes when there is one: its thumbnails and the gap above them.</summary>
+	private const double FilmstripRoom = 88;
+
 	private TopLevel _top;
+	private ZoomImage _active;
+	private bool _commandDown;
 
 	public QuickLookSheetView()
 	{
 		InitializeComponent();
 		AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+		// A thumbnail click shows that photo; with Command held it goes beside the current one instead.
+		AddHandler(PointerPressedEvent, (_, e) => _commandDown = e.KeyModifiers.HasFlag(KeyModifiers.Meta), RoutingStrategies.Tunnel);
+		AddHandler(Button.ClickEvent, OnThumbnailClick);
+		// The zoom keys act on the picture the pointer last entered; the first one until then.
+		QuickLookImage.PointerEntered += (_, _) => _active = QuickLookImage;
+		QuickLookCompareImage.PointerEntered += (_, _) => _active = QuickLookCompareImage;
 	}
 
 	private QuickLookSheetViewModel Vm => DataContext as QuickLookSheetViewModel;
@@ -61,13 +73,54 @@ public partial class QuickLookSheetView : UserControl
 	{
 		if (_top != null)
 		{
-			Stage.Height = Math.Max(Stage.MinHeight, _top.ClientSize.Height - Chrome);
+			Stage.Height = Math.Max(Stage.MinHeight, _top.ClientSize.Height - Chrome - (Vm?.HasFilmstrip == true ? FilmstripRoom : 0));
+		}
+	}
+
+	private void OnThumbnailClick(object sender, RoutedEventArgs e)
+	{
+		if (e.Source is Button { DataContext: FilmstripItem item } && Vm is { } vm)
+		{
+			if (_commandDown)
+			{
+				vm.CompareWithCommand.Execute(item);
+			}
+			else
+			{
+				vm.PickCommand.Execute(item);
+			}
+			e.Handled = true;
+		}
+	}
+
+	/// <summary>Command-plus, Command-minus and Command-0 (fit) zoom the picture in use.</summary>
+	private bool TryZoomKey(KeyEventArgs e)
+	{
+		ZoomImage zoom = _active is { IsVisible: true } ? _active : QuickLookImage;
+		switch (e.Key)
+		{
+			case Key.OemPlus or Key.Add:
+				zoom.ZoomBy(1.25);
+				return true;
+			case Key.OemMinus or Key.Subtract:
+				zoom.ZoomBy(0.8);
+				return true;
+			case Key.D0 or Key.NumPad0:
+				zoom.Fit();
+				return true;
+			default:
+				return false;
 		}
 	}
 
 	private void OnKey(object sender, KeyEventArgs e)
 	{
 		QuickLookSheetViewModel vm = Vm;
+		if (vm != null && e.KeyModifiers == KeyModifiers.Meta && TryZoomKey(e))
+		{
+			e.Handled = true;
+			return;
+		}
 		if (vm == null || e.KeyModifiers != KeyModifiers.None || e.Source is TextBox)
 		{
 			return;

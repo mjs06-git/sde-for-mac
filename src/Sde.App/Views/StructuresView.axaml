@@ -71,7 +71,7 @@
     <!-- The filter bar: Add Filter, a chip for each filter in use (click it to change the value, × to take it off) and
          Clear; saved views and the column choice at the right -->
     <Border DockPanel.Dock="Top" Classes="scopeBar onPaper filterBar" Name="FilterBar">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
         <WrapPanel Classes="filterChips" VerticalAlignment="Center">
           <DropDownButton Classes="sm" Name="AddFilterButton" AutomationProperties.Name="Add a filter" ToolTip.Tip="Show only structures that match">
             <StackPanel Orientation="Horizontal" Spacing="5">
@@ -97,7 +97,7 @@
                 <Border Classes="filterChip">
                   <StackPanel Orientation="Horizontal">
                     <Button Classes="filterChipLabel" AutomationProperties.Name="{Binding EditName}" ToolTip.Tip="Change">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
+                      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
                         <TextBlock Classes="filterChipTitle" Text="{Binding Title, StringFormat='{}{0}:'}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding ValueText}" VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
@@ -119,7 +119,7 @@
                                 </StackPanel>
                               </DataTemplate>
                               <DataTemplate DataType="vm:DateFilterChipViewModel">
-                                <Grid Classes="filterEditor" ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="4" MinWidth="320">
+                                <Grid Classes="filterEditor" ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space10}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}" MinWidth="320">
                                   <TextBlock Classes="fieldLabel" Text="Inspected from" />
                                   <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Inspected to" />
                                   <c:DateField Grid.Row="1" SelectedDate="{Binding From}" HorizontalAlignment="Stretch" AutomationProperties.Name="Inspected from" />
@@ -127,7 +127,7 @@
                                 </Grid>
                               </DataTemplate>
                               <DataTemplate DataType="vm:PercentFilterChipViewModel">
-                                <Grid Classes="filterEditor" ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="4" MinWidth="320">
+                                <Grid Classes="filterEditor" ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space10}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}" MinWidth="320">
                                   <TextBlock Classes="fieldLabel" Text="Damaged at least (%)" />
                                   <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Damaged at most (%)" />
                                   <NumericUpDown Grid.Row="1" Value="{Binding Minimum}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#" AutomationProperties.Name="Damaged at least, percent" />
@@ -172,7 +172,7 @@
           </ItemsControl>
           <Button Classes="chip" IsVisible="{Binding HasOnly}" Command="{Binding ClearOnlyCommand}"
                   ToolTip.Tip="Show Every Structure" AutomationProperties.Name="{Binding OnlyLabel, StringFormat='Showing {0}. Show all structures'}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
               <TextBlock Text="{Binding OnlyLabel}" VerticalAlignment="Center" />
               <c:Icon Kind="Close" Size="10" VerticalAlignment="Center" />
             </StackPanel>
@@ -180,11 +180,11 @@
           <Button Classes="link sm" Content="Clear" VerticalAlignment="Center" IsVisible="{Binding HasActiveFilters}" Command="{Binding ClearFiltersCommand}"
                   AutomationProperties.Name="Clear filters" ToolTip.Tip="Take Off Every Filter" />
         </WrapPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space6}" VerticalAlignment="Center">
           <DropDownButton Classes="sm" Content="Views" AutomationProperties.Name="Saved views">
                   <DropDownButton.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
-                      <StackPanel Spacing="4" MinWidth="240">
+                      <StackPanel Spacing="{StaticResource Space4}" MinWidth="240">
                         <TextBlock Classes="muted" Text="No saved views" IsVisible="{Binding !HasSavedViews}" Margin="4" />
                         <ItemsControl ItemsSource="{Binding SavedViews}">
                           <ItemsControl.ItemTemplate>
@@ -230,14 +230,14 @@
     <DockPanel>
         <Panel DockPanel.Dock="Bottom">
           <Border Classes="statusBar onPaper">
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock Text="{Binding CountText}" />
               <TextBlock Text="·" />
               <TextBlock Text="{Binding SortText}" />
             </StackPanel>
           </Border>
           <Border Classes="statusBar onPaper" IsVisible="{Binding HasChecked}">
-            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space10}" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock Text="{Binding CheckedText}" ToolTip.Tip="Change, Reports and Export use the checked structures" />
               <Button Classes="link" Content="Clear" Command="{Binding ClearCheckedCommand}" AutomationProperties.Name="Uncheck every structure" />
             </StackPanel>
@@ -257,6 +257,7 @@
                 <MenuItem Header="Open" Command="{Binding OpenCommand}" CommandParameter="{Binding Selected}" />
                 <MenuItem Header="Case File" Command="{Binding Shell.ShowCaseFileCommand}" CommandParameter="{Binding Selected}" />
                 <MenuItem Header="Open in New Window" Command="{Binding Shell.OpenInNewWindowCommand}" CommandParameter="{Binding Selected}" />
+                <MenuItem Header="Copy Link" Command="{Binding Shell.CopyStructureLinkCommand}" CommandParameter="{Binding Selected}" />
                 <MenuItem Header="Pin" Command="{Binding PinCommand}" CommandParameter="{Binding Selected}" IsVisible="{Binding !SelectedIsPinned}" />
                 <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" CommandParameter="{Binding Selected}" IsVisible="{Binding SelectedIsPinned}" />
                 <MenuItem Header="Copy from Another Structure…" Command="{Binding CopyFromCommand}" CommandParameter="{Binding Selected}" />
@@ -333,7 +334,7 @@
                     <ItemsControl ItemsSource="{Binding Tags}" Margin="8,0" VerticalAlignment="Center" ClipToBounds="True" ToolTip.Tip="{Binding TagsText}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                          <c:TagStrip Spacing="4" />
+                          <c:TagStrip Spacing="{StaticResource Space4}" />
                         </ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
@@ -385,7 +386,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Damaged" SortMemberPath="Damaged" Width="136" MinWidth="136">
+              <DataGridTemplateColumn Header="Damaged" SortMemberPath="Damaged" HeaderTemplate="{StaticResource NumericHeader}" Width="136" MinWidth="136">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:StructureRowViewModel">
                     <Grid ColumnDefinitions="*,Auto">
@@ -413,7 +414,7 @@
 
           <!-- Empty states -->
           <c:EmptyState IsVisible="{Binding IsEmpty}" Title="{Binding EmptyTitle}" MaxWidth="640">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
               <Button Classes="primary" Content="New Residential" Command="{Binding NewStructureCommand}" CommandParameter="1" />
               <Button Content="New Non-Residential" Command="{Binding NewStructureCommand}" CommandParameter="2" />
               <Button Content="Open Sample Database" Command="{Binding Shell.OpenSampleDatabaseCommand}" IsVisible="{Binding CanOpenSample}"
@@ -437,9 +438,9 @@
                           LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" />
 
             <Border Classes="sideCard">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="16" DataContext="{Binding SelectedDetail}" x:DataType="vm:StructureDetail">
-                  <StackPanel Spacing="8">
+              <StackPanel Spacing="{StaticResource Space16}">
+                <StackPanel Spacing="{StaticResource Space16}" DataContext="{Binding SelectedDetail}" x:DataType="vm:StructureDetail">
+                  <StackPanel Spacing="{StaticResource Space8}">
                     <TextBlock Classes="cardTitle" Text="Structure" />
                     <Grid Classes="facts" ColumnDefinitions="88,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                       <TextBlock Classes="factLabel" Text="Owner" />
@@ -456,14 +457,14 @@
                   </StackPanel>
 
                   <Border Classes="hairline" IsVisible="{Binding HasAssessment}" />
-                  <StackPanel Spacing="8" IsVisible="{Binding HasAssessment}">
+                  <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding HasAssessment}">
                     <TextBlock Classes="cardTitle" Text="Costs" />
                     <Grid Classes="facts" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
-                      <TextBlock Classes="factLabel" Text="Replacement cost" />
+                      <TextBlock Classes="factLabel" Text="Replacement cost" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Column="1" Classes="money" Text="{Binding ReplacementCost, Converter={x:Static app:Converters.MoneyWhole}}" />
-                      <TextBlock Grid.Row="1" Classes="factLabel" Text="Actual cash value" />
+                      <TextBlock Grid.Row="1" Classes="factLabel" Text="Actual cash value" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Row="1" Grid.Column="1" Classes="money" Text="{Binding ActualCashValue, Converter={x:Static app:Converters.MoneyWhole}}" />
-                      <TextBlock Grid.Row="2" Classes="factLabel" Text="Damages" />
+                      <TextBlock Grid.Row="2" Classes="factLabel" Text="Damages" TextTrimming="CharacterEllipsis" />
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="money semibold" Text="{Binding Damages, Converter={x:Static app:Converters.MoneyWhole}}" />
                     </Grid>
                   </StackPanel>
@@ -471,7 +472,7 @@
 
                 <!-- The structure's tags: each with a ×, and Add Tag (type to find one, or to make a new one) -->
                 <Border Classes="hairline" />
-                <StackPanel Spacing="8" Name="InspectorTags">
+                <StackPanel Spacing="{StaticResource Space8}" Name="InspectorTags">
                   <DockPanel>
                     <DropDownButton DockPanel.Dock="Right" Classes="sm" Name="AddTagButton" AutomationProperties.Name="Add a tag" ToolTip.Tip="Add a Tag to This Structure">
                       <StackPanel Orientation="Horizontal" Spacing="5">
@@ -480,7 +481,7 @@
                       </StackPanel>
                       <DropDownButton.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight" Opened="OnAddTagOpened">
-                          <StackPanel Spacing="8" Width="248">
+                          <StackPanel Spacing="{StaticResource Space8}" Width="248">
                             <TextBox Name="TagQueryBox" Text="{Binding TagQuery}" PlaceholderText="Find or make a tag" AutomationProperties.Name="Tag name"
                                      KeyDown="OnTagQueryKeyDown" />
                             <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasTagSuggestions}">
@@ -490,7 +491,7 @@
                                     <Button Classes="subtle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                             Command="{Binding $parent[UserControl].((vm:StructuresViewModel)DataContext).AddTagToSelectedCommand}" CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding Name, StringFormat='Add the tag {0}'}">
-                                      <StackPanel Orientation="Horizontal" Spacing="8">
+                                      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                         <Ellipse Classes="tagDot" app:ThemeBrush.Fill="{Binding DotKey}" />
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                       </StackPanel>
@@ -499,12 +500,12 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                             </ScrollViewer>
-                            <StackPanel Spacing="6" IsVisible="{Binding CanCreateTag}">
+                            <StackPanel Spacing="{StaticResource Space6}" IsVisible="{Binding CanCreateTag}">
                               <Border Classes="hairline" IsVisible="{Binding HasTagSuggestions}" />
                               <ItemsControl ItemsSource="{Binding NewTagColours}" AutomationProperties.Name="Color of the new tag">
                                 <ItemsControl.ItemsPanel>
                                   <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}" />
                                   </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
@@ -554,7 +555,7 @@
                 </StackPanel>
 
                 <Border Classes="hairline" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                   <DropDownButton Content="Report" IsEnabled="{Binding CanReportSelected}" AutomationProperties.Name="Report of the selected structure">
                     <DropDownButton.Flyout>
                       <MenuFlyout>

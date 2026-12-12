@@ -6,10 +6,10 @@
              x:Class="Sde.App.Views.SelectByLocationSheetView"
              x:DataType="sh:SelectByLocationSheetViewModel">
   <!-- Map, Select by Location: a sentence in fields (Select … that … of …), then how to combine with the selection -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <Border Classes="card">
-      <StackPanel Spacing="12">
-        <StackPanel Spacing="4">
+      <StackPanel Spacing="{StaticResource Space12}">
+        <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Select" />
           <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" HorizontalAlignment="Stretch" AutomationProperties.Name="Layer to select in">
             <ComboBox.ItemTemplate>
@@ -19,9 +19,9 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="That" />
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
             <ComboBox ItemsSource="{Binding Relations}" SelectedItem="{Binding Relation}" HorizontalAlignment="Stretch" AutomationProperties.Name="How they relate" />
             <TextBox Grid.Column="1" Text="{Binding DistanceText}" Width="90" IsVisible="{Binding NeedsDistance}" AutomationProperties.Name="Distance" />
             <ListBox Grid.Column="2" Classes="segmented" SelectedIndex="{Binding UnitIndex}" IsVisible="{Binding NeedsDistance}" AutomationProperties.Name="Unit of the distance">
@@ -31,13 +31,13 @@
             </ListBox>
           </Grid>
         </StackPanel>
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Of" />
           <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" HorizontalAlignment="Stretch" AutomationProperties.Name="What to compare with" />
         </StackPanel>
       </StackPanel>
     </Border>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Selection" />
       <ListBox Classes="segmented" SelectedIndex="{Binding MethodIndex}" HorizontalAlignment="Left" AutomationProperties.Name="Make a new selection, add to it, or select within it">
         <ListBoxItem Content="New selection" />

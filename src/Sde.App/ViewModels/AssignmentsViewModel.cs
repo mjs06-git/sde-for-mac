@@ -405,7 +405,7 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 	/// <summary>How long a worksheet's map waits for its background pieces.</summary>
 	public static TimeSpan WorksheetMapWait { get; set; } = TimeSpan.FromSeconds(5);
 
-	private static readonly IBrush WorksheetDot = new ImmutableSolidColorBrush(Color.Parse("#C62828"));
+	private static readonly IBrush WorksheetDot = new ImmutableSolidColorBrush(MapColors.WorksheetDot);
 
 	/// <summary>
 	/// A small map for each structure with coordinates, by assignment: the map's background around it with its dot.

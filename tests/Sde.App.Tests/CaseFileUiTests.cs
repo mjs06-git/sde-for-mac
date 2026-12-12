@@ -1,9 +1,11 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Sde.App.Controls;
 using Sde.App.ViewModels;
+using Sde.App.Views;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.ViewModels.Shell;
@@ -72,6 +74,18 @@ public class CaseFileUiTests
 		Assert.True(chart.IsEffectivelyVisible);
 		Assert.Equal(page.ChartSpokenName, Avalonia.Automation.AutomationProperties.GetName(chart));
 		Assert.Contains("threshold 90%", page.ChartSpokenName);
+
+		// Three marks, so a legend with a swatch for each; then the table says the same numbers as the chart
+		Assert.Equal(new[] { "Event, oldest first", "Running total", "Threshold (dashed)" },
+			new[] { "Event, oldest first", "Running total", "Threshold (dashed)" }.Where(t => ui.Window.GetVisualDescendants().OfType<TextBlock>().Any(b => b.IsEffectivelyVisible && b.Text == t)));
+		Named<ToggleButton>(ui, "CumulativeTableToggle").IsChecked = true;
+		ui.Pump();
+		ChartTable table = ui.Window.GetVisualDescendants().OfType<ChartTable>().Single(t => t.Source == chart);
+		Assert.True(table.IsEffectivelyVisible);
+		Assert.False(chart.IsEffectivelyVisible);
+		string[] cells = table.GetVisualDescendants().OfType<TextBlock>().Select(b => b.Text).ToArray();
+		Assert.Equal(chart.Headers.Concat(chart.Rows.SelectMany(r => r.Cells.Prepend(r.Label))), cells);
+		Assert.Contains($"{chart.Points[0].Percent:0.#}%", cells);
 	}
 
 	[AvaloniaFact]

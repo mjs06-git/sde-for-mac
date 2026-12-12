@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Page = Sde.App.ViewModels.Page;
 
@@ -16,8 +17,23 @@ namespace Sde.App.Tests;
 /// </summary>
 public class FitTests
 {
-	[AvaloniaFact]
-	public void TheTextInEveryControl_FitsInsideTheControl()
+	[AvaloniaTheory]
+	[InlineData(TextSize.Default)]
+	[InlineData(TextSize.Largest)]
+	public void TheTextInEveryControl_FitsInsideTheControl(TextSize size)
+	{
+		Appearance.SetTextSize(Application.Current!, size);
+		try
+		{
+			CheckEveryControl();
+		}
+		finally
+		{
+			Appearance.SetTextSize(Application.Current!, TextSize.Default);
+		}
+	}
+
+	private static void CheckEveryControl()
 	{
 		using UiSession ui = new UiSession();
 		ScreenTourTests.AddSamples(ui.Store);

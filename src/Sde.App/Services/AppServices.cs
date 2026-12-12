@@ -26,6 +26,9 @@ public interface IDialogs
 	/// <summary>Opens a file with its default app (e.g. a PDF in Preview).</summary>
 	void Open(string path);
 
+	/// <summary>True where a PDF can be shown inside the app (a native web view); false in the tests unless they say so.</summary>
+	bool CanPreviewPdf => false;
+
 	/// <summary>Shows a file or folder in Finder.</summary>
 	void Reveal(string path);
 
@@ -98,8 +101,29 @@ public sealed class AppSettings
 	/// <summary>Settings, Appearance: the tighter sizes (22 px controls, 24 px rows) instead of the roomier default. Read at launch.</summary>
 	public bool CompactDensity { get; set; }
 
-	/// <summary>Settings, Appearance: every text size about 2 points larger.</summary>
+	/// <summary>
+	/// Settings, Appearance: the text size, "Larger" or "Largest" (null = not chosen yet, so <see cref="LargerText"/> decides).
+	/// Read it through <see cref="TextSize"/>.
+	/// </summary>
+	public string TextSizeName { get; set; }
+
+	/// <summary>
+	/// Still written (true for Larger and Largest) so the previous release, which only knows this switch, keeps larger
+	/// text; and still read, so a file from that release with it on opens as Larger.
+	/// </summary>
 	public bool LargerText { get; set; }
+
+	/// <summary>The text size in use: the saved choice, else Larger when the old switch was on.</summary>
+	[JsonIgnore]
+	public TextSize TextSize
+	{
+		get => Enum.TryParse(TextSizeName, out TextSize size) && Enum.IsDefined(size) ? size : LargerText ? TextSize.Larger : TextSize.Default;
+		set
+		{
+			TextSizeName = value.ToString();
+			LargerText = value != TextSize.Default;
+		}
+	}
 
 	/// <summary>Settings, Appearance: stronger borders and text even while the Mac's own Increase Contrast is off.</summary>
 	public bool IncreaseContrast { get; set; }

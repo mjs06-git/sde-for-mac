@@ -224,5 +224,84 @@ public class SheetTests
 		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
 	}
 
+	/// <summary>
+	/// Sheets that open without a database record, a map or a file: each is shown, must hold keyboard focus inside the
+	/// sheet card, and Return and Esc must map to the footer's default and cancel. The sheets that need a record, a map
+	/// layer, a photo or a file on disk (Appeal, Depth, Documents, Improvements, the map and import sheets and so on) are
+	/// covered by their own UI tests and by the static guard in StyleGuardTests.
+	/// </summary>
+	private static IEnumerable<(string Name, Func<UiSession, SheetViewModel> Make)> OpenableSheets() => new (string, Func<UiSession, SheetViewModel>)[]
+	{
+		("Name", _ => new NameSheetViewModel("New view", "Name", "My view")),
+		("Confirm", _ => new ConfirmSheetViewModel("Delete it?", "This cannot be undone.", "Delete", true)),
+		("SaveEdits", _ => new SaveEditsSheetViewModel("Parcels", 3)),
+		("Shortcuts", _ => new ShortcutsSheetViewModel()),
+		("MoveOrCopy", _ => new MoveOrCopySheetViewModel("sde.sqlite")),
+		("NewLayer", _ => new NewLayerSheetViewModel(new List<string> { "Parcels" })),
+		("PrintCaseFile", _ => new PrintCaseFileSheetViewModel(2)),
+		("QaBeforeExport", _ => new QaBeforeExportSheetViewModel(2, 5, new List<string> { "12 Main St" })),
+		("WhatsNew", _ => new WhatsNewSheetViewModel()),
+		("UserGuide", _ => new UserGuideSheetViewModel()),
+		("Walkthrough", _ => new WalkthroughSheetViewModel()),
+		("ManageEvents", ui => new ManageEventsSheetViewModel(ui.Services)),
+		("ManageTags", ui => new ManageTagsSheetViewModel(ui.Services)),
+		("Activity", ui => new ActivitySheetViewModel(ui.Services)),
+		("HelpIndex", ui => new HelpIndexSheetViewModel(ui.Services)),
+		("SearchReplace", ui => new SearchReplaceSheetViewModel(ui.Services)),
+		("Event", ui => new EventSheetViewModel(ui.Services)),
+		("ArchiveEvent", ui => new ArchiveEventSheetViewModel(ui.Services)),
+		("Team", ui => new TeamSheetViewModel(ui.Services, null)),
+		("RestoreBackup", ui => new RestoreBackupSheetViewModel(ui.Services)),
+		("Update", ui => new UpdateSheetViewModel(ui.Services, "3.5.0")),
+	};
+
+	[AvaloniaFact]
+	public void OpenSheets_HoldFocus_AndReturnAndEscMapToDefaultAndCancel()
+	{
+		List<string> problems = new();
+		foreach ((string name, Func<UiSession, SheetViewModel> make) in OpenableSheets())
+		{
+			using UiSession ui = new UiSession();
+			try
+			{
+				_ = ui.Main.Sheets.ShowAsync(make(ui));
+				ui.Pump();
+			}
+			catch (Exception ex)
+			{
+				problems.Add($"{name}: could not open ({ex.GetType().Name}: {ex.Message})");
+				continue;
+			}
+			Control card = ui.Window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SheetCard");
+			IInputElement focus = ui.Window.FocusManager.GetFocusedElement();
+			if (focus is not Visual focused || (focused != card && !focused.GetVisualAncestors().Contains(card)))
+			{
+				problems.Add($"{name}: focus is outside the sheet ({focus})");
+			}
+			SheetFooter footer = Footer(ui);
+			// Return: the footer's default action is the one button with IsDefault (a destructive one never is).
+			if (footer.ShowsPrimary && footer.PrimaryButton.IsDefault != footer.PrimaryIsDefault)
+			{
+				problems.Add($"{name}: Return does not follow the footer's default");
+			}
+			if (footer.ShowsPrimary && footer.IsPrimaryDefault && !footer.IsPrimaryDestructive && !footer.PrimaryButton.IsDefault)
+			{
+				problems.Add($"{name}: the default action has no Return key");
+			}
+			if (footer.GetVisualDescendants().OfType<Button>().Count(b => b.IsDefault) > 1)
+			{
+				problems.Add($"{name}: more than one default button");
+			}
+			// Esc: cancels the sheet, as the window's Esc key does.
+			ui.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+			ui.Pump();
+			if (ui.Main.Sheets.HasSheet)
+			{
+				problems.Add($"{name}: Esc did not close the sheet");
+			}
+		}
+		Assert.Empty(problems);
+	}
+
 	private static SheetFooter Footer(UiSession ui) => ui.Window.GetVisualDescendants().OfType<SheetFooter>().Single();
 }

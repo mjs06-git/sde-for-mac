@@ -5,7 +5,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.MapGisPanel"
              x:DataType="vm:MapGisSettingsViewModel">
-  <StackPanel Spacing="20">
+  <StackPanel Spacing="{StaticResource Space20}">
     <!-- The map -->
     <Border Classes="card settings">
       <StackPanel Classes="settingsGroup">
@@ -45,7 +45,7 @@
               <TextBlock Classes="medium" Text="Saved map pieces" ToolTip.Tip="Map tiles kept on this Mac for offline use, shared by every database" />
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding TileMessage}" IsVisible="{Binding TileMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
-            <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding TileCacheText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding TileCacheText}" VerticalAlignment="Center" Margin="{StaticResource GapAfter12}" />
             <Button Grid.Column="3" Content="Clear" Command="{Binding ClearTilesCommand}" VerticalAlignment="Center"
                     AutomationProperties.Name="Clear the saved map pieces" />
           </Grid>

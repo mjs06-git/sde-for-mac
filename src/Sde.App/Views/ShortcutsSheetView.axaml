@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.ShortcutsSheetView"
              x:DataType="sh:ShortcutsSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <Border Classes="sheetTable">
       <ItemsControl ItemsSource="{Binding Shortcuts}">
         <ItemsControl.ItemTemplate>

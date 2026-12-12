@@ -68,31 +68,34 @@ public class AccessibilityLookTests
 
 	/// <summary>Settings, Appearance has a Larger Text switch; every text size goes up at once (no restart) and the choice is kept.</summary>
 	[AvaloniaFact]
-	public void TheLargerTextSwitch_RaisesTextSizesAtOnce_AndIsKept()
+	public void TheTextSizeList_ChangesTextSizesAtOnce_AndIsKept()
 	{
 		using UiSession ui = new UiSession();
 		ui.Main.ShowCommand.Execute(Page.Settings);
 		ui.Main.Settings.Show(SettingsCategory.Appearance);
 		ui.Pump();
-		ToggleSwitch toggle = ui.Window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "LargerTextSwitch");
-		Assert.Equal("Larger text", AccessibilityTests.NameOf(toggle));
-		TextBlock label = toggle.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Larger text");
+		ComboBox choice = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(t => t.Name == "TextSizeChoice");
+		Assert.Equal("Text size", AccessibilityTests.NameOf(choice));
+		TextBlock label = ui.Window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Text size");
 		double usual = label.FontSize;
 		try
 		{
-			ui.Main.Settings.LargerText = true;
+			choice.SelectedIndex = 1;
 			ui.Pump();
-			Assert.True(toggle.IsChecked);
 			Assert.Equal(usual + 2, label.FontSize);
-			Assert.True(AppSettings.Load().LargerText);
+			Assert.Equal(TextSize.Larger, AppSettings.Load().TextSize);
+			choice.SelectedIndex = 2;
+			ui.Pump();
+			Assert.Equal(usual + 4, label.FontSize);
+			Assert.Equal(TextSize.Largest, AppSettings.Load().TextSize);
 		}
 		finally
 		{
-			ui.Main.Settings.LargerText = false;
+			choice.SelectedIndex = 0;
 		}
 		ui.Pump();
 		Assert.Equal(usual, label.FontSize);
-		Assert.False(AppSettings.Load().LargerText);
+		Assert.Equal(TextSize.Default, AppSettings.Load().TextSize);
 	}
 
 	/// <summary>Settings, Appearance has an Increase Contrast switch, like the density's row; it changes the look at once and is kept.</summary>

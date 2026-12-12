@@ -5,15 +5,15 @@
              x:Class="Sde.App.Views.DismissFindingSheetView"
              x:DataType="sh:DismissFindingSheetViewModel">
   <!-- Review, Set aside: the finding, then why it doesn't need fixing -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <Border Classes="card">
-      <StackPanel Spacing="2">
+      <StackPanel Spacing="{StaticResource Space2}">
         <TextBlock Classes="sheetSection" Text="{Binding Address}" TextWrapping="Wrap" />
         <TextBlock Classes="semibold sm" Text="{Binding RuleTitle}" TextWrapping="Wrap" />
         <TextBlock Classes="secondary" Text="{Binding Message}" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Why it doesn't need fixing" />
       <TextBox Text="{Binding Reason}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
                PlaceholderText="For example: two units on one parcel, checked on site" AutomationProperties.Name="Why this check doesn't need fixing" />

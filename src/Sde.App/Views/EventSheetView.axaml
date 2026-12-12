@@ -5,15 +5,15 @@
              x:Class="Sde.App.Views.EventSheetView"
              x:DataType="sh:EventSheetViewModel">
   <!-- A disaster event: name, kind, FEMA number, dates, datum offset and notes; Delete at the foot's left for an existing one -->
-  <StackPanel Spacing="16">
-    <Grid ColumnDefinitions="2*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <Grid ColumnDefinitions="2*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Kind" />
       <TextBox Grid.Row="1" Text="{Binding Name}" PlaceholderText="For example: September flood" AutomationProperties.Name="Event name" />
       <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Kind of event" />
     </Grid>
-    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="FEMA disaster number" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Started" ToolTip.Tip="New assessments damaged in this range are offered this event." />
       <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Ended" ToolTip.Tip="New assessments damaged in this range are offered this event." />
@@ -22,7 +22,7 @@
                           ToolTip.Tip="New assessments damaged in this range are offered this event." />
       <c:DateField Grid.Row="1" Grid.Column="2" SelectedDate="{Binding EndDate}" HorizontalAlignment="Stretch" PlaceholderText="Still going" AutomationProperties.Name="Date the event ended" />
     </Grid>
-    <Grid ColumnDefinitions="*,2*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+    <Grid ColumnDefinitions="*,2*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Datum offset (ft, optional)"
                  ToolTip.Tip="Added to high-water marks in another vertical datum (for example NAVD 88 to NGVD 29)." />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Notes" />

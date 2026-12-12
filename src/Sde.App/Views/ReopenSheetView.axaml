@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.ReopenSheetView"
              x:DataType="sh:ReopenSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
     <TextBox Text="{Binding Reason}" PlaceholderText="For example: the owner sent a contractor's estimate" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
              AutomationProperties.Name="Why it is being reopened" />

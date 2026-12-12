@@ -5,8 +5,8 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.SearchReplaceSheetView"
              x:DataType="sh:SearchReplaceSheetViewModel">
-  <StackPanel Spacing="16">
-    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space12}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="In" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Find" />
       <TextBlock Grid.Column="2" Classes="fieldLabel" Text="Replace with" />
@@ -29,7 +29,7 @@
               <DataTemplate DataType="data:SearchMatch">
                 <Border Classes="sheetTableRow">
                   <Grid ColumnDefinitions="200,*">
-                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="{StaticResource GapAfter12}" />
                     <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis" Classes="secondary" VerticalAlignment="Center">
                       <Run Text="{Binding Before}" /><Run Text=" → " /><Run Text="{Binding After}" />
                     </TextBlock>
