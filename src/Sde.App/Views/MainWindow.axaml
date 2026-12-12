@@ -215,7 +215,7 @@
         structure list, Pinned opens a structure, a saved view or an event scopes the list, Workflow and Data are pages,
         and Settings sits at the foot. The host clips the sidebar while it slides in or out (only with motion on).
       -->
-      <Panel Name="SidebarHost" Classes="sidebarHost">
+      <Panel Name="SidebarHost" Classes="sidebarHost" AutomationProperties.LandmarkType="Navigation">
       <Border Classes="sidebar onFrame" Width="{Binding SidebarWidth}" Name="Sidebar">
         <Border.Styles>
           <StyleInclude Source="avares://SDE/Styles/Scope.Frame.axaml" />
@@ -384,7 +384,7 @@
           The unified toolbar: under the window's title bar, so its empty parts drag the window. On the left the back
           button (above an assessment), the title and the database; on the right the view switch, New and search.
         -->
-        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" AutomationProperties.LandmarkType="Banner" chrome:WindowDecorationProperties.ElementRole="TitleBar">
           <!-- The title gives up width, ending in an ellipsis, only when the toolbar needs it after the search box has narrowed -->
           <c:TitleBandPanel>
             <DockPanel HorizontalSpacing="6" VerticalAlignment="Center">
@@ -533,7 +533,7 @@
                 </DropDownButton.Flyout>
               </DropDownButton>
             </StackPanel>
-            <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
+            <TextBox Classes="toolbarSearch" Name="SearchBox" AutomationProperties.LandmarkType="Search" Text="{Binding Structures.Search}" PlaceholderText="Search"
                      IsVisible="{Binding IsListPage}" VerticalAlignment="Center" AutomationProperties.Name="Search structures">
               <TextBox.InnerLeftContent>
                 <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="{StaticResource GapBefore8}" />
@@ -556,7 +556,7 @@
                   Text="{Binding WorkPackageText}" AutomationProperties.Name="Work package notice">
           <Button Classes="link" Content="Send Back to the Office…" Command="{Binding SendBackCommand}" />
         </c:Banner>
-        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" />
+        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" AutomationProperties.LandmarkType="Main" />
         </DockPanel>
         <!-- The rounded corner where the panel meets the frame (Styles/Shell.axaml), only while the sidebar shows -->
         <Path Classes="contentCorner" IsVisible="{Binding IsSidebarVisible}" />

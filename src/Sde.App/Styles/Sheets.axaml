@@ -64,6 +64,8 @@
     <Setter Property="Margin" Value="0,2,0,18" />
   </Style>
   <Style Selector="TextBlock.sheetHeading">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />

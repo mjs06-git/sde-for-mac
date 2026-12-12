@@ -27,6 +27,14 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
 
+  <!-- A column of right-aligned figures (percent, money) sets HeaderTemplate="{StaticResource NumericHeader}" so its header
+       lines up with its cells. A header the code replaces with a Control (a sorted caret) must right-align itself. -->
+  <Styles.Resources>
+    <DataTemplate x:Key="NumericHeader" x:DataType="x:String">
+      <TextBlock Text="{Binding}" TextAlignment="Right" HorizontalAlignment="Stretch" />
+    </DataTemplate>
+  </Styles.Resources>
+
   <!-- The header row: small semibold labels on the surface, a hairline under it -->
   <Style Selector="DataGridColumnHeader">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
@@ -56,6 +64,11 @@
   </Style>
   <Style Selector="DataGridRow:selected:pointerover /template/ Rectangle#BackgroundRectangle">
     <Setter Property="Fill" Value="{DynamicResource RowSelectedHoverFill}" />
+  </Style>
+  <!-- An unselected row under the pointer: the quiet hover fill (selected rows keep their own) -->
+  <Style Selector="DataGridRow:pointerover:not(:selected) /template/ Rectangle#BackgroundRectangle">
+    <Setter Property="Fill" Value="{DynamicResource BgHover}" />
+    <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="DataGridRow:selected TextBlock.cell.secondary">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />

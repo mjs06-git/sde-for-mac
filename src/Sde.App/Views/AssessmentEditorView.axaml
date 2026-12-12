@@ -570,33 +570,33 @@
             <Border Classes="sideCard">
               <StackPanel Spacing="{StaticResource Space8}">
                 <TextBlock Classes="cardTitle" Text="Costs" />
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Replacement cost" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Replacement cost" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.TotalReplacementCost, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Depreciation" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Depreciation" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.DepreciationValue, Converter={x:Static app:Converters.Percent}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Actual cash value" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Actual cash value" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money" Text="{Binding Assessment.ComputedActualCashValue, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="secondary" Text="Damages" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                  <TextBlock Classes="secondary" Text="Damages" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding Assessment.ComputedDamages, Converter={x:Static app:Converters.MoneyWhole}}" />
                 </Grid>
                 <!-- Which figures the percentage uses, said only when they aren't FEMA's computed ones above -->
                 <StackPanel Spacing="1" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding !IsRepairComputed}">
                   <TextBlock Classes="caption" Text="Repair cost used" />
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                     <TextBlock Classes="sm" Text="{Binding RepairBasisName}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding RepairBasisAmount, Converter={x:Static app:Converters.MoneyWhole}}" />
                   </Grid>
                 </StackPanel>
                 <StackPanel Spacing="1" Margin="{StaticResource SpaceAbove4}" IsVisible="{Binding !IsValueAcv}">
                   <TextBlock Classes="caption" Text="Building value used" />
-                  <Grid ColumnDefinitions="*,Auto">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                     <TextBlock Classes="sm" Text="{Binding ValueBasisName}" TextWrapping="Wrap" />
                     <TextBlock Grid.Column="1" Classes="money semibold" Text="{Binding ValueBasisAmount, Converter={x:Static app:Converters.MoneyWhole}}" />
                   </Grid>

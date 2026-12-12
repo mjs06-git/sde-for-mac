@@ -47,6 +47,49 @@ public class StyleGuardTests
 		Assert.True(count <= MaxSpacingLiterals, $"{count} literal spacing values in Views, more than the {MaxSpacingLiterals} allowed: use the tokens in Styles/Tokens.axaml (GapAfter8, SpaceAbove6, Space8 ...) or add one. When the count drops, lower MaxSpacingLiterals to the new count.");
 	}
 
+	/// <summary>A grid column (a DataGridTemplateColumn or DataGridTextColumn element) that shows money or a percent.</summary>
+	private static readonly Regex GridColumn = new("<DataGrid(?:Template|Text)Column\\b.*?(?:</DataGridTemplateColumn>|/>)", RegexOptions.Singleline);
+	private static readonly Regex MoneyOrPercentBinding = new("Binding\\s+[^}]*?(?:Cost|Value|Percent|Damage)|StringFormat=[^,}]*?(?:C0|C2|P0|P1|\\$|%)|Converters\\.Money", RegexOptions.IgnoreCase);
+	private static readonly Regex TabularClass = new("Classes=\"[^\"]*\\b(?:num|money|cellFigure)\\b");
+
+	/// <summary>Columns that match by name but are not money or a percent, each with its reason. Add one only with a reason.</summary>
+	private static readonly Dictionary<string, string> TabularAllowlist = new();
+
+	/// <summary>The grid columns in <paramref name="xaml"/> that show money or a percent without a tabular class.</summary>
+	private static List<string> UntabularFigureColumns(string xaml) =>
+		GridColumn.Matches(xaml).Select(m => m.Value)
+			.Where(c => MoneyOrPercentBinding.IsMatch(c) && !TabularClass.IsMatch(c))
+			.Select(c => c.Split('\n')[0].Trim()).ToList();
+
+	/// <summary>Money and percent cells in a grid line their digits up: they use the num or money class, or the percent style (cellFigure).</summary>
+	[Fact]
+	public void GridMoneyAndPercentCellsAreTabular()
+	{
+		List<string> bad = new();
+		foreach (string file in ViewFiles())
+		{
+			foreach (string column in UntabularFigureColumns(File.ReadAllText(file)))
+			{
+				string key = Path.GetFileName(file) + ": " + column;
+				if (!TabularAllowlist.ContainsKey(key))
+				{
+					bad.Add(key);
+				}
+			}
+		}
+		Assert.True(bad.Count == 0, "Grid columns showing money or a percent without the num, money or cellFigure class:\n" + string.Join("\n", bad));
+	}
+
+	[Theory]
+	[InlineData("<DataGridTemplateColumn Header=\"Cost\"><DataTemplate><TextBlock Text=\"{Binding Cost}\" /></DataTemplate></DataGridTemplateColumn>", 1)]
+	[InlineData("<DataGridTemplateColumn Header=\"Cost\"><DataTemplate><TextBlock Classes=\"cell money\" Text=\"{Binding Cost}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Text=\"{Binding Amount, StringFormat=C0}\" /></DataTemplate></DataGridTemplateColumn>", 1)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Classes=\"cellFigure\" Text=\"{Binding PercentText}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	[InlineData("<DataGridTextColumn Header=\"Damaged\" Binding=\"{Binding PercentValue, StringFormat=P1}\" />", 1)]
+	[InlineData("<DataGridTemplateColumn><DataTemplate><TextBlock Text=\"{Binding Owner}\" /></DataTemplate></DataGridTemplateColumn>", 0)]
+	public void TheMoneyAndPercentGuardSpotsAnUntabularColumn(string xaml, int expected) =>
+		Assert.Equal(expected, UntabularFigureColumns(xaml).Count);
+
 	[Fact]
 	public void TheViewsAreFound() => Assert.True(ViewFiles().Count() > 20);
 
@@ -88,7 +131,7 @@ public class StyleGuardTests
 
 	/// <summary>An empty state is a short grey line, not a paragraph.</summary>
 	[Fact]
-	public void EmptyStatesAreShort() => AssertNone(Find(new Regex("<c:EmptyState[^>]*\\bText=\"[^\"{]{61,}\"")), "empty states with a paragraph (60 characters at most)");
+	public void EmptyStatesAreShort() => AssertNone(Find(new Regex("<c:(EmptyState|ErrorState)[^>]*\\bText=\"[^\"{]{61,}\"")), "empty states with a paragraph (60 characters at most)");
 
 	/// <summary>No paragraphs of explanation in the window: the user guide and the field help hold those.</summary>
 	[Fact]
@@ -168,5 +211,62 @@ public class StyleGuardTests
 			SpacingLiteral,
 		};
 		Assert.Equal(caught, rules.Any(r => r.IsMatch(xaml)));
+	}
+
+	/// <summary>
+	/// Sheets whose footer has no Return key (IsPrimaryDefault="False") on purpose: each applies a change to many records
+	/// or holds a list, a search box or text the Return key belongs to, so a stray Return must not commit it.
+	/// </summary>
+	private static readonly HashSet<string> SheetsWithoutReturn = new()
+	{
+		"ApplyCostDataSheetView", "AssignTeamSheetView", "AutoFillSheetView", "BulkAutoFillSheetView", "BulkEditSheetView",
+		"CommentsSheetView", "CopyFromSheetView", "DocumentsSheetView", "EcFolderSheetView", "ExcelRoundTripSheetView",
+		"ImprovementsSheetView", "LayerStyleSheetView", "OnlineLayerSheetView", "OwnerLettersSheetView", "PermitImportSheetView",
+		"PhotoFolderSheetView", "QuickLookSheetView", "RecalculateSheetView", "ReopenSheetView", "SearchReplaceSheetView",
+		"SelectByAttributeSheetView", "SplitTeamsSheetView", "SubmissionSheetView", "WebMapSheetView",
+	};
+
+	/// <summary>
+	/// Every sheet has one shape: the window draws the title and the close button, the view holds its content and exactly one
+	/// SheetFooter, and the footer owns the buttons (Cancel, then the default, Return and Esc). A view must not draw its own
+	/// title band or buttons with IsDefault or IsCancel, and may drop the Return key only if it is listed above.
+	/// </summary>
+	[Fact]
+	public void EverySheetView_UsesTheOneFooter_AndTheShellsTitle()
+	{
+		List<string> problems = new();
+		List<string> files = ViewFiles().Where(f => f.EndsWith("SheetView.axaml", StringComparison.Ordinal)).ToList();
+		Assert.True(files.Count >= 60, $"only {files.Count} sheet views found");
+		foreach (string file in files)
+		{
+			string name = Path.GetFileNameWithoutExtension(file);
+			string xaml = File.ReadAllText(file);
+			int footers = Regex.Matches(xaml, @"<c:SheetFooter\b").Count;
+			if (footers != 1)
+			{
+				problems.Add($"{name}: {footers} footers");
+			}
+			if (Regex.IsMatch(xaml, @"\bIsDefault=|\bIsCancel=") || xaml.Contains("sheetHeading"))
+			{
+				problems.Add($"{name}: draws its own title or Return/Esc button (use the footer and the window's title band)");
+			}
+			bool noReturn = Regex.IsMatch(xaml, "<c:SheetFooter[^>]*IsPrimaryDefault=\"(False|\\{)");
+			if (noReturn != SheetsWithoutReturn.Contains(name))
+			{
+				problems.Add($"{name}: " + (noReturn ? "has no Return key but is not in SheetsWithoutReturn" : "is in SheetsWithoutReturn but has a Return key"));
+			}
+		}
+		Assert.Empty(problems);
+	}
+
+	/// <summary>The footer itself: Cancel sits left of the default button, which alone has IsDefault.</summary>
+	[Fact]
+	public void TheSheetFooter_PutsCancelBeforeTheDefault()
+	{
+		string xaml = File.ReadAllText(Path.Combine(TestPaths.Root, "src", "Sde.App", "Styles", "Sheets.axaml"));
+		int cancel = xaml.IndexOf("Name=\"PART_Cancel\"", StringComparison.Ordinal);
+		int primary = xaml.IndexOf("Name=\"PART_Primary\"", StringComparison.Ordinal);
+		Assert.True(cancel > 0 && cancel < primary, "Cancel must come before the default button");
+		Assert.Single(Regex.Matches(xaml, "IsDefault="));
 	}
 }
