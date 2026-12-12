@@ -465,6 +465,7 @@ public partial class MapView
 			measureArea = _vm.MeasureArea,
 			measurementLine = _vm.MeasurementLine ?? "",
 			hint = _vm.Hint ?? "",
+			edit = WebEditState(),
 			legendTitle = _vm.LegendTitle ?? "Structures",
 			countText = _vm.CountText ?? "",
 			legendOpen = _vm.IsLegendOpen,
@@ -743,7 +744,7 @@ public partial class MapView
 							pts.Add(new LatLon(el.GetProperty("lat").GetDouble(), el.GetProperty("lon").GetDouble()));
 						}
 						bool finished = root.TryGetProperty("finished", out JsonElement f) && f.GetBoolean();
-						_vm.SketchChanged(pts, finished);
+						_vm.SketchChanged(_vm.IsEdit && finished ? SnapSketch(pts) : pts, finished);
 						QueueWebPush();
 					}
 					break;
@@ -878,6 +879,10 @@ public partial class MapView
 					{
 						FallBackToClassic("of a script error in its page");
 					}
+					break;
+
+				default:
+					HandleWebEditMessage(type ?? "", root);
 					break;
 			}
 		}

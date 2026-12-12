@@ -13,7 +13,7 @@
 
     // Cursor
     if (canvas) {
-      const isCross = state.mode === "SetLocation" || state.sketch !== "None";
+      const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       canvas.style.cursor = draggingMarkerId ? "grabbing" : isCross ? "crosshair" : "";
     }
 
@@ -128,6 +128,8 @@
         };
         modeBar.appendChild(clr);
       }
+    } else if (state.mode === "Edit" && state.edit) {
+      renderEditBar(modeBar, state, post);
     } else {
       modeBar.hidden = true;
     }
@@ -312,6 +314,51 @@
 
     announce(state);
     placeSelectionBar();
+  };
+
+  const hudButton = (label, onclick, { active, disabled, className } = {}) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "hud-btn" + (className ? ` ${className}` : "") + (active ? " active" : "");
+    if (active !== undefined) b.setAttribute("aria-pressed", String(!!active));
+    b.disabled = !!disabled;
+    b.textContent = label;
+    b.onclick = onclick;
+    return b;
+  };
+
+  // Edit: the layer, what clicks do to it, snapping, and Save or Discard (the same choices as Classic's edit bar).
+  const renderEditBar = (modeBar, state, post) => {
+    const ed = state.edit;
+    modeBar.hidden = false;
+    modeBar.title = state.hint || "";
+    if (ed.layers.length === 0) {
+      const none = document.createElement("span");
+      none.className = "hud-text";
+      none.textContent = state.hint || "Add a layer from a file, or make a new layer, to draw and change its shapes.";
+      modeBar.appendChild(none);
+      return;
+    }
+    const sel = document.createElement("select");
+    sel.className = "hud-select";
+    sel.setAttribute("aria-label", "Layer to edit");
+    if (!ed.layerKey) sel.appendChild(new Option("Layer to Edit", "", true, true));
+    for (const l of ed.layers) sel.appendChild(new Option(l.name, l.key, false, l.key === ed.layerKey));
+    sel.onchange = () => post({ type: "editLayer", key: sel.value });
+    modeBar.appendChild(sel);
+    if (!ed.layerKey) return;
+    const tools = document.createElement("div");
+    tools.className = "segmented";
+    tools.setAttribute("role", "group");
+    tools.setAttribute("aria-label", "Edit tool: change shapes or add new ones");
+    for (const t of ed.tools) tools.appendChild(hudButton(t.label, () => post({ type: "editTool", tool: t.tool }), { active: t.tool === ed.tool }));
+    modeBar.append(
+      tools,
+      hudButton("Snap", () => post({ type: "editSnap", on: !ed.snap }), { active: ed.snap }),
+      Object.assign(document.createElement("span"), { className: "hud-text", textContent: ed.status }),
+      hudButton("Discard…", () => post({ type: "editDiscard" }), { disabled: !ed.hasUnsaved }),
+      hudButton("Save", () => post({ type: "editSave" }), { disabled: !ed.hasUnsaved, className: "primary" }),
+    );
   };
 
   // The bars above are rebuilt on every state push, so a live region on them would repeat itself. VoiceOver hears

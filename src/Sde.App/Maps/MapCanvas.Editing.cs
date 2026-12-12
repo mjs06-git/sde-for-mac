@@ -495,6 +495,28 @@ public sealed partial class MapCanvas
 	}
 
 	/// <summary>
+	/// A position in longitude and latitude snapped the way a click is (for the interactive map, which sends positions
+	/// rather than screen points). <paramref name="onPicked"/> leaves the picked shape's own outline out as a target but
+	/// keeps its corners other than <paramref name="corner"/> (the one being moved; none: all of them stay targets).
+	/// </summary>
+	public (double Latitude, double Longitude, bool Snapped) SnapLatLon(double latitude, double longitude, bool onPicked = false, VertexRef? corner = null)
+	{
+		(double x, double y) = WebMercator.ToMetres(longitude, latitude);
+		long? skip = null;
+		Geometry own = null;
+		Geometry ownLonLat = null;
+		if (onPicked && _editFeature != null && _editMetres != null)
+		{
+			VertexRef except = corner ?? new VertexRef(-1, -1, -1);
+			skip = _editFeature.Id;
+			own = OtherCorners(_editMetres, except);
+			ownLonLat = OtherCorners(_editFeature.Geometry, except);
+		}
+		(double _, double _, bool snapped, Coordinate lonLat) = SnapWorld(x, y, skip, own, ownLonLat);
+		return (lonLat.Y, lonLat.X, snapped);
+	}
+
+	/// <summary>
 	/// A map position (metres) snapped to the nearest corner, else edge, of the visible layers' shapes and the structure
 	/// dots within <see cref="SnapRadius"/> pixels; <paramref name="skip"/> leaves out the shape being changed (its
 	/// other corners come in <paramref name="own"/>, and the same in longitude and latitude in <paramref name="ownLonLat"/>).

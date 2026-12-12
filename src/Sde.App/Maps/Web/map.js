@@ -29,6 +29,7 @@
     measureArea: false,
     measurementLine: "",
     hint: "",
+    edit: null,
     legendTitle: "Structures",
     countText: "",
     legendOpen: true,
@@ -116,6 +117,8 @@
     offset: 12,
     maxWidth: "260px",
   });
+
+  const editor = window.sdeEditor({ map, post, getState: () => state });
 
   const emptyFc = () => ({ type: "FeatureCollection", features: [] });
   const absUrl = (rel) => new URL(rel, window.location.href).href;
@@ -260,6 +263,7 @@
         paint: labelPaint(),
       });
     }
+    editor.ensureLayers();
   };
 
   let activeBasemapKey = null;
@@ -689,6 +693,7 @@
     if (state.sketch !== "None" && sketchPoints.length > 0 && !sketchFinished) {
       renderSketch([e.lngLat.lng, e.lngLat.lat]);
     }
+    editor.hover(e);
     if (boxStart) return;
 
     const layers = [];
@@ -712,7 +717,7 @@
       }
     } else {
       hoverPopup.remove();
-      const isCross = state.mode === "SetLocation" || state.sketch !== "None";
+      const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       map.getCanvas().style.cursor = isCross ? "crosshair" : "";
     }
   });
@@ -898,6 +903,7 @@
       post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished: false });
       return;
     }
+    if (editor.click(e)) return;
 
     if (state.display === "Clusters" && map.getLayer("sde-cluster-circles")) {
       const chits = map.queryRenderedFeatures(markerQueryBox(e.point), { layers: ["sde-cluster-circles"] });
@@ -1070,6 +1076,7 @@
       syncStructures();
       applyScaleRanges();
       renderSketch();
+      editor.sync();
       renderHud();
       // A structure highlighted from the keyboard (or the list) is brought into view if it's off the map.
       const lit = state.highlightedId && state.highlightedId !== prevHighlight ? (state.markers || []).find((m) => m.id === state.highlightedId) : null;
@@ -1098,6 +1105,10 @@
     setViewImmediate(lat, lon, zoom) {
       if (!mapReady) return;
       map.jumpTo({ center: [lon, lat], zoom });
+    },
+
+    showSnap(lat, lon) {
+      editor.showSnap(lat, lon);
     },
 
     clearSketch() {
