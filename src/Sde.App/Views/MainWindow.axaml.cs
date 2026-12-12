@@ -66,6 +66,9 @@ public partial class MainWindow : Window, IDialogs
 		bar.Content = view is null ? null : PageChrome.GetToolbar(view);
 	}
 
+	/// <summary>The structures open in windows of their own (Open in New Window); set once the window has its view model.</summary>
+	public StructureWindowHost StructureWindows { get; private set; }
+
 	/// <summary>The toasts shown at the bottom of the window (<see cref="Notify(string, string, bool)"/> adds one).</summary>
 	public ToastHost Toasts { get; } = new ToastHost();
 
@@ -234,6 +237,11 @@ public partial class MainWindow : Window, IDialogs
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
 			Closed += (_, _) => main.CancelLayoutSave();
+			// Structure windows share these services; they close with this window and when another database replaces the open one.
+			StructureWindows = new StructureWindowHost(main.Services);
+			main.StructureWindowOpener = id => StructureWindows.Open(id);
+			main.Services.DatabaseChanged += StructureWindows.CloseAll;
+			Closed += (_, _) => StructureWindows.CloseAll();
 			// Others' saves are checked for while the window is active (and at once when it becomes active).
 			Activated += (_, _) => main.WindowActivated(true);
 			Deactivated += (_, _) => main.WindowActivated(false);

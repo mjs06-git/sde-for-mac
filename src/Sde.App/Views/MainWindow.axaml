@@ -40,6 +40,7 @@
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
+          <NativeMenuItem Header="Open Structure in New Window" Command="{Binding OpenInNewWindowCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Import SDE Data…" Gesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />
           <NativeMenuItem Header="Export All to SDE…" Gesture="Cmd+E" Command="{Binding ImportExport.ExportAllCommand}" />
@@ -483,6 +484,8 @@
                         <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" IsVisible="{Binding IsPinned}" />
                         <MenuItem Header="Improvements and SI…" Command="{Binding ShowImprovementsCommand}" />
                         <MenuItem Header="Case File" Command="{Binding ShowCaseFileCommand}" IsEnabled="{Binding !IsDraft}" />
+                        <MenuItem Header="Open in New Window" Command="{Binding OpenInNewWindowCommand}" IsEnabled="{Binding !IsDraft}"
+                                  ToolTip.Tip="This structure's result, damage and photos in a window of their own, for reading side by side" />
                         <MenuItem Header="Documents…" Command="{Binding ShowDocumentsCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Compare Assessments…" Command="{Binding CompareAssessmentsCommand}" IsEnabled="{Binding CanCompareAssessments}"
                                   ToolTip.Tip="{Binding CompareAssessmentsTip}" ToolTip.ShowOnDisabled="True" />

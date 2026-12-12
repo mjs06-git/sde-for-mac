@@ -1134,6 +1134,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 				OnPropertyChanged(nameof(CompareAssessmentsTip));
 				_app.RaiseDataChanged();
 			}
+			_app.RaiseEditorSaved(Property.PropertyID);
 			// The damage date may now fall in an event.
 			RefreshEvent();
 		}
