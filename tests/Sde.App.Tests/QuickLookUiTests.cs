@@ -2,9 +2,11 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
@@ -63,7 +65,7 @@ public class QuickLookUiTests
 		Assert.Equal("Front wall, water line at the second siding seam", sheet.Caption);
 		Assert.True(sheet.HasImage);
 		Assert.False(sheet.PreviousCommand.CanExecute(null));
-		Image image = ui.Window.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "QuickLookImage");
+		ZoomImage image = ui.Window.GetVisualDescendants().OfType<ZoomImage>().Single(i => i.Name == "QuickLookImage");
 		Assert.Same(sheet.Image, image.Source);
 		// Decoded no larger than the stage needs.
 		Assert.True(Math.Max(sheet.Image.PixelSize.Width, sheet.Image.PixelSize.Height) <= QuickLookSheetViewModel.MaxEdge);
@@ -184,6 +186,87 @@ public class QuickLookUiTests
 		Assert.Same(editor.QuickLookCommand, items[0].Command);
 		Assert.Same(editor.Photos[0], items[0].CommandParameter);
 		menu.Close();
+	}
+
+	[AvaloniaFact]
+	public async Task Zoom_KeysScaleThePicture_AndCommandZeroFitsAndDoubleClickTogglesActualSize()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		await Open(ui, editor, 0);
+		ZoomImage image = ui.Window.GetVisualDescendants().OfType<ZoomImage>().Single(i => i.Name == "QuickLookImage");
+		Assert.Equal(1, image.Zoom);
+		ui.Window.KeyPressQwerty(PhysicalKey.Equal, RawInputModifiers.Meta);
+		Assert.Equal(1.25, image.Zoom, 3);
+		ui.Window.KeyPressQwerty(PhysicalKey.Equal, RawInputModifiers.Meta);
+		Assert.Equal(1.5625, image.Zoom, 3);
+		ui.Window.KeyPressQwerty(PhysicalKey.Minus, RawInputModifiers.Meta);
+		Assert.Equal(1.25, image.Zoom, 3);
+		ui.Window.KeyPressQwerty(PhysicalKey.Digit0, RawInputModifiers.Meta);
+		Assert.Equal(1, image.Zoom);
+		// Never smaller than fit, never past the limit.
+		image.ZoomBy(0.1);
+		Assert.Equal(1, image.Zoom);
+		image.ZoomBy(1000);
+		Assert.Equal(ZoomImage.MaxZoom, image.Zoom);
+		image.Fit();
+		// A double-click (which calls this) goes to actual size and back.
+		image.ToggleActualSize();
+		Assert.True(image.Zoom >= 1);
+		image.ToggleActualSize();
+		Assert.Equal(1, image.Zoom);
+	}
+
+	[AvaloniaFact]
+	public async Task TheFilmstrip_ShowsEveryPhoto_AndPickingOneChangesThePhoto()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		QuickLookSheetViewModel sheet = await Open(ui, editor, 0);
+		List<Button> strip = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("filmThumb")).ToList();
+		Assert.Equal(3, strip.Count);
+		Assert.Equal("Photo 1 of 3: Front wall, water line at the second siding seam", Avalonia.Automation.AutomationProperties.GetName(strip[0]));
+		Assert.Equal("Photo 3 of 3: back", Avalonia.Automation.AutomationProperties.GetName(strip[2]));
+		Assert.True(strip[0].Classes.Contains("current"));
+		strip[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent, strip[2]));
+		await sheet.Loaded;
+		ui.Pump();
+		Assert.Equal("3 of 3", sheet.PositionText);
+		Assert.True(strip[2].Classes.Contains("current"));
+		Assert.False(strip[0].Classes.Contains("current"));
+	}
+
+	[AvaloniaFact]
+	public async Task SideBySide_ShowsTwoPhotos_AndOffReturnsToOne()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		QuickLookSheetViewModel sheet = await Open(ui, editor, 0);
+		List<ZoomImage> panes = ui.Window.GetVisualDescendants().OfType<ZoomImage>().ToList();
+		Assert.Equal(2, panes.Count);
+		Assert.False(panes[1].IsVisible);
+		sheet.ToggleCompareCommand.Execute(null);
+		await sheet.CompareLoaded;
+		ui.Pump();
+		Assert.Equal(1, sheet.CompareIndex);
+		Assert.True(panes[0].IsVisible && panes[1].IsVisible);
+		Assert.NotNull(panes[0].Source);
+		Assert.NotNull(panes[1].Source);
+		Assert.NotSame(panes[0].Source, panes[1].Source);
+		// Each zooms on its own.
+		panes[1].ZoomBy(2);
+		Assert.Equal(1, panes[0].Zoom);
+		// Compare With picks the third photo; picking it as the main one swaps the pair.
+		sheet.CompareWithCommand.Execute(sheet.Filmstrip[2]);
+		await sheet.CompareLoaded;
+		Assert.Equal(2, sheet.CompareIndex);
+		sheet.PickCommand.Execute(sheet.Filmstrip[2]);
+		await sheet.Loaded;
+		Assert.Equal(0, sheet.CompareIndex);
+		sheet.ToggleCompareCommand.Execute(null);
+		ui.Pump();
+		Assert.False(panes[1].IsVisible);
+		Assert.Null(sheet.CompareImage);
 	}
 
 	[AvaloniaFact]
