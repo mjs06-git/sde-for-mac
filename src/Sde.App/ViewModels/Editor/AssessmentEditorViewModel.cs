@@ -572,6 +572,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		{
 			return;
 		}
+		_app.LastEntered[field.HelpKey] = field.RawValue;
 		_applying = true;
 		try
 		{
@@ -593,6 +594,17 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			_applying = false;
 		}
 		Edited();
+	}
+
+	/// <summary>Fills a field with the last value entered for it in this session. False when there is none.</summary>
+	public bool RepeatLastValue(FieldViewModel field)
+	{
+		if (!field.IsEnabled || !_app.LastEntered.TryGetValue(field.HelpKey, out object last))
+		{
+			return false;
+		}
+		field.Assign(last);
+		return true;
 	}
 
 	/// <summary>Called after any edit: recalculate now, save shortly.</summary>

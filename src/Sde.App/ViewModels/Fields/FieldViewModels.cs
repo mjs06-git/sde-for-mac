@@ -115,6 +115,12 @@ public abstract partial class FieldViewModel : ObservableObject
 
 	protected abstract void LoadValue(object value);
 
+	/// <summary>What the record holds for this field now.</summary>
+	public object RawValue => _member.GetValue(_target());
+
+	/// <summary>Puts a value in the field as if it was typed: validation, history and recalculation follow like any edit.</summary>
+	public void Assign(object value) => LoadValue(value);
+
 	protected void Store(object value)
 	{
 		if (_loading)

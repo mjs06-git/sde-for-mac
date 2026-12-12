@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -12,6 +13,7 @@ using Sde.App.ViewModels.Shell;
 using Sde.App.Views;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
+using Sde.TestSupport;
 
 namespace Sde.App.Tests;
 
@@ -113,6 +115,76 @@ public class KeyboardTests
 		ui.Pump();
 		Assert.Equal(0m, row.Row.UserDamage);
 	}
+
+	/// <summary>The field a control is part of, or null.</summary>
+	private static FieldViewModel FieldOf(IInputElement focused) =>
+		(focused as Visual)?.GetSelfAndVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<FieldViewModel>().FirstOrDefault();
+
+	/// <summary>The input of a field on the step now showing.</summary>
+	private static Control InputOf(UiSession ui, string member) =>
+		ui.Window.GetVisualDescendants().OfType<Control>().First(c => c.IsEffectivelyVisible && c.DataContext is FieldViewModel { Member: var m } && m == member)
+			.GetVisualDescendants().OfType<Control>().First(c => c.Focusable && c is TextBox or ComboBox or NumericUpDown);
+
+	[AvaloniaFact]
+	public void Return_MovesToTheNextField_ExceptInNotes()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.SelectedSection = e.Sections[2];   // Inspection: inspector, then inspector phone
+		ui.Pump();
+		InputOf(ui, nameof(AssessmentRecord.InspectorName)).Focus();
+		ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+		ui.Pump();
+		Assert.Equal(nameof(AssessmentRecord.InspectorPhoneNumber), FieldOf(ui.Window.FocusManager.GetFocusedElement())?.Member);
+
+		e.SelectedSection = e.Sections[1];   // Building: a drop-down closed, then the multi-line notes
+		ui.Pump();
+		ComboBox combo = Assert.IsType<ComboBox>(InputOf(ui, nameof(PropertyRecord.StructureQualityID)));
+		combo.Focus();
+		ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+		ui.Pump();
+		Assert.Equal(nameof(PropertyRecord.StructureInformation), FieldOf(ui.Window.FocusManager.GetFocusedElement())?.Member);
+		TextBox notes = Assert.IsType<TextBox>(ui.Window.FocusManager.GetFocusedElement());
+		ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+		ui.Pump();
+		Assert.Same(notes, ui.Window.FocusManager.GetFocusedElement());
+	}
+
+	[AvaloniaFact]
+	public void CmdD_FillsTheFieldWithTheLastValueEnteredForIt()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName)).Text = "Rivera";
+		Field<ChoiceFieldViewModel>(e, nameof(PropertyRecord.StructureQualityID)).Selected = Field<ChoiceFieldViewModel>(e, nameof(PropertyRecord.StructureQualityID)).Options[2];
+		int? quality = e.Property.StructureQualityID;
+
+		// Another structure: ⌘D in the inspector box brings back "Rivera" without typing it.
+		AssessmentFile other = SampleCases.RanchFlood(ui.Store);
+		ui.Main.OpenAssessment(other.Assessment.AssessmentID);
+		ui.Pump();
+		AssessmentEditorViewModel e2 = ui.Main.Editor;
+		Assert.NotSame(e, e2);
+		e2.Assessment.InspectorName = null;
+		Field<TextFieldViewModel>(e2, nameof(AssessmentRecord.InspectorName)).Load();
+		e2.SelectedSection = e2.Sections[2];
+		ui.Pump();
+		InputOf(ui, nameof(AssessmentRecord.InspectorName)).Focus();
+		ui.Window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Meta);
+		ui.Pump();
+		Assert.Equal("Rivera", e2.Assessment.InspectorName);
+		Assert.Equal("Rivera", Field<TextFieldViewModel>(e2, nameof(AssessmentRecord.InspectorName)).Text);
+
+		// A field nothing was entered for does nothing.
+		InputOf(ui, nameof(AssessmentRecord.InspectorPhoneNumber)).Focus();
+		ui.Window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Meta);
+		ui.Pump();
+		Assert.Null(e2.Assessment.InspectorPhoneNumber);
+		Assert.NotNull(quality);
+	}
+
+	private static T Field<T>(AssessmentEditorViewModel e, string member)
+		where T : FieldViewModel => e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
 
 	[AvaloniaFact]
 	public void ChoosingAnIssue_PutsTheCursorInThatField()
