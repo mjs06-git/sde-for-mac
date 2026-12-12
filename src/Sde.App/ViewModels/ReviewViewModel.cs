@@ -1121,7 +1121,18 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		string kept = sheet.Keep.Address;
 		string merged = sheet.Other.Address;
 		AfterChange();
-		_app.Dialogs.Notify("Structures merged", $"{merged} was merged into {kept}.", "Undo", () => UndoMerge(result.BatchId));
+		ListUndoEntry entry = new("Merge", () =>
+		{
+			_app.Store.UndoMerge(result.BatchId);
+			if (LastMergeBatchId == result.BatchId)
+			{
+				LastMergeBatchId = null;
+			}
+			AfterChange();
+			return "Both structures are back as they were.";
+		}, null);
+		_app.ListUndo.Push(entry);
+		_app.Dialogs.Notify("Structures merged", $"{merged} was merged into {kept}.", "Undo", () => _app.ListUndo.Undo(entry));
 	}
 
 	/// <summary>Undoes a merge made here (the toast's Undo); refused, it says why and changes nothing.</summary>

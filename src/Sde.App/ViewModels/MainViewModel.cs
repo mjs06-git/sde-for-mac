@@ -53,6 +53,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		_app = app;
 		app.Writes.Attach(this);
+		app.ListUndo.Changed += RaiseUndoMenu;
 		Structures = new StructuresViewModel(app, this);
 		ImportExport = new ImportExportViewModel(app, this);
 		SourceImport = new SourceImportViewModel(app, this);
@@ -121,6 +122,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Editor = null;
 			CaseFilePage = null;
+			_history.Clear();
+			_historyAt = -1;
 			LoadPins();
 			Structures.DatabaseChanged();
 			Settings = new SettingsViewModel(app);
@@ -412,7 +415,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		OnPropertyChanged(nameof(HasPageParent));
 	}
 
-	partial void OnActivePageChanged(Page value) => UpdateSidebar();
+	partial void OnActivePageChanged(Page value)
+	{
+		UpdateSidebar();
+		PrintPageCommand.NotifyCanExecuteChanged();
+	}
 
 	partial void OnEditorChanged(AssessmentEditorViewModel oldValue, AssessmentEditorViewModel newValue)
 	{
@@ -739,6 +746,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			CaseFilePage?.Reload();
 		}
+		RecordPlace();
 	}
 
 	/// <summary>The window became active (check for others' saves now, then every 1.5 seconds) or inactive (stop checking).</summary>
@@ -813,6 +821,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.UndoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Undo();
+		}
 	}
 
 	[RelayCommand]
@@ -826,7 +838,46 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.RedoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Redo();
+		}
 	}
+
+	private bool _textFocused;
+
+	/// <summary>Off the editor and the map's edit mode, Undo and Redo act on the list actions.</summary>
+	private bool UndoIsForLists => !(CurrentPage == Editor && Editor != null) && !(CurrentPage == Map && Map.IsEdit);
+
+	/// <summary>The Edit menu's Undo: "Undo Bulk Edit" for the newest list action, otherwise plain "Undo" (the editor's own text is unchanged).</summary>
+	public string UndoMenuText => UndoIsForLists && _app.ListUndo.UndoLabel is string label ? "Undo " + label : "Undo";
+
+	public string RedoMenuText => UndoIsForLists && _app.ListUndo.RedoLabel is string label ? "Redo " + label : "Redo";
+
+	/// <summary>Disabled when a list page has nothing to undo, unless a text box has the cursor (it undoes its own typing).</summary>
+	public bool UndoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.UndoLabel != null;
+
+	public bool RedoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.RedoLabel != null;
+
+	/// <summary>The window tells whether a text box has the cursor, so the menu leaves Undo on for typing.</summary>
+	public void SetTextFocused(bool focused)
+	{
+		if (_textFocused != focused)
+		{
+			_textFocused = focused;
+			RaiseUndoMenu();
+		}
+	}
+
+	private void RaiseUndoMenu()
+	{
+		OnPropertyChanged(nameof(UndoMenuText));
+		OnPropertyChanged(nameof(RedoMenuText));
+		OnPropertyChanged(nameof(UndoMenuEnabled));
+		OnPropertyChanged(nameof(RedoMenuEnabled));
+	}
+
+	partial void OnCurrentPageChanged(ViewModelBase value) => RaiseUndoMenu();
 
 	/// <summary>Edit, then Find (Cmd+F): the Structures search box.</summary>
 	[RelayCommand]
@@ -836,7 +887,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Avalonia.Threading.Dispatcher.UIThread.Post(Structures.FocusSearch, Avalonia.Threading.DispatcherPriority.Background);
 	}
 
-	/// <summary>View, then Next Step (Cmd+]).</summary>
+	/// <summary>View, then Next Step (⌥⌘]).</summary>
 	[RelayCommand]
 	private void NextStep()
 	{
@@ -846,7 +897,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 	}
 
-	/// <summary>View, then Previous Step (Cmd+[).</summary>
+	/// <summary>View, then Previous Step (⌥⌘[).</summary>
 	[RelayCommand]
 	private void PreviousStep()
 	{
@@ -929,6 +980,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		ActivePage = Page.Editor;
 		CurrentPage = Editor;
 		RefreshStatus();
+		RecordPlace();
 	}
 
 	/// <summary>Opens a new assessment that isn't saved yet (see <see cref="Sde.Data.SdeStore.NewDraft"/>).</summary>

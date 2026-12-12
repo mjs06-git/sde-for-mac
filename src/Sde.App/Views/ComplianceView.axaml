@@ -89,7 +89,7 @@
     <Grid>
       <Border Classes="tableSheet" IsVisible="{Binding HasRows}">
         <Border Classes="tableClip">
-          <DataGrid Name="Cases" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
+          <DataGrid Name="Cases" v:TableLayout.Key="Compliance" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
                     IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Extended" SelectionChanged="OnCasesSelectionChanged"
                     GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
                     AutomationProperties.Name="Compliance cases" ToolTip.Tip="Open cases first, by deadline. Double-click to open. Shift-click or ⌘-click to select several."
