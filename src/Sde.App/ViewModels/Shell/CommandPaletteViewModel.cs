@@ -265,8 +265,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
 	private IEnumerable<PaletteItem> Commands()
 	{
-		PaletteItem Command(string title, string icon, string shortcut, ICommand command, object parameter = null, string keywords = null) =>
-			new PaletteItem("Commands", title, null, icon, shortcut, () =>
+		PaletteItem Command(string title, string icon, ICommand command, object parameter = null, string keywords = null) =>
+			new PaletteItem("Commands", title, null, icon, ShortcutTable.KeysFor(title), () =>
 			{
 				if (command.CanExecute(parameter))
 				{
@@ -277,40 +277,40 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 			}, keywords);
 
 		SettingsViewModel settings = _main.Settings;
-		yield return Command("New residential structure", "Plus", "⌘N", _main.Structures.NewStructureCommand, "1", "add assessment house");
-		yield return Command("New non-residential structure", "Plus", "⇧⌘N", _main.Structures.NewStructureCommand, "2", "add assessment business commercial");
-		yield return Command("Import inspections or parcels…", "Import", "⇧⌘I", _main.OpenSourceImportCommand, keywords: "csv excel accela");
-		yield return Command("Import SDE data…", "Import", "⌘I", _main.ImportExport.ChooseSdeFolderCommand, keywords: "fema");
-		yield return Command("Export all to SDE…", "Export", "⌘E", _main.ImportExport.ExportAllCommand, keywords: "fema");
-		yield return Command("Search and replace…", "Search", null, _main.Structures.SearchReplaceCommand, keywords: "find");
-		yield return Command("Set a field on checked structures…", "Edit", null, _main.Structures.BulkEditCommand, keywords: "bulk");
-		yield return Command("Activity…", "History", null, _main.ShowActivityCommand, keywords: "history batch revert undo bulk import");
-		yield return Command("Set event for checked structures…", "Event", null, _main.Structures.SetEventCommand, keywords: "disaster");
-		yield return Command("Assign checked structures to a team…", "Assignments", null, _main.Structures.AssignToTeamCommand, keywords: "field route crew");
-		yield return Command("Manage tags…", "Filter", null, _main.Structures.ManageTagsCommand, keywords: "label rename colour color");
-		yield return Command("Export this list to CSV…", "Export", null, _main.Structures.ExportListToCsvCommand, keywords: "spreadsheet table");
-		yield return Command("Export this list to Excel…", "Export", null, _main.Structures.ExportListToExcelCommand, keywords: "spreadsheet table xlsx");
-		yield return Command("New team…", "Assignments", null, _main.Assignments.NewTeamCommand, keywords: "field crew");
-		yield return Command("Add agenda dates to Calendar…", "Agenda", null, _main.Agenda.AddToCalendarCommand, keywords: "ics deadlines calendar export");
-		yield return Command("Make a web map…", "Globe", null, _main.Structures.WebMapCommand, keywords: "share public leaflet html");
-		yield return Command("Check in a work package…", "Download", null, _main.ImportExport.CheckInCommand, keywords: "sdework field back");
-		yield return Command("Open a work package…", "Download", null, _main.OpenWorkPackageCommand, keywords: "sdework field offline");
-		yield return Command("Work package for the field…", "Upload", null, _main.Structures.WorkPackageCommand, keywords: "check out offline sdework");
-		yield return Command("New event…", "Event", null, _main.NewEventCommand, keywords: "disaster flood dr");
-		yield return Command("Manage events…", "Event", null, _main.ManageEventsCommand, keywords: "disaster rename delete");
-		yield return Command("Archive event…", "Event", null, _main.ArchiveEventCommand, keywords: "disaster save copy database close out");
-		yield return Command("Open database…", "FolderOpen", "⌘O", settings.OpenDatabaseCommand);
-		yield return Command("New database…", "Database", null, settings.NewDatabaseCommand);
-		yield return Command("Move or copy database…", "Copy", null, _main.DatabaseSwitcher.MoveOrCopyCommand, keywords: "backup");
-		yield return Command("Show database in Finder", "Folder", null, settings.RevealDatabaseCommand);
-		yield return Command("Check database", "History", null, _main.CheckDatabaseCommand, keywords: "integrity damaged corrupt repair");
-		yield return Command("Restore from backup…","History", null, _main.RestoreBackupCommand, keywords: "backups");
-		yield return Command("Keyboard shortcuts", "Keyboard", null, _main.ShowShortcutsCommand);
-		yield return Command("SDE help", "Help", null, _main.ShowHelpCommand);
-		yield return Command("FEMA SDE user manual", "Report", null, _main.OpenManualCommand);
-		yield return Command("Show the walkthrough", "Info", null, _main.ShowWalkthroughCommand);
-		yield return Command("Open sample database", "Database", null, _main.OpenSampleDatabaseCommand, keywords: "practice");
-		yield return Command("Show log folder", "Folder", null, _main.ShowLogsCommand, keywords: "logs problem");
-		yield return Command("Export diagnostics", "Folder", null, _main.ExportDiagnosticsCommand, keywords: "logs problem report support zip");
+		yield return Command("New residential structure", "Plus", _main.Structures.NewStructureCommand, "1", "add assessment house");
+		yield return Command("New non-residential structure", "Plus", _main.Structures.NewStructureCommand, "2", "add assessment business commercial");
+		yield return Command("Import inspections or parcels…", "Import", _main.OpenSourceImportCommand, keywords: "csv excel accela");
+		yield return Command("Import SDE data…", "Import", _main.ImportExport.ChooseSdeFolderCommand, keywords: "fema");
+		yield return Command("Export all to SDE…", "Export", _main.ImportExport.ExportAllCommand, keywords: "fema");
+		yield return Command("Search and replace…", "Search", _main.Structures.SearchReplaceCommand, keywords: "find");
+		yield return Command("Set a field on checked structures…", "Edit", _main.Structures.BulkEditCommand, keywords: "bulk");
+		yield return Command("Activity…", "History", _main.ShowActivityCommand, keywords: "history batch revert undo bulk import");
+		yield return Command("Set event for checked structures…", "Event", _main.Structures.SetEventCommand, keywords: "disaster");
+		yield return Command("Assign checked structures to a team…", "Assignments", _main.Structures.AssignToTeamCommand, keywords: "field route crew");
+		yield return Command("Manage tags…", "Filter", _main.Structures.ManageTagsCommand, keywords: "label rename colour color");
+		yield return Command("Export this list to CSV…", "Export", _main.Structures.ExportListToCsvCommand, keywords: "spreadsheet table");
+		yield return Command("Export this list to Excel…", "Export", _main.Structures.ExportListToExcelCommand, keywords: "spreadsheet table xlsx");
+		yield return Command("New team…", "Assignments", _main.Assignments.NewTeamCommand, keywords: "field crew");
+		yield return Command("Add agenda dates to Calendar…", "Agenda", _main.Agenda.AddToCalendarCommand, keywords: "ics deadlines calendar export");
+		yield return Command("Make a web map…", "Globe", _main.Structures.WebMapCommand, keywords: "share public leaflet html");
+		yield return Command("Check in a work package…", "Download", _main.ImportExport.CheckInCommand, keywords: "sdework field back");
+		yield return Command("Open a work package…", "Download", _main.OpenWorkPackageCommand, keywords: "sdework field offline");
+		yield return Command("Work package for the field…", "Upload", _main.Structures.WorkPackageCommand, keywords: "check out offline sdework");
+		yield return Command("New event…", "Event", _main.NewEventCommand, keywords: "disaster flood dr");
+		yield return Command("Manage events…", "Event", _main.ManageEventsCommand, keywords: "disaster rename delete");
+		yield return Command("Archive event…", "Event", _main.ArchiveEventCommand, keywords: "disaster save copy database close out");
+		yield return Command("Open database…", "FolderOpen", settings.OpenDatabaseCommand);
+		yield return Command("New database…", "Database", settings.NewDatabaseCommand);
+		yield return Command("Move or copy database…", "Copy", _main.DatabaseSwitcher.MoveOrCopyCommand, keywords: "backup");
+		yield return Command("Show database in Finder", "Folder", settings.RevealDatabaseCommand);
+		yield return Command("Check database", "History", _main.CheckDatabaseCommand, keywords: "integrity damaged corrupt repair");
+		yield return Command("Restore from backup…", "History", _main.RestoreBackupCommand, keywords: "backups");
+		yield return Command("Keyboard shortcuts", "Keyboard", _main.ShowShortcutsCommand);
+		yield return Command("SDE help", "Help", _main.ShowHelpCommand);
+		yield return Command("FEMA SDE user manual", "Report", _main.OpenManualCommand);
+		yield return Command("Show the walkthrough", "Info", _main.ShowWalkthroughCommand);
+		yield return Command("Open sample database", "Database", _main.OpenSampleDatabaseCommand, keywords: "practice");
+		yield return Command("Show log folder", "Folder", _main.ShowLogsCommand, keywords: "logs problem");
+		yield return Command("Export diagnostics", "Folder", _main.ExportDiagnosticsCommand, keywords: "logs problem report support zip");
 	}
 }
