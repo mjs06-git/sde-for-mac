@@ -307,6 +307,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		SettingsViewModel settings = _main.Settings;
 		yield return Command("New residential structure", "Plus", _main.Structures.NewStructureCommand, "1", "add assessment house");
 		yield return Command("New non-residential structure", "Plus", _main.Structures.NewStructureCommand, "2", "add assessment business commercial");
+		yield return Command("Back", "ArrowLeft", _main.GoBackCommand, keywords: "previous page history");
+		yield return Command("Forward", "ArrowRight", _main.GoForwardCommand, keywords: "next page history");
 		yield return Command("Import inspections or parcels…", "Import", _main.OpenSourceImportCommand, keywords: "csv excel accela");
 		yield return Command("Import SDE data…", "Import", _main.ImportExport.ChooseSdeFolderCommand, keywords: "fema");
 		yield return Command("Export all to SDE…", "Export", _main.ImportExport.ExportAllCommand, keywords: "fema");

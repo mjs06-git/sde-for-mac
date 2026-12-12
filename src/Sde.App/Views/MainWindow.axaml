@@ -70,8 +70,11 @@
           <NativeMenuItem Header="Hide or Show Inspector" Gesture="Alt+Cmd+I" Command="{Binding Structures.ToggleInspectorCommand}" />
           <NativeMenuItem Header="Search and Commands…" Gesture="Cmd+K" Command="{Binding Palette.OpenCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Previous Step" Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-          <NativeMenuItem Header="Next Step" Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+          <NativeMenuItem Header="Back" Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+          <NativeMenuItem Header="Forward" Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Previous Step" Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+          <NativeMenuItem Header="Next Step" Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Event">
@@ -204,8 +207,10 @@
     <KeyBinding Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
     <KeyBinding Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
     <KeyBinding Gesture="Cmd+O" Command="{Binding Settings.OpenDatabaseCommand}" />
-    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
   </Window.KeyBindings>
 
   <Panel>

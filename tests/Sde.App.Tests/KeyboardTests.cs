@@ -30,7 +30,7 @@ public class KeyboardTests
 	}
 
 	[AvaloniaFact]
-	public void CmdS_SavesNow_AndCmdBrackets_MoveBetweenSteps()
+	public void CmdS_SavesNow_AndOptionCmdBrackets_MoveBetweenSteps()
 	{
 		using UiSession ui = new UiSession();
 		AssessmentEditorViewModel e = OpenRanch(ui);
@@ -42,10 +42,10 @@ public class KeyboardTests
 		Assert.Equal("Saved", e.SaveState);
 		Assert.Equal("Typed just now", ui.Store.LoadAssessment(e.Assessment.AssessmentID).Assessment.InspectorName);
 
-		ui.Window.KeyPressQwerty(PhysicalKey.BracketRight, RawInputModifiers.Meta);
+		ui.Window.KeyPressQwerty(PhysicalKey.BracketRight, RawInputModifiers.Meta | RawInputModifiers.Alt);
 		ui.Pump();
 		Assert.Same(e.Sections[1], e.SelectedSection);
-		ui.Window.KeyPressQwerty(PhysicalKey.BracketLeft, RawInputModifiers.Meta);
+		ui.Window.KeyPressQwerty(PhysicalKey.BracketLeft, RawInputModifiers.Meta | RawInputModifiers.Alt);
 		ui.Pump();
 		Assert.Same(e.Sections[0], e.SelectedSection);
 	}
