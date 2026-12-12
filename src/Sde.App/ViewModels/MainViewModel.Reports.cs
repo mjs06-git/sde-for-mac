@@ -1,4 +1,5 @@
 using Sde.App.ViewModels.Editor;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Reports;
 
@@ -9,7 +10,9 @@ public sealed partial class MainViewModel
 	private static readonly char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
 
 	/// <summary>
-	/// Renders one of FEMA's reports to a PDF (via the save dialog) and opens it in Preview, where it can be printed.
+	/// Renders one of FEMA's reports to a PDF and opens it in Preview, where it can be printed. Where the app can show a PDF itself
+	/// (<see cref="IDialogs.CanPreviewPdf"/>) it renders to a temporary file and shows it in a sheet first, which saves it on request;
+	/// otherwise it asks where to save before rendering.
 	/// <paramref name="kind"/> is a ReportKind name, optionally with "-NoPhotos" (the original's "without photos" layouts)
 	/// or "-Explained" (the Detail report with a "Why This Number" page).
 	/// </summary>
@@ -25,7 +28,12 @@ public sealed partial class MainViewModel
 		ReportKind reportKind = Enum.Parse<ReportKind>(kind.Split('-')[0]);
 
 		string suggested = ReportFileName(reportKind, assessmentIds);
-		string path = await _app.Dialogs.SaveFileAsync("Save the report", suggested, "PDF document", "pdf");
+		// Where the PDF can be shown in the app, render it first and let the preview sheet ask where to save.
+		bool preview = _app.Dialogs.CanPreviewPdf;
+		string path = preview
+			// Its own folder, so the report keeps its real name if it is opened in Preview and printed or saved from there.
+			? Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "SDE preview " + Guid.NewGuid().ToString("N"))).FullName, suggested)
+			: await _app.Dialogs.SaveFileAsync("Save the report", suggested, "PDF document", "pdf");
 		if (path == null)
 		{
 			return;
@@ -47,6 +55,8 @@ public sealed partial class MainViewModel
 					SubstantialPercent = methods.SubstantialPercent,
 					IncludePhotos = !noPhotos,
 					IncludeExplanation = explained,
+					DetailLayout = Sde.Reports.DetailLayout.Load(_app.Store),
+					Methods = methods,
 					LeaveOutOwnerDetails = _app.ExportPrivacy.LeaveOutOwnerDetails,
 					PhotosFolder = _app.Store.AttachmentsFolder,
 					// Photos print with their markup (water lines, arrows, labels); the photo files never change.
@@ -58,9 +68,54 @@ public sealed partial class MainViewModel
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			_app.Errors.Show("Couldn't create the report", ex);
+			TryDelete(path, preview);
 			return;
 		}
-		_app.Dialogs.Open(path);
+		if (!preview)
+		{
+			_app.Dialogs.Open(path);
+			return;
+		}
+		ReportPreviewSheetViewModel sheet = null;
+		try
+		{
+			// Saving closes the sheet with the new path; opening it in Preview matches what saving did before.
+			sheet = new ReportPreviewSheetViewModel(_app.Dialogs, _app.Errors, path, suggested);
+			if (await _app.Sheets.ShowAsync(sheet) is string saved)
+			{
+				_app.Dialogs.Open(saved);
+			}
+		}
+		finally
+		{
+			// Preview may still have the file open; macOS clears the temporary folder later.
+			if (sheet?.OpenedInPreview != true)
+			{
+				TryDelete(path, withFolder: true);
+			}
+		}
+	}
+
+	/// <summary>Deletes the file, or with <paramref name="withFolder"/> the preview's own temporary folder holding it.</summary>
+	private static void TryDelete(string path, bool withFolder = false)
+	{
+		try
+		{
+			if (withFolder)
+			{
+				Directory.Delete(Path.GetDirectoryName(path), recursive: true);
+			}
+			else
+			{
+				File.Delete(path);
+			}
+		}
+		catch (IOException)
+		{
+		}
+		catch (UnauthorizedAccessException)
+		{
+		}
 	}
 
 	/// <summary>e.g. "Summary report – 123 Main St.pdf" for one assessment, "Community report – 12 structures.pdf" for many.</summary>

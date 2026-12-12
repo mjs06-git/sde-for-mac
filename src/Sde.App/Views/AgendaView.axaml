@@ -33,17 +33,17 @@
       </StackPanel>
     </Border>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="16">
+      <StackPanel Spacing="{StaticResource Space16}">
         <Border Classes="heroBand agendaHero" Name="AgendaHero">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
             <TextBlock Classes="heroHeadline" Text="{Binding Headline}" VerticalAlignment="Center" />
             <Border Grid.Column="1" Classes="heroFigures">
-              <StackPanel Orientation="Horizontal" Spacing="32" VerticalAlignment="Center">
-                <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space32}" VerticalAlignment="Center">
+                <StackPanel Spacing="{StaticResource Space2}">
                   <TextBlock Classes="heroLabel" Text="{Binding OverdueLabel}" />
                   <TextBlock Classes="heroFigure" Classes.danger="{Binding HasOverdue}" Text="{Binding OverdueCount}" Name="OverdueFigure" />
                 </StackPanel>
-                <StackPanel Spacing="2">
+                <StackPanel Spacing="{StaticResource Space2}">
                   <TextBlock Classes="heroLabel" Text="{Binding DueSoonLabel}" />
                   <TextBlock Classes="heroFigure" Text="{Binding DueSoonCount}" Name="DueSoonFigure" />
                 </StackPanel>
@@ -57,7 +57,7 @@
           <ItemsControl ItemsSource="{Binding Groups}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <StackPanel Spacing="16" />
+                <StackPanel Spacing="{StaticResource Space16}" />
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

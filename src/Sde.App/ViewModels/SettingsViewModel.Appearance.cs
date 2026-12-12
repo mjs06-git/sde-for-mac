@@ -1,6 +1,7 @@
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sde.App.Services;
+using Sde.App.ViewModels.Fields;
 
 namespace Sde.App.ViewModels;
 
@@ -96,21 +97,24 @@ public sealed partial class SettingsViewModel
 		}
 	}
 
-	/// <summary>Larger text: every text size about 2 points up, at once and saved.</summary>
-	public bool LargerText
+	/// <summary>The sizes the Text size list offers: Default, Larger (about 2 points up) and Largest (about 4).</summary>
+	public IReadOnlyList<ChoiceOption> TextSizeChoices { get; } = Enum.GetValues<Services.TextSize>().Select(s => new ChoiceOption((int)s, s.ToString())).ToList();
+
+	/// <summary>Text size: changes every text size at once and is saved.</summary>
+	public ChoiceOption TextSize
 	{
-		get => _app.Settings.LargerText;
+		get => TextSizeChoices[(int)_app.Settings.TextSize];
 		set
 		{
-			if (value == _app.Settings.LargerText)
+			if (value == null || (Services.TextSize)value.Id == _app.Settings.TextSize)
 			{
 				return;
 			}
-			_app.Settings.LargerText = value;
+			_app.Settings.TextSize = (Services.TextSize)value.Id;
 			_app.Settings.Save();
 			if (Application.Current is Application app)
 			{
-				Appearance.SetLargerText(app, value);
+				Appearance.SetTextSize(app, _app.Settings.TextSize);
 			}
 			OnPropertyChanged();
 		}

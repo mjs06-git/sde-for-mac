@@ -40,18 +40,18 @@
         <ComboBox Classes="sm" ItemsSource="{x:Static vm:ComplianceViewModel.ShowChoices}" SelectedIndex="{Binding ShowFilter}" MinWidth="128"
                   AutomationProperties.Name="Open or closed cases" />
         <DropDownButton Classes="sm" AutomationProperties.Name="Filters" ToolTip.Tip="Filter by path or ICC status">
-          <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
             <c:Icon Kind="Filter" Size="12" VerticalAlignment="Center" />
             <TextBlock Text="Filters" IsVisible="{Binding !HasFilters}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding FilterSummary}" IsVisible="{Binding HasFilters}" MaxWidth="180" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
           <DropDownButton.Flyout>
             <Flyout Placement="BottomEdgeAlignedLeft">
-              <StackPanel Spacing="4" Width="240">
+              <StackPanel Spacing="{StaticResource Space4}" Width="240">
                 <TextBlock Classes="fieldLabel" Text="Path" />
                 <ComboBox ItemsSource="{x:Static vm:ComplianceViewModel.PathChoices}" SelectedIndex="{Binding PathFilter}" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="Path filter" />
-                <TextBlock Classes="fieldLabel" Text="ICC status" Margin="0,6,0,0" />
+                <TextBlock Classes="fieldLabel" Text="ICC status" Margin="{StaticResource SpaceAbove6}" />
                 <ComboBox ItemsSource="{x:Static vm:ComplianceViewModel.IccChoices}" SelectedIndex="{Binding IccFilter}" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="ICC status filter" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
@@ -130,7 +130,7 @@
               <DataGridTemplateColumn Header="Deadline" SortMemberPath="DeadlineSort" Width="1.3*" MinWidth="168">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:ComplianceRowViewModel">
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding OverdueText}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding OverdueText}">
                       <TextBlock Text="{Binding DeadlineText}" VerticalAlignment="Center" />
                       <TextBlock Classes="sm danger" Text="{Binding LateText}" IsVisible="{Binding IsOverdue}" VerticalAlignment="Center" />
                     </StackPanel>
@@ -178,7 +178,7 @@
           <StackPanel Classes="inspectorStack">
             <Border Classes="sideCard" Name="CaseCard">
               <StackPanel Spacing="14">
-                <StackPanel Spacing="2" DataContext="{Binding Selected}" x:DataType="vm:ComplianceRowViewModel">
+                <StackPanel Spacing="{StaticResource Space2}" DataContext="{Binding Selected}" x:DataType="vm:ComplianceRowViewModel">
                   <TextBlock Classes="cardTitle" Text="{Binding Address}" TextWrapping="Wrap" />
                   <TextBlock Classes="secondary sm" Text="{Binding Owner}" TextWrapping="Wrap" />
                 </StackPanel>
@@ -205,7 +205,7 @@
                   <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding FinalOrNone}" />
                 </Grid>
                 <Border Classes="hairline" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                   <DropDownButton Content="Letter" AutomationProperties.Name="Write a compliance letter for the selected case">
                     <DropDownButton.Flyout>
                       <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -226,12 +226,12 @@
             </Border>
 
             <Border Classes="sideCard">
-              <StackPanel Spacing="10">
+              <StackPanel Spacing="{StaticResource Space10}">
                 <TextBlock Classes="cardTitle" Text="Timeline" />
                 <TextBlock Classes="muted" Text="Nothing recorded yet" IsVisible="{Binding !HasTimeline}" />
                 <ItemsControl ItemsSource="{Binding SelectedTimeline}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel Spacing="{StaticResource Space12}" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sh:ComplianceEntryViewModel">

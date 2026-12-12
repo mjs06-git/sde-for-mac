@@ -58,7 +58,7 @@
   <Style Selector=":is(Window).motion ListBox.steps ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>

@@ -7,6 +7,7 @@ using Mapsui.Tiling.Layers;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Strtree;
 using NetTopologySuite.Operation.Distance;
+using Sde.App.Services;
 using Sde.Gis.Features;
 using Sde.Gis.Styles;
 using Color = Mapsui.Styles.Color;
@@ -463,23 +464,29 @@ internal static class StructureDots
 	/// <summary>One dot per marker, reusing pre-projected Web Mercator coordinates when provided.</summary>
 	public static List<IFeature> Dots(IReadOnlyList<MapMarker> markers, (double X, double Y)[] metres, MapTheme theme)
 	{
-		Dictionary<Color, IStyle> dots = new Dictionary<Color, IStyle>();
+		Dictionary<(Color, MarkerShape), IStyle> dots = new Dictionary<(Color, MarkerShape), IStyle>();
 		List<IFeature> features = new List<IFeature>(markers.Count);
 		for (int i = 0; i < markers.Count; i++)
 		{
 			MapMarker m = markers[i];
 			(double x, double y) = metres != null ? metres[i] : WebMercator.ToMetres(m.Longitude, m.Latitude);
 			Color fill = MapCanvas.ToEngine(m.Fill, new Color(128, 128, 128));
-			if (!dots.TryGetValue(fill, out IStyle dot))
+			if (!dots.TryGetValue((fill, m.Shape), out IStyle dot))
 			{
 				dot = new SymbolStyle
 				{
-					SymbolType = SymbolType.Ellipse,
+					SymbolType = m.Shape switch
+					{
+						MarkerShape.Square or MarkerShape.Diamond => SymbolType.Rectangle,
+						MarkerShape.Triangle or MarkerShape.TriangleDown => SymbolType.Triangle,
+						_ => SymbolType.Ellipse,
+					},
+					SymbolRotation = m.Shape switch { MarkerShape.Diamond => 45, MarkerShape.TriangleDown => 180, _ => 0 },
 					SymbolScale = MapCanvas.DotDiameter / SymbolStyle.DefaultWidth,
 					Fill = new Brush(fill),
 					Outline = new Pen(theme.DotOutline, 1.8),
 				};
-				dots[fill] = dot;
+				dots[(fill, m.Shape)] = dot;
 			}
 			PointFeature f = new PointFeature(x, y);
 			f.Styles.Add(dot);

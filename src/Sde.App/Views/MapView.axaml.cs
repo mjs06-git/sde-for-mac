@@ -35,6 +35,7 @@ public partial class MapView : UserControl
 		Surface.FeatureClicked += (layer, feature, add) => _vm?.ClickFeature(layer, feature, add);
 		Surface.MapClicked += (lat, lon) => _vm?.ClickMap(lat, lon);
 		Surface.AreaSelected += (ids, add) => _vm?.SelectArea(ids.ToList(), add);
+		Surface.AreaDrawn += corners => _vm?.NoteArea(corners);
 		Surface.FeaturesSelected += (layer, features, add) => _vm?.SelectFeatures(layer, features, add);
 		Surface.SketchChanged += (points, finished) => _vm?.SketchChanged(points, finished);
 		Surface.EditFeaturePicked += feature => _vm?.PickEditFeature(feature);
@@ -184,9 +185,16 @@ public partial class MapView : UserControl
 		WebClearSketch();
 	}
 
+	protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+	{
+		base.OnAttachedToVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed += Rebuild;
+	}
+
 	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
 	{
 		base.OnDetachedFromVisualTree(e);
+		Services.DifferentiateWithoutColor.Changed -= Rebuild;
 		Detach();
 		// The page closed: stop the analysis work and the map engine (its redraw loop, downloads and layers).
 		_analysis.Stop();
@@ -248,6 +256,7 @@ public partial class MapView : UserControl
 				break;
 			case nameof(MapViewModel.EditFeature):
 				Surface.EditFeature = _vm.EditFeature;
+				QueueWebPush();
 				break;
 			case nameof(MapViewModel.Selected):
 				Surface.Highlighted = _vm.Selected?.Id;
@@ -413,10 +422,10 @@ public partial class MapView : UserControl
 		LinearGradientBrush ramp = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative) };
 		for (int i = 0; i < MapAnalysis.HeatStopKeys.Length; i++)
 		{
-			Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : Colors.SteelBlue;
+			Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : MapColors.MissingHeat;
 			if (i == 0)
 			{
-				c = Color.FromArgb(60, c.R, c.G, c.B);
+				c = MapColors.WithAlpha(c, 60);
 			}
 			ramp.GradientStops.Add(new GradientStop(c, MapAnalysis.HeatStopPositions[i]));
 		}
@@ -451,7 +460,8 @@ public partial class MapView : UserControl
 				fill = fills == null ? ThemeBrushFor(key, theme) : LegendLineViewModel.Brush(key);
 				brushes[key] = fill;
 			}
-			markers.Add(new MapMarker(p.Id, p.Latitude, p.Longitude, fill, labels != null && labels.TryGetValue(p.Id, out string text) ? text : null));
+			Services.MarkerShape shape = fills == null && Services.DifferentiateWithoutColor.IsOn ? Services.ColorCues.ShapeFor(p.Class) : Services.MarkerShape.Circle;
+			markers.Add(new MapMarker(p.Id, p.Latitude, p.Longitude, fill, labels != null && labels.TryGetValue(p.Id, out string text) ? text : null, shape));
 		}
 		return (markers, labels);
 	}
@@ -482,21 +492,23 @@ public partial class MapView : UserControl
 			IBrush fill = markers[i].Fill ?? Brushes.Gray;
 			if (!frozen.TryGetValue(fill, out IBrush still))
 			{
-				Color c = fill is ISolidColorBrush solid ? solid.Color : Colors.Gray;
+				Color c = fill is ISolidColorBrush solid ? solid.Color : MapColors.Missing;
 				still = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(c, fill.Opacity);
 				frozen[fill] = still;
 			}
 			markers[i] = markers[i] with { Fill = still };
 		}
 		(double x, double y, double resolution) = Surface.ViewInMetres;
+		// The interactive map prints the area it shows: the size of its own view, not of the canvas behind it.
+		Size screen = IsWebMapActive && WebMap.Bounds.Width > 0 ? WebMap.Bounds.Size : Surface.Bounds.Size;
 		IReadOnlyList<object> layers = _vm.MapLayers();
 		return new MapPrintScene
 		{
 			CenterX = x,
 			CenterY = y,
 			Resolution = resolution,
-			ScreenWidth = Surface.Bounds.Width,
-			ScreenHeight = Surface.Bounds.Height,
+			ScreenWidth = screen.Width,
+			ScreenHeight = screen.Height,
 			Basemap = _vm.Basemap,
 			Overlays = layers.OfType<MapTileLayer>().Where(l => l.Visible).ToList(),
 			Layers = layers.OfType<MapFeatureLayer>().Where(l => l.Visible).ToList(),
@@ -526,7 +538,7 @@ public partial class MapView : UserControl
 	}
 
 	private static IBrush Frozen(IBrush brush) =>
-		new Avalonia.Media.Immutable.ImmutableSolidColorBrush(brush is ISolidColorBrush s ? s.Color : Colors.Gray, brush?.Opacity ?? 1);
+		new Avalonia.Media.Immutable.ImmutableSolidColorBrush(brush is ISolidColorBrush s ? s.Color : MapColors.Missing, brush?.Opacity ?? 1);
 
 	/// <summary>The printed legend: the structures (by result, or by the field they are coloured by), then each layer shown, top first.</summary>
 	private List<MapLegendGroup> PrintLegend()
@@ -545,7 +557,7 @@ public partial class MapView : UserControl
 			string[] words = { "Fewest", "", "", "Most" };
 			for (int i = 0; i < MapAnalysis.HeatStopKeys.Length; i++)
 			{
-				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : Colors.SteelBlue;
+				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : MapColors.MissingHeat;
 				if (words[i].Length > 0)
 				{
 					items.Add(new MapLegendItem(words[i], MapLegendShape.Area, $"#{c.R:X2}{c.G:X2}{c.B:X2}{(i == 0 ? 0x50 : 0xCC):X2}", $"#{c.R:X2}{c.G:X2}{c.B:X2}FF"));
@@ -594,7 +606,7 @@ public partial class MapView : UserControl
 	/// <summary>"#RRGGBBAA" for a solid brush (grey otherwise).</summary>
 	private static string Hex(IBrush brush)
 	{
-		Color c = brush is ISolidColorBrush s ? s.Color : Colors.Gray;
+		Color c = brush is ISolidColorBrush s ? s.Color : MapColors.Missing;
 		return $"#{c.R:X2}{c.G:X2}{c.B:X2}{(byte)Math.Round(c.A * (brush?.Opacity ?? 1)):X2}";
 	}
 }

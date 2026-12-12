@@ -44,7 +44,7 @@
               <DataGridTemplateColumn Header="What" SortMemberPath="Label" Width="2*" MinWidth="200">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:DeletedItemViewModel">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="10,0,8,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space10}" Margin="10,0,8,0" VerticalAlignment="Center">
                       <c:Icon Classes="secondary" Kind="{Binding Icon}" Size="16" VerticalAlignment="Center" ToolTip.Tip="{Binding Kind}" />
                       <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding RecordDetail}" />
                     </StackPanel>

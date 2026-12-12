@@ -239,7 +239,7 @@ public sealed partial class MapLayerViewModel : ObservableObject
 	private void UpdateLegend()
 	{
 		GeometryKind kind = GeometryKind;
-		Legend = Style.Legend(Name).Select(e => new LegendLineViewModel(e.Label, e.Symbol?.Fill ?? "#808080", e.Symbol?.Stroke ?? "#404040", kind)).ToList();
+		Legend = Style.Legend(Name).Select(e => new LegendLineViewModel(e.Label, e.Symbol?.Fill ?? MapColors.LegendFill, e.Symbol?.Stroke ?? MapColors.LegendStroke, kind)).ToList();
 		OnPropertyChanged(nameof(Legend));
 		OnPropertyChanged(nameof(HasLegend));
 		OnPropertyChanged(nameof(SwatchFill));

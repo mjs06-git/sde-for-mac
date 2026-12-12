@@ -7,17 +7,17 @@
              x:DataType="sh:ImprovementsSheetViewModel">
   <!-- Improvements and SI: the structure's improvement projects, its market value, and the substantial improvement
        finding they add up to -->
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="2">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space2}">
       <TextBlock Classes="sheetSection" Text="{Binding Address}" />
       <TextBlock Classes="muted" Text="{Binding SettingsText}" TextWrapping="Wrap" />
     </StackPanel>
 
     <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12" Margin="0,0,12,0">
+      <StackPanel Spacing="{StaticResource Space12}" Margin="{StaticResource GapAfter12}">
         <!-- Projects -->
         <Grid ColumnDefinitions="230,*" ColumnSpacing="14">
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="{StaticResource Space6}">
             <TextBlock Classes="fieldLabel" Text="Projects (permits)" />
             <ListBox Classes="sheetList" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" Height="214" AutomationProperties.Name="Improvement projects">
               <ListBox.ItemTemplate>
@@ -33,17 +33,17 @@
           </StackPanel>
 
           <Border Grid.Column="1" Classes="card">
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource Space8}">
               <TextBlock Classes="sheetSection" Text="{Binding FormTitle}" />
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space10}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space4}">
                 <TextBlock Classes="fieldLabel" Text="Permit number" />
                 <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Date (permit or start)" />
                 <TextBox Grid.Row="1" Text="{Binding PermitNumber}" AutomationProperties.Name="Permit number" />
                 <c:DateField Grid.Row="1" Grid.Column="1" SelectedDate="{Binding ProjectDate}" HorizontalAlignment="Stretch" AutomationProperties.Name="Project date" />
-                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="fieldLabel" Text="Description" Margin="0,4,0,0" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="fieldLabel" Text="Description" Margin="{StaticResource SpaceAbove4}" />
                 <TextBox Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Description}" PlaceholderText="For example: kitchen remodel and new roof" AutomationProperties.Name="Project description" />
-                <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Cost of the improvement" Margin="0,4,0,0" />
-                <TextBlock Grid.Row="4" Grid.Column="1" Classes="fieldLabel" Text="Where the cost came from" Margin="0,4,0,0" />
+                <TextBlock Grid.Row="4" Classes="fieldLabel" Text="Cost of the improvement" Margin="{StaticResource SpaceAbove4}" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Classes="fieldLabel" Text="Where the cost came from" Margin="{StaticResource SpaceAbove4}" />
                 <NumericUpDown Grid.Row="5" Value="{Binding Cost}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" Classes="number" AutomationProperties.Name="Cost of the improvement">
                   <NumericUpDown.InnerLeftContent>
                     <TextBlock Classes="adorn" Text="$" Margin="10,0,0,0" />
@@ -55,7 +55,7 @@
               <CheckBox IsChecked="{Binding Included}" Content="Counts toward substantial improvement" />
               <TextBox Text="{Binding ExclusionReason}" IsVisible="{Binding !Included}" PlaceholderText="Why it doesn't count (for example: routine maintenance)"
                        AutomationProperties.Name="Why the project doesn't count" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                 <Button Content="Save Project" Command="{Binding SaveProjectCommand}" />
                 <Button Classes="danger" Content="Delete Project…" Command="{Binding DeleteProjectCommand}" IsVisible="{Binding !IsNewProject}" />
                 <TextBlock Classes="muted" Text="Not saved yet" VerticalAlignment="Center" IsVisible="{Binding IsProjectDirty}" />
@@ -65,7 +65,7 @@
         </Grid>
 
         <!-- Market value -->
-        <Grid ColumnDefinitions="230,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <Grid ColumnDefinitions="230,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Market value of the structure" ToolTip.Tip="The building only, before the improvement." />
           <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Where the market value came from" />
           <NumericUpDown Grid.Row="1" Value="{Binding MarketValue}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" Classes="number"
@@ -81,7 +81,7 @@
         <!-- Result -->
         <Border Classes="card" BorderThickness="0" Padding="16,12" ToolTip.Tip="A separate finding: damage assessments don't change."
                 app:ThemeBrush.Background="{Binding State, Converter={x:Static app:Converters.StatusBackgroundKey}}">
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="{StaticResource Space6}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
               <TextBlock Classes="display bold" Text="{Binding PercentText}" VerticalAlignment="Center"
                          app:ThemeBrush.Foreground="{Binding State, Converter={x:Static app:Converters.StatusForegroundKey}}" />
@@ -98,7 +98,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,4,0,0">
+            <ItemsControl ItemsSource="{Binding Lines}" Margin="{StaticResource SpaceAbove4}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="sh:SiLineViewModel">
                   <Grid ColumnDefinitions="*,100" Margin="0,1">
@@ -114,18 +114,18 @@
           </StackPanel>
         </Border>
 
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Notes for the determination" />
           <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" AutomationProperties.Name="Notes for the determination" />
         </StackPanel>
 
         <!-- Earlier determinations -->
-        <StackPanel Spacing="4" IsVisible="{Binding HasDeterminations}">
+        <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasDeterminations}">
           <TextBlock Classes="sheetSection" Text="Determinations made" />
           <ItemsControl ItemsSource="{Binding Determinations}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="sh:SiDeterminationRowViewModel">
-                <Grid ColumnDefinitions="110,*,Auto" Margin="0,2">
+                <Grid ColumnDefinitions="110,*,Auto" Margin="{StaticResource LineInset}">
                   <TextBlock Classes="secondary sm" Text="{Binding When}" />
                   <StackPanel Grid.Column="1">
                     <TextBlock Classes="sm medium" Text="{Binding Result}" />

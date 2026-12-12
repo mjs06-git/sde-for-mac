@@ -6,7 +6,7 @@
              x:Class="Sde.App.Views.RecalculateSheetView"
              x:DataType="sh:RecalculateSheetViewModel">
   <!-- Summary, then Recalculate Event…: what a fresh calculation would change, listed before anything is saved. -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" TextWrapping="Wrap"
                Text="Every assessment the Summary page counts was recalculated in memory. These are the ones whose stored values would change. Apply saves them as one batch in each assessment's history." />
     <TextBlock Classes="medium" Text="{Binding ResultText}" TextWrapping="Wrap" />
@@ -16,7 +16,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="sh:RecalculateRow">
               <Border Classes="sheetTableRow" Padding="14,8">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
                   <StackPanel>
                     <TextBlock Classes="medium" Text="{Binding Address}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="muted" Text="{Binding Fields}" TextTrimming="CharacterEllipsis" />

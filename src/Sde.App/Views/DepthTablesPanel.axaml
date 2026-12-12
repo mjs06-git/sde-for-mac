@@ -5,26 +5,26 @@
              x:Class="Sde.App.Views.DepthTablesPanel"
              x:DataType="vm:DepthTablesViewModel">
   <Border Classes="card">
-    <StackPanel Spacing="12">
+    <StackPanel Spacing="{StaticResource Space12}">
       <TextBlock Classes="h3" Text="Your depth tables"
                  ToolTip.Tip="Your community's depth-damage tables. On the Damage step, Suggest from Depth Table fills in values to accept or change. Saved as you type." />
 
-      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasTables}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding HasTables}">
         <ComboBox ItemsSource="{Binding Names}" SelectedItem="{Binding SelectedName}" Width="300"
                   PlaceholderText="Choose a table" AutomationProperties.Name="Depth table to edit" />
         <Button Command="{Binding NewTableCommand}" AutomationProperties.Name="New table">
-          <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="Plus" Size="12" /><TextBlock Text="New Table" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}"><c:Icon Kind="Plus" Size="12" /><TextBlock Text="New Table" /></StackPanel>
         </Button>
         <Button Classes="danger" Content="Delete Table…" Command="{Binding DeleteTableCommand}" IsVisible="{Binding HasTable}" />
       </StackPanel>
       <c:EmptyState IsVisible="{Binding !HasTables}" Title="No Depth Tables" Padding="12" ToolTip.Tip="One per kind of flooding and building type">
         <Button Classes="primary" Command="{Binding NewTableCommand}" AutomationProperties.Name="New table">
-          <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="Plus" Size="12" /><TextBlock Text="New Table" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}"><c:Icon Kind="Plus" Size="12" /><TextBlock Text="New Table" /></StackPanel>
         </Button>
       </c:EmptyState>
 
-      <StackPanel Spacing="10" IsVisible="{Binding HasTable}">
-        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="16">
+      <StackPanel Spacing="{StaticResource Space10}" IsVisible="{Binding HasTable}">
+        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space16}">
           <StackPanel Classes="field">
             <TextBlock Classes="fieldLabel" Text="Name" />
             <TextBox Text="{Binding TableName}" Width="300" AutomationProperties.Name="Depth table name" />
@@ -40,7 +40,7 @@
         </Grid>
 
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-          <StackPanel Spacing="4">
+          <StackPanel Spacing="{StaticResource Space4}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Classes="eyebrow" Text="Depth (ft)" Width="100" VerticalAlignment="Bottom" />
               <ItemsControl ItemsSource="{Binding ElementNames}">
@@ -49,7 +49,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <TextBlock Classes="eyebrow" Text="{Binding}" Width="78" Margin="0,0,4,0" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                    <TextBlock Classes="eyebrow" Text="{Binding}" Width="78" Margin="{StaticResource GapAfter4}" TextWrapping="Wrap" VerticalAlignment="Bottom" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
@@ -57,8 +57,8 @@
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DepthRowViewModel">
-                  <StackPanel Orientation="Horizontal" Margin="0,2">
-                    <NumericUpDown Value="{Binding Depth}" Width="92" Margin="0,0,8,0" ShowButtonSpinner="False" Minimum="-10" Maximum="100" FormatString="0.##"
+                  <StackPanel Orientation="Horizontal" Margin="{StaticResource LineInset}">
+                    <NumericUpDown Value="{Binding Depth}" Width="92" Margin="{StaticResource GapAfter8}" ShowButtonSpinner="False" Minimum="-10" Maximum="100" FormatString="0.##"
                                    AutomationProperties.Name="{Binding DepthLabel}" />
                     <ItemsControl ItemsSource="{Binding Cells}">
                       <ItemsControl.ItemsPanel>
@@ -66,7 +66,7 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:DepthCellViewModel">
-                          <NumericUpDown Value="{Binding Percent}" Width="78" Margin="0,0,4,0" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0.##"
+                          <NumericUpDown Value="{Binding Percent}" Width="78" Margin="{StaticResource GapAfter4}" ShowButtonSpinner="False" Minimum="0" Maximum="100" FormatString="0.##"
                                          AutomationProperties.Name="{Binding Label}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
@@ -80,7 +80,7 @@
             </ItemsControl>
           </StackPanel>
         </ScrollViewer>
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
           <Button Content="Add Row" Command="{Binding AddRowCommand}"
                   ToolTip.Tip="Percent damaged, 0 to 100, interpolated between depths. Empty: no suggestion." />
           <Button Content="Import from CSV…" Command="{Binding ImportCsvCommand}"

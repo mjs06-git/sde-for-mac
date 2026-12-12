@@ -41,13 +41,14 @@ public class ShellLayoutTests
 	/// usual window size the search box is full width.
 	/// </summary>
 	[AvaloniaTheory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public void TheTitleBand_FitsTheMinimumWindow(bool largerText)
+	[InlineData(TextSize.Default)]
+	[InlineData(TextSize.Larger)]
+	[InlineData(TextSize.Largest)]
+	public void TheTitleBand_FitsTheMinimumWindow(TextSize size)
 	{
 		try
 		{
-			Appearance.SetLargerText(Application.Current!, largerText);
+			Appearance.SetTextSize(Application.Current!, size);
 			using UiSession ui = WithSamples(1100, 680);
 			double inside = ui.Window.Bounds.Width - 16;
 			TextBox search = Named<TextBox>(ui, "SearchBox");
@@ -66,7 +67,7 @@ public class ShellLayoutTests
 		}
 		finally
 		{
-			Appearance.SetLargerText(Application.Current!, false);
+			Appearance.SetTextSize(Application.Current!, TextSize.Default);
 		}
 	}
 
@@ -430,7 +431,7 @@ public class ShellLayoutTests
 		{
 			"Save Now", "Undo", "Redo", "History…", "Comments…", "Copy from Another Structure…", "Set Event…", "Elevation Certificate…",
 			"Flood Depth from High-Water Marks…", "Copy from a Work Package…", "Improvements and SI…", "Appeal…", "Compliance Case…",
-			"Mark Letter as Sent…", "Move to Recently Deleted",
+			"Mark Letter as Sent…", "Move to Recently Deleted", "Copy Link",
 		};
 		List<MenuItem> commands = items.Where(i => !i.Classes.Contains("menuGroup")).ToList();
 		Assert.All(before, h => Assert.Single(commands, i => (string)i.Header == h && i.Command != null));

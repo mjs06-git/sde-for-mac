@@ -8,8 +8,8 @@
              x:DataType="vm:EnterpriseImportViewModel">
   <!-- A row of the Import tab's "Other systems" card; with a file chosen, the mapping and the preview open under it as
        cards nested in that card -->
-  <StackPanel Spacing="16">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
       <StackPanel VerticalAlignment="Center" Spacing="1">
         <TextBlock Classes="rowLabel" Text="Structures from a parcel spreadsheet" ToolTip.Tip="An assessor or GIS export (.xlsx, .csv), one structure per row" />
         <TextBlock Classes="rowDetail" IsVisible="{Binding HasFile}">
@@ -26,14 +26,14 @@
       </Panel>
     </Grid>
 
-    <StackPanel Spacing="16" IsVisible="{Binding HasFile}">
+    <StackPanel Spacing="{StaticResource Space16}" IsVisible="{Binding HasFile}">
       <!-- Sheet, header row, saved mapping -->
       <WrapPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,24,8" IsVisible="{Binding HasSeveralSheets}">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,0,24,8" IsVisible="{Binding HasSeveralSheets}">
           <TextBlock Text="Sheet" VerticalAlignment="Center" />
           <ComboBox ItemsSource="{Binding SheetNames}" SelectedItem="{Binding SelectedSheet}" MinWidth="160" AutomationProperties.Name="Sheet" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,24,8">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,0,24,8">
           <TextBlock Text="Saved mapping" VerticalAlignment="Center" />
           <ComboBox ItemsSource="{Binding SavedMappings}" SelectedItem="{Binding SelectedSaved}" MinWidth="240" PlaceholderText="None" AutomationProperties.Name="Saved mapping">
             <ComboBox.ItemTemplate>
@@ -44,11 +44,11 @@
           <Button Classes="link" Content="Delete" Command="{Binding DeleteMappingCommand}"
                   IsVisible="{Binding SelectedSaved, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
-        <CheckBox Content="First row has the column names" IsChecked="{Binding FirstRowIsHeader}" Margin="0,0,0,8" />
+        <CheckBox Content="First row has the column names" IsChecked="{Binding FirstRowIsHeader}" Margin="{StaticResource SpaceBelow8}" />
       </WrapPanel>
 
       <!-- Column mapping, in the original screen's four groups: a small table card each, two side by side -->
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space16}">
         <Grid.DataTemplates>
           <DataTemplate x:DataType="vm:EnterpriseFieldGroup">
             <Border Classes="previewCard" Margin="0,0,0,16">
@@ -60,21 +60,21 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:EnterpriseFieldRowViewModel">
                       <Border Classes="previewRow">
-                        <StackPanel Spacing="4">
+                        <StackPanel Spacing="{StaticResource Space4}">
                           <Grid ColumnDefinitions="0.75*,*">
-                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,8,0"
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}"
                                        FontWeight="{Binding IsMapped, Converter={x:Static app:Converters.BoldIf}}" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding Columns}" SelectedItem="{Binding Column}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Label, StringFormat='Column for {0}'}" />
                           </Grid>
                           <Grid ColumnDefinitions="0.75*,*" IsVisible="{Binding IsMapped}">
-                            <TextBlock Text="holds" Classes="secondary" HorizontalAlignment="Right" Margin="0,0,8,0" IsVisible="{Binding HasModes}" />
+                            <TextBlock Text="holds" Classes="secondary" HorizontalAlignment="Right" Margin="{StaticResource GapAfter8}" IsVisible="{Binding HasModes}" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" HorizontalAlignment="Stretch" IsVisible="{Binding HasModes}" AutomationProperties.Name="{Binding Label, StringFormat='What the {0} column holds'}">
                               <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ModeOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
                               </ComboBox.ItemTemplate>
                             </ComboBox>
                           </Grid>
-                          <Grid ColumnDefinitions="0.75*,*,*" IsVisible="{Binding HasTypeTexts}" ColumnSpacing="6">
+                          <Grid ColumnDefinitions="0.75*,*,*" IsVisible="{Binding HasTypeTexts}" ColumnSpacing="{StaticResource Space6}">
                             <TextBlock Text="where the text is" Classes="secondary" HorizontalAlignment="Right" Margin="0,0,2,0" TextWrapping="Wrap" TextAlignment="Right" />
                             <TextBox Grid.Column="1" Text="{Binding Owner.ResidentialText}" PlaceholderText="Residential" ToolTip.Tip="Text meaning residential" />
                             <TextBox Grid.Column="2" Text="{Binding Owner.NonResidentialText}" PlaceholderText="Non-Residential" ToolTip.Tip="Text meaning non-residential" />
@@ -93,7 +93,7 @@
       </Grid>
 
       <!-- Preview -->
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="{StaticResource Space10}">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="cardHeading" Text="What will be created" />
           <TextBlock Grid.Column="1" Classes="cardNote" Text="{Binding PreviewSummary}" />
@@ -117,8 +117,8 @@
                       <Grid ColumnDefinitions="32,48,2.2*,1.4*,2*">
                         <CheckBox IsChecked="{Binding Include}" IsEnabled="{Binding CanInclude}" AutomationProperties.Name="{Binding RowNumber, StringFormat='Import row {0}'}" />
                         <TextBlock Grid.Column="1" Text="{Binding RowNumber}" Classes="secondary num" />
-                        <TextBlock Grid.Column="2" Text="{Binding Address}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="3" Text="{Binding Owner}" Classes="secondary" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Address}" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter12}" />
+                        <TextBlock Grid.Column="3" Text="{Binding Owner}" Classes="secondary" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter12}" />
                         <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="issue" Classes.required="{Binding IsProblem}" Classes.recommended="{Binding !IsProblem}" TextWrapping="Wrap" />
                       </Grid>
                     </Border>
@@ -128,7 +128,7 @@
             </ScrollViewer>
           </DockPanel>
         </Border>
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
           <CheckBox Content="Remember this mapping" IsChecked="{Binding RememberMapping}" VerticalAlignment="Center"
                     IsVisible="{Binding SelectedSaved, Converter={x:Static ObjectConverters.IsNull}}" />
           <Button Grid.Column="1" Classes="primary" Content="Create Checked Structures" Command="{Binding ImportCommand}" IsEnabled="{Binding CanImport}" />

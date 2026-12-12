@@ -36,6 +36,7 @@ public sealed class MapWebServer : IAsyncDisposable
 		["/index.html"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
 		["/map.css"] = ("Sde.App.Maps.Web.map.css", "text/css; charset=utf-8"),
 		["/errors.js"] = ("Sde.App.Maps.Web.errors.js", "application/javascript; charset=utf-8"),
+		["/edit.js"] = ("Sde.App.Maps.Web.edit.js", "application/javascript; charset=utf-8"),
 		["/hud.js"] = ("Sde.App.Maps.Web.hud.js", "application/javascript; charset=utf-8"),
 		["/map.js"] = ("Sde.App.Maps.Web.map.js", "application/javascript; charset=utf-8"),
 		["/maplibre-gl.css"] = ("Sde.App.Maps.Web.maplibre-gl.css", "text/css; charset=utf-8"),
@@ -303,9 +304,9 @@ public sealed class MapWebServer : IAsyncDisposable
 				w.WritePropertyName("properties");
 				w.WriteStartObject();
 				w.WriteNumber("_id", f.Id);
-				w.WriteString("_fill", NormalizeCssColor(sym.Fill, "#2F6FB3"));
+				w.WriteString("_fill", NormalizeCssColor(sym.Fill, MapColors.WebFill));
 				w.WriteNumber("_fillOpacity", ExtractAlpha(sym.Fill, 0.35));
-				w.WriteString("_stroke", NormalizeCssColor(sym.Stroke, "#1B3F66"));
+				w.WriteString("_stroke", NormalizeCssColor(sym.Stroke, MapColors.WebStroke));
 				w.WriteNumber("_strokeOpacity", ExtractAlpha(sym.Stroke, 0.9));
 				w.WriteNumber("_strokeWidth", Math.Max(0.5, sym.StrokeWidth));
 				w.WriteNumber("_pointRadius", Math.Max(3, sym.PointSize / 2.0));
