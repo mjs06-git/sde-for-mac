@@ -18,12 +18,17 @@
         <ListBoxItem Content="90 Days" AutomationProperties.Name="The next 90 days" />
         <ListBoxItem Content="All" AutomationProperties.Name="Everything ahead" />
       </ListBox>
+      <Button Classes="icon toolbar" Command="{Binding Shell.Structures.ToggleInspectorCommand}" AutomationProperties.Name="Show or hide the inspector" ToolTip.Tip="Show or Hide Inspector (⌥⌘I)">
+        <c:Icon Kind="Inspector" Size="18" />
+      </Button>
       <Button Classes="primary" Content="Add to Calendar…" Command="{Binding AddToCalendarCommand}"
               ToolTip.Tip="Save these dates as a calendar file for Calendar" AutomationProperties.Name="Add these dates to Calendar" />
     </StackPanel>
   </v:PageChrome.Toolbar>
 
   <!-- The hero (how many overdue and due soon), then the dates by week and month as cards of rows -->
+  <c:ListDetailPage InspectorWidth="{Binding Shell.InspectorWidth}" IsInspectorVisible="{Binding Shell.Structures.IsInspectorVisible}"
+                    ResetInspectorWidthCommand="{Binding Shell.ResetInspectorWidthCommand}">
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Classes="statusBar onPaper">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="12,0">
@@ -71,7 +76,8 @@
                     <ItemsControl ItemsSource="{Binding Entries}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:AgendaEntryViewModel">
-                          <Button Classes="cardRow" Command="{Binding Open}" CommandParameter="{Binding}" IsEnabled="{Binding CanOpen}"
+                          <Button Classes="cardRow" Classes.selected="{Binding IsSelected}" Command="{Binding Select}" CommandParameter="{Binding}"
+                                  DoubleTapped="OnEntryDoubleTapped"
                                   AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding Entry.Title}">
                             <Button.ContextMenu>
                               <ContextMenu>
@@ -105,4 +111,39 @@
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
+
+    <!-- The selected date: what it is, when and where, and the way to its case, assessment or event -->
+    <c:ListDetailPage.Inspector>
+      <Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelection}">
+          <StackPanel Classes="inspectorStack">
+            <Border Classes="sideCard" Name="DateCard">
+              <StackPanel Spacing="14" DataContext="{Binding Selected}" x:DataType="vm:AgendaEntryViewModel">
+                <TextBlock Classes="cardTitle" Text="{Binding Heading}" TextWrapping="Wrap" />
+                <Grid Classes="facts" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Classes="factLabel" Text="Date" />
+                  <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="{Binding FullDate}" TextWrapping="Wrap" />
+                    <TextBlock Classes="danger" Text="{Binding LateText}" IsVisible="{Binding IsOverdue}" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="1" Classes="factLabel" Text="Where" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AddressText}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="2" Classes="factLabel" Text="Detail" VerticalAlignment="Top" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetailText}" TextWrapping="Wrap" />
+                </Grid>
+                <Border Classes="hairline" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Case File" Command="{ReflectionBinding DataContext.ShowCaseFileCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"
+                          CommandParameter="{Binding}" IsEnabled="{Binding HasStructure}" AutomationProperties.Name="Open the structure's case file" />
+                  <Button Classes="primary" Content="Open" Command="{ReflectionBinding DataContext.OpenSelectedCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"
+                          IsEnabled="{Binding CanOpen}" HorizontalContentAlignment="Center" AutomationProperties.Name="Open the case, assessment or event for this date" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <c:EmptyState IsVisible="{Binding !HasSelection}" Title="No Selection" />
+      </Grid>
+    </c:ListDetailPage.Inspector>
+  </c:ListDetailPage>
 </UserControl>

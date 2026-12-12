@@ -499,6 +499,30 @@ public class WorkflowPagesTests
 	}
 
 	[AvaloniaFact]
+	public void Agenda_ShowsTheSelectedDateInTheInspector()
+	{
+		using UiSession ui = WithSamples();
+		AgendaCases(ui);
+		AgendaViewModel agenda = ShowAgenda(ui);
+		Assert.False(agenda.HasSelection);
+		AgendaEntryViewModel late = agenda.Groups[0].Entries[0];
+		late.Select.Execute(late);
+		Assert.Same(late, agenda.Selected);
+		Assert.True(late.IsSelected);
+		Assert.Equal(late.Entry.Address, late.AddressText);
+
+		AgendaEntryViewModel next = agenda.Groups[1].Entries[0];
+		next.Select.Execute(next);
+		Assert.False(late.IsSelected);
+
+		// Switching the range reads the agenda again and keeps the date selected.
+		agenda.RangeIndex = 2;
+		Assert.Equal(next.Entry.RecordId, agenda.Selected.Entry.RecordId);
+		ui.Pump();
+		Assert.NotNull(ui.Window.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "DateCard"));
+	}
+
+	[AvaloniaFact]
 	public async Task Agenda_RowMenu_OpensTheCaseFile_AndCopiesTheAddress()
 	{
 		using UiSession ui = WithSamples();

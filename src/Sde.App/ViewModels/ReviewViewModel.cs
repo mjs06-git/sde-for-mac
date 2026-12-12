@@ -885,6 +885,30 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	private bool CanOpenSelected() => Selected != null;
 
+	/// <summary>
+	/// Opens the next assessment still waiting for review (Draft or Appeal) after the open one, or after the selected row
+	/// when none is open, and starts over at the top of the queue after the last.
+	/// </summary>
+	[RelayCommand]
+	private void NextUnreviewed()
+	{
+		if (Rows.Count == 0 && !IsActive)
+		{
+			Reload();
+		}
+		Guid? current = _main.Editor?.Assessment?.AssessmentID ?? Selected?.AssessmentID;
+		int at = current is Guid id ? Rows.ToList().FindIndex(r => r.AssessmentID == id) : -1;
+		ReviewRowViewModel next = Rows.Skip(at + 1).Concat(Rows.Take(Math.Max(at, 0)))
+			.FirstOrDefault(r => r.StatusValue is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current);
+		if (next == null)
+		{
+			_app.Dialogs.Notify("Nothing else to review", "No other assessment in the queue is waiting for review.");
+			return;
+		}
+		Selected = next;
+		Open(next);
+	}
+
 	/// <summary>Opens the assessment a finding is about, at its field when it names one.</summary>
 	[RelayCommand]
 	private void OpenFinding(QaFindingViewModel finding)

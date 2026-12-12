@@ -202,6 +202,7 @@
     <KeyBinding Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
     <KeyBinding Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
     <KeyBinding Gesture="Cmd+O" Command="{Binding Settings.OpenDatabaseCommand}" />
+    <KeyBinding Gesture="Cmd+Shift+U" Command="{Binding Review.NextUnreviewedCommand}" />
     <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
     <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
   </Window.KeyBindings>

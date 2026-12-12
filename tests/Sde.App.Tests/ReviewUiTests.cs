@@ -257,6 +257,34 @@ public class ReviewUiTests
 	}
 
 	[AvaloniaFact]
+	public void NextUnreviewed_OpensTheNextAssessmentWaiting_AndStartsOverAtTheEnd()
+	{
+		using UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		Guid mill = Row(ui, "48");
+		ui.Store.SetStatus(Row(ui, "700"), AssessmentStatus.Final);
+		ReviewViewModel r = ShowReview(ui);
+		Assert.Equal(new[] { mill, river }, r.Rows.Select(x => x.AssessmentID));
+
+		// Nothing selected: the first one waiting.
+		r.NextUnreviewedCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
+		// From the open assessment: the next, then back to the first.
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(river, ui.Main.Editor.Assessment.AssessmentID);
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
+
+		// A reviewed one is skipped; with none left, it says so.
+		ui.Store.SetStatus(river, AssessmentStatus.Reviewed);
+		r.Reload();
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Nothing else to review", StringComparison.Ordinal));
+		Assert.Contains(new ShortcutsSheetViewModel().Shortcuts, s => s.Keys == "⇧⌘U");
+	}
+
+	[AvaloniaFact]
 	public async Task PickASample_ListsThemUnderTheSampleFilter_AndCountsThemReviewedAsTheyAreMarked()
 	{
 		BindingErrors.Instance.Messages.Clear();

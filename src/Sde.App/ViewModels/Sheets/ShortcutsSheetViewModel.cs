@@ -24,6 +24,7 @@ public sealed class ShortcutsSheetViewModel() : SheetViewModel("Keyboard shortcu
 		new Shortcut("⌥⌘I", "Hide or show the inspector"),
 		new Shortcut("⌘K", "Search and commands"),
 		new Shortcut("⌘[  ⌘]", "Previous and next step of the assessment"),
+		new Shortcut("⇧⌘U", "Open the next assessment waiting for review"),
 		new Shortcut("0 to 4", "On a damage slider: 0, 25, 50, 75 or 100 percent"),
 		new Shortcut("⌘I", "Import SDE data"),
 		new Shortcut("⇧⌘I", "Import inspections or parcels"),
