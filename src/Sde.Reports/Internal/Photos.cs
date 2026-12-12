@@ -82,6 +82,9 @@ internal sealed class PhotoLibrary
 		return (primary, additional);
 	}
 
+	/// <summary>Every photo of the assessment in print order (the detail report's 4 and 6 per page layouts).</summary>
+	public IReadOnlyList<Photo> All(AssessmentFile file) => Ordered(file).Select(Load).ToList();
+
 	private Photo At(AssessmentFile file, int index)
 	{
 		IReadOnlyList<AttachmentRecord> list = Ordered(file);
