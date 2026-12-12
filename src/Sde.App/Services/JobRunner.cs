@@ -118,14 +118,11 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 
 	public bool HasFinished => Finished.Count > 0;
 
-	public bool ShowCard => IsBusy || HasFinished;
-
 	[RelayCommand]
 	public void ClearFinished()
 	{
 		Finished.Clear();
 		OnPropertyChanged(nameof(HasFinished));
-		OnPropertyChanged(nameof(ShowCard));
 	}
 
 	private void Record(string title, JobOutcomeKind kind, string path)
@@ -136,12 +133,10 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 			Finished.RemoveAt(Finished.Count - 1);
 		}
 		OnPropertyChanged(nameof(HasFinished));
-		OnPropertyChanged(nameof(ShowCard));
 	}
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsBusy))]
-	[NotifyPropertyChangedFor(nameof(ShowCard))]
 	public partial JobViewModel Current { get; private set; }
 
 	public bool IsBusy => Current != null;

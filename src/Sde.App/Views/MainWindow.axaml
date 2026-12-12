@@ -632,8 +632,8 @@
     </ItemsControl>
     </Panel>
 
-    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. -->
-    <Border Classes="jobCard" IsVisible="{Binding Jobs.ShowCard}" AutomationProperties.Name="Tasks">
+    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. Hidden when idle; tasks that already ended are listed under the running one. -->
+    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Tasks">
       <StackPanel Spacing="8">
         <StackPanel IsVisible="{Binding Jobs.IsBusy}">
          <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
