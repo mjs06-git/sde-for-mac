@@ -1095,6 +1095,12 @@ In the editor, use the toolbar's **Reports** pull-down to print a **Summary Repo
 Report** as a PDF. Either can include photos. **Detailed Report with Why This Number** adds a page with the
 calculation's steps after each assessment.
 
+To choose the Detailed Report's sections, open **Settings > Reports & letters** and use **Detail report**. Untick a
+section to leave it out and use **Up** and **Down** to reorder. The list also has the **Why this number** page and a
+**Methods appendix** (this database's limits), which print on pages of their own. **Photos per page** is 2 by default
+(the default and one additional photo). Choose 4 or 6 to print every photo, two across, on pages of their own. The header
+and the signature lines always print. The Summary Report always shows one photo.
+
 ### Reports for many
 On Structures, **Reports ▾** prints the same reports for the checked structures (or all shown), plus the **Percent
 Damaged List** and the **Community Report**. They print in the list's order.
