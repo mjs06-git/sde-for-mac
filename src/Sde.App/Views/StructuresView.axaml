@@ -264,6 +264,9 @@
                 <MenuItem Header="Set Event for the Checked Structures…" Command="{Binding SetEventCommand}" />
                 <MenuItem Header="Tags" ItemsSource="{Binding TagMenuItems}" />
                 <Separator />
+                <MenuItem Name="FilterByValueItem" Header="Filter by this value" Click="OnFilterByValue" />
+                <MenuItem Name="CopyCellItem" Header="Copy" Click="OnCopyCell" />
+                <Separator />
                 <MenuItem Header="Move to Recently Deleted" Classes="destructive" Command="{Binding TrashCommand}" CommandParameter="{Binding Selected}" />
               </ContextMenu>
             </DataGrid.ContextMenu>

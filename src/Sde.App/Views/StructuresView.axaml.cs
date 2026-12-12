@@ -2,6 +2,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.Layout;
 using Sde.App.Controls;
@@ -26,6 +27,13 @@ public partial class StructuresView : UserControl
 		// A right-click selects the row first, so the row menu acts on the row that was clicked.
 		Grid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
 	}
+
+	/// <summary>The column and row of the cell last right-clicked, for the cell commands in the row menu.</summary>
+	private string _cellKey;
+
+	private StructureRowViewModel _cellRow;
+
+	private string CellText => StructuresViewModel.CellText(_cellRow, _cellKey);
 
 	private StructuresViewModel Vm => (StructuresViewModel)DataContext;
 
@@ -126,9 +134,46 @@ public partial class StructuresView : UserControl
 		{
 			return;
 		}
-		if (source.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext is StructureRowViewModel row)
+		DataGridRow gridRow = source.FindAncestorOfType<DataGridRow>(includeSelf: true);
+		if (gridRow?.DataContext is StructureRowViewModel row)
 		{
 			Vm.Selected = row;
+		}
+		_cellRow = Vm.Selected;
+		_cellKey = ColumnKeyOf(gridRow, source.FindAncestorOfType<DataGridCell>(includeSelf: true));
+		foreach (MenuItem item in Grid.ContextMenu!.Items.OfType<MenuItem>())
+		{
+			if (item.Name == "FilterByValueItem")
+			{
+				item.IsEnabled = StructuresViewModel.CanFilterByValue(_cellRow, _cellKey);
+			}
+			else if (item.Name == "CopyCellItem")
+			{
+				item.IsEnabled = CellText.Length > 0;
+			}
+		}
+	}
+
+	/// <summary>The sort key of the column a cell is in: a row has a cell for every column (hidden ones too), in column order.</summary>
+	private string ColumnKeyOf(DataGridRow row, DataGridCell cell)
+	{
+		if (row == null || cell == null)
+		{
+			return null;
+		}
+		List<DataGridCell> cells = row.GetVisualDescendants().OfType<DataGridCell>().ToList();
+		List<DataGridColumn> columns = Grid.Columns.OrderBy(c => c.DisplayIndex).ToList();
+		int index = cells.IndexOf(cell);
+		return index >= 0 && index < columns.Count ? columns[index].SortMemberPath : null;
+	}
+
+	private void OnFilterByValue(object sender, RoutedEventArgs e) => Vm.FilterByValue(_cellRow, _cellKey);
+
+	private async void OnCopyCell(object sender, RoutedEventArgs e)
+	{
+		if (CellText is { Length: > 0 } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+		{
+			await clipboard.SetTextAsync(text);
 		}
 	}
 

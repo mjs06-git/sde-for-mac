@@ -125,6 +125,10 @@ public sealed partial class BulkEditSheetViewModel : SheetViewModel
 		{
 			BulkResult r = _app.Writes.Write(_ids, () => _app.Store.ApplyChanges(_ids, new[] { new FieldChange(f.Key, Value) }, ctx));
 			LastBatch = r.Changed > 0 ? r.BatchId : null;
+			if (LastBatch != null)
+			{
+				_app.ListUndo.Push(_app.ListUndo.ForBatch("Bulk Edit", LastBatch, _ids));
+			}
 			ResultText = $"Changed {Count(r.Changed)}." + (r.Locked.Count > 0 ? $" {r.Locked.Count} Final {(r.Locked.Count == 1 ? "was" : "were")} left as {(r.Locked.Count == 1 ? "it was" : "they were")}." : "");
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -222,6 +226,10 @@ public sealed partial class SearchReplaceSheetViewModel : SheetViewModel
 		{
 			BulkResult r = _app.Writes.Write(null, () => _app.Store.Replace(SelectedField, Find, ReplaceWith ?? ""));
 			LastBatch = r.Changed > 0 ? r.BatchId : null;
+			if (LastBatch != null)
+			{
+				_app.ListUndo.Push(_app.ListUndo.ForBatch("Bulk Edit", LastBatch, null));
+			}
 			ResultText = $"Changed {r.Changed} assessment{(r.Changed == 1 ? "" : "s")}." + (r.Locked.Count > 0 ? $" {r.Locked.Count} Final left as they were." : "");
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)

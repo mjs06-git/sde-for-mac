@@ -264,6 +264,8 @@ public partial class MainWindow : Window, IDialogs
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
 			Closed += (_, _) => main.CancelLayoutSave();
+			// The Edit menu leaves Undo on while a text box has the cursor (it undoes its own typing).
+			GotFocus += (_, _) => main.SetTextFocused(FocusedTextBox != null);
 			// Others' saves are checked for while the window is active (and at once when it becomes active).
 			Activated += (_, _) => main.WindowActivated(true);
 			Deactivated += (_, _) => main.WindowActivated(false);

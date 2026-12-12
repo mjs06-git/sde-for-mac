@@ -50,8 +50,8 @@
       </NativeMenuItem>
       <NativeMenuItem Header="Edit">
         <NativeMenu>
-          <NativeMenuItem Header="Undo" Gesture="Cmd+Z" Click="OnUndo" />
-          <NativeMenuItem Header="Redo" Gesture="Cmd+Shift+Z" Click="OnRedo" />
+          <NativeMenuItem Header="{Binding UndoMenuText}" IsEnabled="{Binding UndoMenuEnabled}" Gesture="Cmd+Z" Click="OnUndo" />
+          <NativeMenuItem Header="{Binding RedoMenuText}" IsEnabled="{Binding RedoMenuEnabled}" Gesture="Cmd+Shift+Z" Click="OnRedo" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Cut" Gesture="Cmd+X" Click="OnCut" />
           <NativeMenuItem Header="Copy" Gesture="Cmd+C" Click="OnCopy" />
