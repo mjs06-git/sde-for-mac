@@ -7,19 +7,19 @@
              x:Class="Sde.App.Views.TagSheetView"
              x:DataType="sh:TagSheetViewModel">
   <!-- New Tag: a name and a colour -->
-  <StackPanel Spacing="12">
+  <StackPanel Spacing="{StaticResource Space12}">
     <TextBlock Classes="secondary" Text="{Binding Intro}" IsVisible="{Binding HasIntro}" />
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBox Text="{Binding Name}" PlaceholderText="For example: Revisit" MaxLength="40" AutomationProperties.Name="Name of the tag" />
       <TextBlock Classes="danger" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
     </StackPanel>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Color" />
       <ItemsControl ItemsSource="{Binding Colours}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="2" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

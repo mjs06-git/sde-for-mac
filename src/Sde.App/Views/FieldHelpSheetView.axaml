@@ -5,12 +5,12 @@
              x:Class="Sde.App.Views.FieldHelpSheetView"
              x:DataType="sh:FieldHelpSheetViewModel">
   <!-- Done (Return) closes; opening the manual at the field's page is the action at the left -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
     <TextBlock Classes="muted" Text="{Binding Where}" TextWrapping="Wrap" />
     <TextBlock Classes="secondary" Text="{Binding MissingMessage}" TextWrapping="Wrap" IsVisible="{Binding ManualMissing}" />
     <c:SheetFooter IsDone="True" LeadingText="Open the Manual at This Page" LeadingCommand="{Binding OpenAtPageCommand}" IsLeadingVisible="{Binding ManualAvailable}">
-      <StackPanel Orientation="Horizontal" Spacing="16">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}">
         <Button Classes="link" Content="Open the Full Manual" Command="{Binding OpenManualCommand}" IsVisible="{Binding ManualAvailable}" />
         <Button Classes="link" Content="Open FEMA's SDE Page" Command="{Binding OpenFemaPageCommand}" IsVisible="{Binding ManualMissing}" />
       </StackPanel>

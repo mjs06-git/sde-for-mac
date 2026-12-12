@@ -5,6 +5,7 @@ using Sde.App.Services;
 using Sde.Core.Assessments;
 using Sde.Core.Improvements;
 using Sde.Data;
+using Sde.Reports;
 using Sde.Reports.Letters;
 
 namespace Sde.App.ViewModels;
@@ -60,6 +61,12 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		CumulativeMethodIndex = cu.Method == CumulativeMethod.TotalDamageOverCurrentValue ? 1 : 0;
 		CumulativeLookbackYears = cu.LookbackYears;
 		CumulativeThreshold = cu.ThresholdPercent;
+		DetailLayout layout = DetailLayout.Load(app.Store);
+		foreach (DetailSection section in layout.Order.Distinct().Concat(DetailLayout.DefaultOrder.Except(layout.Order)))
+		{
+			DetailRows.Add(new DetailSectionRow(section, !layout.LeftOut.Contains(section), SaveDetailLayout));
+		}
+		PhotosPerPageIndex = layout.PhotosPerPage == 6 ? 2 : layout.PhotosPerPage == 4 ? 1 : 0;
 		_loading = false;
 		foreach (DeadlineRule r in app.Store.GetDeadlineRules())
 		{
@@ -230,6 +237,48 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		});
 	}
 
+	// ───────────── Detail report layout ─────────────
+
+	public ObservableCollection<DetailSectionRow> DetailRows { get; } = new();
+
+	public static IReadOnlyList<string> PhotoLayouts { get; } = new[] { "2 photos (default and additional)", "4 photos, all of them", "6 photos, all of them" };
+
+	/// <summary>0, 1, 2: 2, 4 or 6 photos on a page.</summary>
+	[ObservableProperty]
+	public partial int PhotosPerPageIndex { get; set; }
+
+	partial void OnPhotosPerPageIndexChanged(int value) => SaveDetailLayout();
+
+	[RelayCommand]
+	private void MoveSectionUp(DetailSectionRow row) => MoveSection(row, -1);
+
+	[RelayCommand]
+	private void MoveSectionDown(DetailSectionRow row) => MoveSection(row, 1);
+
+	private void MoveSection(DetailSectionRow row, int by)
+	{
+		int at = DetailRows.IndexOf(row);
+		if (at >= 0 && at + by >= 0 && at + by < DetailRows.Count)
+		{
+			DetailRows.Move(at, at + by);
+			SaveDetailLayout();
+		}
+	}
+
+	private void SaveDetailLayout()
+	{
+		if (_loading)
+		{
+			return;
+		}
+		new DetailLayout
+		{
+			Order = DetailRows.Select(r => r.Section).ToList(),
+			LeftOut = DetailRows.Where(r => !r.Included).Select(r => r.Section).ToList(),
+			PhotosPerPage = PhotosPerPageIndex == 2 ? 6 : PhotosPerPageIndex == 1 ? 4 : 2,
+		}.Save(_app.Store);
+	}
+
 	// ───────────── Report logo ─────────────
 
 	private byte[] _logo;
@@ -286,6 +335,49 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		OnPropertyChanged(nameof(HasLogo));
 		OnPropertyChanged(nameof(LogoPreview));
 	}
+}
+
+/// <summary>One section of the Detail report on the Settings page: ticked to print, and moved up or down.</summary>
+public sealed partial class DetailSectionRow : ObservableObject
+{
+	private readonly Action _changed;
+
+	public DetailSectionRow(DetailSection section, bool included, Action changed)
+	{
+		Section = section;
+		Included = included;
+		_changed = changed;
+	}
+
+	public DetailSection Section { get; }
+
+	[ObservableProperty]
+	public partial bool Included { get; set; }
+
+	partial void OnIncludedChanged(bool value) => _changed?.Invoke();
+
+	public string Title => Section switch
+	{
+		DetailSection.Photos => "Photos",
+		DetailSection.StructureInformation => "Structure, damage and NFIP information",
+		DetailSection.CustomFields => "Custom fields",
+		DetailSection.SquareFootage => "Square footage",
+		DetailSection.CostAdjustments => "Cost adjustments",
+		DetailSection.AdditionalAdjustments => "Additional adjustments and totals",
+		DetailSection.ComputedActualCashValue => "Computed actual cash value",
+		DetailSection.ElementPercentages => "Element percentages",
+		DetailSection.PercentDamaged => "Percent damaged",
+		DetailSection.DamageSummary => "Damage summary",
+		DetailSection.OptionalUserData => "Optional user entered data",
+		DetailSection.WhyThisNumber => "Why this number (trace page)",
+		_ => "Methods appendix",
+	};
+
+	public string IncludedName => "Print " + Title;
+
+	public string UpName => "Move " + Title + " up";
+
+	public string DownName => "Move " + Title + " down";
 }
 
 /// <summary>One deadline rule on the Settings page: on or off, a number and days or months.</summary>

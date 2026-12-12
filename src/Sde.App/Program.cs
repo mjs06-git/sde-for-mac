@@ -22,7 +22,7 @@ internal sealed class Program
 		AppDomain.CurrentDomain.UnhandledException += (_, e) => Services.AppLog.Write("Unhandled exception (the app is closing)", e.ExceptionObject as Exception);
 		Services.AppSettings saved = Services.AppSettings.Load();
 		Services.Appearance.StartCompact = saved.CompactDensity;
-		Services.Appearance.StartLargerText = saved.LargerText;
+		Services.Appearance.StartTextSize = saved.TextSize;
 		Services.Motion.Enabled = !Services.MacNative.ReduceMotion;
 		StartApp(args);
 		return 0;

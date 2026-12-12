@@ -5,14 +5,14 @@
              x:Class="Sde.App.Views.BulkAutoFillSheetView"
              x:DataType="sh:BulkAutoFillSheetViewModel">
   <!-- What the online look-up found for each checked structure: one small table per structure -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" ToolTip.Tip="Values that would replace existing ones aren't checked." />
     <Button Content="Accept All Matches" Command="{Binding AcceptAllCommand}" IsVisible="{Binding HasReviews}" HorizontalAlignment="Left" />
     <ScrollViewer MaxHeight="400" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Structures}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="sh:StructureProposalsViewModel">
-            <Border Classes="sheetTable" Margin="0,0,0,12">
+            <Border Classes="sheetTable" Margin="{StaticResource SpaceBelow12}">
               <StackPanel>
                 <Border Classes="sheetTableHead">
                   <TextBlock Classes="semibold" Text="{Binding Address}" />
@@ -23,12 +23,12 @@
                   <ContentControl Content="{Binding Review}">
                     <ContentControl.ContentTemplate>
                       <DataTemplate x:DataType="sh:GeocodeReviewViewModel">
-                        <StackPanel Spacing="6">
+                        <StackPanel Spacing="{StaticResource Space6}">
   <TextBlock Classes="semibold" Text="{Binding Kind}" />
   <TextBlock Text="{Binding InputAddress, StringFormat='You entered: {0}'}" TextWrapping="Wrap" />
   <TextBlock Text="{Binding MatchedAddress, StringFormat='Census matched: {0}'}" TextWrapping="Wrap" />
   <TextBlock Classes="secondary" Text="{Binding Coordinates, StringFormat='Coordinates: {0}'}" />
-  <StackPanel Orientation="Horizontal" Spacing="8">
+  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
     <Button Content="Accept" Command="{Binding AcceptCommand}" AutomationProperties.Name="{Binding AcceptLabel}" />
     <Button Content="Skip" Command="{Binding SkipCommand}" AutomationProperties.Name="{Binding SkipLabel}" />
     <TextBlock Classes="muted" Text="{Binding StateText}" VerticalAlignment="Center" />
@@ -44,8 +44,8 @@
                       <Border Classes="sheetTableRow">
                         <Grid ColumnDefinitions="30,1.3*,1.3*,1.6*">
                           <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="{Binding CheckLabel}" VerticalAlignment="Top" />
-                          <TextBlock Grid.Column="1" Classes="medium" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
-                          <TextBlock Grid.Column="2" Text="{Binding CurrentText}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="1" Classes="medium" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
+                          <TextBlock Grid.Column="2" Text="{Binding CurrentText}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="{StaticResource GapAfter8}" />
                           <StackPanel Grid.Column="3" VerticalAlignment="Center">
                             <TextBlock Text="{Binding ProposedText}" TextWrapping="Wrap" />
                             <TextBlock Classes="issue recommended" Text="{Binding Note}" IsVisible="{Binding HasNote}" />

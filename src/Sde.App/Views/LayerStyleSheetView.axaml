@@ -6,17 +6,17 @@
              x:Class="Sde.App.Views.LayerStyleSheetView"
              x:DataType="sh:LayerStyleSheetViewModel">
   <!-- A map layer's style: its colours, its labels and when it shows, each in a grouped box -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <!-- Colours -->
     <Border Classes="card">
-    <StackPanel Spacing="8">
+    <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="Color" />
       <ListBox Classes="segmented" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" AutomationProperties.Name="How the features are colored" />
 
       <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding IsByResult}"
                  Text="Each structure in its result's color." />
 
-      <StackPanel Spacing="8" IsVisible="{Binding IsSingle}">
+      <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding IsSingle}">
         <ItemsControl ItemsSource="{Binding Swatches}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -32,13 +32,13 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
           <Border Width="18" Height="18" CornerRadius="4" Background="{Binding FillBrush}" VerticalAlignment="Center" />
           <TextBlock Classes="secondary" Text="{Binding FillName}" VerticalAlignment="Center" />
         </StackPanel>
       </StackPanel>
 
-      <StackPanel Spacing="8" IsVisible="{Binding IsCategories}">
+      <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding IsCategories}">
         <ComboBox ItemsSource="{Binding Fields}" SelectedItem="{Binding CategoryField}" PlaceholderText="Choose a field" MinWidth="260" MaxDropDownHeight="400"
                   AutomationProperties.Name="Field the colors are taken from" />
         <ScrollViewer MaxHeight="200">
@@ -46,7 +46,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="sh:StyleCategoryViewModel">
                 <CheckBox IsChecked="{Binding IsShown}" AutomationProperties.Name="{Binding SpokenName}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                     <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Fill}" BorderBrush="{Binding Stroke}" BorderThickness="1" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Label}" />
                   </StackPanel>
@@ -57,9 +57,9 @@
         </ScrollViewer>
       </StackPanel>
 
-      <StackPanel Spacing="8" IsVisible="{Binding IsRanges}">
+      <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding IsRanges}">
         <TextBlock Classes="secondary" Text="This layer has no fields that hold numbers." IsVisible="{Binding !HasNumberFields}" />
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" IsVisible="{Binding HasNumberFields}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space10}" IsVisible="{Binding HasNumberFields}">
           <ComboBox ItemsSource="{Binding NumberFields}" SelectedItem="{Binding RangeField}" PlaceholderText="Choose a number field" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Number field the ranges are taken from" />
           <NumericUpDown Grid.Column="1" Value="{Binding ClassCount}" Minimum="2" Maximum="9" Increment="1" FormatString="0" Width="110"
@@ -69,7 +69,7 @@
         <ItemsControl ItemsSource="{Binding RangeLegend}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:LegendLineViewModel">
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,1">
                 <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Fill}" BorderBrush="{Binding Stroke}" BorderThickness="1" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Label}" />
               </StackPanel>
@@ -78,7 +78,7 @@
         </ItemsControl>
       </StackPanel>
 
-      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsPoints}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding IsPoints}">
         <TextBlock Classes="secondary" Text="Point size" VerticalAlignment="Center" />
         <NumericUpDown Value="{Binding PointSize}" Minimum="3" Maximum="40" Increment="1" FormatString="0" Width="110" AutomationProperties.Name="Point size in points" />
       </StackPanel>
@@ -87,17 +87,17 @@
 
     <!-- Labels -->
     <Border Classes="card">
-    <StackPanel Spacing="8">
+    <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="Labels" />
       <CheckBox IsChecked="{Binding ShowLabels}" Content="Label the features" AutomationProperties.Name="Label the features" />
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" IsVisible="{Binding ShowLabels}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space10}" IsVisible="{Binding ShowLabels}">
         <ComboBox ItemsSource="{Binding Fields}" SelectedItem="{Binding LabelField}" HorizontalAlignment="Stretch" MaxDropDownHeight="400"
                   AutomationProperties.Name="Field the labels show" />
         <NumericUpDown Grid.Column="1" Value="{Binding LabelSize}" Minimum="7" Maximum="30" Increment="1" FormatString="0" Width="110"
                        AutomationProperties.Name="Label size in points" />
         <CheckBox Grid.Column="2" IsChecked="{Binding LabelHalo}" Content="Halo" AutomationProperties.Name="Outline the label text so it reads over anything" />
       </Grid>
-      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowLabels}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding ShowLabels}">
         <TextBlock Classes="secondary" Text="Show labels only zoomed in past 1:" VerticalAlignment="Center" />
         <NumericUpDown Value="{Binding LabelMinScale}" Minimum="0" Maximum="10000000" Increment="1000" FormatString="N0" Width="150"
                        PlaceholderText="Always" AutomationProperties.Name="Show labels only when zoomed in past this scale" />
@@ -107,14 +107,14 @@
 
     <!-- Scale range -->
     <Border Classes="card">
-    <StackPanel Spacing="8">
+    <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="When to show the layer" />
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
         <TextBlock Classes="secondary" Text="Only zoomed in past 1:" VerticalAlignment="Center" Width="190" />
         <NumericUpDown Value="{Binding MinScale}" Minimum="0" Maximum="100000000" Increment="5000" FormatString="N0" Width="150"
                        PlaceholderText="Always" AutomationProperties.Name="Show the layer only when zoomed in past this scale" />
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
         <TextBlock Classes="secondary" Text="Not zoomed in past 1:" VerticalAlignment="Center" Width="190" />
         <NumericUpDown Value="{Binding MaxScale}" Minimum="0" Maximum="100000000" Increment="500" FormatString="N0" Width="150"
                        PlaceholderText="Never" AutomationProperties.Name="Hide the layer when zoomed in past this scale" />

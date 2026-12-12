@@ -6,8 +6,8 @@
              x:Class="Sde.App.Views.WhatsNewSheetView"
              x:DataType="sh:WhatsNewSheetViewModel">
   <!-- The brand mark and the large heading, the groups of changes as cards (two to a row), then Done. -->
-  <StackPanel Spacing="20" Name="WhatsNewPanel">
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+  <StackPanel Spacing="{StaticResource Space20}" Name="WhatsNewPanel">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space16}">
       <c:Icon Classes="whatsNewMark" Kind="BrandMark" AutomationProperties.Name="SDE" />
       <TextBlock Grid.Column="1" Classes="whatsNewHeading" Text="{Binding Heading}" Name="WhatsNewHeading" />
     </Grid>

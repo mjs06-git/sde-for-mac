@@ -5,12 +5,12 @@
              x:Class="Sde.App.Views.SplitTeamsSheetView"
              x:DataType="sh:SplitTeamsSheetViewModel">
   <!-- The teams to use, with what each would get -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Intro}" TextWrapping="Wrap" />
     <ItemsControl ItemsSource="{Binding Teams}" AutomationProperties.Name="Teams to use">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="sh:SplitTeamRow">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="16" Margin="0,2">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space16}" Margin="{StaticResource LineInset}">
             <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Name}" AutomationProperties.Name="{Binding CheckName}" />
             <TextBlock Grid.Column="1" Classes="num" Text="{Binding CountText}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding RouteText}" VerticalAlignment="Center" MinWidth="110" />

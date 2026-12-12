@@ -128,7 +128,7 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 	/// point, so a county follows the state set before it). Returns the changes as <see cref="FieldInput"/> takes them;
 	/// throws a tool error naming the first refused change.
 	/// </summary>
-	private static List<FieldInputChange> Resolve(AssessmentFile copy, IReadOnlyList<FieldChangeInput> changes, SdeStore store, string what = "Change")
+	public static List<FieldInputChange> Resolve(AssessmentFile copy, IReadOnlyList<FieldChangeInput> changes, SdeStore store, string what = "Change")
 	{
 		List<FieldInputChange> resolved = new List<FieldInputChange>();
 		for (int i = 0; i < changes.Count; i++)
@@ -164,12 +164,12 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 	/// The assessment's status; a tool error when it is Final or Letter sent, or checked out to another Mac in a work
 	/// package (checked before the backup, so a refusal takes none).
 	/// </summary>
-	private static AssessmentStatusRecord RefuseLocked(SdeStore store, Guid id)
+	public static AssessmentStatusRecord RefuseLocked(SdeStore store, Guid id, string who = AiWho)
 	{
 		AssessmentStatusRecord status = store.GetStatus(id);
 		if (status.IsLocked)
 		{
-			throw Locked(status.Value);
+			throw Locked(status.Value, who);
 		}
 		if (store.GetCheckOut(id) is CheckOutRecord checkOut)
 		{
@@ -184,7 +184,7 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 	/// or checked out to another Mac. Those fields belong to every assessment of the structure, so changing them through
 	/// a Draft would change a Final one too, or be replaced when the checked-out one comes back.
 	/// </summary>
-	private static void RefuseSharedStructureChange(SdeStore store, Guid assessmentId, PropertyRecord changed)
+	public static void RefuseSharedStructureChange(SdeStore store, Guid assessmentId, PropertyRecord changed, string who = AiWho)
 	{
 		PropertyRecord stored = store.GetProperty(changed.PropertyID);
 		if (stored == null || AssessmentDiff.CompareProperty(stored, changed).Count == 0)
@@ -196,7 +196,7 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 			AssessmentStatusRecord status = store.GetStatus(other.AssessmentID);
 			if (status.IsLocked)
 			{
-				throw new McpException($"The structure's own fields (such as its address, owner, flood zone and elevations) belong to every assessment of it, and its assessment {other.AssessmentID} is {AssessmentStatuses.Label(status.Value)}, so SDE won't let an AI assistant change them. Nothing was changed. This assessment's own fields can still be changed; a person can change the structure's fields in SDE.");
+				throw new McpException($"The structure's own fields (such as its address, owner, flood zone and elevations) belong to every assessment of it, and its assessment {other.AssessmentID} is {AssessmentStatuses.Label(status.Value)}, so SDE won't let {who} change them. Nothing was changed. This assessment's own fields can still be changed; a person can change the structure's fields in SDE.");
 			}
 			if (store.GetCheckOut(other.AssessmentID) is CheckOutRecord checkOut)
 			{
@@ -207,8 +207,11 @@ public sealed partial class EditTools(SdeMcpContext sde, ILogger<EditTools> log)
 
 	private static McpException CheckedOut(AssessmentCheckedOutException ex) => new McpException(ex.Message + " Nothing was changed.");
 
-	private static McpException Locked(AssessmentStatus status) => new McpException(
-		$"This assessment is {AssessmentStatuses.Label(status)}, so SDE won't let an AI assistant change it, and nothing was changed. Only a person can reopen it, in SDE (Status, then Reopen, with a reason).");
+	/// <summary>Who the refusals name: the connected assistant, or the sde command line.</summary>
+	public const string AiWho = "an AI assistant";
+
+	private static McpException Locked(AssessmentStatus status, string who = AiWho) => new McpException(
+		$"This assessment is {AssessmentStatuses.Label(status)}, so SDE won't let {who} change it, and nothing was changed. Only a person can reopen it, in SDE (Status, then Reopen, with a reason).");
 
 	/// <summary>One call, one batch in edit history, under the connected assistant's name.</summary>
 	private static SaveContext Context(McpServer server) => new SaveContext

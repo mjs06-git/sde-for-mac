@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 
@@ -290,6 +291,27 @@ public class EmptyState : ContentControl
 	{
 		get => GetValue(TextProperty);
 		set => SetValue(TextProperty, value);
+	}
+}
+
+/// <summary>
+/// <see cref="EmptyState"/> for a list that could not be read: the same title, short sentence and buttons (such as
+/// "Try Again"), in the error colour. It has its own theme (Themes.axaml).
+/// </summary>
+public class ErrorState : EmptyState
+{
+}
+
+/// <summary>
+/// A few grey bars the height of a table row, shown while a page's list is first read in the background. It pulses
+/// under the window's "motion" class and is still otherwise. A screen reader hears "Loading" once, not each bar.
+/// </summary>
+public class SkeletonRows : TemplatedControl
+{
+	public SkeletonRows()
+	{
+		AutomationProperties.SetName(this, "Loading");
+		AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
 	}
 }
 

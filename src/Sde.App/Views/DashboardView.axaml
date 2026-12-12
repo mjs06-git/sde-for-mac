@@ -3,6 +3,7 @@
              xmlns:vm="using:Sde.App.ViewModels"
              xmlns:v="using:Sde.App.Views"
              xmlns:c="using:Sde.App.Controls"
+             xmlns:data="using:Sde.Data"
              x:Class="Sde.App.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <UserControl.Resources>
@@ -15,7 +16,7 @@
           <ColumnDefinition Width="*" MinWidth="60" />
           <ColumnDefinition Width="Auto" SharedSizeGroup="BarDetail" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="{Binding Label}" MaxWidth="200" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Label}" MaxWidth="200" Margin="{StaticResource GapAfter12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <v:StackedBar Grid.Column="1" Height="10" Segments="{Binding Segments}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
         <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center" />
       </Grid>
@@ -33,6 +34,20 @@
         </Button>
         <ContentControl IsVisible="{Binding !CanOpen}" Content="{Binding}" ContentTemplate="{StaticResource BarContent}" />
       </Panel>
+    </DataTemplate>
+    <!-- One side of Compare Events: the event's name as the heading, then counts, results and the distribution -->
+    <DataTemplate x:Key="CompareColumn" x:DataType="vm:EventColumnViewModel">
+      <Border Classes="sheetBlock">
+        <StackPanel Spacing="{StaticResource Space12}">
+          <TextBlock Classes="sheetTitle" Text="{Binding Heading}" AutomationProperties.HeadingLevel="2" />
+          <TextBlock Classes="num" Text="{Binding Structures}" />
+          <TextBlock Classes="muted" Text="Results" />
+          <ItemsControl ItemsSource="{Binding Split}" ItemTemplate="{StaticResource BarContent}" Grid.IsSharedSizeScope="True" />
+          <TextBlock Classes="muted" Text="Damage distribution" />
+          <v:DamageHistogram Classes="chart" Bins="{Binding Bins}" ScaleMax="{Binding BinMax}" Threshold="{Binding Line}" IsVisible="{Binding HasDistribution}" />
+          <TextBlock Classes="muted" Text="No results yet" IsVisible="{Binding !HasDistribution}" />
+        </StackPanel>
+      </Border>
     </DataTemplate>
   </UserControl.Resources>
 
@@ -82,9 +97,9 @@
 
   <Panel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasAnything}">
-      <StackPanel Margin="{StaticResource PagePadding}" Spacing="20">
+      <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}">
         <!-- What the last export did, and the warning while owner names are going into the GIS files -->
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="{StaticResource Space8}">
           <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="IncludeOwnerNames" />
@@ -95,26 +110,44 @@
           <TextBlock Classes="secondary" Text="{Binding LastResult}" IsVisible="{Binding HasResult}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
+        <!-- Compare Events: shown with two or more events; on, two events side by side replace the cards -->
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}" IsVisible="{Binding CanCompare}" Name="CompareBar">
+          <ToggleButton Content="Compare Events" IsChecked="{Binding Comparing, Mode=TwoWay}" AutomationProperties.Name="Compare Events"
+                        ToolTip.Tip="Show two events side by side: counts, results and damage distribution" />
+          <ComboBox ItemsSource="{Binding CompareEvents}" SelectedItem="{Binding CompareA}" IsVisible="{Binding Comparing}" MinWidth="200"
+                    AutomationProperties.Name="First event to compare" Name="CompareAPicker">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="data:EventRecord"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+          <ComboBox ItemsSource="{Binding CompareEvents}" SelectedItem="{Binding CompareB}" IsVisible="{Binding Comparing}" MinWidth="200"
+                    AutomationProperties.Name="Second event to compare" Name="CompareBPicker">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="data:EventRecord"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" IsVisible="{Binding Comparing}" Name="CompareColumns">
+          <ContentControl Content="{Binding ColumnA}" ContentTemplate="{StaticResource CompareColumn}" Name="ColumnA" />
+          <ContentControl Grid.Column="1" Content="{Binding ColumnB}" ContentTemplate="{StaticResource CompareColumn}" Name="ColumnB" />
+        </Grid>
+
         <!-- The headline band: how many are substantially damaged, the share on a big gauge, and the money and the share
              assessed beside it, all in one dark band -->
-        <Border Classes="heroBand" Name="Headline">
+        <Border Classes="heroBand" Name="Headline" IsVisible="{Binding NotComparing}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-            <StackPanel Spacing="20" VerticalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space20}" VerticalAlignment="Center">
               <TextBlock Classes="heroHeadline" Text="{Binding HeadlineText}" ToolTip.Tip="{Binding SubstantialNote}" />
               <c:StaffGauge Value="{Binding SubstantialShare}" IsEmpty="{Binding !HasAssessments}" ShowMark="False" WaterKey="GaugeDanger"
                             OnDark="True" ShowLabels="True" TrackThickness="16" MinWidth="240" Name="ShareGauge" />
             </StackPanel>
             <Border Grid.Column="1" Classes="heroFigures" VerticalAlignment="Center">
               <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="28">
-                <StackPanel Spacing="4" ToolTip.Tip="Of the assessed structures">
+                <StackPanel Spacing="{StaticResource Space4}" ToolTip.Tip="Of the assessed structures">
                   <TextBlock Classes="heroLabel" Text="Building value" />
                   <TextBlock Classes="heroFigure" Text="{Binding BuildingValue}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="4" ToolTip.Tip="Of the assessed structures">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" ToolTip.Tip="Of the assessed structures">
                   <TextBlock Classes="heroLabel" Text="Repair cost" />
                   <TextBlock Classes="heroFigure" Text="{Binding RepairCost}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="4" ToolTip.Tip="{Binding StructuresNote}">
+                <StackPanel Grid.Column="2" Spacing="{StaticResource Space4}" ToolTip.Tip="{Binding StructuresNote}">
                   <TextBlock Classes="heroLabel" Text="Assessed" />
                   <TextBlock Classes="heroFigure" Text="{Binding AssessedShareText}" />
                 </StackPanel>
@@ -124,24 +157,36 @@
         </Border>
 
         <!-- The cards, two to a row: the two charts first, then the counts -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="20">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space20}" IsVisible="{Binding NotComparing}">
           <Border Classes="sheetBlock" Name="DistributionCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Damage distribution" ToolTip.Tip="Assessments with a result, by percent damaged in 10-point bands" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding DistributionNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="DistributionTableToggle" Content="Show as Table" IsVisible="{Binding HasDistribution}"
+                              AutomationProperties.Name="Show the damage distribution as a table" />
               </Grid>
-              <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding HasDistribution}" Name="Distribution" />
+              <Panel IsVisible="{Binding HasDistribution}">
+                <v:DamageHistogram Classes="chart" Bins="{Binding DamageBins}" Threshold="{Binding SubstantialLine}" IsVisible="{Binding !#DistributionTableToggle.IsChecked}" Name="Distribution" />
+                <v:ChartTable Source="{Binding #Distribution}" IsVisible="{Binding #DistributionTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Damage distribution table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No results yet" IsVisible="{Binding !HasDistribution}" />
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="sheetBlock" Name="ProgressCard">
             <StackPanel>
-              <Grid ColumnDefinitions="*,Auto">
+              <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Classes="sheetTitle" Text="Progress over time" ToolTip.Tip="Completed assessments by inspection date" />
                 <TextBlock Grid.Column="1" Classes="chartNote" Text="{Binding ProgressNote}" />
+                <ToggleButton Grid.Column="2" Classes="sm" Margin="{StaticResource GapBefore8}" Name="ProgressTableToggle" Content="Show as Table" IsVisible="{Binding HasProgressSeries}"
+                              AutomationProperties.Name="Show progress over time as a table" />
               </Grid>
-              <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding HasProgressSeries}" Name="ProgressOverTime" />
+              <Panel IsVisible="{Binding HasProgressSeries}">
+                <v:ProgressChart Classes="chart" Points="{Binding ProgressSeries}" IsVisible="{Binding !#ProgressTableToggle.IsChecked}" Name="ProgressOverTime" />
+                <v:ChartTable Source="{Binding #ProgressOverTime}" IsVisible="{Binding #ProgressTableToggle.IsChecked}" MaxHeight="{StaticResource ChartHeight}"
+                              AutomationProperties.Name="Progress over time table" />
+              </Panel>
               <TextBlock Classes="muted" Text="No inspection dates yet" IsVisible="{Binding !HasProgressSeries}" />
             </StackPanel>
           </Border>
@@ -149,7 +194,7 @@
           <Border Grid.Row="1" Grid.Column="1" Classes="sheetBlock">
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Event summary" ToolTip.Tip="{Binding Subtitle}" />
-              <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+              <StackPanel Spacing="{StaticResource Space8}" Grid.IsSharedSizeScope="True">
                 <Grid IsVisible="{Binding IsAllEvents}">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="SummaryLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                   <TextBlock Classes="summaryLabel" Text="Event name" />
@@ -199,9 +244,9 @@
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Inspectors" />
               <ItemsControl ItemsSource="{Binding ByInspector}" ItemTemplate="{StaticResource BarRow}" Grid.IsSharedSizeScope="True" />
-              <StackPanel IsVisible="{Binding HasInspectorCalibration}" Margin="0,12,0,0" Spacing="4"
+              <StackPanel IsVisible="{Binding HasInspectorCalibration}" Margin="0,12,0,0" Spacing="{StaticResource Space4}"
                           ToolTip.Tip="Mean percent damaged by inspector, in points from the event's mean and from other inspectors' assessments within the neighbor radius (Settings, Methods)">
-                <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="{StaticResource Space8}">
                   <TextBlock Classes="muted" Text="Calibration" />
                   <TextBlock Grid.Column="1" Classes="muted" Text="Counted" TextAlignment="Right" />
                   <TextBlock Grid.Column="2" Classes="muted" Text="Mean" TextAlignment="Right" />
@@ -211,7 +256,7 @@
                 <ItemsControl ItemsSource="{Binding InspectorCalibration}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:InspectorRowViewModel">
-                      <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8" Margin="0,2" AutomationProperties.Name="{Binding SpokenName}">
+                      <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="{StaticResource Space8}" Margin="{StaticResource LineInset}" AutomationProperties.Name="{Binding SpokenName}">
                         <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="1" Classes="secondary num" Text="{Binding Counted}" TextAlignment="Right" />
                         <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Mean}" TextAlignment="Right" />
@@ -248,7 +293,7 @@
           <Border Grid.Row="4" Grid.Column="1" Classes="sheetBlock" IsVisible="{Binding HasCompliance}">
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Compliance" />
-              <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+              <StackPanel Spacing="{StaticResource Space8}" Grid.IsSharedSizeScope="True">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                   <TextBlock Classes="summaryLabel" Text="Open cases" />
@@ -277,7 +322,7 @@
         </Grid>
 
         <!-- What the bar colours mean -->
-        <StackPanel Orientation="Horizontal" Spacing="16" Margin="4,0,0,0" ToolTip.Tip="Bars are split by result">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}" Margin="4,0,0,0" ToolTip.Tip="Bars are split by result">
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSubstantialDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Substantial" /></StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusCloseDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Near threshold" /></StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusNotSubstantialDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Not substantial" /></StackPanel>
@@ -288,7 +333,7 @@
 
     <!-- Nothing to sum up: the same first steps as an empty Structures list -->
     <c:EmptyState IsVisible="{Binding !HasAnything}" Title="No Structures" Name="SummaryEmptyState">
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
         <Button Classes="primary" Content="New Structure" Command="{Binding Shell.Structures.NewStructureCommand}" CommandParameter="1"
                 ToolTip.Tip="A new residential structure (⌘N)" />
         <Button Content="Open Sample Database" Command="{Binding Shell.OpenSampleDatabaseCommand}" IsVisible="{Binding Shell.Structures.CanOpenSample}"

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Sde.App.Services;
 using Sde.App.ViewModels;
@@ -80,9 +81,32 @@ public partial class App : Application
 				services.Settings.EndSession();
 			};
 			desktop.MainWindow = window;
+			// Finder: a database or community profile opened with SDE, or an sde:// link clicked.
+			if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
+			{
+				activation.Activated += (_, e) =>
+				{
+					switch (e)
+					{
+						case FileActivatedEventArgs files:
+							foreach (string path in files.Files.Select(f => f.TryGetLocalPath()).Where(p => p != null))
+							{
+								_ = main.OpenExternalAsync(path);
+							}
+							break;
+						case ProtocolActivatedEventArgs link:
+							_ = main.OpenExternalAsync(link.Uri.ToString());
+							break;
+					}
+				};
+			}
 			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
 			window.Opened += (_, _) =>
 			{
+				foreach (string arg in (desktop.Args ?? []).Where(a => !a.StartsWith('-')))
+				{
+					_ = main.OpenExternalAsync(arg);
+				}
 				_ = main.RecoverFromCrashAsync(crashed);
 				_ = main.ShowWhatsNewIfUpdated();
 				_ = main.ShowWalkthroughIfFirstRun();

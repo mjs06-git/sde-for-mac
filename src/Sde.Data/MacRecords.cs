@@ -92,6 +92,9 @@ public static class SaveVia
 	/// <summary>The map: Set location, dragging a structure, copying values from a map layer.</summary>
 	public const string Map = "Map";
 
+	/// <summary>The sde command line (edit).</summary>
+	public const string CommandLine = "Command line";
+
 	/// <summary>An AI assistant connected through SDE's MCP server.</summary>
 	public const string AiAssistant = "AI assistant";
 

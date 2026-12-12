@@ -64,6 +64,8 @@
     <Setter Property="Margin" Value="0,2,0,18" />
   </Style>
   <Style Selector="TextBlock.sheetHeading">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -85,7 +87,7 @@
   <!-- Motion: the scrim fades in and the card slides down into place, only under the window's "motion" class -->
   <Style Selector=":is(Window).motion Border.scrim[IsVisible=True]">
     <Style.Animations>
-      <Animation Duration="0:0:0.18" Easing="CubicEaseOut">
+      <Animation Duration="{StaticResource MotionStandard}" Easing="CubicEaseOut">
         <KeyFrame Cue="0%">
           <Setter Property="Opacity" Value="0" />
         </KeyFrame>
@@ -97,7 +99,7 @@
   </Style>
   <Style Selector=":is(Window).motion Border.scrim[IsVisible=True] > Border.sheet">
     <Style.Animations>
-      <Animation Duration="0:0:0.18" Easing="CubicEaseOut">
+      <Animation Duration="{StaticResource MotionStandard}" Easing="CubicEaseOut">
         <KeyFrame Cue="0%">
           <Setter Property="TranslateTransform.Y" Value="-14" />
         </KeyFrame>
@@ -183,7 +185,7 @@
 
   <Style Selector=":is(Window).motion Panel#PaletteLayer[IsVisible=True]">
     <Style.Animations>
-      <Animation Duration="0:0:0.14" Easing="CubicEaseOut">
+      <Animation Duration="{StaticResource MotionShort}" Easing="CubicEaseOut">
         <KeyFrame Cue="0%">
           <Setter Property="Opacity" Value="0" />
         </KeyFrame>
