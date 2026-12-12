@@ -222,6 +222,33 @@
             </Grid>
           </StackPanel>
         </Border>
+        <!-- The structure's photos beside the damage entry: click one for Quick Look -->
+        <Border Classes="formGroup" Name="DamagePhotoStrip" IsVisible="{Binding Editor.Photos.Count, Converter={x:Static app:Converters.IsPositive}}">
+          <StackPanel Spacing="{StaticResource Space8}">
+            <TextBlock Classes="h3" Text="Photos" ToolTip.Tip="Click a photo to see it large. Add or change photos on the last step." />
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Editor.Photos}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ed:PhotoViewModel">
+                    <Button Background="Transparent" Classes="photoThumb" ToolTip.Tip="{Binding Description}"
+                            Command="{Binding $parent[ItemsControl].((ed:DamageSectionViewModel)DataContext).Editor.QuickLookCommand}" CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding FileName, StringFormat='Quick Look {0}'}">
+                      <Border CornerRadius="6" ClipToBounds="True" Height="84" Width="112" Background="{DynamicResource BgSubtle}">
+                        <Panel>
+                          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+                          <TextBlock Text="{Binding FileName}" IsVisible="{Binding !HasThumbnail}" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted" TextTrimming="CharacterEllipsis" />
+                        </Panel>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
         <Border Classes="formGroup">
           <StackPanel>
             <Border Classes="tableHead">

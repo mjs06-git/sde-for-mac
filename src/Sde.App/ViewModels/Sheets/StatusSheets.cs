@@ -54,9 +54,26 @@ public sealed partial class HistorySheetViewModel : SheetViewModel
 	public HistorySheetViewModel(string address, IEnumerable<EditHistoryRecord> rows, Func<Task> saveSnapshot = null)
 		: base("History of " + address)
 	{
-		Rows = rows.Select(r => new HistoryRowViewModel(r)).ToList();
+		List<EditHistoryRecord> all = rows.ToList();
+		_all = all.Select(r => new HistoryRowViewModel(r)).ToList();
+		HasReviewed = EditHistoryReading.LastReviewed(all) != null;
+		HashSet<EditHistoryRecord> since = EditHistoryReading.ChangedSinceReviewed(all).ToHashSet();
+		_since = _all.Where(r => since.Contains(r.Row)).ToList();
 		_saveSnapshot = saveSnapshot;
 	}
+
+	private readonly List<HistoryRowViewModel> _all;
+	private readonly List<HistoryRowViewModel> _since;
+
+	/// <summary>The assessment has been marked Reviewed at least once, so "Changed since Reviewed" has something to measure from.</summary>
+	public bool HasReviewed { get; }
+
+	/// <summary>Show only the field changes made after the assessment was last marked Reviewed.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Rows), nameof(IsEmpty), nameof(EmptyText))]
+	public partial bool ShowChangedSinceReviewed { get; set; }
+
+	public string EmptyText => ShowChangedSinceReviewed ? "Nothing has changed since this assessment was marked Reviewed." : "Nothing has been recorded for this assessment yet.";
 
 	public bool HasSnapshot => _saveSnapshot != null;
 
@@ -64,7 +81,7 @@ public sealed partial class HistorySheetViewModel : SheetViewModel
 	[RelayCommand(CanExecute = nameof(HasSnapshot))]
 	private Task SaveSnapshot() => _saveSnapshot();
 
-	public IReadOnlyList<HistoryRowViewModel> Rows { get; }
+	public IReadOnlyList<HistoryRowViewModel> Rows => ShowChangedSinceReviewed ? _since : _all;
 
 	public bool IsEmpty => Rows.Count == 0;
 }

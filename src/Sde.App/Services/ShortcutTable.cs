@@ -32,9 +32,10 @@ public static class ShortcutTable
 		new ShortcutEntry("Cmd+Shift+Z", "Redo", "Edit"),
 		new ShortcutEntry("Cmd+X", "Cut", "Edit"),
 		new ShortcutEntry("Cmd+C", "Copy", "Edit"),
-		new ShortcutEntry("Cmd+V", "Paste", "Edit"),
+		new ShortcutEntry("Cmd+V", "Paste (in a damage box, a column of percentages from a spreadsheet fills it and the rows below)", "Edit"),
 		new ShortcutEntry("Cmd+A", "Select all", "Edit"),
 		new ShortcutEntry("Cmd+F", "Search the structures", "Edit"),
+		new ShortcutEntry(null, "In the assessment: fill the field with the last value you entered for it", "Edit", "⌘D"),
 		new ShortcutEntry(null, "Structures, Map, Summary, Review, Compliance, Assignments, Recently deleted, Import & export, Agenda", "View", "⌘1 to ⌘9"),
 		new ShortcutEntry("Ctrl+Cmd+S", "Hide or show the sidebar", "View"),
 		new ShortcutEntry("Alt+Cmd+I", "Hide or show the inspector", "View"),
@@ -46,7 +47,7 @@ public static class ShortcutTable
 		new ShortcutEntry("Cmd+Alt+OemCloseBrackets", "Next step of the assessment", "View"),
 		new ShortcutEntry(null, "On a damage slider: 0, 25, 50, 75 or 100 percent", "View", "0 to 4"),
 		new ShortcutEntry("Cmd+M", "Minimize the window", "Window"),
-		new ShortcutEntry(null, "Open the selected structure", "Window", "Return"),
+		new ShortcutEntry(null, "Open the selected structure; in the assessment, move to the next field (not in notes)", "Window", "Return"),
 		new ShortcutEntry("Escape", "Close the panel in front", "Window", "Esc"),
 	};
 

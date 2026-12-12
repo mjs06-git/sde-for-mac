@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -23,6 +24,12 @@ public partial class AssessmentEditorView : UserControl
 		AddHandler(DragDrop.DropEvent, OnDrop);
 		// Seen before the slider handles arrow keys itself.
 		AddHandler(KeyDownEvent, OnSliderKey, RoutingStrategies.Tunnel);
+		// Seen before the box (a one-line text box takes Return itself); date and number boxes are left to commit first.
+		AddHandler(KeyDownEvent, OnEnterKey, RoutingStrategies.Tunnel);
+		// Seen before a text box could use ⌘D.
+		AddHandler(KeyDownEvent, OnRepeatKey, RoutingStrategies.Tunnel);
+		// Paste (⌘V or Edit, Paste) in a damage box fills it and the rows below from a pasted column.
+		AddHandler(TextBox.PastingFromClipboardEvent, OnPasteDamage);
 		// Photos are reordered by dragging them by their handle.
 		AddHandler(PointerPressedEvent, OnPhotoHandlePressed, RoutingStrategies.Tunnel);
 		// A photo's picture can be dragged out to Finder or an email too (a click still opens it).
@@ -102,6 +109,55 @@ public partial class AssessmentEditorView : UserControl
 			holder.BringIntoView();
 			(input ?? holder).Focus(NavigationMethod.Tab);
 		}, DispatcherPriority.Background);
+	}
+
+	/// <summary>Return in a one-line box or a closed drop-down goes to the next field in the step. Notes keep Return for a new line.</summary>
+	private void OnEnterKey(object sender, KeyEventArgs e)
+	{
+		if (e.Handled || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is not Control source || this.FindControl<ScrollViewer>("StepScroller") is not ScrollViewer step
+			|| source.FindAncestorOfType<Controls.DateField>() != null || source.GetVisualAncestors().OfType<ComboBox>().Any(c => c.IsDropDownOpen))
+		{
+			return;
+		}
+		if (source is not (TextBox { AcceptsReturn: false } or ComboBox { IsDropDownOpen: false }))
+		{
+			return;
+		}
+		// The boxes in the step, in the order they are laid out (each field's info button is skipped).
+		List<Control> stops = step.GetVisualDescendants().OfType<Control>()
+			.Where(c => c is TextBox or ComboBox or CheckBox && c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible && c.FindAncestorOfType<ComboBox>() == null)
+			.ToList();
+		int at = stops.IndexOf(source);
+		if (at >= 0 && at + 1 < stops.Count)
+		{
+			stops[at + 1].Focus(NavigationMethod.Tab);
+			stops[at + 1].BringIntoView();
+			e.Handled = true;
+		}
+	}
+
+	private async void OnPasteDamage(object sender, RoutedEventArgs e)
+	{
+		if (e.Source is not TextBox box || box.FindAncestorOfType<NumericUpDown>()?.DataContext is not ElementRowViewModel row || Vm == null)
+		{
+			return;
+		}
+		e.Handled = true;
+		string text = TopLevel.GetTopLevel(this)?.Clipboard is IClipboard clipboard ? await clipboard.TryGetTextAsync() : null;
+		Vm.PasteDamage(row, text);
+	}
+
+	/// <summary>⌘D fills the focused field with the last value entered for it.</summary>
+	private void OnRepeatKey(object sender, KeyEventArgs e)
+	{
+		if (e.Key != Key.D || e.KeyModifiers != KeyModifiers.Meta || e.Source is not Control source || Vm == null)
+		{
+			return;
+		}
+		if (source.GetSelfAndVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<FieldViewModel>().FirstOrDefault() is FieldViewModel field)
+		{
+			e.Handled = Vm.RepeatLastValue(field);
+		}
 	}
 
 	/// <summary>On a damage slider, 0 to 4 jump to 0, 25, 50, 75 and 100 percent.</summary>

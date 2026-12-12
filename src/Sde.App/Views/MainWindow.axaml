@@ -184,6 +184,7 @@
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HistorySheetViewModel"><v:HistorySheetView /></DataTemplate>
     <DataTemplate DataType="sh:NameSheetViewModel"><v:NameSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:BuildingPresetSheetViewModel"><v:BuildingPresetSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkEditSheetViewModel"><v:BulkEditSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SearchReplaceSheetViewModel"><v:SearchReplaceSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CopyFromSheetViewModel"><v:CopyFromSheetView /></DataTemplate>
@@ -521,6 +522,8 @@
                                   ToolTip.Tip="{Binding CompareAssessmentsTip}" ToolTip.ShowOnDisabled="True" />
                         <Separator />
                         <MenuItem Classes="menuGroup" Header="Fill In" />
+                        <MenuItem Header="Apply Building Preset…" Command="{Binding ApplyBuildingPresetFromListCommand}" IsEnabled="{Binding IsEditable}" />
+                        <MenuItem Header="Save Building as Preset…" Command="{Binding SaveBuildingPresetCommand}" />
                         <MenuItem Header="Copy from Another Structure…" Command="{Binding CopyFromCommand}" IsEnabled="{Binding IsEditable}" />
                         <MenuItem Header="Copy from a Work Package…" Command="{Binding CopyFromPackageCommand}" IsEnabled="{Binding IsEditable}" />
                         <MenuItem Header="Elevation Certificate…" Command="{Binding ImportElevationCertificateCommand}" IsEnabled="{Binding IsEditable}" />
@@ -554,6 +557,7 @@
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuItem Header="Residential Structure" InputGesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
                     <MenuItem Header="Non-Residential Structure" InputGesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
+                    <MenuItem Header="Structure from Building Preset…" Command="{Binding Structures.NewFromPresetCommand}" />
                     <Separator />
                     <MenuItem Header="Import Inspections or Parcels…" InputGesture="Cmd+Shift+I" Command="{Binding OpenSourceImportCommand}" />
                     <MenuItem Header="Import SDE Data…" InputGesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />

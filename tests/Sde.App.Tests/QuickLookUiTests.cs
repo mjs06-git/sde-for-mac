@@ -55,6 +55,33 @@ public class QuickLookUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task TheDamageStep_ShowsThePhotos_AndAClickOpensQuickLook()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		editor.SelectedSection = editor.Sections.OfType<DamageSectionViewModel>().Single();
+		ui.Pump();
+		Border strip = ui.Window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DamagePhotoStrip");
+		Assert.True(strip.IsEffectivelyVisible);
+		List<Button> thumbs = strip.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("photoThumb")).ToList();
+		Assert.Equal(3, thumbs.Count);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		thumbs[1].Command.Execute(thumbs[1].CommandParameter);
+		ui.Pump();
+		QuickLookSheetViewModel sheet = Assert.IsType<QuickLookSheetViewModel>(ui.Main.Sheets.Current);
+		await sheet.Loaded;
+		Assert.Equal("2 of 3", sheet.PositionText);
+		ui.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+		ui.Pump();
+		Assert.False(ui.Main.Sheets.HasSheet);
+
+		// Without photos there is no strip.
+		editor.Photos.Clear();
+		ui.Pump();
+		Assert.False(strip.IsEffectivelyVisible);
+	}
+
+	[AvaloniaFact]
 	public async Task TheArrowKeys_Step_AndSpaceCloses()
 	{
 		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
