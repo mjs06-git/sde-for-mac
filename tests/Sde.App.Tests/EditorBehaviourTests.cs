@@ -1,9 +1,16 @@
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Page = Sde.App.ViewModels.Page;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Fields;
+using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
+using Sde.Core.Records;
 using Sde.Data;
 
 namespace Sde.App.Tests;
@@ -297,6 +304,157 @@ public class EditorBehaviourTests
 		await target.Main.ImportExport.RunImportCommand.ExecuteAsync(null);
 		Assert.Equal(3, target.Store.ListStructures().Count);
 		Assert.Contains(target.Dialogs.Notifications, n => n.StartsWith("Import complete"));
+	}
+
+	[Theory]
+	[InlineData("40\n50\n60", new[] { 40, 50, 60 })]
+	[InlineData("40%\r\n 12 % \r\n", new[] { 40, 12 })]
+	[InlineData("0\t100", new[] { 0, 100 })]
+	[InlineData("101\n-5", new[] { 100, 0 })]
+	public void DamagePaste_ReadsPercentsAsTyped(string text, int[] expected)
+	{
+		IReadOnlyList<decimal> values = DamagePaste.Parse(text, out string error);
+		Assert.Null(error);
+		Assert.Equal(expected.Select(x => (decimal)x), values);
+	}
+
+	[Theory]
+	[InlineData("40\nabc")]
+	[InlineData("40\n\n50")]
+	[InlineData("")]
+	public void DamagePaste_RefusesWhatTypingWouldNot(string text)
+	{
+		Assert.Null(DamagePaste.Parse(text, out string error));
+		Assert.NotNull(error);
+	}
+
+	[AvaloniaFact]
+	public void BuildingPresets_AreSavedFromTheEditor_AndAppliedToNewStructures()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel ranch = OpenRanch(ui);
+		int? foundation = ranch.Property.FoundationTypeID;
+		int? quality = ranch.Property.StructureQualityID;
+		string notes = ranch.Property.StructureInformation;
+
+		// Save: asks for a name.
+		ranch.SaveBuildingPresetCommand.Execute(null);
+		ui.Pump();
+		NameSheetViewModel ask = Assert.IsType<NameSheetViewModel>(ui.Main.Sheets.Current);
+		ask.Name = "Ranch on slab";
+		ask.OkCommand.Execute(null);
+		ui.Pump();
+		BuildingPreset saved = Assert.Single(ui.Store.GetBuildingPresets());
+		Assert.Equal("Ranch on slab", saved.Name);
+		Assert.Equal(foundation?.ToString(), saved.Values[nameof(PropertyRecord.FoundationTypeID)]);
+		Assert.DoesNotContain(nameof(PropertyRecord.StructureInformation), saved.Values.Keys);
+		Assert.DoesNotContain(nameof(PropertyRecord.YearOfConstruction), saved.Values.Keys);
+
+		// New, Structure from Building Preset: a new structure with the building fields filled in and nothing else.
+		ui.Main.Structures.NewFromPresetCommand.Execute(null);
+		ui.Pump();
+		BuildingPresetSheetViewModel list = Assert.IsType<BuildingPresetSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal("Ranch on slab", list.Selected.Name);
+		list.UseCommand.Execute(null);
+		ui.Pump();
+		AssessmentEditorViewModel created = ui.Main.Editor;
+		Assert.NotSame(ranch, created);
+		Assert.Equal(foundation, created.Property.FoundationTypeID);
+		Assert.Equal(quality, created.Property.StructureQualityID);
+		Assert.Equal(1, created.Property.StructureTypeID);
+		Assert.Null(created.Property.YearOfConstruction);
+		Assert.Null(created.Property.StreetName);
+		Assert.Equal("Editing…", created.SaveState);   // went through the normal setters
+
+		// Apply in the editor writes only the preset's fields.
+		created.Property.YearOfConstruction = 1999;
+		created.ApplyBuildingPreset(new BuildingPreset { Name = "Only quality", Values = { [nameof(PropertyRecord.StructureQualityID)] = ranch.Property.StructureQualityID.ToString() } });
+		Assert.Equal(1999, created.Property.YearOfConstruction);
+		Assert.Equal(foundation, created.Property.FoundationTypeID);
+		Assert.Equal(notes, ranch.Property.StructureInformation);
+	}
+
+	[Fact]
+	public void DamagePaste_KeepsDecimalsAsPercents() => Assert.Equal(new[] { 0.4m, 12.5m }, DamagePaste.Parse("0.4\n12.5%", out _));
+
+	[AvaloniaFact]
+	public void AFieldShowsWhoLastChangedIt_AndHistoryCanBeLimitedToSinceReviewed()
+	{
+		using UiSession ui = new UiSession();
+		DateTime now = new DateTime(2026, 10, 1, 9, 0, 0);
+		ui.Store.Clock = () => now;
+		ui.Store.UserName = "Pat";
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		Guid id = f.Assessment.AssessmentID;
+		now = now.AddMinutes(30);
+		ui.Store.SetStatus(id, AssessmentStatus.Reviewed);
+		now = now.AddMinutes(30);
+		ui.Store.UserName = "Lee";
+		AssessmentFile again = ui.Store.LoadAssessment(id);
+		again.Assessment.InspectorName = "Lee Park";
+		ui.Store.SaveAssessment(again);
+
+		ui.Main.OpenAssessment(id);
+		ui.Pump();
+		AssessmentEditorViewModel e = ui.Main.Editor;
+		TextFieldViewModel inspector = Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName));
+		Assert.Contains("Last changed by Lee on Oct 1, 2026 10:00 AM", inspector.HistoryText);
+		Assert.Contains("Was: Inspector A.", inspector.HistoryText);
+		Assert.Null(Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorPhoneNumber)).HistoryText);
+
+		e.SelectedSection = e.Sections[2];
+		ui.Pump();
+		Button button = ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Last change to Inspector");
+		Assert.NotNull(button.Flyout);
+		Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Last change to Inspector phone");
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		// An edit made now replaces the text without reading the history again.
+		inspector.Text = "Lee P.";
+		Assert.Equal("Last changed by you, just now.", inspector.HistoryText);
+
+		e.Save();
+		e.ShowHistoryCommand.Execute(null);
+		ui.Pump();
+		HistorySheetViewModel history = Assert.IsType<HistorySheetViewModel>(ui.Main.Sheets.Current);
+		Assert.True(history.HasReviewed);
+		int all = history.Rows.Count;
+		history.ShowChangedSinceReviewed = true;
+		Assert.All(history.Rows, r => Assert.Equal("Lee", r.Row.ChangedBy));
+		Assert.Contains(history.Rows, r => r.Row.Field == "Assessment.InspectorName");
+		Assert.True(history.Rows.Count < all);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+	}
+
+	[AvaloniaFact]
+	public async Task PastingAColumn_FillsTheRowsFromTheFocusedOneDown_AsOneUndoStep()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.SelectedSection = e.Sections.OfType<DamageSectionViewModel>().Single();
+		ui.Pump();
+		decimal[] before = e.Elements.Select(x => x.UserDamage).ToArray();
+		NumericUpDown box = ui.Window.GetVisualDescendants().OfType<NumericUpDown>().First(n => n.IsEffectivelyVisible && n.DataContext == e.Elements[2]);
+		await ui.Window.Clipboard.SetTextAsync("5%\n15\n25.5\n");
+		TextBox inner = box.GetVisualDescendants().OfType<TextBox>().First();
+		inner.Focus();
+		inner.Paste();   // what ⌘V and Edit, Paste both do
+		await Task.Delay(100);
+		ui.Pump();
+		Assert.Equal(new[] { 5m, 15m, 25.5m }, e.Elements.Skip(2).Take(3).Select(x => x.UserDamage));
+		Assert.Equal(before[0], e.Elements[0].UserDamage);
+		Assert.Equal(before[5], e.Elements[5].UserDamage);
+
+		e.Undo();   // the editor reloads, so look at the new one
+		ui.Pump();
+		Assert.Equal(before, ui.Main.Editor.Elements.Select(x => x.UserDamage));
+		e = ui.Main.Editor;
+
+		// A bad line pastes nothing and says why; so does more values than rows.
+		Assert.False(e.PasteDamage(e.Elements[0], "10\nlots"));
+		Assert.False(e.PasteDamage(e.Elements[^1], "10\n20"));
+		Assert.Equal(before, e.Elements.Select(x => x.UserDamage));
+		Assert.Equal(2, ui.Dialogs.Notifications.Count(n => n.Contains("Not pasted")));
 	}
 
 	/// <summary>A 1×1 PNG.</summary>

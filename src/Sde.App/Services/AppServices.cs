@@ -435,6 +435,9 @@ public sealed class WindowPlacement
 /// <summary>The open database and app-wide services.</summary>
 public sealed class AppServices
 {
+	/// <summary>The last value entered for each editor field (by <see cref="Fields.FieldViewModel.HelpKey"/>) since the app opened, for Repeat.</summary>
+	public Dictionary<string, object> LastEntered { get; } = new();
+
 	public AppServices(IDialogs dialogs)
 	{
 		Dialogs = dialogs;
