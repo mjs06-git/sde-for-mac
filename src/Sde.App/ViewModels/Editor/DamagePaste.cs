@@ -7,7 +7,7 @@ public static class DamagePaste
 {
 	/// <summary>
 	/// The percentages in <paramref name="text"/>, in order, or null with <paramref name="error"/> saying which line was refused.
-	/// Values are percents as typed (0.4 is 0.4 percent, not 40). Blank lines at the end are ignored; a blank one between values is refused.
+	/// Values are percents as typed (0.4 is 0.4 percent, not 40), held to 0 to 100 as typing them is. Blank lines at the end are ignored; a blank one between values is refused.
 	/// </summary>
 	public static IReadOnlyList<decimal> Parse(string text, out string error)
 	{
@@ -30,12 +30,7 @@ public static class DamagePaste
 				error = cell.Length == 0 ? "A line is blank." : $"“{cell}” isn't a number.";
 				return null;
 			}
-			if (v is < 0 or > 100)
-			{
-				error = $"{cell} is outside 0 to 100 percent.";
-				return null;
-			}
-			values.Add(v);
+			values.Add(Math.Clamp(v, 0m, 100m));   // like typing: the damage box clamps to 0 to 100
 		}
 		return values;
 	}

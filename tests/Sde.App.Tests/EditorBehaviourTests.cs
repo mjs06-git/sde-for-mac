@@ -310,6 +310,7 @@ public class EditorBehaviourTests
 	[InlineData("40\n50\n60", new[] { 40, 50, 60 })]
 	[InlineData("40%\r\n 12 % \r\n", new[] { 40, 12 })]
 	[InlineData("0\t100", new[] { 0, 100 })]
+	[InlineData("101\n-5", new[] { 100, 0 })]
 	public void DamagePaste_ReadsPercentsAsTyped(string text, int[] expected)
 	{
 		IReadOnlyList<decimal> values = DamagePaste.Parse(text, out string error);
@@ -320,8 +321,6 @@ public class EditorBehaviourTests
 	[Theory]
 	[InlineData("40\nabc")]
 	[InlineData("40\n\n50")]
-	[InlineData("101")]
-	[InlineData("-5")]
 	[InlineData("")]
 	public void DamagePaste_RefusesWhatTypingWouldNot(string text)
 	{
