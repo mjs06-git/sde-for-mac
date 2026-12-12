@@ -129,6 +129,15 @@ You can drop a file anywhere on the window. While you drag, SDE says what it rec
 Anything else gets a short note that SDE can't import it. Nothing is dropped while a sheet is open. The drop zones on
 Import & Export, Import Inspections or Parcels and the Photos step still work as before.
 
+### Opening files and links from Finder
+Double-click a database (.sqlite) and choose SDE in **Open With** (SDE is offered, not forced, because other apps also
+open .sqlite files). SDE asks before it switches, as for a drop. Double-clicking a community profile (.sdeprofile)
+opens its import on Import & Export.
+
+**Copy Link** (the structure list's right-click menu, and **⋯** in the editor) puts an `sde://structure/...` link on the
+clipboard. Clicking it anywhere opens that structure's case file. The link carries the database's ID: if it was made
+from a different database than the one open, SDE says so and doesn't guess. Open that database, then click the link again.
+
 ### What's new and updates
 After an update, SDE shows **What's New** once. **Help > What's New in SDE** and **Settings > About** show it again.
 

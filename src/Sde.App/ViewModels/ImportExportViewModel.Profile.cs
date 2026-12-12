@@ -29,16 +29,21 @@ public sealed partial class ImportExportViewModel
 	private async Task ImportCommunityProfile()
 	{
 		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Choose a community profile", false, "SDE community profile", "*." + CommunityProfile.Extension);
-		if (files.Count != 1)
+		if (files.Count == 1)
 		{
-			return;
+			await ImportCommunityProfileFrom(files[0]);
 		}
+	}
+
+	/// <summary>The same import for a file already chosen (the picker above, or a double-click in Finder).</summary>
+	public async Task ImportCommunityProfileFrom(string path)
+	{
 		CommunityProfile profile = null;
-		if (!await RunFileJob("Can't use that file", () => profile = CommunityProfileFile.Read(files[0], _app.Store.Reference)))
+		if (!await RunFileJob("Can't use that file", () => profile = CommunityProfileFile.Read(path, _app.Store.Reference)))
 		{
 			return;
 		}
-		if (await _app.Sheets.ShowAsync(new CommunityProfileSheetViewModel(_app, profile, Path.GetFileName(files[0]))) is not ProfileImported done)
+		if (await _app.Sheets.ShowAsync(new CommunityProfileSheetViewModel(_app, profile, Path.GetFileName(path))) is not ProfileImported done)
 		{
 			return;
 		}
