@@ -41,10 +41,22 @@ public partial class App : Application
 #endif
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
+			// Startup phases for the log line written when the window opens.
+			double frameworkMs = (DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+			long phase = System.Diagnostics.Stopwatch.GetTimestamp();
+			double Lap()
+			{
+				double ms = System.Diagnostics.Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
+				phase = System.Diagnostics.Stopwatch.GetTimestamp();
+				return ms;
+			}
 			MainWindow window = new MainWindow();
+			double windowMs = Lap();
 			AppServices services = new AppServices(window);
 			Appearance.Apply(this, services.Settings);
+			double servicesMs = Lap();
 			MainViewModel main = new MainViewModel(services);
+			double viewModelsMs = Lap();
 			window.DataContext = main;
 			_main = main;
 			window.Restore(services.Settings.Window);
@@ -83,6 +95,7 @@ public partial class App : Application
 			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
 			window.Opened += (_, _) =>
 			{
+				AppLog.Write($"Startup: window shown {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after launch (framework ready at {frameworkMs:0} ms, window {windowMs:0} ms, services and database {servicesMs:0} ms, view models {viewModelsMs:0} ms: {main.BuildTimes}, then {Lap():0} ms to open)");
 				_ = main.RecoverFromCrashAsync(crashed);
 				_ = main.ShowWhatsNewIfUpdated();
 				_ = main.ShowWalkthroughIfFirstRun();
