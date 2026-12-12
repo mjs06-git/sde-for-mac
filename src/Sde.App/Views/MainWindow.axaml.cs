@@ -324,9 +324,16 @@ public partial class MainWindow : Window, IDialogs
 		// The Dock icon's menu (macOS) lists the same databases, and is kept in step with them.
 		if (Application.Current != null)
 		{
-			NativeMenu dock = new NativeMenu();
+			// Refilled in place: setting a second menu makes Avalonia's macOS exporter throw ("The menu being updated
+			// does not match") on every database switch.
+			NativeMenu dock = NativeDock.GetMenu(Application.Current);
+			if (dock == null)
+			{
+				dock = new NativeMenu();
+				NativeDock.SetMenu(Application.Current, dock);
+			}
+			dock.Items.Clear();
 			RecentItems(main).ForEach(dock.Items.Add);
-			NativeDock.SetMenu(Application.Current, dock);
 		}
 		NativeMenu menu = NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "File")?.Menu?
 			.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "Open Recent")?.Menu;
@@ -420,6 +427,8 @@ public partial class MainWindow : Window, IDialogs
 		Toasts.Show(title, message, isError ? Tone.Danger : Tone.Success, actionText, action);
 
 	public void Open(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { path }, UseShellExecute = false });
+
+	public bool CanPreviewPdf => Controls.MacWebView.IsSupportedFor(this);
 
 	public void Reveal(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", path }, UseShellExecute = false });
 

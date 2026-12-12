@@ -29,6 +29,7 @@
     measureArea: false,
     measurementLine: "",
     hint: "",
+    edit: null,
     legendTitle: "Structures",
     countText: "",
     legendOpen: true,
@@ -116,6 +117,12 @@
     offset: 12,
     maxWidth: "260px",
   });
+
+  const suppressClick = () => {
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 0);
+  };
+  const editor = window.sdeEditor({ map, post, getState: () => state, suppressClick });
 
   const emptyFc = () => ({ type: "FeatureCollection", features: [] });
   const absUrl = (rel) => new URL(rel, window.location.href).href;
@@ -260,6 +267,7 @@
         paint: labelPaint(),
       });
     }
+    editor.ensureLayers();
   };
 
   let activeBasemapKey = null;
@@ -689,7 +697,8 @@
     if (state.sketch !== "None" && sketchPoints.length > 0 && !sketchFinished) {
       renderSketch([e.lngLat.lng, e.lngLat.lat]);
     }
-    if (boxStart) return;
+    editor.hover(e);
+    if (boxStart || editor.dragging()) return;
 
     const layers = [];
     if (state.display === "Markers" && map.getLayer("sde-markers")) layers.push("sde-markers");
@@ -712,7 +721,7 @@
       }
     } else {
       hoverPopup.remove();
-      const isCross = state.mode === "SetLocation" || state.sketch !== "None";
+      const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       map.getCanvas().style.cursor = isCross ? "crosshair" : "";
     }
   });
@@ -724,6 +733,8 @@
     if (ev.button !== 0) return;
     const rect = mapEl.getBoundingClientRect();
     const pt = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+
+    if (editor.mousedown(ev, pt)) return;
 
     if (state.mode === "SetLocation" && state.display === "Markers" && map.getLayer("sde-markers")) {
       const hits = map.queryRenderedFeatures(markerQueryBox(pt), { layers: ["sde-markers"] });
@@ -769,6 +780,11 @@
   };
 
   window.addEventListener("mousemove", (ev) => {
+    if (editor.dragging()) {
+      const r = mapEl.getBoundingClientRect();
+      editor.mousemove({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+      return;
+    }
     if (lassoDrag) {
       const rect = mapEl.getBoundingClientRect();
       const pt = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
@@ -792,6 +808,11 @@
   });
 
   window.addEventListener("mouseup", (ev) => {
+    if (editor.dragging()) {
+      const r = mapEl.getBoundingClientRect();
+      editor.mouseup({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+      return;
+    }
     if (lassoDrag) {
       lassoEnd();
       suppressNextClick = true;
@@ -850,7 +871,8 @@
       const ids = (state.markers || [])
         .filter((m) => m.lon >= minLon && m.lon <= maxLon && m.lat >= minLat && m.lat <= maxLat)
         .map((m) => m.id);
-      post({ type: "areaSelected", ids, add: additive });
+      const corners = [[minLat, minLon], [maxLat, minLon], [maxLat, maxLon], [minLat, maxLon]].map(([lat, lon]) => ({ lat, lon }));
+      post({ type: "areaSelected", ids, add: additive, corners });
     }
   });
 
@@ -897,6 +919,7 @@
       post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished: false });
       return;
     }
+    if (editor.click(e)) return;
 
     if (state.display === "Clusters" && map.getLayer("sde-cluster-circles")) {
       const chits = map.queryRenderedFeatures(markerQueryBox(e.point), { layers: ["sde-cluster-circles"] });
@@ -1002,13 +1025,16 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.metaKey) {
-      const k = e.key.toLowerCase();
-      if (k === "k" || k === "s" || k === "1" || k === "2" || k === "3" || k === "n") {
+      // The Command shortcuts the app's menus define; the keys are read by position so Option doesn't change them.
+      const code = e.code || "";
+      const k = code.startsWith("Key") ? code.slice(3).toLowerCase() : code.startsWith("Digit") ? code.slice(5) : code === "BracketLeft" ? "[" : code === "BracketRight" ? "]" : "";
+      if (k && "kosiefnz[]123456789".includes(k)) {
         e.preventDefault();
         post({ type: "shortcut", key: k, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey });
       }
       return;
     }
+    if (editor.key(e)) return;
     if (e.key === "Escape") {
       if (lassoDrag) lassoEnd();
       if (sketchPoints.length > 0) {
@@ -1069,6 +1095,7 @@
       syncStructures();
       applyScaleRanges();
       renderSketch();
+      editor.sync();
       renderHud();
       // A structure highlighted from the keyboard (or the list) is brought into view if it's off the map.
       const lit = state.highlightedId && state.highlightedId !== prevHighlight ? (state.markers || []).find((m) => m.id === state.highlightedId) : null;
@@ -1097,6 +1124,10 @@
     setViewImmediate(lat, lon, zoom) {
       if (!mapReady) return;
       map.jumpTo({ center: [lon, lat], zoom });
+    },
+
+    showSnap(lat, lon) {
+      editor.showSnap(lat, lon);
     },
 
     clearSketch() {

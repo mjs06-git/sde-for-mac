@@ -83,6 +83,33 @@
     </Border>
 
     <Border Classes="card">
+      <StackPanel Spacing="{StaticResource Space12}">
+        <TextBlock Classes="h3" Text="Detail report"
+                   ToolTip.Tip="Choose and order the sections of the detailed report. The header and the signature lines always print." />
+        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                   Text="Tick the sections to print and move them up or down. The trace page and the Methods appendix print on pages of their own. The Detailed report with explanation always adds the trace page." />
+        <ItemsControl ItemsSource="{Binding DetailRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DetailSectionRow">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,2">
+                <CheckBox IsChecked="{Binding Included}" Content="{Binding Title}" AutomationProperties.Name="{Binding IncludedName}" />
+                <Button Grid.Column="1" Content="Up" Margin="0,0,4,0" AutomationProperties.Name="{Binding UpName}"
+                        Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionUpCommand}" CommandParameter="{Binding}" />
+                <Button Grid.Column="2" Content="Down" AutomationProperties.Name="{Binding DownName}"
+                        Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionDownCommand}" CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Classes="field" Width="340">
+          <TextBlock Classes="fieldLabel" Text="Photos per page" ToolTip.Tip="4 and 6 print every photo, two across, on pages of their own." />
+          <ComboBox ItemsSource="{x:Static vm:OutputSettingsViewModel.PhotoLayouts}" SelectedIndex="{Binding PhotosPerPageIndex}" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Photos per page in the detailed report" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}">
         <StackPanel Spacing="{StaticResource Space4}">
           <TextBlock Classes="h3" Text="Report logo" />
