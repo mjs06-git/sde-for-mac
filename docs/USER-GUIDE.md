@@ -884,6 +884,12 @@ Selected structures are also checked in the Structures list. Use the status bar 
 in Structures**, **Set a Field…**, **Assign to Team…**, or **More** for **Reports**, **Add to Web Map…** and **Copy
 Values…**. The status bar also shows the result of the last action.
 
+Right after you draw an area (box, polygon or lasso) that selects structures, **Save as Zone…** names it and keeps it
+with this database. The **Zones** button in the toolbar lists the saved zones. Tick a zone to outline it on the map
+(both the interactive and Classic maps), rename it by editing its name, or delete it. **Select** checks the structures
+inside it now, and **Assign to Team…** gives those structures to a team the same way a selection does. The list shows
+the zone's team, but nothing is assigned until you ask, so structures added later are not assigned on their own.
+
 When the map has focus, use the arrow keys to move it and = and - to zoom. On the interactive map, **]** and **[** step
 through the structures in address order (the map says which one, and brings it into view), and Return opens it. In the toolbar, use the zoom buttons or
 **Show All Structures** (the house) to change the view. **Bookmarks** saves a view so you can return to it. Choose

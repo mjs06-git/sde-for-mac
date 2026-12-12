@@ -35,6 +35,7 @@ public partial class MapView : UserControl
 		Surface.FeatureClicked += (layer, feature, add) => _vm?.ClickFeature(layer, feature, add);
 		Surface.MapClicked += (lat, lon) => _vm?.ClickMap(lat, lon);
 		Surface.AreaSelected += (ids, add) => _vm?.SelectArea(ids.ToList(), add);
+		Surface.AreaDrawn += corners => _vm?.NoteArea(corners);
 		Surface.FeaturesSelected += (layer, features, add) => _vm?.SelectFeatures(layer, features, add);
 		Surface.SketchChanged += (points, finished) => _vm?.SketchChanged(points, finished);
 		Surface.EditFeaturePicked += feature => _vm?.PickEditFeature(feature);

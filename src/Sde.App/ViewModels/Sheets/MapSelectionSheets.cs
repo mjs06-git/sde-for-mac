@@ -216,13 +216,13 @@ public sealed partial class AssignTeamSheetViewModel : SheetViewModel
 	private readonly AppServices _app;
 	private readonly IReadOnlyList<Guid> _propertyIds;
 
-	public AssignTeamSheetViewModel(AppServices app, IReadOnlyList<Guid> propertyIds)
+	public AssignTeamSheetViewModel(AppServices app, IReadOnlyList<Guid> propertyIds, Guid? preferredTeam = null)
 		: base(propertyIds.Count == 1 ? "Assign 1 structure to a team" : $"Assign {propertyIds.Count} structures to a team")
 	{
 		_app = app;
 		_propertyIds = propertyIds;
 		Teams = app.Store.GetTeams().Select(t => new AssignTeamChoice(t, t.Name)).Append(new AssignTeamChoice(null, "A new team…")).ToList();
-		Team = Teams[0];
+		Team = Teams.FirstOrDefault(t => t.Team != null && t.Team.TeamID == preferredTeam) ?? Teams[0];
 		Events = new[] { new AssignEventChoice(null, "No event") }.Concat(app.Store.GetEvents().Select(e => new AssignEventChoice(e.EventID, e.Name))).ToList();
 		Event = Events[0];
 	}
@@ -256,6 +256,9 @@ public sealed partial class AssignTeamSheetViewModel : SheetViewModel
 
 	public bool HasProblem => Problem != null;
 
+	/// <summary>The team the structures were given to, once they were.</summary>
+	public TeamRecord AssignedTeam { get; private set; }
+
 	[RelayCommand]
 	private void Assign()
 	{
@@ -270,6 +273,7 @@ public sealed partial class AssignTeamSheetViewModel : SheetViewModel
 			SaveContext ctx = SaveContext.Batch(SaveVia.Map, "Assign to " + team.Name);
 			List<AssignmentRecord> done = _app.Writes.WriteForStructures(_propertyIds,
 				() => _app.Store.AssignToTeam(_propertyIds, team.TeamID, Event?.Id, null, AlsoSetTeamName, ctx));
+			AssignedTeam = team;
 			Close(done.Count == 1 ? $"Assigned 1 structure to {team.Name}." : $"Assigned {done.Count} structures to {team.Name}.");
 		}
 		catch (ArgumentException ex)

@@ -850,7 +850,8 @@
       const ids = (state.markers || [])
         .filter((m) => m.lon >= minLon && m.lon <= maxLon && m.lat >= minLat && m.lat <= maxLat)
         .map((m) => m.id);
-      post({ type: "areaSelected", ids, add: additive });
+      const corners = [[minLat, minLon], [maxLat, minLon], [maxLat, maxLon], [minLat, maxLon]].map(([lat, lon]) => ({ lat, lon }));
+      post({ type: "areaSelected", ids, add: additive, corners });
     }
   });
 

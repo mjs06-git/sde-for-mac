@@ -60,6 +60,11 @@ public partial class MapView
 			bf.Opened += OnToolbarFlyoutOpened;
 			bf.Closed += OnToolbarFlyoutClosed;
 		}
+		if (ZonesButton.Flyout is FlyoutBase zf)
+		{
+			zf.Opened += OnToolbarFlyoutOpened;
+			zf.Closed += OnToolbarFlyoutClosed;
+		}
 		if (MoreButton.Flyout is FlyoutBase mf)
 		{
 			mf.Opened += OnToolbarFlyoutOpened;
@@ -699,6 +704,10 @@ public partial class MapView
 						}
 						bool add = root.TryGetProperty("add", out JsonElement a) && a.GetBoolean();
 						_vm.SelectArea(ids, add);
+						if (root.TryGetProperty("corners", out JsonElement corners))
+						{
+							_vm.NoteArea(corners.EnumerateArray().Select(c => new LatLon(c.GetProperty("lat").GetDouble(), c.GetProperty("lon").GetDouble())).ToList());
+						}
 					}
 					break;
 

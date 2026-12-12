@@ -115,6 +115,7 @@ public sealed partial class MapViewModel
 		FollowSettings();
 		RaiseLayersChanged();
 		ReadBookmarks();
+		ReadZones();
 	}
 
 	/// <summary>Whether the "start with FEMA flood zones on" setting was on when last looked at (it acts as it turns on).</summary>
@@ -185,6 +186,8 @@ public sealed partial class MapViewModel
 		StructuresLayer = null;
 		SelectTarget = null;
 		Bookmarks.Clear();
+		Zones.Clear();
+		_zoneLayer = null;
 		_basemap = Maps.Basemaps.UsgsTopo;
 		OnBasemapChanged();
 		if (IsActive)
@@ -265,8 +268,15 @@ public sealed partial class MapViewModel
 	}
 
 	/// <summary>What the map draws over the basemap, bottom first (the structures are drawn by the map itself, on top).</summary>
-	public IReadOnlyList<object> MapLayers() =>
-		Layers.Reverse().Where(l => !l.IsStructures).Select(l => l.ToMapLayer()).Where(o => o != null).ToList();
+	public IReadOnlyList<object> MapLayers()
+	{
+		List<object> layers = Layers.Reverse().Where(l => !l.IsStructures).Select(l => l.ToMapLayer()).Where(o => o != null).ToList();
+		if (ZoneLayer() is MapFeatureLayer zones)
+		{
+			layers.Add(zones);
+		}
+		return layers;
+	}
 
 	/// <summary>The layers whose features can be selected (and shown in the table): structures first, then the feature layers.</summary>
 	public IReadOnlyList<MapLayerViewModel> SelectableLayers => Layers.Where(l => l.IsStructures || l.IsFeatures && l.Data != null).ToList();
