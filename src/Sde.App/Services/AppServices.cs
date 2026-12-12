@@ -26,6 +26,9 @@ public interface IDialogs
 	/// <summary>Opens a file with its default app (e.g. a PDF in Preview).</summary>
 	void Open(string path);
 
+	/// <summary>True where a PDF can be shown inside the app (a native web view); false in the tests unless they say so.</summary>
+	bool CanPreviewPdf => false;
+
 	/// <summary>Shows a file or folder in Finder.</summary>
 	void Reveal(string path);
 

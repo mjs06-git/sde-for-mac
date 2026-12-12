@@ -42,7 +42,7 @@ The server does not upgrade database tables and refuses a database that needs an
 
 ## What it can do
 
-The server has 28 tools: 19 read tools, 3 output tools and 6 edit tools.
+The server has 31 tools: 22 read tools, 3 output tools and 6 edit tools.
 
 Read tools (always on; read-only connections):
 
@@ -65,6 +65,9 @@ Read tools (always on; read-only connections):
 | `get_appeal` | An assessment's appeal (`GetAppeal`) and its contractor bids (`GetBids`), with the bid its repair cost uses, if any, and its result now. |
 | `list_improvements` | A structure's improvement projects and SI determinations. Each project has the cumulative figures the Improvements sheet shows, from `ImprovementCalculator.Evaluate` with the latest assessment's building value as the market value. |
 | `agenda` | Dated items, oldest first, for the whole database or one event: open cases' deadlines, final inspections, appeals received and decided, letters marked sent, events' first and last days (as `Sde.Interop.AgendaItem`). `from` and `to` (default: today and 30 days on; without `from`, deadlines already passed are listed too, marked overdue) or `overdueOnly`. Paged. |
+| `get_calculation_trace` | Every step of FEMA's calculation for one assessment, run fresh: label, formula, named inputs and value, in the engine's order. `explain_result` tells the same story in sentences. |
+| `get_margin` | How far an assessment is from the threshold: the repair cost at which it becomes substantial, the building value at which it stops being, and each element's % damaged that makes it substantial, one input at a time. |
+| `get_event_scenario` | A what-if over an event, chosen assessments or the whole database: a new geographic adjustment, a depreciation rating or a building value percent, recalculated in memory. Gives counts before and after and the assessments that cross the threshold. Nothing is saved. |
 | `list_layers` | The Map page's layers (`MapLayer`) with their table in `<db>.layers.gpkg`, geometry type, feature count, fields and extent; warns when the layers file belongs to another database. |
 | `query_layer` | One layer's features by attribute conditions (AND or OR) and/or a bounding box, with their values and boxes; GeoJSON shapes only when asked, and shapes over 2,000 points left out. Paged. |
 

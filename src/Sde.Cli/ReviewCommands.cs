@@ -64,10 +64,15 @@ public static class ReviewCommands
 		""";
 
 	/// <summary>Lists events with their dates and assessment counts.</summary>
-	public static int Events(SdeStore s)
+	public static int Events(SdeStore s, bool json = false)
 	{
 		List<EventRecord> events = s.GetEvents();
 		Dictionary<Guid, int> counts = s.EventCounts();
+		if (json)
+		{
+			WorkCommands.Print(events.Select(e => new { eventId = e.EventID, name = e.Name, label = e.Label, kind = e.Kind, start = e.StartDate, end = e.EndDate, assessments = counts.GetValueOrDefault(e.EventID) }));
+			return 0;
+		}
 		Console.WriteLine($"{"Event",-36}  {"Name",-30} {"Kind",-10} {"Start",-10} {"End",-10} {"Assessments",11}");
 		foreach (EventRecord e in events)
 		{
@@ -84,7 +89,7 @@ public static class ReviewCommands
 	/// Runs the quality checks and prints the findings. A marks file turns on the high-water mark check; checks that
 	/// have nothing to compare with are named on a "Not checked" line. Nothing goes online.
 	/// </summary>
-	public static int Qa(SdeStore s, string eventText, bool includeDismissed, string marksFile)
+	public static int Qa(SdeStore s, string eventText, bool includeDismissed, string marksFile, bool json = false)
 	{
 		EventRecord e = eventText == null ? null : FindEvent(s, eventText);
 		List<Guid> ids = null;
@@ -108,6 +113,21 @@ public static class ReviewCommands
 		Dictionary<Guid, AssessmentFile> byAssessment = input.Assessments.ToDictionary(f => f.Assessment.AssessmentID);
 		Dictionary<Guid, AssessmentFile> byProperty = input.Assessments.GroupBy(f => f.Property.PropertyID).ToDictionary(g => g.Key, g => g.First());
 
+		if (json)
+		{
+			WorkCommands.Print(new
+			{
+				checkedCount = input.Assessments.Count,
+				scope = e?.Label,
+				required = all.Count(f => f.Severity == QaSeverity.Error && !f.IsDismissed),
+				warnings = all.Count(f => f.Severity == QaSeverity.Warning && !f.IsDismissed),
+				notes = all.Count(f => f.Severity == QaSeverity.Info && !f.IsDismissed),
+				setAside = all.Count(f => f.IsDismissed),
+				findings = shown.OrderByDescending(f => f.Severity).Select(f => new { severity = Level(f.Severity), rule = QaRules.Rule(f.RuleId)?.Title ?? f.RuleId, assessmentId = f.AssessmentId, about = About(f, byAssessment, byProperty, input, s.Reference), message = f.Message, setAside = f.IsDismissed }),
+				notChecked = notChecked.Select(n => n.Title),
+			});
+			return all.Any(f => f.Severity == QaSeverity.Error && !f.IsDismissed) ? FoundProblems : 0;
+		}
 		Console.WriteLine($"Checked {input.Assessments.Count} assessments in {(e == null ? "the whole database" : "the event " + e.Label)}.");
 		foreach (QaFinding f in shown.OrderByDescending(f => f.Severity))
 		{
@@ -199,7 +219,7 @@ public static class ReviewCommands
 	}
 
 	/// <summary>An event by its ID or, ignoring case, its name or label.</summary>
-	private static EventRecord FindEvent(SdeStore s, string text)
+	public static EventRecord FindEvent(SdeStore s, string text)
 	{
 		List<EventRecord> events = s.GetEvents();
 		string wanted = text.Trim();

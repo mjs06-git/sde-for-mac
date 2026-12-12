@@ -1,6 +1,7 @@
 using System.Globalization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using ModelContextProtocol;
 using Sde.Calculation;
 using Sde.Calculation.Models;
 using Sde.Core;
@@ -19,7 +20,7 @@ public static class Program
 	private const string Usage = """
 		sde: FEMA Substantial Damage Estimator (Mac port) command line
 
-		Usage: sde [--db PATH] <command> [args]
+		Usage: sde [--db PATH] [--json] <command> [args]
 
 		Commands:
 		  init                        Create a new SDE database (seeded with FEMA reference data)
@@ -28,7 +29,11 @@ public static class Program
 		  add CASE.json               Add a structure + assessment from a case file and calculate it
 		  show ASSESSMENT-ID          Show an assessment's calculation
 		  validate ASSESSMENT-ID      Run SDE's validation rules on an assessment
-		  calc INPUT.json             Run FEMA's calculation engine on a raw DataInputOutputModel
+		  calc INPUT.json|.csv|.jsonl Run FEMA's calculation engine on raw inputs (one result per row for .csv and .jsonl)
+		  recalc [--event E | IDS...] [--save]
+		                              List determinations that would change on recalculation; --save saves them
+		  edit ASSESSMENT-ID FIELD=VALUE...
+		                              Change fields on one assessment, checked as the AI assistant tools check them
 		  export FOLDER [IDS...]      Write an SDE exchange folder (SDE_n/Export.json + photos)
 		  import PATH [--existing skip|overwrite|copy]
 		                              Import an SDE exchange folder or a FEMA SDE .mdb database
@@ -41,6 +46,7 @@ public static class Program
 		  report event FILE.pdf [--event E]
 		                              Write a PDF report
 
+		--json prints list, show, validate, calc, recalc, events and qa as JSON (calc over a file of rows as JSON lines).
 		Run 'sde COMMAND --help' for a command's options.
 
 		Default database: ~/Library/Application Support/SDE/sde.sqlite
@@ -52,6 +58,7 @@ public static class Program
 		CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 		List<string> a = args.ToList();
 		string dbPath = TakeOption(a, "--db") ?? SdeDatabase.DefaultPath;
+		bool json = TakeFlag(a, "--json");
 		if (a.Count == 0 || a[0] is "-h" or "--help" or "help")
 		{
 			Console.WriteLine(Usage);
@@ -70,22 +77,24 @@ public static class Program
 			{
 				"init" => Init(dbPath),
 				"info" => Info(dbPath),
-				"list" => List(Store(dbPath)),
+				"list" => List(Store(dbPath), json),
 				"add" => Add(Store(dbPath), Arg(rest, 0, "CASE.json")),
-				"show" => Show(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID"))),
-				"validate" => Validate(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID"))),
-				"calc" => Calc(Arg(rest, 0, "INPUT.json")),
+				"show" => Show(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
+				"validate" => Validate(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
+				"calc" => WorkCommands.Calc(Arg(rest, 0, "INPUT.json"), json),
+				"recalc" => Recalc(dbPath, rest, json),
+				"edit" => WorkCommands.Edit(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), rest.Skip(1).ToList(), json),
 				"export" => Export(Store(dbPath), Arg(rest, 0, "FOLDER"), rest.Skip(1)),
 				"import" => Import(Store(dbPath), rest),
 				"lookups" => Lookups(Store(dbPath), rest.Count > 0 ? int.Parse(rest[0], CultureInfo.InvariantCulture) : null),
-				"events" => ReviewCommands.Events(ReadStore(dbPath)),
-				"qa" => Qa(dbPath, rest),
+				"events" => ReviewCommands.Events(ReadStore(dbPath), json),
+				"qa" => Qa(dbPath, rest, json),
 				"compliance" => Compliance(dbPath, rest),
 				"report" => Report(dbPath, rest),
 				_ => throw new ArgumentException($"Unknown command '{command}'. Run 'sde help'."),
 			};
 		}
-		catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or InvalidDataException or InvalidOperationException or FormatException or IOException)
+		catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or InvalidDataException or InvalidOperationException or FormatException or IOException or McpException)
 		{
 			Console.Error.WriteLine("error: " + ex.Message);
 			return 2;
@@ -132,16 +141,30 @@ public static class Program
 		"qa" => ReviewCommands.QaHelp,
 		"compliance" => ReviewCommands.ComplianceHelp,
 		"report" => ReviewCommands.ReportHelp,
+		"recalc" => WorkCommands.RecalcHelp,
+		"edit" => WorkCommands.EditHelp,
+		"calc" => WorkCommands.CalcHelp,
 		_ => null,
 	};
 
-	private static int Qa(string dbPath, List<string> rest)
+	private static int Recalc(string dbPath, List<string> rest, bool json)
+	{
+		string eventText = TakeOption(rest, "--event");
+		bool save = TakeFlag(rest, "--save");
+		if (eventText != null && rest.Count > 0)
+		{
+			throw new ArgumentException("Give --event or assessment IDs, not both.");
+		}
+		return WorkCommands.Recalc(save ? Store(dbPath) : ReadStore(dbPath), eventText, rest, save, json);
+	}
+
+	private static int Qa(string dbPath, List<string> rest, bool json)
 	{
 		string eventText = TakeOption(rest, "--event");
 		bool all = TakeFlag(rest, "--all");
 		string marks = TakeOption(rest, "--marks");
 		RejectExtra(rest);
-		return ReviewCommands.Qa(ReadStore(dbPath), eventText, all, marks);
+		return ReviewCommands.Qa(ReadStore(dbPath), eventText, all, marks, json);
 	}
 
 	private static int Compliance(string dbPath, List<string> rest)
@@ -220,9 +243,14 @@ public static class Program
 		return 0;
 	}
 
-	private static int List(SdeStore s)
+	private static int List(SdeStore s, bool json)
 	{
 		List<StructureSummary> rows = s.ListStructures();
+		if (json)
+		{
+			WorkCommands.Print(rows);
+			return 0;
+		}
 		Console.WriteLine($"{"Assessment",-36}  {"Type",-7} {"Address",-32} {"Inspected",-10} {"% Dmg",6}  Result");
 		foreach (StructureSummary r in rows)
 		{
@@ -246,9 +274,14 @@ public static class Program
 		return 0;
 	}
 
-	private static int Show(SdeStore s, Guid id)
+	private static int Show(SdeStore s, Guid id, bool json)
 	{
 		AssessmentFile file = s.LoadAssessment(id) ?? throw new ArgumentException("No assessment " + id);
+		if (json)
+		{
+			WorkCommands.Print(new { property = file.Property, assessment = file.Assessment, elements = file.ElementPercentages, costAdjustments = file.CostAdjustments, additionalAdjustments = file.AdditionalAdjustments });
+			return 0;
+		}
 		PrintResult(file, s.Reference);
 		return 0;
 	}
@@ -271,28 +304,20 @@ public static class Program
 		Console.WriteLine($"  PERCENT DAMAGED       {a.PercentDamage,13:0.0}%  →  {a.DamageMessage}");
 	}
 
-	private static int Validate(SdeStore s, Guid id)
+	private static int Validate(SdeStore s, Guid id, bool json)
 	{
 		AssessmentFile file = s.LoadAssessment(id) ?? throw new ArgumentException("No assessment " + id);
 		List<ValidationIssue> issues = new AssessmentValidator(s.Reference).Validate(file, s.GetPreferences().LatLong);
+		if (json)
+		{
+			WorkCommands.Print(new { required = issues.Count(i => i.Severity == IssueSeverity.Required), total = issues.Count, issues = issues.OrderBy(i => i.Severity).Select(i => new { severity = i.Severity.ToString(), tab = i.Tab, field = i.FieldName, message = i.Message }) });
+			return 0;
+		}
 		foreach (ValidationIssue i in issues.OrderBy(i => i.Severity))
 		{
 			Console.WriteLine($"{i.Severity,-11} {i.Tab,-16} {i.FieldName,-32} {i.Message}");
 		}
 		Console.WriteLine($"{issues.Count(i => i.Severity == IssueSeverity.Required)} required, {issues.Count} total");
-		return 0;
-	}
-
-	private static int Calc(string path)
-	{
-		DataInputOutputModel input = JsonConvert.DeserializeObject<DataInputOutputModel>(File.ReadAllText(path));
-		input.CostAdjustments ??= new();
-		input.AdditionalAdjustments ??= new();
-		input.ElementPercentages ??= new();
-		input.ResidentialData ??= new();
-		input.CommercialData ??= new();
-		DataInputOutputModel result = new Calculations().RunCalulations(input);
-		Console.WriteLine(JsonConvert.SerializeObject(result, Formatting.Indented));
 		return 0;
 	}
 

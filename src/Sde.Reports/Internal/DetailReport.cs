@@ -16,26 +16,31 @@ namespace Sde.Reports.Internal;
 /// </summary>
 internal static class DetailReport
 {
-	/// <param name="explainWith">When set, each assessment gets a "Why This Number" page, worked out with this reference data.</param>
-	public static void Build(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed, ReferenceData explainWith = null)
+	/// <param name="reference">Reference data for the "Why This Number" page, worked out when that section is printed.</param>
+	/// <param name="layout">Which sections print and in what order; null prints FEMA's layout.</param>
+	/// <param name="explain">Print the "Why This Number" page even when the layout leaves it out (the menu's "-Explained" reports).</param>
+	/// <param name="methods">The limits printed in the Methods appendix.</param>
+	public static void Build(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed,
+		ReferenceData reference = null, DetailLayout layout = null, bool explain = false, MethodsSettings methods = null)
 	{
-		AssessmentCalculator calculator = explainWith == null ? null : new AssessmentCalculator(explainWith);
+		List<DetailSection> order = (layout ?? new DetailLayout()).Printed().ToList();
+		if (explain && !order.Contains(DetailSection.WhyThisNumber))
+		{
+			order.Add(DetailSection.WhyThisNumber);
+		}
+		int perPage = layout?.PhotosPerPage ?? 2;
+		AssessmentCalculator calculator = order.Contains(DetailSection.WhyThisNumber) && reference != null ? new AssessmentCalculator(reference) : null;
 		foreach (AssessmentView v in items)
 		{
 			string name = v.IsResidential ? "Residential Detail Report" : "Non-Residential Detail Report";
 			Section sec = Kit.NewSection(doc, landscape: false, name, printed, footerCenter: v.StreetAddress, restartPageNumbers: true);
-			Body(sec, v, photos, includePhotos);
-			if (calculator != null)
-			{
-				WhyThisNumber(sec, v, calculator, explainWith);
-			}
+			Body(sec, v, photos, includePhotos, order, perPage, calculator, reference, methods ?? new MethodsSettings());
 		}
 	}
 
 	/// <summary>The calculation's steps in plain English (<see cref="ResultExplainer"/>), on a page of their own.</summary>
 	private static void WhyThisNumber(Section sec, AssessmentView v, AssessmentCalculator calculator, ReferenceData reference)
 	{
-		sec.AddPageBreak();
 		Table t = Kit.NewTable(sec, new[] { 7.3 });
 		Kit.TitleCell(t.AddRow(), 0, 1, "Why This Number");
 		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference, v.SubstantialPercent))
@@ -47,7 +52,8 @@ internal static class DetailReport
 		Kit.Note(sec, "Worked out again from the assessment's inputs with FEMA's calculation when this report was made.");
 	}
 
-	private static void Body(Section sec, AssessmentView v, PhotoLibrary photos, bool includePhotos)
+	private static void Body(Section sec, AssessmentView v, PhotoLibrary photos, bool includePhotos, List<DetailSection> order, int perPage,
+		AssessmentCalculator calculator, ReferenceData reference, MethodsSettings methods)
 	{
 		PropertyRecord p = v.P;
 		AssessmentRecord a = v.A;
@@ -101,107 +107,171 @@ internal static class DetailReport
 			Kit.Panels(sec, structureAddress, mailingAddress);
 		}
 
-		if (includePhotos)
+		// The sections after the header, in the order chosen. A section that prints on pages of its own (photo pages,
+		// Why This Number, Methods) starts on a new page, and so does whatever follows it. The signature goes after
+		// the last ordinary section.
+		bool grid = includePhotos && perPage > 2 && PhotoLibrary.Ordered(v.File).Count > 0;
+		int signatureAfter = order.FindLastIndex(x => !IsPage(x, grid));
+		if (signatureAfter < 0)
 		{
-			(Photo primary, Photo additional) = photos.Pair(v.File);
-			Photos(sec, primary, additional);
+			Signature(sec);
 		}
+		bool afterPage = false;
+		for (int i = 0; i < order.Count; i++)
+		{
+			DetailSection which = order[i];
+			bool page = IsPage(which, grid);
+			if ((page || afterPage) && which != DetailSection.Methods)
+			{
+				sec.AddPageBreak();
+			}
+			afterPage = page;
+			switch (which)
+			{
+				case DetailSection.Photos:
+					if (!includePhotos)
+					{
+						break;
+					}
+					if (grid)
+					{
+						PhotoPages(sec, photos.All(v.File), perPage);
+					}
+					else
+					{
+						(Photo primary, Photo additional) = photos.Pair(v.File);
+						Photos(sec, primary, additional);
+					}
+					break;
+				case DetailSection.StructureInformation:
+					StructureInformation(sec, v);
+					break;
+				case DetailSection.CustomFields:
+					CustomFields(sec, v);
+					break;
+				case DetailSection.SquareFootage:
+					Kit.Stacked(sec, "Square Footage", new[] { 2.4, 2.45, 2.45 }, new[]
+					{
+						new Field("Total Sq. Ft.", Fmt.Plain(p.SquareFootage)),
+						new Field("Geographic Adjustment", Fmt.Raw(a.GeographicAdjustment)),
+						new Field("Base Cost Per Sq. Ft.", Fmt.Money(a.BaseCost)),
+					});
+					break;
+				case DetailSection.CostAdjustments:
+					Kit.Data(sec, "Cost Adjustments", new[]
+					{
+						new Column("Adjustments", 2.6),
+						new Column("Quantity", 1.0, ParagraphAlignment.Right),
+						new Column("Unit", 0.9, ParagraphAlignment.Center),
+						new Column("Unit Cost", 1.4, ParagraphAlignment.Right),
+						new Column("Adjustment Cost", 1.4, ParagraphAlignment.Right),
+					}, v.CostAdjustments.Select(c => new[]
+					{
+						v.Name(c.CostAdjustmentLookupID),
+						Fmt.Plain(c.Quantity),
+						c.Units ?? v.Lookup(c.CostAdjustmentLookupID)?.LookupValue1 ?? "",
+						Fmt.Money(c.UnitCost),
+						Fmt.Money(c.TotalCost),
+					}));
+					break;
+				case DetailSection.AdditionalAdjustments:
+					Kit.Data(sec, "Additional Adjustments", new[]
+					{
+						new Column("Adjustments", 3.5),
+						new Column("Quantity", 1.0, ParagraphAlignment.Right),
+						new Column("Unit Cost", 1.4, ParagraphAlignment.Right),
+						new Column("Adjustment Cost", 1.4, ParagraphAlignment.Right),
+					}, v.AdditionalAdjustments.Select(x => new[]
+					{
+						x.AdjustmentName ?? "",
+						Fmt.Plain(x.Quantity),
+						Fmt.Money(x.UnitCost),
+						Fmt.Money(x.TotalCost),
+					}));
+					Table totals = Kit.Fields(sec, null, new[] { 3.2, 0.9, 1.75, 1.15 }, new[]
+					{
+						new[] { new Field("", ""), new Field("Total Adjustments *", Fmt.Money(a.TotalAdjustments)) },
+						new[] { new Field("", ""), new Field("Total Replacement Cost", Fmt.Money(a.TotalReplacementCost)) },
+						new[] { new Field("", ""), new Field("Replacement Cost Per Square Foot", Fmt.Money(a.ReplacementCostSqFt)) },
+					});
+					RightAlignTotals(totals);
+					Kit.Note(sec, "* Total Adjustment calculation includes the Geographical Adjustment.");
+					break;
+				case DetailSection.ComputedActualCashValue:
+					Kit.Fields(sec, "Computed Actual Cash Value", new[] { 1.75, 1.75, 1.6, 1.9 }, new[]
+					{
+						new[] { new Field("Cost Data Reference", a.CostData), new Field("Cost Data Date", Fmt.Date(a.CostDataDate)) },
+						new[] { new Field("Depreciation Determination", v.Name(a.DepreciationRatingID)), new Field("Depreciation Percentage", Fmt.Percent2(a.DepreciationValue)) },
+						new[] { new Field("Computed Actual Cash Value", Fmt.Money(a.ComputedActualCashValue)) },
+						new[] { new Field("Other Depreciation Explanation", a.DepreciationExplanation, Wide: true) },
+					});
+					break;
+				case DetailSection.ElementPercentages:
+					Kit.Data(sec, "Element Percentages", new[]
+					{
+						new Column("Element", 2.3),
+						new Column("Percent Damaged", 1.2, ParagraphAlignment.Right),
+						new Column("Element Percentage", 1.2, ParagraphAlignment.Right),
+						new Column("Element Cost", 1.3, ParagraphAlignment.Right),
+						new Column("Damage Values", 1.3, ParagraphAlignment.Right),
+					}, v.Elements.Select(e => new[]
+					{
+						e.ElementName ?? "",
+						Fmt.Percent1(e.UserDamage),
+						Fmt.Percent1(e.ElementPercentage),
+						Fmt.Money(e.ItemCost),
+						Fmt.Money(e.DamageValues),
+					}), new[]
+					{
+						new[] { "", "", "100%", "Total Replacement Cost", "Total Estimated Damages" },
+						new[] { "", "", "", Fmt.Money(a.TotalReplacementCost), Fmt.Money(a.TotalEstimatedDamages) },
+					});
+					StyleElementTotals(sec);
+					break;
+				case DetailSection.PercentDamaged:
+					PercentDamaged(sec, v);
+					break;
+				case DetailSection.DamageSummary:
+					Kit.Fields(sec, "Damage Summary", new[] { 1.75, 1.45, 2.6, 1.2 }, new[]
+					{
+						new[] { new Field("Replacement Cost", Fmt.Money(a.ReplacementCost)), new Field("Total Estimated Damages", Fmt.Money(a.TotalEstimatedDamages)) },
+						new[] { new Field("Depreciation Percentage", Fmt.Percent2(a.DepreciationValue)), new Field("Percent of Existing Improvements and Repairs Pre-Disaster", Fmt.Percent1(a.ExistingImprovementPercent)) },
+						new[] { new Field("Computed Actual Cash Value*", Fmt.Money(a.ComputedActualCashValue)), new Field("Repair/Reconstruction Percentage", Fmt.Percent1(a.RepairReconstructPercent)) },
+					});
+					Kit.Note(sec, "* Per FEMA Publication 213, Actual Cash Value may be used as Market Value.");
+					break;
+				case DetailSection.OptionalUserData:
+					Kit.Fields(sec, "Optional User Entered Data", new[] { 1.75, 1.45, 2.6, 1.2 }, new[]
+					{
+						new[] { new Field("Professional Market Appraisal", Fmt.Money(a.MarketAppraisal)), new Field("Contractor Estimate", Fmt.Money(a.ContractorEstimate)) },
+						new[] { new Field("Tax Assessed Value", Fmt.Money(a.TaxAssessedValue)), new Field("Community Estimate", Fmt.Money(a.CommunityEstimate)) },
+						new[] { new Field("Factor Adjustment", Fmt.Plain(a.FactorAdjustment)) },
+						new[] { new Field("Adjusted Tax Assessed Value", v.AdjustedTaxAssessedValue) },
+					});
+					break;
+				case DetailSection.WhyThisNumber:
+					if (calculator != null)
+					{
+						WhyThisNumber(sec, v, calculator, reference);
+					}
+					break;
+				case DetailSection.Methods:
+					EventSummaryReport.MethodsSection(sec, methods);
+					break;
+			}
+			if (i == signatureAfter)
+			{
+				Signature(sec);
+			}
+		}
+	}
 
-		StructureInformation(sec, v);
-		CustomFields(sec, v);
+	/// <summary>Sections that print on pages of their own.</summary>
+	private static bool IsPage(DetailSection s, bool grid) =>
+		s is DetailSection.WhyThisNumber or DetailSection.Methods || (s == DetailSection.Photos && grid);
 
-		Kit.Stacked(sec, "Square Footage", new[] { 2.4, 2.45, 2.45 }, new[]
-		{
-			new Field("Total Sq. Ft.", Fmt.Plain(p.SquareFootage)),
-			new Field("Geographic Adjustment", Fmt.Raw(a.GeographicAdjustment)),
-			new Field("Base Cost Per Sq. Ft.", Fmt.Money(a.BaseCost)),
-		});
-
-		Kit.Data(sec, "Cost Adjustments", new[]
-		{
-			new Column("Adjustments", 2.6),
-			new Column("Quantity", 1.0, ParagraphAlignment.Right),
-			new Column("Unit", 0.9, ParagraphAlignment.Center),
-			new Column("Unit Cost", 1.4, ParagraphAlignment.Right),
-			new Column("Adjustment Cost", 1.4, ParagraphAlignment.Right),
-		}, v.CostAdjustments.Select(c => new[]
-		{
-			v.Name(c.CostAdjustmentLookupID),
-			Fmt.Plain(c.Quantity),
-			c.Units ?? v.Lookup(c.CostAdjustmentLookupID)?.LookupValue1 ?? "",
-			Fmt.Money(c.UnitCost),
-			Fmt.Money(c.TotalCost),
-		}));
-
-		Kit.Data(sec, "Additional Adjustments", new[]
-		{
-			new Column("Adjustments", 3.5),
-			new Column("Quantity", 1.0, ParagraphAlignment.Right),
-			new Column("Unit Cost", 1.4, ParagraphAlignment.Right),
-			new Column("Adjustment Cost", 1.4, ParagraphAlignment.Right),
-		}, v.AdditionalAdjustments.Select(x => new[]
-		{
-			x.AdjustmentName ?? "",
-			Fmt.Plain(x.Quantity),
-			Fmt.Money(x.UnitCost),
-			Fmt.Money(x.TotalCost),
-		}));
-		Table totals = Kit.Fields(sec, null, new[] { 3.2, 0.9, 1.75, 1.15 }, new[]
-		{
-			new[] { new Field("", ""), new Field("Total Adjustments *", Fmt.Money(a.TotalAdjustments)) },
-			new[] { new Field("", ""), new Field("Total Replacement Cost", Fmt.Money(a.TotalReplacementCost)) },
-			new[] { new Field("", ""), new Field("Replacement Cost Per Square Foot", Fmt.Money(a.ReplacementCostSqFt)) },
-		});
-		RightAlignTotals(totals);
-		Kit.Note(sec, "* Total Adjustment calculation includes the Geographical Adjustment.");
-
-		Kit.Fields(sec, "Computed Actual Cash Value", new[] { 1.75, 1.75, 1.6, 1.9 }, new[]
-		{
-			new[] { new Field("Cost Data Reference", a.CostData), new Field("Cost Data Date", Fmt.Date(a.CostDataDate)) },
-			new[] { new Field("Depreciation Determination", v.Name(a.DepreciationRatingID)), new Field("Depreciation Percentage", Fmt.Percent2(a.DepreciationValue)) },
-			new[] { new Field("Computed Actual Cash Value", Fmt.Money(a.ComputedActualCashValue)) },
-			new[] { new Field("Other Depreciation Explanation", a.DepreciationExplanation, Wide: true) },
-		});
-
-		Kit.Data(sec, "Element Percentages", new[]
-		{
-			new Column("Element", 2.3),
-			new Column("Percent Damaged", 1.2, ParagraphAlignment.Right),
-			new Column("Element Percentage", 1.2, ParagraphAlignment.Right),
-			new Column("Element Cost", 1.3, ParagraphAlignment.Right),
-			new Column("Damage Values", 1.3, ParagraphAlignment.Right),
-		}, v.Elements.Select(e => new[]
-		{
-			e.ElementName ?? "",
-			Fmt.Percent1(e.UserDamage),
-			Fmt.Percent1(e.ElementPercentage),
-			Fmt.Money(e.ItemCost),
-			Fmt.Money(e.DamageValues),
-		}), new[]
-		{
-			new[] { "", "", "100%", "Total Replacement Cost", "Total Estimated Damages" },
-			new[] { "", "", "", Fmt.Money(a.TotalReplacementCost), Fmt.Money(a.TotalEstimatedDamages) },
-		});
-		StyleElementTotals(sec);
-
-		PercentDamaged(sec, v);
-
-		Kit.Fields(sec, "Damage Summary", new[] { 1.75, 1.45, 2.6, 1.2 }, new[]
-		{
-			new[] { new Field("Replacement Cost", Fmt.Money(a.ReplacementCost)), new Field("Total Estimated Damages", Fmt.Money(a.TotalEstimatedDamages)) },
-			new[] { new Field("Depreciation Percentage", Fmt.Percent2(a.DepreciationValue)), new Field("Percent of Existing Improvements and Repairs Pre-Disaster", Fmt.Percent1(a.ExistingImprovementPercent)) },
-			new[] { new Field("Computed Actual Cash Value*", Fmt.Money(a.ComputedActualCashValue)), new Field("Repair/Reconstruction Percentage", Fmt.Percent1(a.RepairReconstructPercent)) },
-		});
-		Kit.Note(sec, "* Per FEMA Publication 213, Actual Cash Value may be used as Market Value.");
-
-		Kit.Fields(sec, "Optional User Entered Data", new[] { 1.75, 1.45, 2.6, 1.2 }, new[]
-		{
-			new[] { new Field("Professional Market Appraisal", Fmt.Money(a.MarketAppraisal)), new Field("Contractor Estimate", Fmt.Money(a.ContractorEstimate)) },
-			new[] { new Field("Tax Assessed Value", Fmt.Money(a.TaxAssessedValue)), new Field("Community Estimate", Fmt.Money(a.CommunityEstimate)) },
-			new[] { new Field("Factor Adjustment", Fmt.Plain(a.FactorAdjustment)) },
-			new[] { new Field("Adjusted Tax Assessed Value", v.AdjustedTaxAssessedValue) },
-		});
-
+	private static void Signature(Section sec)
+	{
 		Kit.Gap(sec, 6);
 		Kit.Signature(sec, detail: true);
 	}
@@ -309,6 +379,37 @@ internal static class DetailReport
 		Kit.Photo(row.Cells[0], first, w, h, "(Default Image)");
 		Kit.Photo(row.Cells[2], second, w, h, "(Additional Image)");
 		title.KeepWith = 1;
+	}
+
+	/// <summary>
+	/// Every photo, two across, <paramref name="perPage"/> to a page (4 or 6), the default image first. Starts on a page of
+	/// its own and carries on over as many pages as the photos need.
+	/// </summary>
+	private static void PhotoPages(Section sec, IReadOnlyList<Photo> all, int perPage)
+	{
+		const double w = 3.5;
+		double h = perPage == 4 ? 3.3 : 2.3;
+		Table t = null;
+		for (int i = 0; i < all.Count; i++)
+		{
+			if (i % perPage == 0)
+			{
+				if (i > 0)
+				{
+					sec.AddPageBreak();
+				}
+				t = Kit.NewTable(sec, new[] { w, Kit.Gutter, w });
+				Kit.TitleCell(t.AddRow(), 0, 3, "Photos");
+			}
+			if (i % 2 == 0)
+			{
+				Row row = t.AddRow();
+				row.TopPadding = Unit.FromPoint(5);
+				row.VerticalAlignment = VerticalAlignment.Bottom;
+			}
+			Row current = t.Rows[t.Rows.Count - 1];
+			Kit.Photo(current.Cells[i % 2 * 2], all[i], w, h, i == 0 ? "(Default Image)" : "(Additional Image)");
+		}
 	}
 
 	/// <summary>The RDLC's "Percent Damaged" box: the two bases, the percentage (12pt) and the determination.</summary>

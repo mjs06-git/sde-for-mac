@@ -36,6 +36,7 @@ public sealed class MapWebServer : IAsyncDisposable
 		["/index.html"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
 		["/map.css"] = ("Sde.App.Maps.Web.map.css", "text/css; charset=utf-8"),
 		["/errors.js"] = ("Sde.App.Maps.Web.errors.js", "application/javascript; charset=utf-8"),
+		["/edit.js"] = ("Sde.App.Maps.Web.edit.js", "application/javascript; charset=utf-8"),
 		["/hud.js"] = ("Sde.App.Maps.Web.hud.js", "application/javascript; charset=utf-8"),
 		["/map.js"] = ("Sde.App.Maps.Web.map.js", "application/javascript; charset=utf-8"),
 		["/maplibre-gl.css"] = ("Sde.App.Maps.Web.maplibre-gl.css", "text/css; charset=utf-8"),

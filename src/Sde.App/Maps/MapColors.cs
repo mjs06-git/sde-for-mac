@@ -42,6 +42,11 @@ public static class MapColors
 
 	public const string WebStroke = "#1B3F66";
 
+	/// <summary>A new inspection zone layer's fill and outline (saved with the layer's style).</summary>
+	public const string ZoneFill = "#D9770633";
+
+	public const string ZoneStroke = "#B45309";
+
 	/// <summary>The colour with its opacity set (0 to 255), keeping its red, green and blue.</summary>
 	public static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
 }
