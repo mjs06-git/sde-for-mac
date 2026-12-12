@@ -329,6 +329,52 @@ public class EditorBehaviourTests
 		Assert.NotNull(error);
 	}
 
+	[AvaloniaFact]
+	public void BuildingPresets_AreSavedFromTheEditor_AndAppliedToNewStructures()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel ranch = OpenRanch(ui);
+		int? foundation = ranch.Property.FoundationTypeID;
+		int? quality = ranch.Property.StructureQualityID;
+		string notes = ranch.Property.StructureInformation;
+
+		// Save: asks for a name.
+		ranch.SaveBuildingPresetCommand.Execute(null);
+		ui.Pump();
+		NameSheetViewModel ask = Assert.IsType<NameSheetViewModel>(ui.Main.Sheets.Current);
+		ask.Name = "Ranch on slab";
+		ask.OkCommand.Execute(null);
+		ui.Pump();
+		BuildingPreset saved = Assert.Single(ui.Store.GetBuildingPresets());
+		Assert.Equal("Ranch on slab", saved.Name);
+		Assert.Equal(foundation?.ToString(), saved.Values[nameof(PropertyRecord.FoundationTypeID)]);
+		Assert.DoesNotContain(nameof(PropertyRecord.StructureInformation), saved.Values.Keys);
+		Assert.DoesNotContain(nameof(PropertyRecord.YearOfConstruction), saved.Values.Keys);
+
+		// New, Structure from Building Preset: a new structure with the building fields filled in and nothing else.
+		ui.Main.Structures.NewFromPresetCommand.Execute(null);
+		ui.Pump();
+		BuildingPresetSheetViewModel list = Assert.IsType<BuildingPresetSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal("Ranch on slab", list.Selected.Name);
+		list.UseCommand.Execute(null);
+		ui.Pump();
+		AssessmentEditorViewModel created = ui.Main.Editor;
+		Assert.NotSame(ranch, created);
+		Assert.Equal(foundation, created.Property.FoundationTypeID);
+		Assert.Equal(quality, created.Property.StructureQualityID);
+		Assert.Equal(1, created.Property.StructureTypeID);
+		Assert.Null(created.Property.YearOfConstruction);
+		Assert.Null(created.Property.StreetName);
+		Assert.Equal("Editing…", created.SaveState);   // went through the normal setters
+
+		// Apply in the editor writes only the preset's fields.
+		created.Property.YearOfConstruction = 1999;
+		created.ApplyBuildingPreset(new BuildingPreset { Name = "Only quality", Values = { [nameof(PropertyRecord.StructureQualityID)] = ranch.Property.StructureQualityID.ToString() } });
+		Assert.Equal(1999, created.Property.YearOfConstruction);
+		Assert.Equal(foundation, created.Property.FoundationTypeID);
+		Assert.Equal(notes, ranch.Property.StructureInformation);
+	}
+
 	[Fact]
 	public void DamagePaste_KeepsDecimalsAsPercents() => Assert.Equal(new[] { 0.4m, 12.5m }, DamagePaste.Parse("0.4\n12.5%", out _));
 

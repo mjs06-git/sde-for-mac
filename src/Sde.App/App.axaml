@@ -43,7 +43,7 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
-            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+            <Button Classes="help history" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
               <c:Icon Kind="History" Size="14" />
               <Button.Flyout>
                 <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
@@ -72,7 +72,7 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
-            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+            <Button Classes="help history" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
               <c:Icon Kind="History" Size="14" />
               <Button.Flyout>
                 <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
@@ -108,7 +108,7 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
-            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+            <Button Classes="help history" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
               <c:Icon Kind="History" Size="14" />
               <Button.Flyout>
                 <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
@@ -136,7 +136,7 @@
                     AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
               <c:Icon Kind="Info" Size="14" />
             </Button>
-            <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+            <Button Classes="help history" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
               <c:Icon Kind="History" Size="14" />
               <Button.Flyout>
                 <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>
@@ -164,7 +164,7 @@
                   AutomationProperties.Name="{Binding Label, StringFormat='Help for {0}'}" ToolTip.Tip="What goes in this field">
             <c:Icon Kind="Info" Size="14" />
           </Button>
-          <Button Classes="help" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
+          <Button Classes="help history" IsVisible="{Binding HasHistory}" AutomationProperties.Name="{Binding Label, StringFormat='Last change to {0}'}" ToolTip.Tip="Who last changed this, and when">
             <c:Icon Kind="History" Size="14" />
             <Button.Flyout>
               <Flyout><TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" MaxWidth="280" /></Flyout>

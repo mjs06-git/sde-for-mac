@@ -1185,6 +1185,19 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		_main.OpenDraft(_app.Store.NewDraft(p, _app.Store.GetPreferences().UseDefaults));
 	}
 
+	/// <summary>New, Structure from Building Preset: a new structure of the preset's type with the preset's building choices filled in.</summary>
+	[RelayCommand]
+	private async Task NewFromPreset()
+	{
+		if (await _app.Sheets.ShowAsync<BuildingPreset>(new BuildingPresetSheetViewModel(_app.Store, "New structure from a building preset")) is not BuildingPreset preset)
+		{
+			return;
+		}
+		int type = preset.Values.TryGetValue(nameof(Sde.Core.Records.PropertyRecord.StructureTypeID), out string t) && int.TryParse(t, out int id) ? id : 1;
+		NewStructure(type.ToString(System.Globalization.CultureInfo.InvariantCulture));
+		_main.Editor.ApplyBuildingPreset(preset);
+	}
+
 	/// <summary>The checked assessments: those shown first, in the list's order, then any checked but filtered out.</summary>
 	public IReadOnlyList<Guid> CheckedAssessmentIds()
 	{

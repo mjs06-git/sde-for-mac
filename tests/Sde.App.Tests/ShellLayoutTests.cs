@@ -393,7 +393,7 @@ public class ShellLayoutTests
 		{
 			"Save Now", "Undo", "Redo", "History…", "Comments…", "Copy from Another Structure…", "Set Event…", "Elevation Certificate…",
 			"Flood Depth from High-Water Marks…", "Copy from a Work Package…", "Improvements and SI…", "Appeal…", "Compliance Case…",
-			"Mark Letter as Sent…", "Move to Recently Deleted",
+			"Mark Letter as Sent…", "Move to Recently Deleted", "Apply Building Preset…", "Save Building as Preset…",
 		};
 		List<MenuItem> commands = items.Where(i => !i.Classes.Contains("menuGroup")).ToList();
 		Assert.All(before, h => Assert.Single(commands, i => (string)i.Header == h && i.Command != null));

@@ -135,7 +135,7 @@ public class HelpUiTests
 		{
 			e.SelectedSection = section;
 			ui.Pump();
-			List<Button> buttons = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("help") && b.IsEffectivelyVisible).ToList();
+			List<Button> buttons = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("help") && !b.Classes.Contains("history") && b.IsEffectivelyVisible).ToList();
 			seen += buttons.Count;
 			Assert.All(buttons, b => Assert.StartsWith("Help for ", Name(b)));
 		}

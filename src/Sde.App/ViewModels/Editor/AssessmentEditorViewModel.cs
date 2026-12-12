@@ -643,6 +643,58 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		return true;
 	}
 
+	/// <summary>The Building step's drop-downs (type, stories, foundation, quality...), in the order they are applied: the type comes first because it decides what the others offer.</summary>
+	private IEnumerable<ChoiceFieldViewModel> BuildingFields => Sections.First(s => s.Title == "Building").AllFields.OfType<ChoiceFieldViewModel>();
+
+	/// <summary>The building fields now showing, as a preset called <paramref name="name"/>. Fields left blank are not part of it.</summary>
+	public BuildingPreset CaptureBuildingPreset(string name) => new BuildingPreset
+	{
+		Name = name.Trim(),
+		Values = BuildingFields.Where(f => f.IsVisible && f.RawValue != null).ToDictionary(f => f.Member, f => Convert.ToString(f.RawValue, CultureInfo.InvariantCulture)),
+	};
+
+	/// <summary>More menu, Save Building as Preset: asks for a name and keeps the Building step's choices with this database.</summary>
+	[RelayCommand]
+	private async Task SaveBuildingPreset()
+	{
+		string name = await _app.Sheets.ShowAsync<string>(new NameSheetViewModel("Save building as preset", "Name", "For example: Ranch on slab, 1960s"));
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			return;
+		}
+		BuildingPreset preset = CaptureBuildingPreset(name);
+		_app.Store.SaveBuildingPreset(preset);
+		_app.Dialogs.Notify("Preset saved", $"“{preset.Name}” holds {preset.Values.Count} building choices. Use it from this menu or New, Structure from Building Preset.");
+	}
+
+	/// <summary>More menu, Apply Building Preset: choose a preset and apply it.</summary>
+	[RelayCommand]
+	private async Task ApplyBuildingPresetFromList()
+	{
+		if (await _app.Sheets.ShowAsync<BuildingPreset>(new BuildingPresetSheetViewModel(_app.Store)) is BuildingPreset preset)
+		{
+			ApplyBuildingPreset(preset);
+		}
+	}
+
+	/// <summary>
+	/// Sets the preset's building fields through the fields' own setters, so validation, history and recalculation happen as for typing.
+	/// Fields the preset doesn't hold, and fields that aren't showing or can't be edited for this building, are left alone. Returns how many were set.
+	/// </summary>
+	public int ApplyBuildingPreset(BuildingPreset preset)
+	{
+		int set = 0;
+		foreach (ChoiceFieldViewModel f in BuildingFields.ToList())
+		{
+			if (preset.Values.TryGetValue(f.Member, out string value) && f.IsVisible && f.IsEnabled)
+			{
+				f.Assign(value);
+				set++;
+			}
+		}
+		return set;
+	}
+
 	/// <summary>Fills a field with the last value entered for it in this session. False when there is none.</summary>
 	public bool RepeatLastValue(FieldViewModel field)
 	{
