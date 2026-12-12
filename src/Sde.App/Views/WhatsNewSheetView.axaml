@@ -36,7 +36,7 @@
                     <DockPanel>
                       <Ellipse DockPanel.Dock="Left" Classes="whatsNewDot" />
                       <Button DockPanel.Dock="Right" Classes="link" Content="Show me" Command="{Binding ShowMeCommand}" IsVisible="{Binding HasTarget}"
-                              VerticalAlignment="Top" Margin="8,0,0,0" AutomationProperties.Name="{Binding ShowMeName}" />
+                              VerticalAlignment="Top" Margin="{StaticResource GapBefore8}" AutomationProperties.Name="{Binding ShowMeName}" />
                       <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                     </DockPanel>
                   </DataTemplate>
