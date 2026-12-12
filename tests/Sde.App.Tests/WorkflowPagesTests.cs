@@ -473,6 +473,7 @@ public class WorkflowPagesTests
 		ui.Pump();
 		ComplianceCaseSheetViewModel sheet = Assert.IsType<ComplianceCaseSheetViewModel>(ui.Main.Sheets.Current);
 		Assert.Equal(deadline.Entry.CaseId, sheet.CaseId);
+		Assert.Same(deadline, agenda.Selected);
 		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
 		await opening;
 
@@ -506,13 +507,13 @@ public class WorkflowPagesTests
 		AgendaViewModel agenda = ShowAgenda(ui);
 		Assert.False(agenda.HasSelection);
 		AgendaEntryViewModel late = agenda.Groups[0].Entries[0];
-		late.Select.Execute(late);
+		agenda.Selected = late;
 		Assert.Same(late, agenda.Selected);
 		Assert.True(late.IsSelected);
 		Assert.Equal(late.Entry.Address, late.AddressText);
 
 		AgendaEntryViewModel next = agenda.Groups[1].Entries[0];
-		next.Select.Execute(next);
+		agenda.Selected = next;
 		Assert.False(late.IsSelected);
 
 		// Switching the range reads the agenda again and keeps the date selected.

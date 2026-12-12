@@ -67,9 +67,6 @@ public sealed partial class AgendaEntryViewModel(AgendaEntry entry) : Observable
 	/// <summary>Opens the entry's case or assessment (the Agenda page's command).</summary>
 	public IAsyncRelayCommand<AgendaEntryViewModel> Open { get; init; }
 
-	/// <summary>Shows the entry in the inspector (the Agenda page's command).</summary>
-	public IRelayCommand<AgendaEntryViewModel> Select { get; init; }
-
 	/// <summary>True for the row the inspector shows.</summary>
 	[ObservableProperty]
 	public partial bool IsSelected { get; set; }
@@ -130,7 +127,7 @@ public sealed partial class AgendaViewModel : ViewModelBase
 	/// <summary>The page's shell, for the shared inspector width and the inspector switch.</summary>
 	public MainViewModel Shell => _main;
 
-	/// <summary>The date the inspector shows.</summary>
+	/// <summary>The date the inspector shows: the last one opened.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasSelection))]
 	public partial AgendaEntryViewModel Selected { get; set; }
@@ -148,9 +145,6 @@ public sealed partial class AgendaViewModel : ViewModelBase
 			newValue.IsSelected = true;
 		}
 	}
-
-	[RelayCommand]
-	private void SelectEntry(AgendaEntryViewModel row) => Selected = row;
 
 	/// <summary>The inspector's Open: the selected date's case, assessment or event.</summary>
 	[RelayCommand]
@@ -273,7 +267,7 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		OnPropertyChanged(nameof(Shown));
 	}
 
-	private AgendaEntryViewModel Describe(AgendaEntry e) => new AgendaEntryViewModel(e) { Open = OpenEntryCommand, Select = SelectEntryCommand };
+	private AgendaEntryViewModel Describe(AgendaEntry e) => new AgendaEntryViewModel(e) { Open = OpenEntryCommand };
 
 	/// <summary>
 	/// The entries by span: Overdue (oldest first), This week (today to Sunday), Next week (Monday to Sunday), then each
@@ -318,6 +312,7 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		{
 			return;
 		}
+		Selected = row;   // a click opens the date and leaves it in the inspector for when the person comes back
 		if (e.CaseId is Guid caseId)
 		{
 			ComplianceCaseSheetViewModel sheet;

@@ -76,8 +76,7 @@
                     <ItemsControl ItemsSource="{Binding Entries}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:AgendaEntryViewModel">
-                          <Button Classes="cardRow" Classes.selected="{Binding IsSelected}" Command="{Binding Select}" CommandParameter="{Binding}"
-                                  DoubleTapped="OnEntryDoubleTapped"
+                          <Button Classes="cardRow" Classes.selected="{Binding IsSelected}" Command="{Binding Open}" CommandParameter="{Binding}" IsEnabled="{Binding CanOpen}"
                                   AutomationProperties.Name="{Binding AccessibleName}" ToolTip.Tip="{Binding Entry.Title}">
                             <Button.ContextMenu>
                               <ContextMenu>
