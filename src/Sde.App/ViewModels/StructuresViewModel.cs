@@ -395,14 +395,14 @@ public sealed partial class StructuresViewModel : ViewModelBase
 	public partial int IncompleteCount { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasChecked), nameof(CheckedText))]
+	[NotifyPropertyChangedFor(nameof(HasChecked))]
 	public partial int CheckedCount { get; set; }
 
 	/// <summary>True while any structure is checked (the selection bar shows).</summary>
 	public bool HasChecked => CheckedCount > 0;
 
 	/// <summary>"3 selected", for the selection bar.</summary>
-	public string CheckedText => $"{CheckedCount:N0} selected";
+	public string CheckedText => CheckedTotalsText.Length == 0 ? $"{CheckedCount:N0} selected" : $"{CheckedCount:N0} selected · {CheckedTotalsText}";
 
 	/// <summary>"3 structures", or "2 of 3 structures" while a search or filter hides some.</summary>
 	public string CountText => Rows.Count == _all.Count

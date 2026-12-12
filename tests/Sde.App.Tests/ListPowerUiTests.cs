@@ -203,4 +203,35 @@ public class ListPowerUiTests
 		Assert.Equal(2, ui.Main.Structures.Rows.Count);
 		Assert.Single(ui.Store.GetDeletedItems());
 	}
+	[AvaloniaFact]
+	public void CheckedRows_ShowTheirTotals_AndACellCanFilterTheListOrBeCopied()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Assert.Equal("", s.CheckedTotalsText);
+		s.Rows[0].IsChecked = true;
+		s.Rows[1].IsChecked = true;
+		decimal damages = ui.Store.LoadAssessmentHeaders(s.Rows.Take(2).Select(r => r.AssessmentID!.Value)).Sum(f => f.Assessment.ComputedDamages ?? 0m);
+		Assert.StartsWith("2 selected · Actual cash value $", s.CheckedText);
+		Assert.EndsWith("Damages " + damages.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US")), s.CheckedText);
+		s.Rows[1].IsChecked = false;
+		s.Rows[0].IsChecked = false;
+		Assert.Equal("", s.CheckedTotalsText);
+
+		StructureRowViewModel row = s.Rows.First(r => !string.IsNullOrWhiteSpace(r.Inspector));
+		Assert.Equal(row.Inspector, StructuresViewModel.CellText(row, "Inspector"));
+		Assert.False(StructuresViewModel.CanFilterByValue(row, "Damaged"));
+		Assert.Equal(row.Inspector.Trim(), s.FilterByValue(row, "Inspector"));
+		Assert.Equal(row.Inspector.Trim(), s.InspectorFilter);
+		Assert.All(s.Rows, r => Assert.Equal(row.Inspector.Trim(), r.Inspector.Trim()));
+		Assert.Null(s.FilterByValue(row, "Updated"));
+		s.FilterByValue(row, "Owner");
+		Assert.Equal(row.Owner, s.Search);
+
+		// A row has a cell for every column, hidden ones too, which is how the menu finds the clicked column.
+		ui.Pump();
+		DataGrid grid = ui.Window.GetVisualDescendants().OfType<DataGrid>().Single();
+		DataGridRow first = grid.GetVisualDescendants().OfType<DataGridRow>().First();
+		Assert.InRange(first.GetVisualDescendants().OfType<DataGridCell>().Count(), grid.Columns.Count, grid.Columns.Count + 1); // plus the filler at the end
+	}
 }
