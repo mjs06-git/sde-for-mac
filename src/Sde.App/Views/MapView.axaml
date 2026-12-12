@@ -49,20 +49,20 @@
         <c:Icon Kind="Selection" Size="16" />
         <DropDownButton.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight">
-            <StackPanel Spacing="8" Width="360">
+            <StackPanel Spacing="{StaticResource Space8}" Width="360">
               <TextBlock Classes="secondary" TextWrapping="Wrap" Text="No zones yet. Draw an area, then choose Save as Zone." IsVisible="{Binding !HasZones}" />
               <ItemsControl ItemsSource="{Binding Zones}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MapZoneViewModel">
-                    <StackPanel Spacing="2" Margin="0,0,0,8">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <StackPanel Spacing="{StaticResource Space2}" Margin="{StaticResource SpaceBelow8}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space6}">
                         <CheckBox IsChecked="{Binding IsShown}" AutomationProperties.Name="{Binding ShowName}" ToolTip.Tip="Show on the map" />
                         <TextBox Grid.Column="1" Text="{Binding Name}" AutomationProperties.Name="Zone name" />
                         <Button Grid.Column="2" Classes="icon sm" Command="{Binding DeleteCommand}" AutomationProperties.Name="{Binding DeleteName}">
                           <c:Icon Kind="Close" />
                         </Button>
                       </Grid>
-                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space6}">
                         <TextBlock Classes="secondary" Text="{Binding TeamText}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="sm" Content="Select" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding SelectName}" />
                         <Button Grid.Column="2" Classes="sm" Content="Assign to Team…" Command="{Binding AssignCommand}" AutomationProperties.Name="{Binding AssignName}" />
@@ -355,7 +355,7 @@
             </Border.IsVisible>
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding HasChecked}">
-                <TextBlock Classes="selectionCount" Text="{Binding SelectionText}" AutomationProperties.LiveSetting="Polite" Margin="0,0,4,0" />
+                <TextBlock Classes="selectionCount" Text="{Binding SelectionText}" AutomationProperties.LiveSetting="Polite" Margin="{StaticResource GapAfter4}" />
                 <Button Classes="sm" Content="Show in Structures" Command="{Binding ShowCheckedCommand}" AutomationProperties.Name="Show the selected structures in the Structures list" />
                 <Button Classes="sm" Content="Set a Field…" Command="{Binding SetFieldOnSelectionCommand}" AutomationProperties.Name="Set a field on the selected structures" />
                 <Button Classes="sm" Content="Assign to Team…" Command="{Binding AssignSelectionCommand}" AutomationProperties.Name="Assign the selected structures to a team" />
@@ -381,7 +381,7 @@
                 <Button Classes="ghost sm" Content="Clear" Command="{Binding ClearCheckedCommand}" AutomationProperties.Name="Clear the selected structures" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding HasLayerSelection}">
-                <TextBlock Classes="selectionCount" Text="{Binding LayerSelectionText}" AutomationProperties.LiveSetting="Polite" Margin="0,0,4,0" />
+                <TextBlock Classes="selectionCount" Text="{Binding LayerSelectionText}" AutomationProperties.LiveSetting="Polite" Margin="{StaticResource GapAfter4}" />
                 <Button Classes="sm" Content="Show in Table" Command="{Binding ShowSelectionInTableCommand}" AutomationProperties.Name="Show the selected features in the attribute table" />
                 <Border Classes="mapRule vertical" />
                 <Button Classes="ghost sm" Content="Clear" Command="{Binding ClearSelectionCommand}" AutomationProperties.Name="Clear the selected features" />

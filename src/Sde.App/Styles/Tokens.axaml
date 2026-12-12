@@ -62,6 +62,7 @@
   <!-- Margins that recur between neighbors. GapAfter is room to the right of an item in a row, GapBefore to its left,
        SpaceAbove and SpaceBelow are room over and under a line or block (the number is the pixels), LineInset is
        the vertical breathing room of a one-line row. GapAfterBelow8 is for chips that wrap onto a second row. -->
+  <Thickness x:Key="GapAfter4">0,0,4,0</Thickness>
   <Thickness x:Key="GapAfter8">0,0,8,0</Thickness>
   <Thickness x:Key="GapAfter12">0,0,12,0</Thickness>
   <Thickness x:Key="GapBefore8">8,0,0,0</Thickness>

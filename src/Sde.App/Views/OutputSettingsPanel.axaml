@@ -93,7 +93,7 @@
             <DataTemplate x:DataType="vm:DetailSectionRow">
               <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,2">
                 <CheckBox IsChecked="{Binding Included}" Content="{Binding Title}" AutomationProperties.Name="{Binding IncludedName}" />
-                <Button Grid.Column="1" Content="Up" Margin="0,0,4,0" AutomationProperties.Name="{Binding UpName}"
+                <Button Grid.Column="1" Content="Up" Margin="{StaticResource GapAfter4}" AutomationProperties.Name="{Binding UpName}"
                         Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionUpCommand}" CommandParameter="{Binding}" />
                 <Button Grid.Column="2" Content="Down" AutomationProperties.Name="{Binding DownName}"
                         Command="{Binding $parent[ItemsControl].((vm:OutputSettingsViewModel)DataContext).MoveSectionDownCommand}" CommandParameter="{Binding}" />

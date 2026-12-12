@@ -406,7 +406,7 @@
               <!-- The open assessment's actions: save state, status, steps, comments, assessments, reports, more -->
               <Panel IsVisible="{Binding IsEditorPage}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
-                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="{StaticResource GapAfter4}" />
                   <DropDownButton Classes="sm" AutomationProperties.Name="{Binding StatusLabel, StringFormat='Status: {0}. Change status'}"
                           ToolTip.Tip="Where this assessment is in review. Final and Letter sent lock it." Content="{Binding StatusLabel}">
                     <DropDownButton.Flyout>
