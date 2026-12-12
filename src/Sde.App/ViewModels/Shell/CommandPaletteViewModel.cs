@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sde.App.Help;
 using Sde.App.Services;
 using Sde.Data;
 
@@ -52,6 +53,16 @@ public sealed class PaletteItem
 	/// <summary>What VoiceOver reads for the line.</summary>
 	public string AccessibleName => HasDetail ? $"{Title}, {Detail}" : Title;
 
+	/// <summary>
+	/// How well the search fits (see <see cref="FuzzyMatch"/>): the title counts fully; the detail and keywords count by
+	/// half and only where a word starts (a loose match in a long keyword list would find nearly everything). 0 is no match.
+	/// </summary>
+	public int Rank(string query)
+	{
+		int other = FuzzyMatch.Score(query, Detail + " " + Keywords);
+		return Math.Max(FuzzyMatch.Score(query, Title), other >= FuzzyMatch.WordStart ? other / 2 : 0);
+	}
+
 	/// <summary>True when every word of <paramref name="words"/> appears in the title, detail or keywords.</summary>
 	private string _text;
 
@@ -81,6 +92,9 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 {
 	/// <summary>How many structures are listed at most (the rest are reached by typing more).</summary>
 	public const int MaxStructures = 8;
+
+	/// <summary>How many user guide sections are listed at most.</summary>
+	public const int MaxHelp = 5;
 
 	private readonly AppServices _app;
 	private readonly MainViewModel _main;
@@ -182,14 +196,20 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 			list.AddRange(_app.Settings.RecentCommands.Select(t => commands.FirstOrDefault(c => c.Title == t)).Where(c => c != null).Select(c => c.InGroup("Recent")));
 		}
 		list.AddRange(_actions.Where(a => a.Matches(words)));
-		list.AddRange(Pages().Where(p => p.Matches(words)));
+		string typed = (Query ?? "").Trim();
 		if (words.Count > 0)
 		{
-			list.AddRange(SettingsPages().Where(p => p.Matches(words)));
-			list.AddRange(EventPages().Where(p => p.Matches(words)));
-			list.AddRange(TagPages().Where(p => p.Matches(words)));
+			// Pages, events and tags in one list, then Settings, Commands and Help, each best match first.
+			list.AddRange(Ranked(Pages().Concat(EventPages()).Concat(TagPages()), typed));
+			list.AddRange(Ranked(SettingsPages(), typed));
+			list.AddRange(Ranked(Commands(), typed));
+			list.AddRange(Ranked(HelpPages(), typed).Take(MaxHelp));
 		}
-		list.AddRange(Commands().Where(c => c.Matches(words)));
+		else
+		{
+			list.AddRange(Pages());
+			list.AddRange(Commands());
+		}
 		string group = null;
 		foreach (PaletteItem item in list)
 		{
@@ -200,6 +220,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 		Selected = Results.FirstOrDefault();
 		IsEmpty = Results.Count == 0;
 	}
+
+	/// <summary>The items that fit the search, best first (items that tie keep their order).</summary>
+	private static IEnumerable<PaletteItem> Ranked(IEnumerable<PaletteItem> items, string query) =>
+		items.Select(i => (Item: i, Rank: i.Rank(query))).Where(x => x.Rank > 0).OrderByDescending(x => x.Rank).Select(x => x.Item);
 
 	/// <summary>Reads the structures to search, and the recent ones (each structure's latest assessment) for the Recent group.</summary>
 	private void LoadStructures()
@@ -249,11 +273,15 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
 	/// <summary>Each Settings category, found by its name ("phone form") or by "settings"; only once something is typed.</summary>
 	private IEnumerable<PaletteItem> SettingsPages() =>
-		_main.Settings.Categories.Select(c => new PaletteItem("Pages", c.Title, "Settings", c.Icon, null, () =>
+		_main.Settings.Categories.Select(c => new PaletteItem("Settings", c.Title, "Settings", c.Icon, null, () =>
 		{
 			_main.ShowCommand.Execute(ViewModels.Page.Settings);
 			_main.Settings.Show(c.Category);
 		}, "settings preferences " + c.Keywords));
+
+	/// <summary>Each section of the user guide, found by its heading; opens the guide at that section.</summary>
+	private IEnumerable<PaletteItem> HelpPages() =>
+		UserGuide.Sections.Select(g => new PaletteItem("Help", g.Title, "User guide", "Help", null, () => _main.ShowUserGuideSection(g)));
 
 	/// <summary>Each event, to choose it in the sidebar ("september flood"); only once something is typed.</summary>
 	private IEnumerable<PaletteItem> EventPages() =>
