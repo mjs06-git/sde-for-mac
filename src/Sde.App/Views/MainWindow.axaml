@@ -215,6 +215,7 @@
     <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
     <KeyBinding Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
     <KeyBinding Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+    <KeyBinding Gesture="Cmd+Shift+U" Command="{Binding Review.NextUnreviewedCommand}" />
   </Window.KeyBindings>
 
   <Panel>

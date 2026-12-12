@@ -39,6 +39,7 @@ public static class ShortcutTable
 		new ShortcutEntry("Ctrl+Cmd+S", "Hide or show the sidebar", "View"),
 		new ShortcutEntry("Alt+Cmd+I", "Hide or show the inspector", "View"),
 		new ShortcutEntry("Cmd+K", "Search and commands", "View"),
+		new ShortcutEntry("Cmd+Shift+U", "Open the next assessment waiting for review", "View"),
 		new ShortcutEntry("Cmd+OemOpenBrackets", "Back", "View"),
 		new ShortcutEntry("Cmd+OemCloseBrackets", "Forward", "View"),
 		new ShortcutEntry("Cmd+Alt+OemOpenBrackets", "Previous step of the assessment", "View"),
