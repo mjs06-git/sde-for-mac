@@ -139,7 +139,7 @@ public sealed class CaseFileAssessmentRowViewModel
 }
 
 /// <summary>One line in a case file card (a letter, an appeal, a compliance case, a document...): a title, a detail line and a figure or date on the right.</summary>
-public sealed record CaseFileLine(string Title, string Detail, string Trailing)
+public sealed record CaseFileLine(string Title, string Detail, string Trailing, string FilePath = null)
 {
 	public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
 
@@ -416,7 +416,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 		Letters = file.Letters.Select(l => new CaseFileLine(
 			string.IsNullOrWhiteSpace(l.Kind) ? "Letter" : l.Kind.Trim(),
 			Join(" · ", "Written " + Date(l.GeneratedOn), Of(l.AssessmentID)),
-			l.SentOn is DateTime s ? "Sent " + Date(s) : "Not sent")).ToList();
+			l.SentOn is DateTime s ? "Sent " + Date(s) : "Not sent", l.FileName)).ToList();
 		List<CaseFileLine> appeals = new();
 		foreach (CaseFileAppeal ap in file.Appeals)
 		{

@@ -536,6 +536,33 @@ public class AppLevelUiTests
 		Drag(ui, RawDragEventType.DragLeave, odd);
 	}
 
+	[AvaloniaFact]
+	public async Task AFileDraggedOutOfTheApp_DoesNotLightTheOverlay_OrImportItself()
+	{
+		using UiSession ui = new UiSession();
+		DropOverlay overlay = ui.Window.DropOverlayView;
+		DataTransfer export = Files(ui, LegacyFixtures.WriteSde2Export(ui.Folder));
+		FileDragOut.InProgress = true;
+		try
+		{
+			Drag(ui, RawDragEventType.DragEnter, export);
+			Drag(ui, RawDragEventType.DragOver, export);
+			Assert.False(overlay.IsVisible);
+			Drag(ui, RawDragEventType.Drop, export);
+			await Task.Delay(50);
+			ui.Pump();
+			Assert.NotEqual(Page.ImportExport, ui.Main.ActivePage);
+		}
+		finally
+		{
+			FileDragOut.InProgress = false;
+		}
+		// The same drag from outside the app still shows it.
+		Drag(ui, RawDragEventType.DragOver, export);
+		Assert.True(overlay.IsVisible);
+		Drag(ui, RawDragEventType.DragLeave, export);
+	}
+
 	/// <summary>The overlay's icon badge and icon use these colour tokens.</summary>
 	private static void AssertDropIcon(UiSession ui, DropOverlay overlay, string badgeToken, string iconToken)
 	{

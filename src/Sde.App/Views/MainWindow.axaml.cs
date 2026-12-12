@@ -144,6 +144,13 @@ public partial class MainWindow : Window, IDialogs
 
 	private void OnWindowDragOver(object sender, DragEventArgs e)
 	{
+		if (FileDragOut.InProgress)
+		{
+			// A file dragged out of SDE is not an import.
+			e.DragEffects = DragDropEffects.None;
+			HideDropOverlay();
+			return;
+		}
 		if (DataContext is not MainViewModel main || e.Handled)
 		{
 			// A page's own drop zone has it (its tint shows instead).
@@ -170,7 +177,7 @@ public partial class MainWindow : Window, IDialogs
 	private async void OnWindowDrop(object sender, DragEventArgs e)
 	{
 		HideDropOverlay();
-		if (e.Handled || DataContext is not MainViewModel main || DropsBlocked(main))
+		if (FileDragOut.InProgress || e.Handled || DataContext is not MainViewModel main || DropsBlocked(main))
 		{
 			return;
 		}

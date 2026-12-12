@@ -232,6 +232,13 @@ public sealed partial class DocumentsSheetViewModel : SheetViewModel
 		Error = null;
 	}
 
+	/// <summary>The stored file of a row, for dragging it out, or null when it is missing.</summary>
+	public string FilePath(DocumentRowViewModel row)
+	{
+		string path = row == null ? null : _app.Store.DocumentPath(row.Record);
+		return path != null && File.Exists(path) ? path : null;
+	}
+
 	[RelayCommand]
 	private void Open(DocumentRowViewModel row)
 	{
