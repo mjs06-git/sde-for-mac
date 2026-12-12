@@ -276,7 +276,7 @@
       <ControlTemplate>
         <!-- The toolbar names the page, so this row holds only the page's actions; the subtitle is the tooltip -->
         <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{TemplateBinding Subtitle}">
-          <TextBlock Classes="h2" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+          <TextBlock Classes="h2" AutomationProperties.HeadingLevel="1" AutomationProperties.ControlTypeOverride="Header" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" Margin="16,0,0,0" />
         </Grid>
