@@ -1,3 +1,4 @@
+using Avalonia.Controls.Templates;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -16,6 +17,8 @@ public partial class StructuresView : UserControl
 
 	/// <summary>Each column's header text, as written in the view (the sorted one also shows a caret).</summary>
 	private readonly Dictionary<DataGridColumn, string> _headers = new();
+	/// <summary>The right-aligned header template of each numeric column (it is dropped while the column shows the sorted caret).</summary>
+	private readonly Dictionary<DataGridColumn, IDataTemplate> _numericHeaders = new();
 
 	public StructuresView()
 	{
@@ -74,14 +77,22 @@ public partial class StructuresView : UserControl
 			{
 				text = c.Header as string;
 				_headers[c] = text;
+				if (c.HeaderTemplate != null)
+				{
+					_numericHeaders[c] = c.HeaderTemplate;
+				}
 			}
-			c.Header = Vm.SortKey == key ? SortedHeader(text, Vm.SortDescending) : text;
+			bool sorted = Vm.SortKey == key;
+			bool numeric = _numericHeaders.TryGetValue(c, out IDataTemplate numericHeader);
+			c.HeaderTemplate = sorted ? null : numericHeader;
+			c.Header = sorted ? SortedHeader(text, Vm.SortDescending, numeric) : text;
 		}
 	}
 
 	/// <summary>A sorted column's header: its text and a caret in the accent colour.</summary>
-	private static Control SortedHeader(string text, bool descending) => new StackPanel
+	private static Control SortedHeader(string text, bool descending, bool numeric) => new StackPanel
 	{
+		HorizontalAlignment = numeric ? HorizontalAlignment.Right : HorizontalAlignment.Left,
 		Orientation = Orientation.Horizontal,
 		Spacing = 4,
 		Children =

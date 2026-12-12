@@ -161,6 +161,16 @@
           </StackPanel>
         </c:EmptyState>
       </Border>
+
+      <Border Classes="sideCard">
+        <c:ErrorState Title="Couldn't Read the List" Text="Something went wrong reading it.">
+          <Button Content="Try Again" />
+        </c:ErrorState>
+      </Border>
+
+      <Border Classes="sideCard">
+        <c:SkeletonRows />
+      </Border>
     </StackPanel>
   </Grid>
 </UserControl>

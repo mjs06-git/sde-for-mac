@@ -131,7 +131,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" Width="136">
+                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" HeaderTemplate="{StaticResource NumericHeader}" Width="136">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:ReviewRowViewModel">
                       <Grid ColumnDefinitions="*,Auto">
@@ -302,6 +302,13 @@
         <c:EmptyState IsVisible="{Binding ShowsChecksEmptyState}" Title="{Binding ChecksEmptyTitle}" />
       </Grid>
     </DockPanel>
-    <TextBlock Text="Loading…" Classes="muted" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding IsLoading}">
+      <c:SkeletonRows VerticalAlignment="Top" />
+    </Border>
+    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding LoadFailed}">
+      <c:ErrorState Title="Couldn't Read the Review Queue" Text="Something went wrong reading the assessments.">
+        <Button Content="Try Again" Command="{Binding RetryCommand}" />
+      </c:ErrorState>
+    </Border>
   </Panel>
 </UserControl>
