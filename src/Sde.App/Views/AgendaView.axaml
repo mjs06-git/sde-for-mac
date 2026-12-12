@@ -117,25 +117,27 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasSelection}">
           <StackPanel Classes="inspectorStack">
             <Border Classes="sideCard" Name="DateCard">
-              <StackPanel Spacing="{StaticResource Space12}" DataContext="{Binding Selected}" x:DataType="vm:AgendaEntryViewModel">
-                <TextBlock Classes="cardTitle" Text="{Binding Heading}" TextWrapping="Wrap" />
-                <Grid Classes="facts" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto">
-                  <TextBlock Classes="factLabel" Text="Date" />
-                  <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
-                    <TextBlock Text="{Binding FullDate}" TextWrapping="Wrap" />
-                    <TextBlock Classes="danger" Text="{Binding LateText}" IsVisible="{Binding IsOverdue}" />
-                  </StackPanel>
-                  <TextBlock Grid.Row="1" Classes="factLabel" Text="Where" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AddressText}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Row="2" Classes="factLabel" Text="Detail" VerticalAlignment="Top" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetailText}" TextWrapping="Wrap" />
-                </Grid>
+              <StackPanel Spacing="{StaticResource Space12}">
+                <StackPanel Spacing="{StaticResource Space12}" DataContext="{Binding Selected}" x:DataType="vm:AgendaEntryViewModel">
+                  <TextBlock Classes="cardTitle" Text="{Binding Heading}" TextWrapping="Wrap" />
+                  <Grid Classes="facts" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Classes="factLabel" Text="Date" />
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
+                      <TextBlock Text="{Binding FullDate}" TextWrapping="Wrap" />
+                      <TextBlock Classes="danger" Text="{Binding LateText}" IsVisible="{Binding IsOverdue}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Classes="factLabel" Text="Where" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AddressText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="2" Classes="factLabel" Text="Detail" VerticalAlignment="Top" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DetailText}" TextWrapping="Wrap" />
+                  </Grid>
+                </StackPanel>
                 <Border Classes="hairline" />
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
-                  <Button Content="Case File" Command="{ReflectionBinding DataContext.ShowCaseFileCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"
-                          CommandParameter="{Binding}" IsEnabled="{Binding HasStructure}" AutomationProperties.Name="Open the structure's case file" />
-                  <Button Classes="primary" Content="Open" Command="{ReflectionBinding DataContext.OpenSelectedCommand, RelativeSource={RelativeSource AncestorType=UserControl, Tree=Logical}}"
-                          IsEnabled="{Binding CanOpen}" HorizontalContentAlignment="Center" AutomationProperties.Name="Open the case, assessment or event for this date" />
+                  <Button Content="Case File" Command="{Binding ShowCaseFileCommand}" CommandParameter="{Binding Selected}"
+                          IsEnabled="{Binding SelectedHasStructure}" AutomationProperties.Name="Open the structure's case file" />
+                  <Button Classes="primary" Content="Open" Command="{Binding OpenSelectedCommand}"
+                          IsEnabled="{Binding SelectedCanOpen}" HorizontalContentAlignment="Center" AutomationProperties.Name="Open the case, assessment or event for this date" />
                 </StackPanel>
               </StackPanel>
             </Border>

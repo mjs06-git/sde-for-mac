@@ -130,9 +130,17 @@ public sealed partial class AgendaViewModel : ViewModelBase
 	/// <summary>The date the inspector shows: the last one opened.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasSelection))]
+	[NotifyPropertyChangedFor(nameof(SelectedHasStructure))]
+	[NotifyPropertyChangedFor(nameof(SelectedCanOpen))]
 	public partial AgendaEntryViewModel Selected { get; set; }
 
 	public bool HasSelection => Selected != null;
+
+	/// <summary>The inspector's Case File button is on (the selected date belongs to a structure).</summary>
+	public bool SelectedHasStructure => Selected?.HasStructure == true;
+
+	/// <summary>The inspector's Open button is on.</summary>
+	public bool SelectedCanOpen => Selected?.CanOpen == true;
 
 	partial void OnSelectedChanged(AgendaEntryViewModel oldValue, AgendaEntryViewModel newValue)
 	{
