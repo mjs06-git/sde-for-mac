@@ -121,6 +121,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Editor = null;
 			CaseFilePage = null;
+			_history.Clear();
+			_historyAt = -1;
 			LoadPins();
 			Structures.DatabaseChanged();
 			Settings = new SettingsViewModel(app);
@@ -412,7 +414,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		OnPropertyChanged(nameof(HasPageParent));
 	}
 
-	partial void OnActivePageChanged(Page value) => UpdateSidebar();
+	partial void OnActivePageChanged(Page value)
+	{
+		UpdateSidebar();
+		PrintPageCommand.NotifyCanExecuteChanged();
+	}
 
 	partial void OnEditorChanged(AssessmentEditorViewModel oldValue, AssessmentEditorViewModel newValue)
 	{
@@ -739,6 +745,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			CaseFilePage?.Reload();
 		}
+		RecordPlace();
 	}
 
 	/// <summary>The window became active (check for others' saves now, then every 1.5 seconds) or inactive (stop checking).</summary>
@@ -836,7 +843,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Avalonia.Threading.Dispatcher.UIThread.Post(Structures.FocusSearch, Avalonia.Threading.DispatcherPriority.Background);
 	}
 
-	/// <summary>View, then Next Step (Cmd+]).</summary>
+	/// <summary>View, then Next Step (⌥⌘]).</summary>
 	[RelayCommand]
 	private void NextStep()
 	{
@@ -846,7 +853,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 	}
 
-	/// <summary>View, then Previous Step (Cmd+[).</summary>
+	/// <summary>View, then Previous Step (⌥⌘[).</summary>
 	[RelayCommand]
 	private void PreviousStep()
 	{
@@ -929,6 +936,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		ActivePage = Page.Editor;
 		CurrentPage = Editor;
 		RefreshStatus();
+		RecordPlace();
 	}
 
 	/// <summary>Opens a new assessment that isn't saved yet (see <see cref="Sde.Data.SdeStore.NewDraft"/>).</summary>
