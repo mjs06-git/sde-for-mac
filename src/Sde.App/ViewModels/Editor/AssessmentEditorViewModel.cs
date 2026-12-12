@@ -596,6 +596,31 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		Edited();
 	}
 
+	/// <summary>
+	/// Pastes a column of percentages into the damage rows, starting at <paramref name="first"/> and going down. Refused as a whole
+	/// (with the reason) when a line isn't a percentage or there are more values than rows. The rows change in one burst, so Undo takes them all back.
+	/// </summary>
+	public bool PasteDamage(ElementRowViewModel first, string text)
+	{
+		IReadOnlyList<decimal> values = DamagePaste.Parse(text, out string error);
+		int start = Elements.IndexOf(first);
+		if (values != null && start >= 0 && values.Count > Elements.Count - start)
+		{
+			error = $"{values.Count} values won't fit: there are {Elements.Count - start} rows from {first.Name} down.";
+			values = null;
+		}
+		if (values == null)
+		{
+			_app.Dialogs.Notify("Not pasted", error, isError: true);
+			return false;
+		}
+		for (int i = 0; i < values.Count; i++)
+		{
+			Elements[start + i].UserDamage = values[i];
+		}
+		return true;
+	}
+
 	/// <summary>Fills a field with the last value entered for it in this session. False when there is none.</summary>
 	public bool RepeatLastValue(FieldViewModel field)
 	{

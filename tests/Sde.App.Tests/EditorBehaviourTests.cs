@@ -1,4 +1,9 @@
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Page = Sde.App.ViewModels.Page;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
@@ -297,6 +302,60 @@ public class EditorBehaviourTests
 		await target.Main.ImportExport.RunImportCommand.ExecuteAsync(null);
 		Assert.Equal(3, target.Store.ListStructures().Count);
 		Assert.Contains(target.Dialogs.Notifications, n => n.StartsWith("Import complete"));
+	}
+
+	[Theory]
+	[InlineData("40\n50\n60", new[] { 40, 50, 60 })]
+	[InlineData("40%\r\n 12 % \r\n", new[] { 40, 12 })]
+	[InlineData("0\t100", new[] { 0, 100 })]
+	public void DamagePaste_ReadsPercentsAsTyped(string text, int[] expected)
+	{
+		IReadOnlyList<decimal> values = DamagePaste.Parse(text, out string error);
+		Assert.Null(error);
+		Assert.Equal(expected.Select(x => (decimal)x), values);
+	}
+
+	[Theory]
+	[InlineData("40\nabc")]
+	[InlineData("40\n\n50")]
+	[InlineData("101")]
+	[InlineData("-5")]
+	[InlineData("")]
+	public void DamagePaste_RefusesWhatTypingWouldNot(string text)
+	{
+		Assert.Null(DamagePaste.Parse(text, out string error));
+		Assert.NotNull(error);
+	}
+
+	[AvaloniaFact]
+	public async Task PastingAColumn_FillsTheRowsFromTheFocusedOneDown_AsOneUndoStep()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.SelectedSection = e.Sections.OfType<DamageSectionViewModel>().Single();
+		ui.Pump();
+		decimal[] before = e.Elements.Select(x => x.UserDamage).ToArray();
+		NumericUpDown box = ui.Window.GetVisualDescendants().OfType<NumericUpDown>().First(n => n.IsEffectivelyVisible && n.DataContext == e.Elements[2]);
+		await ui.Window.Clipboard.SetTextAsync("5%\n15\n25.5\n");
+		TextBox inner = box.GetVisualDescendants().OfType<TextBox>().First();
+		inner.Focus();
+		inner.Paste();   // what ⌘V and Edit, Paste both do
+		await Task.Delay(100);
+		ui.Pump();
+		Assert.Equal(new[] { 5m, 15m, 25.5m }, e.Elements.Skip(2).Take(3).Select(x => x.UserDamage));
+		Assert.Equal(before[0], e.Elements[0].UserDamage);
+		Assert.Equal(before[5], e.Elements[5].UserDamage);
+
+		e.Undo();   // the editor reloads, so look at the new one
+		ui.Pump();
+		Assert.Equal(before, ui.Main.Editor.Elements.Select(x => x.UserDamage));
+		e = ui.Main.Editor;
+
+		// A bad line pastes nothing and says why; so does more values than rows.
+		Assert.False(e.PasteDamage(e.Elements[0], "10\nlots"));
+		Assert.False(e.PasteDamage(e.Elements[^1], "10\n20"));
+		Assert.Equal(before, e.Elements.Select(x => x.UserDamage));
+		Assert.Equal(2, ui.Dialogs.Notifications.Count(n => n.Contains("Not pasted")));
 	}
 
 	/// <summary>A 1×1 PNG.</summary>

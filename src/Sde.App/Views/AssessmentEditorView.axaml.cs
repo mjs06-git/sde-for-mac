@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -27,6 +28,8 @@ public partial class AssessmentEditorView : UserControl
 		AddHandler(KeyDownEvent, OnEnterKey, RoutingStrategies.Tunnel);
 		// Seen before a text box could use ⌘D.
 		AddHandler(KeyDownEvent, OnRepeatKey, RoutingStrategies.Tunnel);
+		// Paste (⌘V or Edit, Paste) in a damage box fills it and the rows below from a pasted column.
+		AddHandler(TextBox.PastingFromClipboardEvent, OnPasteDamage);
 		// Photos are reordered by dragging them by their handle.
 		AddHandler(PointerPressedEvent, OnPhotoHandlePressed, RoutingStrategies.Tunnel);
 	}
@@ -124,6 +127,17 @@ public partial class AssessmentEditorView : UserControl
 			stops[at + 1].BringIntoView();
 			e.Handled = true;
 		}
+	}
+
+	private async void OnPasteDamage(object sender, RoutedEventArgs e)
+	{
+		if (e.Source is not TextBox box || box.FindAncestorOfType<NumericUpDown>()?.DataContext is not ElementRowViewModel row || Vm == null)
+		{
+			return;
+		}
+		e.Handled = true;
+		string text = TopLevel.GetTopLevel(this)?.Clipboard is IClipboard clipboard ? await clipboard.TryGetTextAsync() : null;
+		Vm.PasteDamage(row, text);
 	}
 
 	/// <summary>⌘D fills the focused field with the last value entered for it.</summary>

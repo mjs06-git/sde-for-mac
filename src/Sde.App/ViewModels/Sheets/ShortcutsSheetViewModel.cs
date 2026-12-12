@@ -26,6 +26,7 @@ public sealed class ShortcutsSheetViewModel() : SheetViewModel("Keyboard shortcu
 		new Shortcut("⌘[  ⌘]", "Previous and next step of the assessment"),
 		new Shortcut("Return", "In the assessment: move to the next field (not in notes)"),
 		new Shortcut("⌘D", "In the assessment: fill the field with the last value you entered for it"),
+		new Shortcut("⌘V", "In a damage box: paste a column of percentages from a spreadsheet into it and the rows below"),
 		new Shortcut("0 to 4", "On a damage slider: 0, 25, 50, 75 or 100 percent"),
 		new Shortcut("⌘I", "Import SDE data"),
 		new Shortcut("⇧⌘I", "Import inspections or parcels"),
