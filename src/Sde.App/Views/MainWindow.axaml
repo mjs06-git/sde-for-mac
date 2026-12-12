@@ -245,7 +245,7 @@
             <ListBox Classes="steps" Margin="0" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" AutomationProperties.Name="Steps">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="ed:SectionViewModel">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" ToolTip.Tip="{Binding StatusText}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space10}" ToolTip.Tip="{Binding StatusText}">
                     <Border Classes="stepBadge" Classes.required="{Binding HasRequiredIssues}" Classes.done="{Binding IsDone}">
                       <TextBlock Classes="stepNumber" Text="{Binding Number}" />
                     </Border>
@@ -401,10 +401,10 @@
               </StackPanel>
             </DockPanel>
             <!-- The actions (always full width), then the search box (it narrows first, from 220 down to 120) -->
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
               <!-- The open assessment's actions: save state, status, steps, comments, assessments, reports, more -->
               <Panel IsVisible="{Binding IsEditorPage}">
-                <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
                   <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="0,0,4,0" />
                   <DropDownButton Classes="sm" AutomationProperties.Name="{Binding StatusLabel, StringFormat='Status: {0}. Change status'}"
                           ToolTip.Tip="Where this assessment is in review. Final and Letter sent lock it." Content="{Binding StatusLabel}">
@@ -436,7 +436,7 @@
                     <c:Icon Kind="History" Size="16" />
                     <DropDownButton.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
-                        <StackPanel Spacing="4" MinWidth="240">
+                        <StackPanel Spacing="{StaticResource Space4}" MinWidth="240">
                           <ItemsControl ItemsSource="{Binding OtherAssessments}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="ed:AssessmentChoice">
@@ -513,7 +513,7 @@
                 <ListBoxItem AutomationProperties.Name="Summary" ToolTip.Tip="Summary (⌘3)"><c:Icon Kind="Dashboard" Size="16" /></ListBoxItem>
               </ListBox>
               <DropDownButton Classes="toolbar newButton" Name="NewButton" AutomationProperties.Name="New" ToolTip.Tip="New">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                   <c:Icon Kind="Plus" Size="14" VerticalAlignment="Center" />
                   <TextBlock Text="New" />
                 </StackPanel>
@@ -534,7 +534,7 @@
             <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
                      IsVisible="{Binding IsListPage}" VerticalAlignment="Center" AutomationProperties.Name="Search structures">
               <TextBox.InnerLeftContent>
-                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
+                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="{StaticResource GapBefore8}" />
               </TextBox.InnerLeftContent>
             </TextBox>
           </c:TitleBandPanel>
@@ -599,7 +599,7 @@
     <ItemsControl Name="ToastList" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{StaticResource ToastMargin}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <StackPanel Spacing="8" />
+          <StackPanel Spacing="{StaticResource Space8}" />
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -613,7 +613,7 @@
 
     <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. -->
     <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Task in progress">
-      <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
+      <StackPanel Spacing="{StaticResource Space8}" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
         <TextBlock Classes="jobTitle" Text="{Binding Title}" />
         <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
         <DockPanel>

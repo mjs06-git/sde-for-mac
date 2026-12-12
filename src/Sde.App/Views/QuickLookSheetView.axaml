@@ -11,7 +11,7 @@
     <c:SheetFooter DockPanel.Dock="Bottom" IsDone="True" IsPrimaryDefault="False"
                    LeadingText="{Binding MarkUpText}" LeadingCommand="{Binding MarkUpCommand}"
                    LeadingAutomationName="Mark up this photo" LeadingToolTip="Water line, arrows, boxes and text" />
-    <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,14,0,0">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="{StaticResource Space2}" Margin="0,14,0,0">
       <TextBlock Classes="viewerCaption" Classes.secondary="{Binding !HasCaption}" Text="{Binding CaptionText}" Name="QuickLookCaption" />
       <TextBlock Classes="viewerCount" Text="{Binding PositionText}" Name="QuickLookPosition" />
     </StackPanel>

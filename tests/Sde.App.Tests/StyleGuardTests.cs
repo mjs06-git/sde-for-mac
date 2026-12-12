@@ -32,6 +32,21 @@ public class StyleGuardTests
 	private static void AssertNone(List<string> found, string what) =>
 		Assert.True(found.Count == 0, $"{found.Count} {what} in Views (use the tokens and classes in Styles/):\n" + string.Join("\n", found));
 
+	/// <summary>
+	/// The most literal Margin, Padding, Spacing, RowSpacing and ColumnSpacing values the views may hold (a value that does
+	/// not start with "{"; "0" counts as a literal). Use the Gap, Space and Space* tokens in Styles/Tokens.axaml instead.
+	/// </summary>
+	private const int MaxSpacingLiterals = 262;
+
+	private static readonly Regex SpacingLiteral = new("\\b(Margin|Padding|Spacing|RowSpacing|ColumnSpacing)=\"(?!\\{)[^\"]*\"");
+
+	[Fact]
+	public void LiteralSpacingOnlyGoesDown()
+	{
+		int count = Find(SpacingLiteral).Count;
+		Assert.True(count <= MaxSpacingLiterals, $"{count} literal spacing values in Views, more than the {MaxSpacingLiterals} allowed: use the tokens in Styles/Tokens.axaml (GapAfter8, SpaceAbove6, Space8 ...) or add one. When the count drops, lower MaxSpacingLiterals to the new count.");
+	}
+
 	[Fact]
 	public void TheViewsAreFound() => Assert.True(ViewFiles().Count() > 20);
 
@@ -89,6 +104,12 @@ public class StyleGuardTests
 	[InlineData("<Border Background=\"Transparent\" />", false)]
 	[InlineData("<Border Background=\"{DynamicResource CardBg}\" />", false)]
 	[InlineData("<Button Content=\"Export ▾\" />", true)]
+	[InlineData("<StackPanel Margin=\"0,6,0,0\" />", true)]
+	[InlineData("<StackPanel Spacing=\"8\" />", true)]
+	[InlineData("<Grid ColumnSpacing=\"16\" RowSpacing=\"4\" />", true)]
+	[InlineData("<Border Padding=\"0\" />", true)]
+	[InlineData("<StackPanel Margin=\"{StaticResource SpaceAbove6}\" />", false)]
+	[InlineData("<StackPanel Spacing=\"{StaticResource Space8}\" />", false)]
 	public void TheGuardCatchesLiterals(string xaml, bool caught)
 	{
 		Regex[] rules =
@@ -98,6 +119,7 @@ public class StyleGuardTests
 			new Regex("\\bFontSize=\"(?!\\{)[^\"]*\""),
 			new Regex("\\bFontWeight=\"(?!\\{)[^\"]*\""),
 			new Regex("[▾⋯]"),
+			SpacingLiteral,
 		};
 		Assert.Equal(caught, rules.Any(r => r.IsMatch(xaml)));
 	}

@@ -4,7 +4,7 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.CommunityProfileSheetView"
              x:DataType="sh:CommunityProfileSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding Intro}" />
     <Border Classes="sheetTable">
       <ItemsControl ItemsSource="{Binding Rows}">
@@ -13,7 +13,7 @@
             <Border Classes="sheetTableRow">
               <Grid ColumnDefinitions="32,*">
                 <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Top" AutomationProperties.Name="{Binding BoxName}" />
-                <StackPanel Grid.Column="1" Spacing="2">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
                   <TextBlock Classes="medium" Text="{Binding Name}" />
                   <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
                 </StackPanel>

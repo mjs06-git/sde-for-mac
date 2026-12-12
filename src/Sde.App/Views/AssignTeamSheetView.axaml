@@ -4,14 +4,14 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.AssignTeamSheetView"
              x:DataType="sh:AssignTeamSheetViewModel">
-  <StackPanel Spacing="16">
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Team" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Event" />
       <ComboBox Grid.Row="1" ItemsSource="{Binding Teams}" SelectedItem="{Binding Team}" HorizontalAlignment="Stretch" AutomationProperties.Name="Team" />
       <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Events}" SelectedItem="{Binding Event}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Event the assignment is for" />
-      <TextBox Grid.Row="2" Text="{Binding NewTeamName}" IsVisible="{Binding IsNewTeam}" PlaceholderText="The new team's name" Margin="0,4,0,0"
+      <TextBox Grid.Row="2" Text="{Binding NewTeamName}" IsVisible="{Binding IsNewTeam}" PlaceholderText="The new team's name" Margin="{StaticResource SpaceAbove4}"
                AutomationProperties.Name="The new team's name" />
     </Grid>
     <CheckBox IsChecked="{Binding AlsoSetTeamName}" AutomationProperties.Name="Also set FEMA's Team name field on the structures">

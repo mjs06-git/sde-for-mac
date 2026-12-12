@@ -5,22 +5,22 @@
              x:Class="Sde.App.Views.OnlineLayerSheetView"
              x:DataType="sh:OnlineLayerSheetViewModel">
   <!-- A public ArcGIS layer, copied so it works offline. While it checks or downloads, the footer shows the progress. -->
-  <StackPanel Spacing="16">
-    <StackPanel Spacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Layer address"
                  ToolTip.Tip="A public ArcGIS FeatureServer or MapServer layer. Its features are copied, so it works offline." />
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
         <TextBox Text="{Binding Url}" PlaceholderText="https://…/FeatureServer/0" AutomationProperties.Name="ArcGIS layer address" />
         <Button Grid.Column="1" Content="Check" Command="{Binding CheckCommand}" IsEnabled="{Binding !IsBusy}" />
       </Grid>
     </StackPanel>
     <Border Classes="card" IsVisible="{Binding HasInfo}">
-      <StackPanel Spacing="2">
+      <StackPanel Spacing="{StaticResource Space2}">
         <TextBlock Classes="medium" Text="{Binding InfoText}" TextWrapping="Wrap" />
         <TextBlock Classes="muted" Text="{Binding CopyrightText}" TextWrapping="Wrap" IsVisible="{Binding HasCopyright}" />
       </StackPanel>
     </Border>
-    <StackPanel Spacing="6">
+    <StackPanel Spacing="{StaticResource Space6}">
       <TextBlock Classes="fieldLabel" Text="Download" />
       <RadioButton GroupName="OnlineExtent" Content="The area the map shows now" IsChecked="{Binding IsAreaInView}"
                    AutomationProperties.Name="Download the features in the area the map shows now" />

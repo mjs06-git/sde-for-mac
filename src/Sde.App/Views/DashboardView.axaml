@@ -15,7 +15,7 @@
           <ColumnDefinition Width="*" MinWidth="60" />
           <ColumnDefinition Width="Auto" SharedSizeGroup="BarDetail" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="{Binding Label}" MaxWidth="200" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Label}" MaxWidth="200" Margin="{StaticResource GapAfter12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <v:StackedBar Grid.Column="1" Height="10" Segments="{Binding Segments}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
         <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center" />
       </Grid>
@@ -82,9 +82,9 @@
 
   <Panel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasAnything}">
-      <StackPanel Margin="{StaticResource PagePadding}" Spacing="20">
+      <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}">
         <!-- What the last export did, and the warning while owner names are going into the GIS files -->
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="{StaticResource Space8}">
           <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="IncludeOwnerNames" />
@@ -99,22 +99,22 @@
              assessed beside it, all in one dark band -->
         <Border Classes="heroBand" Name="Headline">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-            <StackPanel Spacing="20" VerticalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space20}" VerticalAlignment="Center">
               <TextBlock Classes="heroHeadline" Text="{Binding HeadlineText}" ToolTip.Tip="{Binding SubstantialNote}" />
               <c:StaffGauge Value="{Binding SubstantialShare}" IsEmpty="{Binding !HasAssessments}" ShowMark="False" WaterKey="GaugeDanger"
                             OnDark="True" ShowLabels="True" TrackThickness="16" MinWidth="240" Name="ShareGauge" />
             </StackPanel>
             <Border Grid.Column="1" Classes="heroFigures" VerticalAlignment="Center">
               <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="28">
-                <StackPanel Spacing="4" ToolTip.Tip="Of the assessed structures">
+                <StackPanel Spacing="{StaticResource Space4}" ToolTip.Tip="Of the assessed structures">
                   <TextBlock Classes="heroLabel" Text="Building value" />
                   <TextBlock Classes="heroFigure" Text="{Binding BuildingValue}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="4" ToolTip.Tip="Of the assessed structures">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" ToolTip.Tip="Of the assessed structures">
                   <TextBlock Classes="heroLabel" Text="Repair cost" />
                   <TextBlock Classes="heroFigure" Text="{Binding RepairCost}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="4" ToolTip.Tip="{Binding StructuresNote}">
+                <StackPanel Grid.Column="2" Spacing="{StaticResource Space4}" ToolTip.Tip="{Binding StructuresNote}">
                   <TextBlock Classes="heroLabel" Text="Assessed" />
                   <TextBlock Classes="heroFigure" Text="{Binding AssessedShareText}" />
                 </StackPanel>
@@ -124,7 +124,7 @@
         </Border>
 
         <!-- The cards, two to a row: the two charts first, then the counts -->
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="20">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space20}" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space20}">
           <Border Classes="sheetBlock" Name="DistributionCard">
             <StackPanel>
               <Grid ColumnDefinitions="*,Auto">
@@ -149,7 +149,7 @@
           <Border Grid.Row="1" Grid.Column="1" Classes="sheetBlock">
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Event summary" ToolTip.Tip="{Binding Subtitle}" />
-              <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+              <StackPanel Spacing="{StaticResource Space8}" Grid.IsSharedSizeScope="True">
                 <Grid IsVisible="{Binding IsAllEvents}">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="SummaryLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                   <TextBlock Classes="summaryLabel" Text="Event name" />
@@ -199,9 +199,9 @@
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Inspectors" />
               <ItemsControl ItemsSource="{Binding ByInspector}" ItemTemplate="{StaticResource BarRow}" Grid.IsSharedSizeScope="True" />
-              <StackPanel IsVisible="{Binding HasInspectorCalibration}" Margin="0,12,0,0" Spacing="4"
+              <StackPanel IsVisible="{Binding HasInspectorCalibration}" Margin="0,12,0,0" Spacing="{StaticResource Space4}"
                           ToolTip.Tip="Mean percent damaged by inspector, in points from the event's mean and from other inspectors' assessments within the neighbor radius (Settings, Methods)">
-                <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="{StaticResource Space8}">
                   <TextBlock Classes="muted" Text="Calibration" />
                   <TextBlock Grid.Column="1" Classes="muted" Text="Counted" TextAlignment="Right" />
                   <TextBlock Grid.Column="2" Classes="muted" Text="Mean" TextAlignment="Right" />
@@ -211,7 +211,7 @@
                 <ItemsControl ItemsSource="{Binding InspectorCalibration}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:InspectorRowViewModel">
-                      <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="8" Margin="0,2" AutomationProperties.Name="{Binding SpokenName}">
+                      <Grid ColumnDefinitions="*,56,64,64,64" ColumnSpacing="{StaticResource Space8}" Margin="{StaticResource LineInset}" AutomationProperties.Name="{Binding SpokenName}">
                         <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="1" Classes="secondary num" Text="{Binding Counted}" TextAlignment="Right" />
                         <TextBlock Grid.Column="2" Classes="secondary num" Text="{Binding Mean}" TextAlignment="Right" />
@@ -248,7 +248,7 @@
           <Border Grid.Row="4" Grid.Column="1" Classes="sheetBlock" IsVisible="{Binding HasCompliance}">
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Compliance" />
-              <StackPanel Spacing="8" Grid.IsSharedSizeScope="True">
+              <StackPanel Spacing="{StaticResource Space8}" Grid.IsSharedSizeScope="True">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                   <TextBlock Classes="summaryLabel" Text="Open cases" />
@@ -277,7 +277,7 @@
         </Grid>
 
         <!-- What the bar colours mean -->
-        <StackPanel Orientation="Horizontal" Spacing="16" Margin="4,0,0,0" ToolTip.Tip="Bars are split by result">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}" Margin="4,0,0,0" ToolTip.Tip="Bars are split by result">
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusSubstantialDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Substantial" /></StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusCloseDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Near threshold" /></StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="8" Height="8" Fill="{DynamicResource StatusNotSubstantialDot}" VerticalAlignment="Center" /><TextBlock Classes="muted" Text="Not substantial" /></StackPanel>
@@ -288,7 +288,7 @@
 
     <!-- Nothing to sum up: the same first steps as an empty Structures list -->
     <c:EmptyState IsVisible="{Binding !HasAnything}" Title="No Structures" Name="SummaryEmptyState">
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
         <Button Classes="primary" Content="New Structure" Command="{Binding Shell.Structures.NewStructureCommand}" CommandParameter="1"
                 ToolTip.Tip="A new residential structure (⌘N)" />
         <Button Content="Open Sample Database" Command="{Binding Shell.OpenSampleDatabaseCommand}" IsVisible="{Binding Shell.Structures.CanOpenSample}"
