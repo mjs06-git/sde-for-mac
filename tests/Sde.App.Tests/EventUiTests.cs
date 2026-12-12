@@ -1,3 +1,6 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Headless.XUnit;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
@@ -304,5 +307,49 @@ public class EventUiTests
 			Assert.Empty(online.Urls);
 			Assert.Null(sheet.DatumOffset);
 		}
+	}
+
+	[AvaloniaFact]
+	public void CompareEvents_ShowsTwoEventsSideBySide_WithTheNumbersEachShowsAlone()
+	{
+		using UiSession ui = WithSamples();
+		EventRecord september = September(ui, Row(ui, "123"), Row(ui, "48"));
+		EventRecord other = ui.Store.SaveEvent(new EventRecord { Name = "October storm", Kind = "Hurricane", StartDate = new DateTime(2026, 10, 1) });
+		ui.Store.SetEvent(new[] { Row(ui, "700") }, other.EventID);
+		ui.Services.RaiseDataChanged();
+		ui.Main.ShowCommand.Execute(Page.Dashboard);
+		ui.Pump();
+		DashboardViewModel d = ui.Main.Dashboard;
+		Assert.True(d.CanCompare);
+		Assert.Equal(d.HeadlineText, ui.Window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("heroHeadline")).Text);
+
+		d.CompareA = d.CompareEvents.Single(e => e.EventID == september.EventID);
+		d.CompareB = d.CompareEvents.Single(e => e.EventID == other.EventID);
+		d.Comparing = true;
+		ui.Pump();
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == september.Label && t.Classes.Contains("sheetTitle"));
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == other.Label && t.Classes.Contains("sheetTitle"));
+		Assert.Equal(new[] { "First event to compare", "Second event to compare" },
+			ui.Window.GetVisualDescendants().OfType<ComboBox>().Select(c => AutomationProperties.GetName(c)).Where(n => n != null && n.EndsWith("to compare")));
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		// The two histograms share one scale: the tallest band of either column
+		Assert.Equal(d.ColumnA.Bins.Concat(d.ColumnB.Bins).Max(b => b.Count), d.ColumnA.BinMax);
+		Assert.Equal(d.ColumnA.BinMax, d.ColumnB.BinMax);
+
+		foreach ((EventRecord ev, EventColumnViewModel column) in new[] { (september, d.ColumnA), (other, d.ColumnB) })
+		{
+			ui.Main.Events.ChooseCommand.Execute(ui.Main.Events.Events.Single(c => c.Id == ev.EventID));
+			ui.Pump();
+			Assert.Equal(ev.Label, column.Heading);
+			Assert.StartsWith($"{d.Structures} {($"{d.Structures}" == "1" ? "structure," : "structures,")}", column.Structures);
+			Assert.Equal(d.ByResult.Select(r => (r.Label, r.Count)), column.Split.Select(r => (r.Label, r.Count)));
+			Assert.Equal(d.DamageBins, column.Bins);
+		}
+		Assert.Equal(new[] { september.EventID, other.EventID }, new[] { d.CompareA.EventID, d.CompareB.EventID });
+		ui.Snapshot("90-compare-events");
+
+		d.Comparing = false;
+		ui.Pump();
+		Assert.Null(d.ColumnA);
 	}
 }
