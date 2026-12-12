@@ -147,4 +147,8 @@
     <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
     <Setter Property="Padding" Value="20,18" />
   </Style>
+  <!-- A photo thumbnail that opens Quick Look: the picture fills the button. -->
+  <Style Selector="Button.photoThumb">
+    <Setter Property="Padding" Value="0" />
+  </Style>
 </Styles>

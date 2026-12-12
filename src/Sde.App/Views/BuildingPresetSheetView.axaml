@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:Sde.App.ViewModels.Sheets"
+             xmlns:data="using:Sde.Data"
+             xmlns:c="using:Sde.App.Controls"
+             x:Class="Sde.App.Views.BuildingPresetSheetView"
+             x:DataType="sh:BuildingPresetSheetViewModel">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
+               Text="No presets yet. Fill in the Building step, then choose Save Building as Preset in the editor's More menu." />
+    <TextBlock Classes="secondary" TextWrapping="Wrap" IsVisible="{Binding !IsEmpty}"
+               Text="Applies only the building fields the preset holds. Everything else on the structure stays as it is." />
+    <ListBox ItemsSource="{Binding Presets}" SelectedItem="{Binding Selected}" IsVisible="{Binding !IsEmpty}" MaxHeight="320" AutomationProperties.Name="Building presets">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="data:BuildingPreset">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <c:SheetFooter PrimaryText="Apply" PrimaryCommand="{Binding UseCommand}" IsPrimaryVisible="{Binding !IsEmpty}"
+                   LeadingText="Delete" LeadingCommand="{Binding DeleteCommand}" IsLeadingVisible="{Binding !IsEmpty}" IsLeadingDestructive="True"
+                   LeadingAutomationName="Delete the selected preset" />
+  </StackPanel>
+</UserControl>

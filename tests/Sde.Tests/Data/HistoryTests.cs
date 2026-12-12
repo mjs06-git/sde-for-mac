@@ -159,6 +159,49 @@ public class HistoryTests
 	}
 
 	[Fact]
+	public void ChangedSinceReviewed_ListsOnlyFieldEditsAfterTheLatestReviewed_AndLatestPerFieldKeepsTheNewest()
+	{
+		(TempDatabase t, TestClock clock, AssessmentFile f) = Setup();
+		using TempDatabase _db = t;
+		Guid id = f.Assessment.AssessmentID;
+		Assert.Null(EditHistoryReading.LastReviewed(t.Store.GetHistory(id)));
+		Assert.Empty(EditHistoryReading.ChangedSinceReviewed(t.Store.GetHistory(id)));
+
+		clock.Advance(30);
+		f.Assessment.InspectorName = "Before review";
+		t.Store.SaveAssessment(f);
+		clock.Advance(1);
+		t.Store.SetStatus(id, AssessmentStatus.Reviewed);
+		DateTime reviewed = clock.Now;
+		clock.Advance(30);
+		t.Store.UserName = "Inspector B";
+		f.Assessment.InspectorName = "After review";
+		f.Property.City = "Dayton";
+		t.Store.SaveAssessment(f);
+		clock.Advance(30);
+		f.Assessment.InspectorName = "After review again";
+		t.Store.SaveAssessment(f);
+
+		List<EditHistoryRecord> history = t.Store.GetHistory(id);
+		Assert.Equal(reviewed, EditHistoryReading.LastReviewed(history));
+		List<EditHistoryRecord> since = EditHistoryReading.ChangedSinceReviewed(history);
+		Assert.Equal(new[] { "Assessment.InspectorName", "Assessment.InspectorName", "Property.City" }, since.Select(r => r.Field).OrderBy(x => x, StringComparer.Ordinal));
+		Assert.All(since, r => Assert.True(r.ChangedOn > reviewed && r.Field != "Status"));
+
+		EditHistoryRecord latest = EditHistoryReading.LatestPerField(history)["Assessment.InspectorName"];
+		Assert.Equal("After review again", latest.NewValue);
+		Assert.Equal("Inspector B", latest.ChangedBy);
+		Assert.DoesNotContain("Status", EditHistoryReading.LatestPerField(history).Keys);
+
+		// Made Reviewed again later: only what changes after that counts.
+		clock.Advance(5);
+		t.Store.SetStatus(id, AssessmentStatus.Draft);
+		clock.Advance(5);
+		t.Store.SetStatus(id, AssessmentStatus.Reviewed);
+		Assert.Empty(EditHistoryReading.ChangedSinceReviewed(t.Store.GetHistory(id)));
+	}
+
+	[Fact]
 	public void Reopening_NeedsAReason_AndIsRecorded()
 	{
 		(TempDatabase t, _, AssessmentFile f) = Setup();
