@@ -1,0 +1,93 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Sde.App.ViewModels"
+        xmlns:ed="using:Sde.App.ViewModels.Editor"
+        xmlns:c="using:Sde.App.Controls"
+        xmlns:app="using:Sde.App"
+        x:Class="Sde.App.Views.StructureWindow"
+        x:DataType="vm:StructureWindowViewModel"
+        Title="{Binding Address}"
+        Width="560" Height="820" MinWidth="420" MinHeight="400"
+        Background="{DynamicResource BgFrame}">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" Name="StructureScroll">
+    <StackPanel Spacing="{StaticResource Space12}" Margin="{StaticResource SheetPadding}">
+      <!-- The structure was deleted while the window was open -->
+      <c:EmptyState Name="StructureGone" IsVisible="{Binding IsGone}" Icon="Building" Title="Structure not found" Text="{Binding GoneText}" />
+
+      <StackPanel Spacing="{StaticResource Space12}" IsVisible="{Binding ShowsContent}">
+        <c:ResultHero Name="StructureHero" Title="{Binding Address}" Subtitle="{Binding CityStateZip}"
+                      PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
+                      IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}"
+                      Threshold="{Binding Threshold}" Hint="{Binding LatestText}" ShowHint="{Binding HasAssessment}" />
+
+        <Border Classes="sideCard">
+          <StackPanel Spacing="{StaticResource Space16}">
+            <StackPanel Spacing="{StaticResource Space8}">
+              <TextBlock Classes="cardTitle" Text="Structure" />
+              <Grid Classes="facts" ColumnDefinitions="88,*" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="factLabel" Text="Owner" />
+                <TextBlock Grid.Column="1" Name="StructureOwner" Text="{Binding Owner}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Classes="factLabel" Text="Parcel" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Parcel}" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Classes="factLabel" Text="Community" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Community}" TextWrapping="Wrap" />
+              </Grid>
+            </StackPanel>
+            <Border Classes="hairline" IsVisible="{Binding HasAssessment}" />
+            <StackPanel Spacing="{StaticResource Space8}" IsVisible="{Binding HasAssessment}">
+              <TextBlock Classes="cardTitle" Text="Costs" />
+              <Grid Classes="facts" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="factLabel" Text="Replacement cost" />
+                <TextBlock Grid.Column="1" Classes="money" Text="{Binding ReplacementCost, Converter={x:Static app:Converters.MoneyWhole}}" />
+                <TextBlock Grid.Row="1" Classes="factLabel" Text="Actual cash value" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="money" Text="{Binding ActualCashValue, Converter={x:Static app:Converters.MoneyWhole}}" />
+                <TextBlock Grid.Row="2" Classes="factLabel" Text="Damages" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="money semibold" Text="{Binding Damages, Converter={x:Static app:Converters.MoneyWhole}}" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="sideCard" IsVisible="{Binding HasElements}" Name="StructureDamageCard">
+          <StackPanel Spacing="{StaticResource Space8}">
+            <TextBlock Classes="cardTitle" Text="Damage by element" />
+            <ItemsControl ItemsSource="{Binding Elements}" Name="StructureElements">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StructureElementLine">
+                  <Grid ColumnDefinitions="*,Auto" Margin="{StaticResource LineInset}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}'}">
+                    <TextBlock Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="num" Text="{Binding PercentText}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="sideCard" IsVisible="{Binding HasPhotos}" Name="StructurePhotosCard">
+          <StackPanel Spacing="{StaticResource Space8}">
+            <TextBlock Classes="cardTitle" Text="Photos" />
+            <ItemsControl ItemsSource="{Binding Photos}" Name="StructurePhotos">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ed:PhotoViewModel">
+                  <StackPanel Width="218" Margin="{StaticResource GapAfterBelow8}" Spacing="{StaticResource Space4}" AutomationProperties.Name="{Binding FileName}">
+                    <Border CornerRadius="6" ClipToBounds="True" Height="150" Width="218" Background="{DynamicResource BgSubtle}">
+                      <Panel>
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+                        <TextBlock Text="{Binding FileName}" IsVisible="{Binding !HasThumbnail}" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="muted" />
+                      </Panel>
+                    </Border>
+                    <TextBlock Classes="secondary sm" Text="{Binding Description}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

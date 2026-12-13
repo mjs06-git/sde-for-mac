@@ -672,6 +672,9 @@ public sealed class AppServices
 	/// <summary>Raised when structures were added, changed or removed (e.g. by an import), so lists can reload.</summary>
 	public event Action DataChanged;
 
+	/// <summary>Raised with the structure's ID when the editor saved one of its assessments (extra structure windows catch up).</summary>
+	public event Action<Guid> EditorSaved;
+
 	/// <summary>Opens (or creates) a database and makes it the one SDE opens next time. Throws if the file isn't an SDE database.</summary>
 	public void Open(string path)
 	{
@@ -1081,4 +1084,6 @@ public sealed class AppServices
 	public IReadOnlyList<string> RecentDatabases() => Settings.RecentDatabases.Where(File.Exists).ToList();
 
 	public void RaiseDataChanged() => DataChanged?.Invoke();
+
+	public void RaiseEditorSaved(Guid propertyId) => EditorSaved?.Invoke(propertyId);
 }

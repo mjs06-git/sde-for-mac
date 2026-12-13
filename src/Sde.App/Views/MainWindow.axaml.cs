@@ -71,6 +71,9 @@ public partial class MainWindow : Window, IDialogs
 		bar.Content = view is null ? null : PageChrome.GetToolbar(view);
 	}
 
+	/// <summary>The structures open in windows of their own (Open in New Window); set once the window has its view model.</summary>
+	public StructureWindowHost StructureWindows { get; private set; }
+
 	/// <summary>A page that opens fades in over the MotionFast time (only with motion on).</summary>
 	private void FadeIn(Control view)
 	{
@@ -325,6 +328,11 @@ public partial class MainWindow : Window, IDialogs
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
 			Closed += (_, _) => main.CancelLayoutSave();
+			// Structure windows share these services; they close with this window and when another database replaces the open one.
+			StructureWindows = new StructureWindowHost(main.Services);
+			main.StructureWindowOpener = id => StructureWindows.Open(id);
+			main.Services.DatabaseChanged += StructureWindows.CloseAll;
+			Closed += (_, _) => StructureWindows.CloseAll();
 			// The Edit menu leaves Undo on while a text box has the cursor (it undoes its own typing).
 			GotFocus += (_, _) => main.SetTextFocused(FocusedTextBox != null);
 			// Others' saves are checked for while the window is active (and at once when it becomes active).
