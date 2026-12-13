@@ -234,7 +234,7 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 		}).ToList();
 
 		JobOutcome<LetterBatchResult> outcome = await _app.Jobs.RunAsync("Writing owner letters", (progress, ct) =>
-			LetterBatch.Write(items, item => templateFor[item.Kind], parent, new LetterProgressAdapter(progress), ct), "Couldn't write the letters");
+			LetterBatch.Write(items, item => templateFor[item.Kind], parent, new LetterProgressAdapter(progress), ct), "Couldn't write the letters", guideSection: "Write a batch of letters");
 		if (!outcome.Completed)
 		{
 			if (outcome.Kind == JobOutcomeKind.Stopped)

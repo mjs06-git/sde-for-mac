@@ -100,7 +100,7 @@ public partial class App : Application
 					}
 				};
 			}
-			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
+			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the setup checklist on an empty database.
 			window.Opened += (_, _) =>
 			{
 				foreach (string arg in (desktop.Args ?? []).Where(a => !a.StartsWith('-')))
@@ -109,7 +109,7 @@ public partial class App : Application
 				}
 				_ = main.RecoverFromCrashAsync(crashed);
 				_ = main.ShowWhatsNewIfUpdated();
-				_ = main.ShowWalkthroughIfFirstRun();
+				_ = main.ShowSetupChecklistIfEmpty();
 			};
 
 			// Anything not caught where it happened: logged and shown in plain English, and the app keeps running.

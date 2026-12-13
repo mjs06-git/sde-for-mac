@@ -32,6 +32,8 @@ public partial class AssessmentEditorView : UserControl
 		AddHandler(TextBox.PastingFromClipboardEvent, OnPasteDamage);
 		// Photos are reordered by dragging them by their handle.
 		AddHandler(PointerPressedEvent, OnPhotoHandlePressed, RoutingStrategies.Tunnel);
+		// A photo's picture can be dragged out to Finder or an email too (a click still opens it).
+		FileDragOut.Attach(this, c => c is Image && PhotoOf(c) is PhotoViewModel p ? new[] { p.Path } : null);
 	}
 
 	/// <summary>What a photo being dragged to a new place carries (only within this window).</summary>
@@ -49,10 +51,15 @@ public partial class AssessmentEditorView : UserControl
 		{
 			return;
 		}
+		// The handle reorders within the window, and the same drag carries the file out to Finder or an email.
 		DataTransfer data = new DataTransfer();
 		data.Add(DataTransferItem.Create(PhotoFormat, photo));
-		await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
+		await FileDragOut.StartAsync(this, e, new[] { photo.Path }, data, DragDropEffects.Move | DragDropEffects.Copy);
 	}
+
+	/// <summary>The photo whose card contains <paramref name="c"/>, if any.</summary>
+	private static PhotoViewModel PhotoOf(Control c) =>
+		c.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(x => x.Classes.Contains("photoCard"))?.DataContext as PhotoViewModel;
 
 	/// <summary>The photo card under the pointer during a drag, if any.</summary>
 	private static PhotoViewModel PhotoUnder(DragEventArgs e) =>

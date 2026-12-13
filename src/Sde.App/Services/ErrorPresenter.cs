@@ -84,7 +84,11 @@ public static class AppLog
 }
 
 /// <summary>What to tell a person about an error: a title, a plain-English message, and the technical details.</summary>
-public sealed record ErrorDescription(string Title, string Message, string Details);
+/// <param name="Title">What failed, e.g. "Couldn't back up".</param>
+/// <param name="Message">Plain English for the person.</param>
+/// <param name="Details">The exception type, message and stack, and where the log is.</param>
+/// <param name="GuideSection">A heading in the user guide that covers this, or null when no section matches.</param>
+public sealed record ErrorDescription(string Title, string Message, string Details, string GuideSection = null);
 
 /// <summary>
 /// Turns exceptions into plain English, logs them, and shows them in an error sheet with "Show details". Every place
@@ -96,20 +100,29 @@ public sealed class ErrorPresenter
 
 	public ErrorPresenter(SheetHost sheets) => _sheets = sheets;
 
+	/// <summary>Puts text on the clipboard (set by the app: Copy Details).</summary>
+	public Func<string, Task> CopyText { get; set; }
+
+	/// <summary>Writes the diagnostics zip (set by the main view model: Export Diagnostics).</summary>
+	public Func<Task> ExportDiagnostics { get; set; }
+
+	/// <summary>Opens the user guide at a section (set by the main view model).</summary>
+	public Action<string> OpenGuide { get; set; }
+
 	/// <summary>The errors shown so far (tests read this).</summary>
 	public List<ErrorDescription> Shown { get; } = new();
 
 	/// <summary>Logs the error and shows it. <paramref name="action"/> says what was being done, e.g. "Couldn't export".</summary>
-	public void Show(string action, Exception ex)
+	public void Show(string action, Exception ex, string guideSection = null)
 	{
-		ErrorDescription d = Describe(action, ex);
+		ErrorDescription d = Describe(action, ex, guideSection);
 		AppLog.Write(d.Title + ": " + d.Message, ex);
 		Shown.Add(d);
-		_ = _sheets.ShowAsync(new ErrorSheetViewModel(d));
+		_ = _sheets.ShowAsync(new ErrorSheetViewModel(d, this));
 	}
 
 	/// <summary>A plain-English description of an exception.</summary>
-	public static ErrorDescription Describe(string action, Exception ex)
+	public static ErrorDescription Describe(string action, Exception ex, string guideSection = null)
 	{
 		Exception e = ex is AggregateException agg && agg.InnerExceptions.Count == 1 ? agg.InnerException! : ex;
 		string title = string.IsNullOrWhiteSpace(action) ? "Something went wrong" : action;
@@ -135,12 +148,12 @@ public sealed class ErrorPresenter
 			_ => "Something unexpected happened. Nothing was lost; anything already saved is still there.",
 		};
 		string details = $"{e.GetType().FullName}: {e.Message}\n\nLog: {AppLog.TodayFile}\n\n{e}";
-		return new ErrorDescription(title, message, details);
+		return new ErrorDescription(title, message, details, guideSection);
 	}
 }
 
 /// <summary>The error sheet: a message, with the technical details folded away.</summary>
-public sealed partial class ErrorSheetViewModel(ErrorDescription error) : SheetViewModel(error.Title)
+public sealed partial class ErrorSheetViewModel(ErrorDescription error, ErrorPresenter presenter = null) : SheetViewModel(error.Title)
 {
 	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Medium;
@@ -156,4 +169,18 @@ public sealed partial class ErrorSheetViewModel(ErrorDescription error) : SheetV
 
 	[CommunityToolkit.Mvvm.Input.RelayCommand]
 	private void ToggleDetails() => ShowDetails = !ShowDetails;
+
+	/// <summary>What Copy Details puts on the clipboard: the app version, the title and message, then the technical details.</summary>
+	public string DetailsText => $"SDE for Mac {AppVersion.Running}\n{Error.Title}\n{Error.Message}\n\n{Error.Details}";
+
+	[CommunityToolkit.Mvvm.Input.RelayCommand]
+	private Task CopyDetails() => presenter?.CopyText?.Invoke(DetailsText) ?? Task.CompletedTask;
+
+	[CommunityToolkit.Mvvm.Input.RelayCommand]
+	private Task ExportDiagnostics() => presenter?.ExportDiagnostics?.Invoke() ?? Task.CompletedTask;
+
+	public bool HasGuide => !string.IsNullOrEmpty(Error.GuideSection);
+
+	[CommunityToolkit.Mvvm.Input.RelayCommand]
+	private void OpenGuide() => presenter?.OpenGuide?.Invoke(Error.GuideSection);
 }

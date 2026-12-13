@@ -65,18 +65,24 @@ public sealed class AppSettings
 	/// <summary>The name written in edit history for changes made in this app. Defaults to the Mac account's full name.</summary>
 	public string YourName { get; set; }
 
+	/// <summary>The sidebar sections folded shut (by title, such as "Tags"); the rest are open.</summary>
+	public List<string> CollapsedSidebarSections { get; set; } = new();
+
+	/// <summary>The sidebar pages hidden on this Mac (Page names, such as "Agenda"). They stay in the View menu and the command palette.</summary>
+	public List<string> HiddenPages { get; set; } = new();
+
 	/// <summary>Databases opened recently, newest first (File, then Open Recent).</summary>
 	public List<string> RecentDatabases { get; set; } = new();
 
 	/// <summary>The main window's position and size when it was last closed (null = centred, default size).</summary>
 	public WindowPlacement Window { get; set; }
 
-	/// <summary>The first-run walkthrough has been shown (Help, then Show the Walkthrough, shows it again).</summary>
+	/// <summary>SDE has launched before: What's New reads it to tell a new install from an update (the setup checklist does not).</summary>
 	public bool SeenWalkthrough { get; set; }
 
 	/// <summary>
 	/// The version whose What's New was last shown or recorded (such as "3.5.0"). When the running version differs, What's
-	/// New opens once at launch; a brand-new install records its version without showing it (the walkthrough shows instead).
+	/// New opens once at launch; a brand-new install records its version without showing it (the setup checklist shows instead).
 	/// </summary>
 	public string LastSeenVersion { get; set; }
 
@@ -442,8 +448,15 @@ public sealed class AppServices
 	{
 		Dialogs = dialogs;
 		Sheets = new SheetHost();
-		Errors = new ErrorPresenter(Sheets);
-		Jobs = new JobRunner(Errors);
+		Errors = new ErrorPresenter(Sheets)
+		{
+			CopyText = async text =>
+			{
+				await dialogs.CopyTextAsync(text);
+				dialogs.Notify("Copied", "The error details are on the clipboard.");
+			},
+		};
+		Jobs = new JobRunner(Errors, dialogs.Reveal);
 		Writes = new AssessmentWriteCoordinator(this);
 		ListUndo = new ListUndo(this);
 		Changes = new ExternalChangeMonitor(this);
@@ -614,10 +627,10 @@ public sealed class AppServices
 	public string WorkPackagesFolder { get; set; } = Path.Combine(Path.GetDirectoryName(SdeDatabase.DefaultPath)!, "Work packages");
 
 	/// <summary>
-	/// The first-run walkthrough opens on the first launch, but never when SDE_DATABASE is set (tests and training
-	/// sessions), so nothing unexpected covers the window.
+	/// The setup checklist may open at launch, but never when SDE_DATABASE is set (tests and training sessions), so
+	/// nothing unexpected covers the window.
 	/// </summary>
-	public bool ShouldShowWalkthrough => !Settings.SeenWalkthrough && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"));
+	public bool IsLaunchChecklistAllowed => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"));
 
 	/// <summary>The phone form's web server (off until started in Settings).</summary>
 	public PhoneFormService PhoneForm { get; }

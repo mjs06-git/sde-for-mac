@@ -102,7 +102,7 @@
           <NativeMenuItem Header="SDE User Guide" Command="{Binding ShowUserGuideCommand}" />
           <NativeMenuItem Header="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Show the Walkthrough" Command="{Binding ShowWalkthroughCommand}" />
+          <NativeMenuItem Header="Setup Checklist" Command="{Binding ShowSetupChecklistCommand}" />
           <NativeMenuItem Header="Open Sample Database" Command="{Binding OpenSampleDatabaseCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="What's New in SDE" Command="{Binding ShowWhatsNewCommand}" />
@@ -112,6 +112,7 @@
           <NativeMenuItem Header="Show Log Folder" Command="{Binding ShowLogsCommand}" />
           <NativeMenuItem Header="Install Command Line Tool…" Command="{Binding InstallCommandLineToolCommand}" />
           <NativeMenuItem Header="Export Diagnostics…" Command="{Binding ExportDiagnosticsCommand}" />
+          <NativeMenuItem Header="Report a Problem…" Command="{Binding ReportProblemCommand}" />
         </NativeMenu>
       </NativeMenuItem>
     </NativeMenu>
@@ -167,7 +168,7 @@
     <DataTemplate DataType="sh:FieldHelpSheetViewModel"><v:FieldHelpSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HelpIndexSheetViewModel"><v:HelpIndexSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UserGuideSheetViewModel"><v:UserGuideSheetView /></DataTemplate>
-    <DataTemplate DataType="sh:WalkthroughSheetViewModel"><v:WalkthroughSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:SetupChecklistSheetViewModel"><v:SetupChecklistSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WhatsNewSheetViewModel"><v:WhatsNewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UpdateSheetViewModel"><v:UpdateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SpreadsheetDropSheetViewModel"><v:SpreadsheetDropSheetView /></DataTemplate>
@@ -273,17 +274,32 @@
           </StackPanel>
           </Panel>
 
-          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}">
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}" Background="Transparent">
+            <ScrollViewer.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Show Hidden Pages" Command="{Binding ShowHiddenPagesCommand}" IsEnabled="{Binding HasHiddenPages}" />
+              </ContextMenu>
+            </ScrollViewer.ContextMenu>
             <ItemsControl ItemsSource="{Binding SourceSections}" Classes="sidebarList" Name="SourceList">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="shell:SourceSectionViewModel">
                   <StackPanel Classes="sourceSection" IsVisible="{Binding !!Rows.Count}">
-                    <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
-                    <ItemsControl ItemsSource="{Binding Rows}">
+                    <Button Classes="sectionHeader" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ToggleName}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
+                        <c:Icon Grid.Column="1" Kind="CaretRight" Size="10" Classes="sectionCaret" Classes.open="{Binding IsExpanded}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
                       <ItemsControl.DataTemplates>
                         <DataTemplate DataType="shell:NavItemViewModel">
                           <Button Classes="nav" Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}"
                                   AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding ToolTip}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Hide" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                               <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
@@ -315,6 +331,9 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Open" Command="{Binding ShowCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
+                                <Separator />
                                 <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" />
                               </ContextMenu>
                             </Button.ContextMenu>
@@ -334,6 +353,8 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
                                 <Separator />
                                 <MenuItem Header="Delete" Classes="destructive" Command="{Binding DeleteCommand}" />
                               </ContextMenu>
@@ -630,15 +651,44 @@
     </ItemsControl>
     </Panel>
 
-    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. -->
-    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Task in progress">
-      <StackPanel Spacing="{StaticResource Space8}" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
-        <TextBlock Classes="jobTitle" Text="{Binding Title}" />
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
-          <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. Hidden when idle; tasks that already ended are listed under the running one. -->
+    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Tasks">
+      <StackPanel Spacing="{StaticResource Space8}">
+        <StackPanel IsVisible="{Binding Jobs.IsBusy}">
+         <StackPanel Spacing="{StaticResource Space8}" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
+          <TextBlock Classes="jobTitle" Text="{Binding Title}" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
+            <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+         </StackPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Jobs.Waiting}" AutomationProperties.Name="Waiting tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:JobViewModel">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" AutomationProperties.Name="Remove from the queue" Command="{Binding StopCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="Waiting" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Jobs.Finished}" AutomationProperties.Name="Finished tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:FinishedJob">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Reveal" AutomationProperties.Name="Show in Finder" IsVisible="{Binding HasOutput}" Command="{Binding RevealCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center">
+                  <Run Text="{Binding Result}" /><Run Text=", " /><Run Text="{Binding FinishedText}" />
+                </TextBlock>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="subtle" HorizontalAlignment="Right" Content="Clear" IsVisible="{Binding Jobs.HasFinished}" Command="{Binding Jobs.ClearFinishedCommand}" AutomationProperties.Name="Clear finished tasks" />
       </StackPanel>
     </Border>
   </Panel>

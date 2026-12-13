@@ -242,7 +242,7 @@ public class SheetTests
 		("QaBeforeExport", _ => new QaBeforeExportSheetViewModel(2, 5, new List<string> { "12 Main St" })),
 		("WhatsNew", _ => new WhatsNewSheetViewModel()),
 		("UserGuide", _ => new UserGuideSheetViewModel()),
-		("Walkthrough", _ => new WalkthroughSheetViewModel()),
+		("SetupChecklist", ui => new SetupChecklistSheetViewModel(ui.Services)),
 		("ManageEvents", ui => new ManageEventsSheetViewModel(ui.Services)),
 		("ManageTags", ui => new ManageTagsSheetViewModel(ui.Services)),
 		("Activity", ui => new ActivitySheetViewModel(ui.Services)),

@@ -55,6 +55,22 @@ public class DocumentsUiTests
 	}
 
 	[AvaloniaFact]
+	public void FilePath_IsTheStoredCopyForDraggingOut_AndNullWhenItIsMissing()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = WithEditor();
+		using UiSession session = ui;
+		ui.Store.AddDocument(editor.Property.PropertyID, Write(ui, "Permit.pdf"), DocumentKinds.Permit, "Permit");
+		DocumentsSheetViewModel sheet = Open(ui, editor);
+		DocumentRowViewModel row = Assert.Single(sheet.Rows);
+		string path = sheet.FilePath(row);
+		Assert.Equal(ui.Store.DocumentPath(row.Record), path);
+		Assert.True(File.Exists(path));
+		File.Delete(path);
+		Assert.Null(sheet.FilePath(row));
+		Assert.Null(sheet.FilePath(null));
+	}
+
+	[AvaloniaFact]
 	public void AddDocument_ChoosesKindAndTitle_AndKeepsACopy()
 	{
 		(UiSession ui, AssessmentEditorViewModel editor) = WithEditor();
