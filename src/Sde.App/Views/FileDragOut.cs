@@ -19,6 +19,51 @@ public static class FileDragOut
 	/// <summary>True while a drag started by <see cref="StartAsync"/> is running.</summary>
 	public static bool InProgress { get; internal set; }
 
+	/// <summary>Where <see cref="Named"/> puts its copies.</summary>
+	internal static string CopiesFolder { get; set; } = Path.Combine(Path.GetTempPath(), "SDE drag out");
+
+	/// <summary>
+	/// The file to drag for <paramref name="path"/> so it lands named <paramref name="name"/> (its own extension kept).
+	/// SDE stores photos and documents under ID names, so this copies the file into a temporary folder under the name the
+	/// person knows. Returns <paramref name="path"/> itself when the name is blank or already right, or the copy fails.
+	/// </summary>
+	public static string Named(string path, string name)
+	{
+		if (string.IsNullOrWhiteSpace(name) || !File.Exists(path))
+		{
+			return path;
+		}
+		string ext = Path.GetExtension(path);
+		string stem = name.Trim();
+		if (string.Equals(Path.GetExtension(stem), ext, StringComparison.OrdinalIgnoreCase))
+		{
+			stem = Path.GetFileNameWithoutExtension(stem);
+		}
+		char[] invalid = Path.GetInvalidFileNameChars();
+		stem = string.Concat(stem.Select(ch => invalid.Contains(ch) || ch == ':' ? '-' : ch)).Trim(' ', '.');
+		if (stem.Length == 0 || string.Equals(stem + ext, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))
+		{
+			return path;
+		}
+		try
+		{
+			// shortcut: the last drag's copy is removed when the next drag starts (the receiving app may still be reading it), and the OS clears temp; fine for one-at-a-time drags.
+			if (Directory.Exists(CopiesFolder))
+			{
+				Directory.Delete(CopiesFolder, recursive: true);
+			}
+			string folder = Path.Combine(CopiesFolder, Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			string copy = Path.Combine(folder, stem + ext);
+			File.Copy(path, copy);
+			return copy;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			return path;
+		}
+	}
+
 	/// <summary>
 	/// Starts dragging <paramref name="paths"/> (those that exist) from <paramref name="source"/>. <paramref name="data"/>
 	/// can already hold other items (a photo's reorder handle adds its own). Returns without dragging when no file exists.
@@ -58,9 +103,10 @@ public static class FileDragOut
 
 	/// <summary>
 	/// Makes a press on <paramref name="host"/>'s content that moves past the threshold a drag of the file(s) that
-	/// <paramref name="pathsFor"/> names for the control under the pointer (null = no drag).
+	/// <paramref name="pathsFor"/> names for the control under the pointer (null = no drag). <paramref name="nameFor"/>, when
+	/// given, is the name the file lands under (see <see cref="Named"/>).
 	/// </summary>
-	public static void Attach(Control host, Func<Control, IEnumerable<string>> pathsFor)
+	public static void Attach(Control host, Func<Control, IEnumerable<string>> pathsFor, Func<Control, string> nameFor = null)
 	{
 		Point? pressed = null;
 		Control pressedOn = null;
@@ -86,7 +132,8 @@ public static class FileDragOut
 			IEnumerable<string> paths = pathsFor(pressedOn);
 			if (paths != null)
 			{
-				await StartAsync(host, press, paths);
+				string name = nameFor?.Invoke(pressedOn);
+				await StartAsync(host, press, name == null ? paths : paths.Select(p => Named(p, name)));
 			}
 		}, RoutingStrategies.Bubble, handledEventsToo: true);
 	}

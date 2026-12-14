@@ -33,7 +33,7 @@ public partial class AssessmentEditorView : UserControl
 		// Photos are reordered by dragging them by their handle.
 		AddHandler(PointerPressedEvent, OnPhotoHandlePressed, RoutingStrategies.Tunnel);
 		// A photo's picture can be dragged out to Finder or an email too (a click still opens it).
-		FileDragOut.Attach(this, c => c is Image && PhotoOf(c) is PhotoViewModel p ? new[] { p.Path } : null);
+		FileDragOut.Attach(this, c => c is Image && PhotoOf(c) is PhotoViewModel p ? new[] { p.Path } : null, c => PhotoOf(c)?.Description);
 	}
 
 	/// <summary>What a photo being dragged to a new place carries (only within this window).</summary>
@@ -54,7 +54,7 @@ public partial class AssessmentEditorView : UserControl
 		// The handle reorders within the window, and the same drag carries the file out to Finder or an email.
 		DataTransfer data = new DataTransfer();
 		data.Add(DataTransferItem.Create(PhotoFormat, photo));
-		await FileDragOut.StartAsync(this, e, new[] { photo.Path }, data, DragDropEffects.Move | DragDropEffects.Copy);
+		await FileDragOut.StartAsync(this, e, new[] { FileDragOut.Named(photo.Path, photo.Description) }, data, DragDropEffects.Move | DragDropEffects.Copy);
 	}
 
 	/// <summary>The photo whose card contains <paramref name="c"/>, if any.</summary>

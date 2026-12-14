@@ -16,7 +16,8 @@ public partial class DocumentsSheetView : UserControl
 		AddHandler(DragDrop.DropEvent, OnDrop);
 		// A row can be dragged out to Finder or an email.
 		FileDragOut.Attach(this, c => c.FindAncestorOfType<Button>(includeSelf: true) == null
-			&& c.FindAncestorOfType<Border>(includeSelf: true) is { DataContext: DocumentRowViewModel row } && Vm?.FilePath(row) is string path ? new[] { path } : null);
+			&& c.FindAncestorOfType<Border>(includeSelf: true) is { DataContext: DocumentRowViewModel row } && Vm?.FilePath(row) is string path ? new[] { path } : null,
+			c => c.FindAncestorOfType<Border>(includeSelf: true) is { DataContext: DocumentRowViewModel row } ? row.Record.OriginalName ?? row.Record.Title : null);
 	}
 
 	private DocumentsSheetViewModel Vm => DataContext as DocumentsSheetViewModel;
