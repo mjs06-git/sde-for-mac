@@ -37,7 +37,7 @@ public static class GisFile
 	/// A Shapefile sent as a .zip, the way counties usually share them: its parts are unpacked into a new temporary
 	/// folder (by file name only, so no entry can write outside it), read, and the folder removed.
 	/// </summary>
-	private static FeatureLayer ReadZippedShapefile(string path)
+	internal static FeatureLayer ReadZippedShapefile(string path, long maxUnzippedBytes = MaxUnzippedBytes)
 	{
 		string folder = Path.Combine(Path.GetTempPath(), "sde-zip-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(folder);
@@ -59,13 +59,27 @@ public static class GisFile
 			// Only the parts beside the chosen .shp: same folder and same name.
 			string stem = shapefiles[0][..^4];
 			parts = parts.Where(e => string.Equals(e.FullName[..^Path.GetExtension(e.Name).Length], stem, StringComparison.OrdinalIgnoreCase)).ToList();
-			if (parts.Sum(e => e.Length) > MaxUnzippedBytes)
+			GisException tooBig = new GisException("This zip unpacks to more than 2 GB, which is more than a map layer should be.", path);
+			if (parts.Sum(e => e.Length) > maxUnzippedBytes)
 			{
-				throw new GisException("This zip unpacks to more than 2 GB, which is more than a map layer should be.", path);
+				throw tooBig;
 			}
+			// Counted as written too: .NET writes a stored entry in full whatever size the zip declares for it.
+			long written = 0;
+			byte[] buffer = new byte[81920];
 			foreach (ZipArchiveEntry part in parts)
 			{
-				part.ExtractToFile(Path.Combine(folder, part.Name), overwrite: true);
+				using Stream from = part.Open();
+				using FileStream to = new FileStream(Path.Combine(folder, part.Name), FileMode.Create);
+				for (int n; (n = from.Read(buffer)) > 0;)
+				{
+					written += n;
+					if (written > maxUnzippedBytes)
+					{
+						throw tooBig;
+					}
+					to.Write(buffer, 0, n);
+				}
 			}
 			return ShapefileFormat.Read(Path.Combine(folder, parts.First(e => e.FullName.Equals(shapefiles[0], StringComparison.OrdinalIgnoreCase)).Name));
 		}
