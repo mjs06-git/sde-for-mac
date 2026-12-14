@@ -6,6 +6,28 @@ says so.
 
 ## Unreleased
 
+## 4.0.1 (2026-12-14)
+
+Fixes for problems found in an audit of 4.0.0, with no new features and no change to the database or FEMA's
+calculation. See the [release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.1).
+
+- Never hand Finder the stored photo when a photo is dragged out of the editor
+  ([#133](https://github.com/mjs06-git/sde-for-mac/pull/133)).
+- Ask before the phone sends work from an earlier run, retry photos after a server error, and don't open another
+  database while a task is running ([#132](https://github.com/mjs06-git/sde-for-mac/pull/132)).
+- Keep Back and Forward on the map, stop Command-D blanking a field, and keep totals and Next Unreviewed current
+  ([#131](https://github.com/mjs06-git/sde-for-mac/pull/131)).
+- Keep certificate imports honest about what they saved, refuse deleted assessments in `sde`, and read percent cells
+  and odd CSVs right ([#130](https://github.com/mjs06-git/sde-for-mac/pull/130)).
+- Select what you drew on a rotated map, put a declined drag back, and check what the map page sends
+  ([#129](https://github.com/mjs06-git/sde-for-mac/pull/129)).
+- Keep route planning within its time limit above 2,000 stops, remove dead code, raise the coverage floor, and add the
+  4.0.1 test record ([#128](https://github.com/mjs06-git/sde-for-mac/pull/128)).
+- Leave owners out of case files, the compliance report, event archives and diagnostics, and keep owners when an
+  edited export comes back ([#127](https://github.com/mjs06-git/sde-for-mac/pull/127)).
+- Restore any backup at the keep limit or over a damaged database, and use each database's thresholds for compliance
+  cases and explanations ([#126](https://github.com/mjs06-git/sde-for-mac/pull/126)).
+
 ## 4.0.0 (2026-12-14)
 
 See [What's new in 4.0](docs/WHATS-NEW-4.0.md) and the
