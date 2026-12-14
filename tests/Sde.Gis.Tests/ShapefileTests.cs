@@ -88,6 +88,16 @@ public class ShapefileTests
 		Fixtures.AssertSameParcels(layer, 1e-9);
 	}
 
+	[Fact]
+	public void Cp1252Dbf_ReadsFromSeveralThreadsAtOnce()
+	{
+		// Only a fresh process can show the old race (a thread saw the setup flag before the code pages were
+		// registered); here it checks that parallel readers all get the decoded text.
+		string path = Fixtures.Town("parcels-cp1252.shp");
+		Parallel.For(0, 8, new ParallelOptions { MaxDegreeOfParallelism = 8 }, _ =>
+			Assert.Contains(ShapefileFormat.Read(path).Features, f => (string)f["street"] == "Rue Élan"));
+	}
+
 	[Theory]
 	[InlineData("UTF-8", 65001)]
 	[InlineData("utf8", 65001)]

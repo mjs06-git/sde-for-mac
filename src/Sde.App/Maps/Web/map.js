@@ -98,8 +98,8 @@
   });
 
   // Labels are drawn from the Public Sans the page embeds, so they work offline and match the Classic map and print.
-  // shortcut: overrides a private GlyphManager method (MapLibre 5.3) that limits local glyphs to CJK; recheck it when
-  // maplibre-gl.js is updated, or bundle glyph .pbf files instead.
+  // This overrides a private GlyphManager method (MapLibre 5.3) that limits local glyphs to CJK. MapLibre has no public
+  // option for it. MapWebServerTests fails when maplibre-gl.js changes, so recheck this line then.
   if (map.style?.glyphManager) map.style.glyphManager._doesCharSupportLocalGlyph = () => true;
 
   // WebKit can take the GPU context away (memory pressure, GPU switch). MapLibre rebuilds when it comes back;

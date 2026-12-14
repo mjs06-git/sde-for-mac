@@ -42,6 +42,14 @@ public static class ShapefileFormat
 		{
 			using FileStream shp = File.OpenRead(shpPath);
 			using FileStream dbf = File.OpenRead(dbfPath);
+			// The header says how long the file should be (in 16-bit words, big-endian, at byte 24). A cut-short file otherwise
+			// reads "fine" with its missing shapes empty, after a long wait.
+			byte[] header = new byte[28];
+			if (shp.Read(header, 0, header.Length) < header.Length || System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(24)) * 2L > shp.Length)
+			{
+				throw new GisException("This Shapefile is cut short, so part of it is missing. Copy it again from where it came from.", shpPath);
+			}
+			shp.Position = 0;
 			ShapefileReaderOptions options = new ShapefileReaderOptions
 			{
 				Factory = GisSetup.Factory,

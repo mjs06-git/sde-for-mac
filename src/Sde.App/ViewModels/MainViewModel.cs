@@ -49,6 +49,19 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	/// <summary>The sidebar page the open assessment was opened from (Structures unless Review or Compliance opened it).</summary>
 	private Page _editorParent = Page.Structures;
 
+	/// <summary>How long each page view model took to build, for the startup line in the log ("Structures 40 ms, Map 12 ms").</summary>
+	public string BuildTimes => _buildTimes.ToString().TrimEnd(' ', ',');
+
+	private readonly System.Text.StringBuilder _buildTimes = new();
+
+	private T Timed<T>(string name, Func<T> build)
+	{
+		long start = System.Diagnostics.Stopwatch.GetTimestamp();
+		T made = build();
+		_buildTimes.Append($"{name} {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms, ");
+		return made;
+	}
+
 	public MainViewModel(AppServices app)
 	{
 		_app = app;
@@ -56,17 +69,17 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		app.ListUndo.Changed += RaiseUndoMenu;
 		app.Errors.ExportDiagnostics = () => ExportDiagnosticsCommand.ExecuteAsync(null);
 		app.Errors.OpenGuide = heading => ShowUserGuideSection(Sde.App.Help.UserGuide.Sections.FirstOrDefault(s => s.Title.Contains(heading, StringComparison.OrdinalIgnoreCase)));
-		Structures = new StructuresViewModel(app, this);
-		ImportExport = new ImportExportViewModel(app, this);
-		SourceImport = new SourceImportViewModel(app, this);
-		Settings = new SettingsViewModel(app);
-		Trash = new TrashViewModel(app);
-		Map = new MapViewModel(app, this);
-		Dashboard = new DashboardViewModel(app, this);
-		Review = new ReviewViewModel(app, this);
-		Compliance = new ComplianceViewModel(app, this);
-		Assignments = new AssignmentsViewModel(app, this);
-		Agenda = new AgendaViewModel(app, this);
+		Structures = Timed(nameof(Structures), () => new StructuresViewModel(app, this));
+		ImportExport = Timed(nameof(ImportExport), () => new ImportExportViewModel(app, this));
+		SourceImport = Timed(nameof(SourceImport), () => new SourceImportViewModel(app, this));
+		Settings = Timed(nameof(Settings), () => new SettingsViewModel(app));
+		Trash = Timed(nameof(Trash), () => new TrashViewModel(app));
+		Map = Timed(nameof(Map), () => new MapViewModel(app, this));
+		Dashboard = Timed(nameof(Dashboard), () => new DashboardViewModel(app, this));
+		Review = Timed(nameof(Review), () => new ReviewViewModel(app, this));
+		Compliance = Timed(nameof(Compliance), () => new ComplianceViewModel(app, this));
+		Assignments = Timed(nameof(Assignments), () => new AssignmentsViewModel(app, this));
+		Agenda = Timed(nameof(Agenda), () => new AgendaViewModel(app, this));
 		SidebarItems = BuildPages();
 		Events = new EventSwitcherViewModel { NewEventCommand = NewEventCommand, ManageEventsCommand = ManageEventsCommand };
 		Events.SelectionChanged += choice => _app.Scope.Set(_app.Store, choice.Id);

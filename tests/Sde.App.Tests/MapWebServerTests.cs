@@ -119,4 +119,16 @@ public class MapWebServerTests
 			}
 		}
 	}
+
+	/// <summary>map.js replaces a private MapLibre method so every label glyph is drawn locally; this is the recheck for an update.</summary>
+	[Fact]
+	public void TheMapLibreGlyphOverride_StillMatchesTheBundledMapLibre()
+	{
+		string web = Path.Combine(TestPaths.Root, "src", "Sde.App", "Maps", "Web");
+		string bundle = File.ReadAllText(Path.Combine(web, "maplibre-gl.js"));
+		string map = File.ReadAllText(Path.Combine(web, "map.js"));
+		Assert.True(map.Contains("_doesCharSupportLocalGlyph") && bundle.Contains("_doesCharSupportLocalGlyph") && bundle.Contains("var i=\"5.3.0\""),
+			"map.js overrides MapLibre 5.3.0's private glyphManager._doesCharSupportLocalGlyph. The bundled maplibre-gl.js changed: "
+			+ "check that method still exists and still means 'draw this character from the local font', and whether a public option now does it, then update this test.");
+	}
 }

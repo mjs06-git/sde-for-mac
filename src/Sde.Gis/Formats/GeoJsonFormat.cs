@@ -76,6 +76,19 @@ public static class GeoJsonFormat
 
 	private static FeatureLayer ReadDocument(JsonDocument doc, string name)
 	{
+		try
+		{
+			return ReadDocumentCore(doc, name);
+		}
+		catch (InvalidOperationException ex)
+		{
+			// Reading text out of a damaged file (bytes that aren't UTF-8) fails only here, after the file parsed.
+			throw new GisException("This file isn't valid GeoJSON.", ex.Message, ex);
+		}
+	}
+
+	private static FeatureLayer ReadDocumentCore(JsonDocument doc, string name)
+	{
 		{
 			JsonElement root = doc.RootElement;
 			if (root.ValueKind != JsonValueKind.Object)
