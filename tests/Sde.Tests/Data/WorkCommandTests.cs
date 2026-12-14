@@ -96,6 +96,25 @@ public class WorkCommandTests : IDisposable
 	}
 
 	[Fact]
+	public void EditAndRecalcSave_RefuseAnAssessmentInRecentlyDeleted()
+	{
+		AssessmentFile draft = SampleCases.RanchFlood(_t.Store);
+		Guid id = draft.Assessment.AssessmentID;
+		MakeStale(id);
+		_t.Store.TrashAssessment(id);
+
+		(int editCode, string _, string editErrors) = Run("edit", id.ToString(), "Assessment.InspectorName=Late");
+		Assert.Equal(2, editCode);
+		Assert.Contains("is in Recently deleted", editErrors);
+		Assert.NotEqual("Late", _t.Store.LoadAssessment(id).Assessment.InspectorName);
+
+		(int recalcCode, string _, string recalcErrors) = Run("recalc", "--save", id.ToString());
+		Assert.Equal(2, recalcCode);
+		Assert.Contains("is in Recently deleted", recalcErrors);
+		Assert.Equal(10m, _t.Store.LoadAssessment(id).Assessment.PercentDamage);
+	}
+
+	[Fact]
 	public void Json_PrintsRecordsAsJson_AndTextIsUnchangedWithoutIt()
 	{
 		AssessmentFile draft = SampleCases.RanchFlood(_t.Store);

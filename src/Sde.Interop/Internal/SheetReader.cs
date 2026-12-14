@@ -207,7 +207,10 @@ internal static class SheetReader
 				{
 					return cell.GetFormattedString();
 				}
-				return v.GetNumber().ToString("R", CultureInfo.InvariantCulture);
+				// Excel's built-in 9 and 10 are "0%" and "0.00%", stored by id with no format text.
+				return IsPercent(format) || cell.Style.NumberFormat.NumberFormatId is 9 or 10
+					? Percent(v.GetNumber())
+					: v.GetNumber().ToString("R", CultureInfo.InvariantCulture);
 			case XLDataType.DateTime:
 				DateTime d = v.GetDateTime();
 				return d.TimeOfDay == TimeSpan.Zero ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
@@ -315,7 +318,7 @@ internal static class SheetReader
 				{
 					return PadToFormat(n, format);
 				}
-				return n.ToString("R", CultureInfo.InvariantCulture);
+				return IsPercent(format) ? Percent(n) : n.ToString("R", CultureInfo.InvariantCulture);
 			case int i:
 				return i.ToString(CultureInfo.InvariantCulture);
 			case DateTime d:
@@ -332,6 +335,14 @@ internal static class SheetReader
 				return "";
 		}
 	}
+
+	/// <summary>True for a number format that scales the value to a percent ("0%", "0.0%"); a quoted or escaped "%" ("0.0 \%") is only a sign.</summary>
+	private static bool IsPercent(string format) => !string.IsNullOrEmpty(format) && LiteralText.Replace(format, "").Contains('%');
+
+	private static readonly Regex LiteralText = new("\"[^\"]*\"|\\\\.", RegexOptions.Compiled);
+
+	/// <summary>A cell shown as 50% holds 0.5: it reads as "50", the number a person typing "50%" means.</summary>
+	private static string Percent(double value) => (value * 100).ToString("G15", CultureInfo.InvariantCulture);
 
 	/// <summary>A whole number shown with a zero-padded format such as "00000" or "00000-0000" (ZIP and ZIP+4 codes).</summary>
 	private static string PadToFormat(double value, string format)
@@ -385,15 +396,21 @@ internal static class SheetReader
 		}
 		catch (DecoderFallbackException)
 		{
-			// Not UTF-8: Excel on Windows saves CSV in the ANSI code page; Latin-1 is the closest built-in match.
-			text = Encoding.Latin1.GetString(bytes);
+			// Not UTF-8: Excel on Windows saves CSV in the ANSI code page, 1252 (registered above), with its curly quotes and dashes.
+			text = Encoding.GetEncoding(1252).GetString(bytes);
 		}
-		return ParseCsv(text);
+		List<(int, List<string>)> rows = ParseCsv(text);
+		// As in ReadXls: blank lines above the table are dropped, so the first line left is the header.
+		int blank = rows.TakeWhile(r => r.Item2.All(string.IsNullOrWhiteSpace)).Count();
+		rows.RemoveRange(0, blank);
+		return rows;
 	}
 
 	/// <summary>RFC 4180: comma-separated, double-quoted fields may contain commas, quotes ("") and line breaks.</summary>
 	internal static List<(int, List<string>)> ParseCsv(string text)
 	{
+		// Excel's "CSV (Macintosh)" ends lines with a lone carriage return; every line ending is read as one break.
+		text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 		List<(int, List<string>)> rows = new List<(int, List<string>)>();
 		List<string> fields = new List<string>();
 		StringBuilder field = null;
@@ -449,17 +466,12 @@ internal static class SheetReader
 				{
 					i++;
 				}
-				if (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '\r')
+				if (i < len && text[i] != ',' && text[i] != '\n')
 				{
 					field ??= new StringBuilder();
 					field.Append(value);
 					while (i < len && text[i] != ',' && text[i] != '\n')
 					{
-						if (text[i] == '\r')
-						{
-							i++;
-							continue;
-						}
 						if (text[i] == '"')
 						{
 							i++;
@@ -494,14 +506,10 @@ internal static class SheetReader
 					field.Clear();
 				}
 				fields.Add(value);
-				if (i < len && text[i] == '\r')
-				{
-					i++;
-				}
 				if (i < len && text[i] == ',')
 				{
 					i++;
-					if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+					if (i == len || text[i] == '\n')
 					{
 						fields.Add("");
 					}
@@ -515,10 +523,6 @@ internal static class SheetReader
 					line++;
 					rowStart = line;
 				}
-			}
-			else if (ch == '\r')
-			{
-				i++;
 			}
 			else if (ch == '\n')
 			{
@@ -538,7 +542,7 @@ internal static class SheetReader
 				any = true;
 				fields.Add("");
 				i++;
-				if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+				if (i == len || text[i] == '\n')
 				{
 					fields.Add("");
 				}
@@ -547,22 +551,17 @@ internal static class SheetReader
 			{
 				any = true;
 				int start = i;
-				while (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '\r' && text[i] != '"')
+				while (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '"')
 				{
 					i++;
 				}
 				string value;
-				if (i < len && (text[i] == '"' || (text[i] == '\r' && i + 1 < len && text[i + 1] != '\n')))
+				if (i < len && text[i] == '"')
 				{
 					field ??= new StringBuilder();
 					field.Append(text, start, i - start);
 					while (i < len && text[i] != ',' && text[i] != '\n')
 					{
-						if (text[i] == '\r')
-						{
-							i++;
-							continue;
-						}
 						if (text[i] == '"')
 						{
 							i++;
@@ -601,14 +600,10 @@ internal static class SheetReader
 					value = text.Substring(start, i - start);
 				}
 				fields.Add(value);
-				if (i < len && text[i] == '\r')
-				{
-					i++;
-				}
 				if (i < len && text[i] == ',')
 				{
 					i++;
-					if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+					if (i == len || text[i] == '\n')
 					{
 						fields.Add("");
 					}

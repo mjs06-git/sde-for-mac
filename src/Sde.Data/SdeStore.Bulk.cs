@@ -77,6 +77,9 @@ public sealed partial class SdeStore
 					}
 				}
 			}
+			// A structure already saved in this transaction has moved on from the copy read above, so a second
+			// assessment of it reloads; otherwise its structure changes would be recorded again.
+			HashSet<Guid> savedProperties = new HashSet<Guid>();
 			foreach (AssessmentFile f in files)
 			{
 				Guid aid = f.Assessment.AssessmentID;
@@ -93,7 +96,7 @@ public sealed partial class SdeStore
 				{
 					continue;
 				}
-				SaveTracked(c, tx, f, ctx, stored: before);
+				SaveTracked(c, tx, f, ctx, stored: savedProperties.Add(f.Property.PropertyID) ? before : null);
 				result.Changed++;
 			}
 		});
