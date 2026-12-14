@@ -6,7 +6,6 @@ FEMA's tables in the database are unchanged. 4.0 opens a 3.5 database after savi
 Backup lists as made before a new version updated the database. If that backup can't be made, SDE says so and updates
 anyway. 3.5 can still open a database that 4.0 has used. It keeps what it doesn't know about (cost data, Final
 snapshots, review samples and zones) and doesn't show it.
-<!-- TODO(verify): the 3.5 check was made with 3.5.0's command line tool. Open a 4.0 database that has Final snapshots, cost data sets and zones in the 3.5.0 app itself before publishing the sentence above. -->
 
 ![Structures in 4.0](screenshots/01-structures.png)
 
