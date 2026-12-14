@@ -12,13 +12,12 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 	private readonly EcFolderEntry _entry;
 	private readonly SdeStore _store;
 
-	public EcFolderRowViewModel(SdeStore store, EcFolderEntry entry, bool duplicate)
+	public EcFolderRowViewModel(SdeStore store, EcFolderEntry entry)
 	{
 		_store = store;
 		_entry = entry;
 		Preview = entry.Preview;
-		Duplicate = duplicate;
-		IsChecked = CanInclude && ChangeCount > 0 && !duplicate;
+		IsChecked = CanInclude && ChangeCount > 0;
 		SelectedCandidate = entry.Candidates.Count == 1 ? entry.Candidates[0] : null;
 	}
 
@@ -31,8 +30,18 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 
 	public bool IsAmbiguous => _entry.Candidates.Count > 1;
 
-	/// <summary>True when an earlier file in the folder is for the same structure; this one starts unchecked.</summary>
-	public bool Duplicate { get; }
+	/// <summary>True when an earlier file in the folder is for the same structure; becoming true unchecks the row.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Reason), nameof(IsProblem))]
+	public partial bool Duplicate { get; set; }
+
+	partial void OnDuplicateChanged(bool value)
+	{
+		if (value)
+		{
+			IsChecked = false;
+		}
+	}
 
 	public EcImportPreview Preview { get; private set; }
 
@@ -92,15 +101,29 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 	{
 		_app = app;
 		_folder = folder;
-		HashSet<Guid> seen = new HashSet<Guid>();
-		Rows = entries.Select(e => new EcFolderRowViewModel(app.Store, e, e.Preview != null && !seen.Add(e.Preview.AssessmentID))).ToList();
+		Rows = entries.Select(e => new EcFolderRowViewModel(app.Store, e)).ToList();
+		MarkDuplicates();
 		foreach (EcFolderRowViewModel r in Rows)
 		{
-			r.PropertyChanged += (_, _) =>
+			r.PropertyChanged += (_, e) =>
 			{
+				if (e.PropertyName == nameof(EcFolderRowViewModel.SelectedCandidate))
+				{
+					MarkDuplicates();
+				}
 				ImportCommand.NotifyCanExecuteChanged();
 				OnPropertyChanged(nameof(Summary));
 			};
+		}
+	}
+
+	/// <summary>Marks each row whose structure an earlier row already has, so one batch never applies two certificates to it.</summary>
+	private void MarkDuplicates()
+	{
+		HashSet<Guid> seen = new HashSet<Guid>();
+		foreach (EcFolderRowViewModel r in Rows)
+		{
+			r.Duplicate = r.Preview != null && !seen.Add(r.Preview.AssessmentID);
 		}
 	}
 

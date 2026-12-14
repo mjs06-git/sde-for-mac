@@ -116,19 +116,29 @@ public sealed partial class EventSheetViewModel : SheetViewModel
 	private async Task LookUpOffset()
 	{
 		Error = null;
-		HashSet<Guid> members = _existing == null ? new() : _app.Store.AssessmentsInEvent(_existing.EventID);
-		List<Sde.Data.MapPointRow> points = _app.Store.ListMapPoints(members.Contains)
-			.Where(p => p.Latitude != null && p.Longitude != null && (p.Latitude != 0 || p.Longitude != 0)).ToList();
+		EventRecord existing = _existing;
+		// Read off the UI thread: an event can have thousands of structures.
+		(List<Sde.Data.MapPointRow> points, Sde.Core.Depth.VerticalDatum marks, Sde.Core.Depth.VerticalDatum structures) = await Task.Run(() =>
+		{
+			HashSet<Guid> members = existing == null ? new() : _app.Store.AssessmentsInEvent(existing.EventID);
+			List<Sde.Data.MapPointRow> found = _app.Store.ListMapPoints(members.Contains)
+				.Where(p => p.Latitude != null && p.Longitude != null && (p.Latitude != 0 || p.Longitude != 0)).ToList();
+			if (found.Count == 0)
+			{
+				return (found, default(Sde.Core.Depth.VerticalDatum), default(Sde.Core.Depth.VerticalDatum));
+			}
+			// Direction: the offset is added to the marks to reach the structures' datum (HighWaterMarks.Propose).
+			Sde.Data.StoredHighWaterMarks stored = _app.Store.HighWaterMarksFor(existing.EventID);
+			Sde.Core.Depth.VerticalDatum inMarks = Single((stored?.Marks ?? new List<Sde.Core.Depth.HighWaterMark>())
+				.Select(m => Sde.Core.Depth.VerticalDatums.Parse(string.IsNullOrWhiteSpace(m.DatumName) ? stored.Set.DatumName : m.DatumName)));
+			Dictionary<Guid, Sde.Core.Records.PropertyRecord> properties = _app.Store.GetProperties(found.Select(p => p.PropertyID));
+			return (found, inMarks, Single(found.Select(p => Sde.Core.Depth.VerticalDatums.Parse(properties.GetValueOrDefault(p.PropertyID)?.Datum))));
+		});
 		if (points.Count == 0)
 		{
 			Error = "This event has no structures with coordinates yet. Add structures to the event and map them, or enter the offset yourself.";
 			return;
 		}
-		// Direction: the offset is added to the marks to reach the structures' datum (HighWaterMarks.Propose).
-		Sde.Data.StoredHighWaterMarks stored = _app.Store.HighWaterMarksFor(_existing.EventID);
-		Sde.Core.Depth.VerticalDatum marks = Single((stored?.Marks ?? new List<Sde.Core.Depth.HighWaterMark>())
-			.Select(m => Sde.Core.Depth.VerticalDatums.Parse(string.IsNullOrWhiteSpace(m.DatumName) ? stored.Set.DatumName : m.DatumName)));
-		Sde.Core.Depth.VerticalDatum structures = Single(points.Select(p => Sde.Core.Depth.VerticalDatums.Parse(_app.Store.GetProperty(p.PropertyID)?.Datum)));
 		bool navdStructures;
 		if (marks == structures && marks is Sde.Core.Depth.VerticalDatum.Navd88 or Sde.Core.Depth.VerticalDatum.Ngvd29)
 		{

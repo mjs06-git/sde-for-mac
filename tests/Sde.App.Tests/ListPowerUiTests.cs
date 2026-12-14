@@ -287,6 +287,32 @@ public class ListPowerUiTests
 	}
 
 	[AvaloniaFact]
+	public void NoTeam_UnderAllEvents_RemovesTheEventAssignmentTheCellShows()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Assert.True(ui.Services.Scope.IsAll);
+		EventRecord storm = ui.Store.SaveEvent(new EventRecord { Name = "Spring storm", StartDate = new DateTime(2026, 4, 2) });
+		TeamRecord north = ui.Store.SaveTeam(new TeamRecord { Name = "North crew" });
+		TeamRecord south = ui.Store.SaveTeam(new TeamRecord { Name = "South crew" });
+		Guid riverProperty = s.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).Summary.PropertyID;
+		ui.Store.AssignToTeam(new[] { riverProperty }, north.TeamID, storm.EventID);
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		StructureRowViewModel river = s.Rows.First(r => r.Summary.PropertyID == riverProperty);
+		Assert.Equal("North crew", river.Team);
+
+		// Another team takes the storm's assignment over, rather than adding one with no event beside it.
+		s.ChangeTeam(river, "South crew");
+		AssignmentRecord moved = Assert.Single(ui.Store.GetAssignments());
+		Assert.Equal((south.TeamID, storm.EventID), (moved.TeamID, moved.EventID));
+
+		s.ChangeTeam(river, "No team");
+		Assert.Empty(ui.Store.GetAssignments());
+		Assert.Null(river.Team);
+	}
+
+	[AvaloniaFact]
 	public void CheckedTotals_FollowAnEditToTheCheckedRows_AndASwapToOthersOfTheSameCount()
 	{
 		using UiSession ui = WithSamples();

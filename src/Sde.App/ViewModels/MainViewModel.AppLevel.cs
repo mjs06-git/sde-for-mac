@@ -64,7 +64,10 @@ public sealed partial class MainViewModel
 		}
 		try
 		{
-			_app.RestoreBackup(backup);
+			if (!_app.RestoreBackup(backup))
+			{
+				return;
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{

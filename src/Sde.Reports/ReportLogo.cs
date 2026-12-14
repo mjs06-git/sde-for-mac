@@ -1,3 +1,5 @@
+using SkiaSharp;
+
 namespace Sde.Reports;
 
 /// <summary>
@@ -18,4 +20,27 @@ public static class ReportLogo
 	public static bool IsUsable(byte[] bytes) =>
 		bytes != null && bytes.Length is > 8 and <= MaxBytes
 		&& (bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }) || (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF));
+
+	/// <summary>The tallest logo kept, in pixels: the header draws it about a quarter inch high, so this is well over print resolution.</summary>
+	public const int MaxHeight = 300;
+
+	/// <summary>
+	/// The picture re-encoded as a 32-bit PNG no taller than <see cref="MaxHeight"/>, which the PDF writer always embeds
+	/// (it drops some others, such as 1-bit grayscale PNGs, from every page). Null when Skia can't read it.
+	/// </summary>
+	public static byte[] Normalized(byte[] picture)
+	{
+		// SKBitmap.Decode throws on a header with nothing readable after it; a codec that can't be made is null instead.
+		using SKCodec codec = picture is { Length: > 0 } ? SKCodec.Create(new MemoryStream(picture)) : null;
+		using SKBitmap decoded = codec == null ? null : SKBitmap.Decode(codec);
+		if (decoded == null || decoded.Width == 0 || decoded.Height == 0)
+		{
+			return null;
+		}
+		int height = Math.Min(decoded.Height, MaxHeight);
+		int width = Math.Max(1, (int)Math.Round(decoded.Width * (double)height / decoded.Height));
+		using SKBitmap rgba = decoded.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul), new SKSamplingOptions(SKCubicResampler.Mitchell));
+		using SKData data = rgba?.Encode(SKEncodedImageFormat.Png, 100);
+		return data?.ToArray();
+	}
 }

@@ -454,8 +454,9 @@ public class OutputsUiTests
 			await settings.ChooseLogoCommand.ExecuteAsync(null);
 			Assert.True(settings.HasLogo);
 			Assert.NotNull(settings.LogoPreview);
-			Assert.Equal(File.ReadAllBytes(png), ui.Store.GetReportLogo());
-			Assert.Equal(File.ReadAllBytes(png), Sde.Reports.ReportLogo.Image);
+			byte[] kept = Sde.Reports.ReportLogo.Normalized(File.ReadAllBytes(png));
+			Assert.Equal(kept, ui.Store.GetReportLogo());
+			Assert.Equal(kept, Sde.Reports.ReportLogo.Image);
 			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 
 			// Anything but a PNG or JPEG is refused, and the logo stays.
@@ -464,7 +465,14 @@ public class OutputsUiTests
 			ui.Dialogs.Answers.Enqueue(new[] { text });
 			await settings.ChooseLogoCommand.ExecuteAsync(null);
 			Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Logo Not Used", StringComparison.Ordinal));
-			Assert.Equal(File.ReadAllBytes(png), ui.Store.GetReportLogo());
+			Assert.Equal(kept, ui.Store.GetReportLogo());
+
+			// So is a file that starts like a PNG but can't be read.
+			File.WriteAllBytes(text, File.ReadAllBytes(png)[..40]);
+			ui.Dialogs.Answers.Enqueue(new[] { text });
+			await settings.ChooseLogoCommand.ExecuteAsync(null);
+			Assert.Equal(2, ui.Dialogs.Notifications.Count(n => n.StartsWith("ERROR Logo Not Used", StringComparison.Ordinal)));
+			Assert.Equal(kept, ui.Store.GetReportLogo());
 
 			settings.RemoveLogoCommand.Execute(null);
 			Assert.False(settings.HasLogo);

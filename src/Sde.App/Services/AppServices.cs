@@ -578,14 +578,14 @@ public sealed class AppServices
 	/// False, after saying why, while a task is running or waiting: a task reads the open database when it starts, so
 	/// switching under it would send its work to the wrong database.
 	/// </summary>
-	public bool CanSwitchDatabase()
+	public bool CanSwitchDatabase(string then = "open the database again")
 	{
 		JobViewModel job = Jobs.Current ?? Jobs.Waiting.FirstOrDefault();
 		if (job == null)
 		{
 			return true;
 		}
-		Dialogs.Notify("A Task Is Still Running", $"Wait for \"{job.Title}\" to finish, or stop it, then open the database again.");
+		Dialogs.Notify("A Task Is Still Running", $"Wait for \"{job.Title}\" to finish, or stop it, then {then}.");
 		return false;
 	}
 
@@ -976,10 +976,14 @@ public sealed class AppServices
 
 	/// <summary>
 	/// Replaces the open database with a backup (after backing up the current state) and reopens it. Refused while
-	/// another copy of SDE has the database open.
+	/// another copy of SDE has the database open. False, after saying why, while a task is running or waiting.
 	/// </summary>
-	public void RestoreBackup(BackupInfo backup)
+	public bool RestoreBackup(BackupInfo backup)
 	{
+		if (!CanSwitchDatabase("restore the backup"))
+		{
+			return false;
+		}
 		string path = Store.Database.FilePath;
 		// The AI edits switch is a choice about the database now, not part of its data: a restore keeps it as it is.
 		bool allowEdits = Sde.Mcp.AiAssistantSettings.AllowEdits(Store);
@@ -1000,6 +1004,7 @@ public sealed class AppServices
 		{
 			Sde.Mcp.AiAssistantSettings.SetAllowEdits(Store, allowEdits);
 		}
+		return true;
 	}
 
 	/// <summary>

@@ -96,6 +96,9 @@ public class WebMapTests
 	[InlineData("", "123A River St", "100 block of River St")]
 	[InlineData("123", "123 River St", "100 block of River St")]
 	[InlineData("Unit 4", "1st Ave", "1st Ave")]
+	[InlineData("1234", "9 Mile Rd", "1200 block of 9 Mile Rd")]
+	[InlineData("12B", "12 Oak", "0 block of Oak")]
+	[InlineData(null, "123 River", "100 block of River")]
 	public void Block_CutsTheNumberToItsHundred(string number, string street, string expected)
 	{
 		Assert.Equal(expected, WebMapExport.Block(new PropertyRecord { StreetNumber = number, StreetName = street }, null));

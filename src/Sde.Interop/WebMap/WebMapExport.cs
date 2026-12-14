@@ -226,23 +226,25 @@ public static class WebMapExport
 
 	/// <summary>
 	/// "100 block of River St" for 123 River St; null without a street. A house number kept at the start of the street
-	/// name ("123 River St", as some imports store it) is cut to the block too, never published.
+	/// name ("123 River St", as some imports store it) is cut to the block too, never published. A number that is part
+	/// of the name ("9 Mile Rd" with street number 1234) stays: it is cut only when the street number is blank or the same.
 	/// </summary>
 	public static string Block(PropertyRecord p, ReferenceData reference)
 	{
-		Match inName = NumberInStreetName.Match(p.StreetName ?? "");
-		string street = Text.Join(inName.Success ? inName.Groups[2].Value : p.StreetName, reference?.LookupName(p.StreetSuffixID));
-		if (string.IsNullOrWhiteSpace(street))
-		{
-			return null;
-		}
 		ReadOnlySpan<char> num = (p.StreetNumber ?? "").AsSpan();
 		int digitLen = 0;
 		while (digitLen < num.Length && char.IsDigit(num[digitLen]))
 		{
 			digitLen++;
 		}
-		ReadOnlySpan<char> digits = digitLen > 0 ? num.Slice(0, digitLen) : inName.Success ? inName.Groups[1].ValueSpan : ReadOnlySpan<char>.Empty;
+		Match inName = NumberInStreetName.Match(p.StreetName ?? "");
+		bool houseInName = inName.Success && (digitLen == 0 || num.Slice(0, digitLen).SequenceEqual(inName.Groups[1].ValueSpan));
+		string street = Text.Join(houseInName ? inName.Groups[2].Value : p.StreetName, reference?.LookupName(p.StreetSuffixID));
+		if (string.IsNullOrWhiteSpace(street))
+		{
+			return null;
+		}
+		ReadOnlySpan<char> digits = digitLen > 0 ? num.Slice(0, digitLen) : houseInName ? inName.Groups[1].ValueSpan : ReadOnlySpan<char>.Empty;
 		return long.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number)
 			? $"{number / 100 * 100} block of {street}"
 			: street;

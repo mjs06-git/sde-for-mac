@@ -383,6 +383,37 @@ public class MapEditTests
 	}
 
 	[AvaloniaFact]
+	public async Task Back_WithUnsavedEdits_ThenStay_KeepsTheHistoryWhereItWas()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			MapViewModel map = ui.Main.Map;
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			map.DeleteEditFeatureCommand.Execute(null);
+			Assert.True(ui.Main.GoBackCommand.CanExecute(null));
+
+			// Back asks about the edits; staying leaves Back and Forward as they were.
+			ui.Main.GoBackCommand.Execute(null);
+			ui.Pump();
+			Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current).Cancel();
+			ui.Pump();
+			Assert.True(ui.Main.IsMapPage);
+			Assert.True(ui.Main.GoBackCommand.CanExecute(null));
+			Assert.False(ui.Main.GoForwardCommand.CanExecute(null));
+
+			// Back again, throwing the edits away, goes back, with the map ahead.
+			ui.Main.GoBackCommand.Execute(null);
+			ui.Pump();
+			Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current).DiscardCommand.Execute(null);
+			ui.Pump();
+			Assert.True(ui.Main.IsStructuresPage);
+			Assert.False(ui.Main.GoBackCommand.CanExecute(null));
+			Assert.True(ui.Main.GoForwardCommand.CanExecute(null));
+		}
+	}
+
+	[AvaloniaFact]
 	public async Task LeavingWithUnsavedEdits_AsksToSaveThrowAwayOrStay()
 	{
 		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
