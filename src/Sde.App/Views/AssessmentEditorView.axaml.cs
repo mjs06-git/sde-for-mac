@@ -53,9 +53,8 @@ public partial class AssessmentEditorView : UserControl
 		}
 		// The handle reorders within the window, and the same drag carries the file out to Finder or an email. Reordering
 		// needs Move, and Finder may move what it is given, so it always gets a copy, never the stored photo.
-		DataTransfer data = new DataTransfer();
-		data.Add(DataTransferItem.Create(PhotoFormat, photo));
-		await FileDragOut.StartAsync(this, e, new[] { FileDragOut.Named(photo.Path, photo.Description, alwaysCopy: true) }, data, DragDropEffects.Move | DragDropEffects.Copy);
+		await FileDragOut.StartAsync(this, e, new[] { FileDragOut.Named(photo.Path, photo.Description, alwaysCopy: true) },
+			DataTransferItem.Create(PhotoFormat, photo), DragDropEffects.Move | DragDropEffects.Copy);
 	}
 
 	/// <summary>The photo whose card contains <paramref name="c"/>, if any.</summary>

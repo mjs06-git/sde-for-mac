@@ -1,3 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Sde.App.Views;
 
 namespace Sde.App.Tests;
@@ -85,5 +89,29 @@ public sealed class FileDragOutTests : IDisposable
 		string second = FileDragOut.Named(Stored(), "two");
 		Assert.False(File.Exists(first));
 		Assert.True(File.Exists(second));
+	}
+
+	// A photo's handle drags the photo within the window and its file out of it. macOS needs one pasteboard item per
+	// drag item, so the in-window data has to ride on the file's item: two items stopped the app at the start of the drag.
+	[AvaloniaFact]
+	public void Transfer_PutsTheInWindowDataOnTheFilesItem()
+	{
+		DataFormat<string> inWindow = DataFormat.CreateInProcessFormat<string>("sde-test-photo");
+		Window window = new Window();
+		IStorageItem first = window.StorageProvider.TryGetFileFromPathAsync(Stored("one.jpg")).GetAwaiter().GetResult();
+		IStorageItem second = window.StorageProvider.TryGetFileFromPathAsync(Stored("two.jpg")).GetAwaiter().GetResult();
+
+		DataTransfer one = FileDragOut.Transfer(new[] { first }, DataTransferItem.Create(inWindow, "photo 2"));
+		DataTransferItem item = Assert.Single(one.Items);
+		Assert.Equal("photo 2", item.TryGetValue(inWindow));
+		Assert.Equal("one.jpg", item.TryGetFile()?.Name);
+
+		DataTransfer two = FileDragOut.Transfer(new[] { first, second }, DataTransferItem.Create(inWindow, "photo 2"));
+		Assert.Equal(2, two.Items.Count);
+		Assert.Equal(new[] { "one.jpg", "two.jpg" }, two.Items.Select(i => i.TryGetFile()?.Name));
+		Assert.Equal("photo 2", two.TryGetValue(inWindow));
+
+		Assert.Single(FileDragOut.Transfer(Array.Empty<IStorageItem>(), DataTransferItem.Create(inWindow, "photo 2")).Items);
+		window.Close();
 	}
 }
