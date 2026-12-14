@@ -747,6 +747,8 @@
   var seqCounter = 0;
   var waiting = 0;
   var pumping = false, again = false, retryTimer = null;
+  // A photo that met a server error (500, 502, 504) is tried again, up to this many tries in all, before its error shows.
+  var photoTries = {}, maxPhotoTries = 5;
 
   function nextSeq() { seqCounter = (seqCounter + 1) % 1000; return Date.now() * 1000 + seqCounter; }
 
@@ -848,11 +850,14 @@
       if (e.run !== state.run) { askAboutEarlier(list); return; }
       return request(e).then(function (r) {
         if (r.status === 401) { return; }   // paired() resumes the queue once this phone pairs again
-        if (r.status === 0 || r.status === 429 || r.status === 503) {
+        var photoRetry = e.what === "photos" && (r.status === 500 || r.status === 502 || r.status === 504) &&
+          (photoTries[e.seq] = (photoTries[e.seq] || 0) + 1) < maxPhotoTries;
+        if (r.status === 0 || r.status === 429 || r.status === 503 || photoRetry) {
           if (state.assessment) { $("save-status").textContent = waitingText(list.length); }
           retryTimer = setTimeout(flush, 15000);
           return;
         }
+        delete photoTries[e.seq];
         return queueRemove(e.seq).then(function () {
           waiting = list.length - 1;
           var more = list.slice(1).some(function (o) { return o.assessmentId === e.assessmentId; });
