@@ -279,8 +279,59 @@ public class TrashAndBackupTests
 		Assert.Equal(2, b.List().Count);
 	}
 
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	public void Restore_TheOldestBackupAtTheKeepLimit_KeepsItAndPutsTheDataBack(int keep)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now, keep: keep);
+		BackupInfo oldest = b.BackUp(null);
+		for (int i = 1; i < keep; i++)
+		{
+			now = now.AddMinutes(1);
+			b.BackUp(null);
+		}
+		t.Store.TrashProperty(f.Property.PropertyID);
+		t.Store.EmptyTrash();
+
+		now = now.AddMinutes(5);
+		b.Restore(oldest);
+
+		Assert.True(Directory.Exists(oldest.Folder));   // the "before restore" backup didn't rotate it out
+		Assert.Equal((1, 1), new SdeStore(SdeDatabase.Open(t.Database.FilePath)).Counts());
+	}
+
+	[Fact]
+	public void Restore_OverADatabaseWithADamagedTable_KeepsARawCopyAndPutsTheDataBack()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now);
+		BackupInfo good = b.BackUp(null);
+
+		DamagePage(t.Database.FilePath, "SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'Property'", SqliteConnection.ClearAllPools);
+		Assert.ThrowsAny<SqliteException>(() => b.BackUp(null));   // VACUUM INTO can't read the table, so an ordinary backup fails
+
+		now = now.AddMinutes(5);
+		BackupInfo safety = b.Restore(good);
+
+		Assert.Equal("before restore", safety.Reason);
+		Assert.NotNull(safety.Problem);
+		Assert.True(File.Exists(Path.Combine(safety.Folder, "sde.sqlite")));
+		Assert.Equal("ok", BackupService.Check(t.Database.FilePath));
+		Assert.Equal((1, 1), new SdeStore(SdeDatabase.Open(t.Database.FilePath)).Counts());
+	}
+
 	/// <summary>Breaks the b-tree page of one index in a SQLite file (its type byte), the kind of damage quick_check finds.</summary>
-	private static void DamageAnIndex(string path, Action beforeWriting = null)
+	private static void DamageAnIndex(string path, Action beforeWriting = null) =>
+		DamagePage(path, "SELECT rootpage FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY rootpage DESC LIMIT 1", beforeWriting);
+
+	/// <summary>Breaks the root b-tree page that <paramref name="rootPageQuery"/> names (its type byte).</summary>
+	private static void DamagePage(string path, string rootPageQuery, Action beforeWriting = null)
 	{
 		int pageSize;
 		long rootPage;
@@ -289,7 +340,7 @@ public class TrashAndBackupTests
 			c.Open();
 			c.Execute("PRAGMA wal_checkpoint(TRUNCATE)");
 			pageSize = c.ExecuteScalar<int>("PRAGMA page_size");
-			rootPage = c.ExecuteScalar<long>("SELECT rootpage FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY rootpage DESC LIMIT 1");
+			rootPage = c.ExecuteScalar<long>(rootPageQuery);
 		}
 		beforeWriting?.Invoke();
 		using FileStream f = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);

@@ -15,8 +15,10 @@ public static class ResultExplainer
 
 	/// <param name="result">A calculation of the assessment whose record is <paramref name="a"/>.</param>
 	/// <param name="a">The assessment, for the names of the chosen bases and the depreciation rating.</param>
+	/// <param name="substantialPercent">The database's substantial damage threshold (Settings, Methods).</param>
+	/// <param name="closePercent">The database's Close line, where a result starts to count as close to the threshold.</param>
 	public static IReadOnlyList<string> Explain(CalculationResult result, AssessmentRecord a, ReferenceData reference,
-		decimal substantialPercent = Determinations.DefaultSubstantialPercent)
+		decimal substantialPercent = Determinations.DefaultSubstantialPercent, decimal closePercent = Determinations.DefaultClosePercent)
 	{
 		List<string> steps = new List<string>();
 
@@ -69,7 +71,7 @@ public static class ResultExplainer
 			? $"Repair cost basis: {repairBasis}, {Money(result.RepairCost)}."
 			: $"Repair cost basis: {repairBasis}, with no amount entered.");
 
-		DeterminationClass state = Determinations.Classify(result.DamageMessage, result.PercentDamage, substantialPercent);
+		DeterminationClass state = Determinations.Classify(result.DamageMessage, result.PercentDamage, substantialPercent, closePercent);
 		string percent = Percent(result.PercentDamage);
 		switch (state)
 		{
@@ -84,11 +86,14 @@ public static class ResultExplainer
 				bool capped = result.PercentDamage == 100m && result.RepairCost > result.BuildingValue;
 				steps.Add($"Percent damaged = repair cost ÷ building value = {Money(result.RepairCost)} ÷ {Money(result.BuildingValue)} = {percent}" + (capped ? " (capped at 100%)." : "."));
 				string threshold = substantialPercent.ToString("0.##", Us) + "%";
-				string closeBand = (substantialPercent - Determinations.DefaultClosePercent).ToString("0.##", Us);
+				string closeBand = (substantialPercent - closePercent).ToString("0.##", Us);
+				string close = state == DeterminationClass.Close ? $" It is within {closeBand} points of the threshold, so SDE shows it as Close: worth double-checking the inputs." : "";
 				steps.Add(state == DeterminationClass.Substantial
 					? $"{percent} is at or above the {threshold} threshold, so the structure is Substantially Damaged under NFIP rules."
-					: $"{percent} is below the {threshold} threshold, so the structure is Not Substantially Damaged."
-						+ (state == DeterminationClass.Close ? $" It is within {closeBand} points of the threshold, so SDE shows it as Close: worth double-checking the inputs." : ""));
+					: result.PercentDamage >= substantialPercent
+						// Only at the NFIP's 50%: FEMA's calculation compares the unrounded result (see Determinations.Classify).
+						? $"{percent} is rounded for display. The unrounded result is just below the {threshold} threshold, and that is what FEMA's calculation compares, so the structure is Not Substantially Damaged." + close
+						: $"{percent} is below the {threshold} threshold, so the structure is Not Substantially Damaged." + close);
 				break;
 		}
 		return steps;
