@@ -706,6 +706,8 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		CheckedCount = checkedCount;
 		HasImported = hasImported;
 		Apply();
+		// After Apply: the totals read the rows shown, which Apply has just replaced.
+		RefreshCheckedTotals();
 		ReselectAfterReload(previous);
 		OnPropertyChanged(nameof(SelectedIsPinned));
 		Reloaded?.Invoke();
@@ -748,7 +750,12 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		{
 			_checkingMany = false;
 		}
-		CheckedCount = _all.Count(r => r.IsChecked);
+		int count = _all.Count(r => r.IsChecked);
+		if (CheckedCount == count)
+		{
+			RefreshCheckedTotals();
+		}
+		CheckedCount = count;
 		OnPropertyChanged(nameof(AllChecked));
 	}
 
