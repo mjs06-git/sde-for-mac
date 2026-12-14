@@ -266,7 +266,7 @@ public sealed partial class MapLayerViewModel : ObservableObject
 			Labels = Labels,
 			Display = Display,
 			Visible = IsVisible,
-			Selected = Selected,
+			Selected = Selected.ToHashSet(),   // a copy: the map server reads it off the UI thread
 			Revision = Revision,
 			SelectionRevision = SelectionRevision,
 			Edits = Edits,
