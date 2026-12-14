@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Sde.App.Services;
 using Sde.App.ViewModels;
@@ -92,13 +93,36 @@ public partial class App : Application
 				services.Settings.EndSession();
 			};
 			desktop.MainWindow = window;
-			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the first-run walkthrough.
+			// Finder: a database or community profile opened with SDE, or an sde:// link clicked.
+			if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
+			{
+				activation.Activated += (_, e) =>
+				{
+					switch (e)
+					{
+						case FileActivatedEventArgs files:
+							foreach (string path in files.Files.Select(f => f.TryGetLocalPath()).Where(p => p != null))
+							{
+								_ = main.OpenExternalAsync(path);
+							}
+							break;
+						case ProtocolActivatedEventArgs link:
+							_ = main.OpenExternalAsync(link.Uri.ToString());
+							break;
+					}
+				};
+			}
+			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the setup checklist on an empty database.
 			window.Opened += (_, _) =>
 			{
 				AppLog.Write($"Startup: window shown {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after launch (framework ready at {frameworkMs:0} ms, window {windowMs:0} ms, services and database {servicesMs:0} ms, view models {viewModelsMs:0} ms: {main.BuildTimes}, then {Lap():0} ms to open)");
+				foreach (string arg in (desktop.Args ?? []).Where(a => !a.StartsWith('-')))
+				{
+					_ = main.OpenExternalAsync(arg);
+				}
 				_ = main.RecoverFromCrashAsync(crashed);
 				_ = main.ShowWhatsNewIfUpdated();
-				_ = main.ShowWalkthroughIfFirstRun();
+				_ = main.ShowSetupChecklistIfEmpty();
 			};
 
 			// Anything not caught where it happened: logged and shown in plain English, and the app keeps running.

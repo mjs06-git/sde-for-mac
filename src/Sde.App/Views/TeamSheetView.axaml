@@ -5,14 +5,14 @@
              x:Class="Sde.App.Views.TeamSheetView"
              x:DataType="sh:TeamSheetViewModel">
   <!-- A team: its name, members and colour -->
-  <StackPanel Spacing="16">
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="4">
+  <StackPanel Spacing="{StaticResource Space16}">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space16}" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Name" />
       <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Members" />
       <TextBox Grid.Row="1" Text="{Binding Name}" PlaceholderText="Team 1" AutomationProperties.Name="Team name" />
       <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Members}" PlaceholderText="Inspector A, Inspector B" AutomationProperties.Name="Team members" />
     </Grid>
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Color" />
       <ListBox Classes="segmented" ItemsSource="{x:Static sh:TeamSheetViewModel.Colours}" SelectedItem="{Binding Colour}" HorizontalAlignment="Left"
                AutomationProperties.Name="Team color">

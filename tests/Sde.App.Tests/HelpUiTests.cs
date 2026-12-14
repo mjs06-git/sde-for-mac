@@ -12,12 +12,14 @@ using Sde.App.Services;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
+using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Costs;
 using Sde.Data;
 
 namespace Sde.App.Tests;
 
-/// <summary>Field help, the FEMA manual, the sample database and the walkthrough.</summary>
+/// <summary>Field help, the FEMA manual, the sample database and the setup checklist.</summary>
 public class HelpUiTests
 {
 	/// <summary>A stand-in for the manual: 244 blank pages, page n being (100 + n) points wide so a page can be told apart.</summary>
@@ -135,7 +137,7 @@ public class HelpUiTests
 		{
 			e.SelectedSection = section;
 			ui.Pump();
-			List<Button> buttons = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("help") && b.IsEffectivelyVisible).ToList();
+			List<Button> buttons = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("help") && !b.Classes.Contains("history") && b.IsEffectivelyVisible).ToList();
 			seen += buttons.Count;
 			Assert.All(buttons, b => Assert.StartsWith("Help for ", Name(b)));
 		}
@@ -448,53 +450,69 @@ public class HelpUiTests
 		Assert.NotEmpty(Directory.GetFileSystemEntries(outFolder));
 	}
 
-	// ───────────── Walkthrough ─────────────
+	// ───────────── Setup checklist ─────────────
 
 	[AvaloniaFact]
-	public void Walkthrough_StepsThroughItsPages_AndFinishes()
+	public void SetupChecklist_ReadsEachLineFromState_AndOpensItsSettingsCategory()
 	{
 		using UiSession ui = new UiSession();
-		ui.Main.ShowWalkthroughCommand.Execute(null);
+		ui.Main.ShowSetupChecklistCommand.Execute(null);
 		ui.Pump();
-		WalkthroughSheetViewModel w = Assert.IsType<WalkthroughSheetViewModel>(ui.Main.Sheets.Current);
-		Assert.InRange(w.Pages.Count, 4, 5);
-		Assert.Equal(0, w.PageIndex);
-		Assert.False(w.CanGoBack);
-		Assert.False(w.BackCommand.CanExecute(null));
-		Assert.Equal("Next", w.NextText);
-		Assert.Equal($"Page 1 of {w.Pages.Count}", w.PositionText);
+		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal(8, w.Steps.Count);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-		ui.Snapshot("70-walkthrough");
+		ui.Snapshot("70-setup-checklist");
+		SetupStep Step(string title) => w.Steps.Single(s => s.Title == title);
+		Assert.All(w.Steps, s => Assert.False(s.IsDone));
+		Assert.All(w.Steps, s => Assert.DoesNotContain('—', s.Detail));
 
-		w.NextCommand.Execute(null);
-		Assert.Equal(1, w.PageIndex);
-		Assert.True(w.BackCommand.CanExecute(null));
-		w.BackCommand.Execute(null);
-		Assert.Equal(0, w.PageIndex);
-
-		for (int i = 1; i < w.Pages.Count; i++)
-		{
-			w.NextCommand.Execute(null);
-			ui.Pump();
-			Assert.Equal(i, w.PageIndex);
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-		}
-		Assert.True(w.IsLast);
-		Assert.Equal("Done", w.NextText);
-		Assert.All(w.Pages, p => Assert.DoesNotContain('—', p.Body));
-		w.NextCommand.Execute(null);
+		w.OpenCommand.Execute(Step("Depth tables"));
 		Assert.True(w.IsClosed);
-		Assert.False(ui.Main.Sheets.HasSheet);
+		ui.Pump();
+		Assert.Same(ui.Main.Settings, ui.Main.CurrentPage);
+		Assert.Equal(SettingsCategory.DepthTables, ui.Main.Settings.ShownCategory.Category);
+
+		// Each line turns done when its state changes, with nothing remembered about the checklist itself.
+		ui.Store.SaveDefaults(new Sde.Core.Records.DefaultValuesRecord { NFIPCommunityName = "Test County" });
+		ui.Store.SetReportLogo(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+		ui.Services.DepthTables.Save(new DepthDamageTable { Name = "Houses", Rows = { new DepthDamageRow { DepthFt = 1, Percents = { ["Foundation"] = 5 } } } });
+		ui.Store.SaveCostDataSet("2025 schedule", 2025, "County", 1.0m, new List<CostDataRowRecord> { new CostDataRowRecord { CostPerSqFt = 100m } });
+		ui.Store.SetMethods(new MethodsSettings());
+		Assert.False(SetupChecklistSheetViewModel.Read(ui.Services).Single(s => s.Title == "Tax factors").IsDone);
+		ui.Store.SetTaxFactors(new Dictionary<int, decimal> { [2025] = 1.1m });
+		Directory.CreateDirectory(LetterTemplateLocation.Folder(ui.Services));
+		File.WriteAllBytes(Path.Combine(LetterTemplateLocation.Folder(ui.Services), "Notice.docx"), new byte[] { 1 });
+		IReadOnlyList<SetupStep> now = SetupChecklistSheetViewModel.Read(ui.Services);
+		Assert.Equal(new[] { "Community details", "Report logo", "Letter templates", "Depth tables", "Cost data", "Methods", "Tax factors" }, now.Where(s => s.IsDone).Select(s => s.Title));
+		Assert.False(now.Single(s => s.Title == "Phone form").IsDone);
 	}
 
 	[AvaloniaFact]
-	public async Task Walkthrough_OpenSample_OpensTheSampleDatabase()
+	public async Task SetupChecklist_TaxFactors_OpensSetTaxFactorsOnTheStructureList()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		Task show = ui.Main.ShowSetupChecklist();
+		ui.Pump();
+		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);
+		w.OpenCommand.Execute(w.Steps.Single(s => s.Title == "Tax factors"));
+		ui.Pump();
+		Assert.Equal(Sde.App.ViewModels.Page.Structures, ui.Main.ActivePage);
+		Assert.IsType<TaxFactorsSheetViewModel>(ui.Main.Sheets.Current);
+		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+		await show;
+	}
+
+	[AvaloniaFact]
+	public async Task SetupChecklist_OpenSample_OpensTheSampleDatabase()
 	{
 		using UiSession ui = new UiSession();
 		ui.Services.SampleFolder = Path.Combine(ui.Folder, SampleDatabase.FolderName);
-		Task show = ui.Main.ShowWalkthrough();
+		Task show = ui.Main.ShowSetupChecklist();
 		ui.Pump();
-		WalkthroughSheetViewModel w = Assert.IsType<WalkthroughSheetViewModel>(ui.Main.Sheets.Current);
+		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);
 		w.OpenSampleCommand.Execute(null);
 		await show;
 		ui.Pump();
@@ -502,34 +520,16 @@ public class HelpUiTests
 	}
 
 	[AvaloniaFact]
-	public void Walkthrough_ShowsOnFirstLaunchOnly_AndNeverWhenTheDatabaseIsForced()
+	public void SetupChecklist_ShowsAtLaunchOnlyOnAnEmptyDatabase_AndNeverWhenTheDatabaseIsForced()
 	{
 		using UiSession ui = new UiSession();
-		bool seen = ui.Services.Settings.SeenWalkthrough;
-		try
-		{
-			ui.Services.Settings.SeenWalkthrough = false;
-			Assert.False(ui.Services.ShouldShowWalkthrough);            // SDE_DATABASE is set, as in every test
-			Task none = ui.Main.ShowWalkthroughIfFirstRun();
-			Assert.True(none.IsCompleted);
-			Assert.False(ui.Main.Sheets.HasSheet);
+		Assert.False(ui.Services.IsLaunchChecklistAllowed);          // SDE_DATABASE is set, as in every test
+		Task none = ui.Main.ShowSetupChecklistIfEmpty();
+		Assert.True(none.IsCompleted);
+		Assert.False(ui.Main.Sheets.HasSheet);
 
-			string forced = Environment.GetEnvironmentVariable("SDE_DATABASE");
-			Environment.SetEnvironmentVariable("SDE_DATABASE", null);
-			try
-			{
-				Assert.True(ui.Services.ShouldShowWalkthrough);
-				ui.Services.Settings.SeenWalkthrough = true;
-				Assert.False(ui.Services.ShouldShowWalkthrough);
-			}
-			finally
-			{
-				Environment.SetEnvironmentVariable("SDE_DATABASE", forced);
-			}
-		}
-		finally
-		{
-			ui.Services.Settings.SeenWalkthrough = seen;
-		}
+		Assert.True(SetupChecklistSheetViewModel.ShouldShowAtLaunch(ui.Services));   // no structures, nothing set up
+		SampleCases.RanchFlood(ui.Store);
+		Assert.False(SetupChecklistSheetViewModel.ShouldShowAtLaunch(ui.Services));  // has a structure
 	}
 }

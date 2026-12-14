@@ -35,9 +35,22 @@
   <FontWeight x:Key="FontWeightSemiBold">SemiBold</FontWeight>
   <FontWeight x:Key="FontWeightBold">Bold</FontWeight>
 
+  <!-- Motion: how long things move. Used only inside styles under the window's "motion" class (Services/Motion), so
+       nothing moves with Reduce Motion on. Fast is the hover and state fade, Short the command palette, Standard the sheets
+       and the page change, Long the switch knob. The one easing is CubicEaseOut, kept literal on each animation
+       (an Easing is not a resource in Avalonia 12). -->
+  <x:TimeSpan x:Key="MotionFast">0:0:0.12</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionShort">0:0:0.14</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionStandard">0:0:0.18</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionLong">0:0:0.2</x:TimeSpan>
+  <x:TimeSpan x:Key="MotionPulse">0:0:1.1</x:TimeSpan> <!-- one slow half-beat of the loading placeholder -->
+
   <!-- Spacing (a 4 px grid) -->
+  <x:Double x:Key="Space2">2</x:Double>
   <x:Double x:Key="Space4">4</x:Double>
+  <x:Double x:Key="Space6">6</x:Double>
   <x:Double x:Key="Space8">8</x:Double>
+  <x:Double x:Key="Space10">10</x:Double>
   <x:Double x:Key="Space12">12</x:Double>
   <x:Double x:Key="Space16">16</x:Double>
   <x:Double x:Key="Space20">20</x:Double>
@@ -47,6 +60,22 @@
   <Thickness x:Key="CardPadding">16,14</Thickness>
   <Thickness x:Key="CardPaddingCompact">12,10</Thickness>
   <Thickness x:Key="SheetPadding">24,20</Thickness>
+  <!-- Margins that recur between neighbors. GapAfter is room to the right of an item in a row, GapBefore to its left,
+       SpaceAbove and SpaceBelow are room over and under a line or block (the number is the pixels), LineInset is
+       the vertical breathing room of a one-line row, SideInset4 the room either side of an editor inside a table cell. GapAfterBelow8 is for chips that wrap onto a second row. -->
+  <Thickness x:Key="GapAfter4">0,0,4,0</Thickness>
+  <Thickness x:Key="GapAfter8">0,0,8,0</Thickness>
+  <Thickness x:Key="GapAfter12">0,0,12,0</Thickness>
+  <Thickness x:Key="GapBefore8">8,0,0,0</Thickness>
+  <Thickness x:Key="GapAfterBelow8">0,0,8,8</Thickness>
+  <Thickness x:Key="SpaceAbove4">0,4,0,0</Thickness>
+  <Thickness x:Key="SpaceAbove6">0,6,0,0</Thickness>
+  <Thickness x:Key="SpaceAbove8">0,8,0,0</Thickness>
+  <Thickness x:Key="SpaceBelow4">0,0,0,4</Thickness>
+  <Thickness x:Key="SpaceBelow8">0,0,0,8</Thickness>
+  <Thickness x:Key="SpaceBelow12">0,0,0,12</Thickness>
+  <Thickness x:Key="LineInset">0,2</Thickness>
+  <Thickness x:Key="SideInset4">4,0</Thickness>
 
   <!-- Corner radii: small parts inside a control 5, controls 7, grouped boxes 12, sheets 14, counts and switches fully round -->
   <CornerRadius x:Key="RadiusSmall">5</CornerRadius>
@@ -878,7 +907,7 @@
       <SolidColorBrush x:Key="StatusUndeterminedBg" Color="{StaticResource VioletBgColor}" />
       <SolidColorBrush x:Key="StatusSubstantialDot" Color="#FF5A6B" />
       <SolidColorBrush x:Key="StatusCloseDot" Color="#F5A53B" />
-      <SolidColorBrush x:Key="StatusNotSubstantialDot" Color="#45C877" />
+      <SolidColorBrush x:Key="StatusNotSubstantialDot" Color="#5AD68B" />
       <SolidColorBrush x:Key="StatusIncompleteDot" Color="#8C99AA" />
       <SolidColorBrush x:Key="StatusUndeterminedDot" Color="#B592F5" />
       <SolidColorBrush x:Key="RequiredFg" Color="{StaticResource DangerFgColor}" />

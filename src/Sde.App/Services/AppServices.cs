@@ -26,6 +26,9 @@ public interface IDialogs
 	/// <summary>Opens a file with its default app (e.g. a PDF in Preview).</summary>
 	void Open(string path);
 
+	/// <summary>True where a PDF can be shown inside the app (a native web view); false in the tests unless they say so.</summary>
+	bool CanPreviewPdf => false;
+
 	/// <summary>Shows a file or folder in Finder.</summary>
 	void Reveal(string path);
 
@@ -62,18 +65,24 @@ public sealed class AppSettings
 	/// <summary>The name written in edit history for changes made in this app. Defaults to the Mac account's full name.</summary>
 	public string YourName { get; set; }
 
+	/// <summary>The sidebar sections folded shut (by title, such as "Tags"); the rest are open.</summary>
+	public List<string> CollapsedSidebarSections { get; set; } = new();
+
+	/// <summary>The sidebar pages hidden on this Mac (Page names, such as "Agenda"). They stay in the View menu and the command palette.</summary>
+	public List<string> HiddenPages { get; set; } = new();
+
 	/// <summary>Databases opened recently, newest first (File, then Open Recent).</summary>
 	public List<string> RecentDatabases { get; set; } = new();
 
 	/// <summary>The main window's position and size when it was last closed (null = centred, default size).</summary>
 	public WindowPlacement Window { get; set; }
 
-	/// <summary>The first-run walkthrough has been shown (Help, then Show the Walkthrough, shows it again).</summary>
+	/// <summary>SDE has launched before: What's New reads it to tell a new install from an update (the setup checklist does not).</summary>
 	public bool SeenWalkthrough { get; set; }
 
 	/// <summary>
 	/// The version whose What's New was last shown or recorded (such as "3.5.0"). When the running version differs, What's
-	/// New opens once at launch; a brand-new install records its version without showing it (the walkthrough shows instead).
+	/// New opens once at launch; a brand-new install records its version without showing it (the setup checklist shows instead).
 	/// </summary>
 	public string LastSeenVersion { get; set; }
 
@@ -98,8 +107,29 @@ public sealed class AppSettings
 	/// <summary>Settings, Appearance: the tighter sizes (22 px controls, 24 px rows) instead of the roomier default. Read at launch.</summary>
 	public bool CompactDensity { get; set; }
 
-	/// <summary>Settings, Appearance: every text size about 2 points larger.</summary>
+	/// <summary>
+	/// Settings, Appearance: the text size, "Larger" or "Largest" (null = not chosen yet, so <see cref="LargerText"/> decides).
+	/// Read it through <see cref="TextSize"/>.
+	/// </summary>
+	public string TextSizeName { get; set; }
+
+	/// <summary>
+	/// Still written (true for Larger and Largest) so the previous release, which only knows this switch, keeps larger
+	/// text; and still read, so a file from that release with it on opens as Larger.
+	/// </summary>
 	public bool LargerText { get; set; }
+
+	/// <summary>The text size in use: the saved choice, else Larger when the old switch was on.</summary>
+	[JsonIgnore]
+	public TextSize TextSize
+	{
+		get => Enum.TryParse(TextSizeName, out TextSize size) && Enum.IsDefined(size) ? size : LargerText ? TextSize.Larger : TextSize.Default;
+		set
+		{
+			TextSizeName = value.ToString();
+			LargerText = value != TextSize.Default;
+		}
+	}
 
 	/// <summary>Settings, Appearance: stronger borders and text even while the Mac's own Increase Contrast is off.</summary>
 	public bool IncreaseContrast { get; set; }
@@ -381,6 +411,9 @@ public sealed class LayoutState
 	public double InspectorWidth { get; set; }
 
 	public Dictionary<string, Dictionary<string, string>> ColumnWidths { get; set; } = new();
+
+	/// <summary>Each table's sort: "+Key" ascending or "-Key" descending.</summary>
+	public Dictionary<string, string> Sorts { get; set; } = new();
 }
 
 /// <summary>Where a database was left: a sidebar page ("Review") and the structure chosen in the list.</summary>
@@ -408,13 +441,24 @@ public sealed class WindowPlacement
 /// <summary>The open database and app-wide services.</summary>
 public sealed class AppServices
 {
+	/// <summary>The last value entered for each editor field (by <see cref="Fields.FieldViewModel.HelpKey"/>) since the app opened, for Repeat.</summary>
+	public Dictionary<string, object> LastEntered { get; } = new();
+
 	public AppServices(IDialogs dialogs)
 	{
 		Dialogs = dialogs;
 		Sheets = new SheetHost();
-		Errors = new ErrorPresenter(Sheets);
-		Jobs = new JobRunner(Errors);
+		Errors = new ErrorPresenter(Sheets)
+		{
+			CopyText = async text =>
+			{
+				await dialogs.CopyTextAsync(text);
+				dialogs.Notify("Copied", "The error details are on the clipboard.");
+			},
+		};
+		Jobs = new JobRunner(Errors, dialogs.Reveal);
 		Writes = new AssessmentWriteCoordinator(this);
+		ListUndo = new ListUndo(this);
 		Changes = new ExternalChangeMonitor(this);
 		Quality = new QualityMonitor(this);
 		PhoneForm = new PhoneFormService(this);
@@ -468,6 +512,9 @@ public sealed class AppServices
 
 	/// <summary>Changes to assessments made outside the editor.</summary>
 	public AssessmentWriteCoordinator Writes { get; }
+
+	/// <summary>The list actions Command-Z takes back (bulk edit, delete, merge, tag), for this session only.</summary>
+	public ListUndo ListUndo { get; }
 
 	/// <summary>Undo and redo for assessments.</summary>
 	public UndoService Undo { get; } = new UndoService();
@@ -580,10 +627,10 @@ public sealed class AppServices
 	public string WorkPackagesFolder { get; set; } = Path.Combine(Path.GetDirectoryName(SdeDatabase.DefaultPath)!, "Work packages");
 
 	/// <summary>
-	/// The first-run walkthrough opens on the first launch, but never when SDE_DATABASE is set (tests and training
-	/// sessions), so nothing unexpected covers the window.
+	/// The setup checklist may open at launch, but never when SDE_DATABASE is set (tests and training sessions), so
+	/// nothing unexpected covers the window.
 	/// </summary>
-	public bool ShouldShowWalkthrough => !Settings.SeenWalkthrough && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"));
+	public bool IsLaunchChecklistAllowed => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"));
 
 	/// <summary>The phone form's web server (off until started in Settings).</summary>
 	public PhoneFormService PhoneForm { get; }
@@ -625,6 +672,9 @@ public sealed class AppServices
 	/// <summary>Raised when structures were added, changed or removed (e.g. by an import), so lists can reload.</summary>
 	public event Action DataChanged;
 
+	/// <summary>Raised with the structure's ID when the editor saved one of its assessments (extra structure windows catch up).</summary>
+	public event Action<Guid> EditorSaved;
+
 	/// <summary>Opens (or creates) a database and makes it the one SDE opens next time. Throws if the file isn't an SDE database.</summary>
 	public void Open(string path)
 	{
@@ -639,6 +689,7 @@ public sealed class AppServices
 			Optimize(Store.Database);
 		}
 		Store = store;
+		ListUndo.Clear();
 		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
 		Scope.Restore(store);
 		StartWatching(store);
@@ -1033,4 +1084,6 @@ public sealed class AppServices
 	public IReadOnlyList<string> RecentDatabases() => Settings.RecentDatabases.Where(File.Exists).ToList();
 
 	public void RaiseDataChanged() => DataChanged?.Invoke();
+
+	public void RaiseEditorSaved(Guid propertyId) => EditorSaved?.Invoke(propertyId);
 }

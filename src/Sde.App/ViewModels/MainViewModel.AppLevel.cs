@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
 			BackupInfo good = problems.Count == 0 ? null
 				: (_app.Backups?.List() ?? new List<BackupInfo>()).FirstOrDefault(b => BackupService.Check(Path.Combine(b.Folder, "sde.sqlite")) == "ok");
 			return (problems, good);
-		}, "Couldn't check the database");
+		}, "Couldn't check the database", guideSection: "Checking the database");
 		if (!result.Completed)
 		{
 			return;
@@ -98,7 +98,31 @@ public sealed partial class MainViewModel
 
 	/// <summary>Help, then What's New in SDE (and Settings, About's What's New).</summary>
 	[RelayCommand]
-	public Task ShowWhatsNew() => Sheets.ShowAsync(new WhatsNewSheetViewModel());
+	public async Task ShowWhatsNew()
+	{
+		if (await Sheets.ShowAsync(new WhatsNewSheetViewModel()) is WhatsNewTarget target)
+		{
+			OpenWhatsNewTarget(target);
+		}
+	}
+
+	/// <summary>A What's New "Show me": the page, Settings at the category, or the action.</summary>
+	public void OpenWhatsNewTarget(WhatsNewTarget target)
+	{
+		if (target.Page is Page page)
+		{
+			Show(page);
+		}
+		else if (target.Settings is SettingsCategory category)
+		{
+			Show(Page.Settings);
+			Settings.Show(category);
+		}
+		else
+		{
+			target.Run?.Invoke(this);
+		}
+	}
 
 	/// <summary>
 	/// Help, then Check for Updates…: asks GitHub for the latest release now, because it was chosen. Nothing else in SDE
@@ -118,8 +142,8 @@ public sealed partial class MainViewModel
 
 	/// <summary>
 	/// On launch: What's New, once, when this version differs from the one last seen. Not on a brand-new install, where
-	/// the walkthrough shows instead (the version is only recorded), and never when SDE_DATABASE chose the database
-	/// (tests and training sessions), like the walkthrough. Call before <see cref="ShowWalkthroughIfFirstRun"/>.
+	/// the setup checklist shows instead (the version is only recorded), and never when SDE_DATABASE chose the database
+	/// (tests and training sessions), like the checklist. Call before <see cref="ShowSetupChecklistIfEmpty"/>.
 	/// </summary>
 	public Task ShowWhatsNewIfUpdated() =>
 		string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SDE_DATABASE"))

@@ -4,10 +4,10 @@
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.MoveStructureSheetView"
              x:DataType="sh:MoveStructureSheetViewModel">
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="medium" Text="{Binding Question}" TextWrapping="Wrap" ToolTip.Tip="Saved to the structure and listed in its history." />
     <Border Classes="card">
-      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space16}" RowSpacing="{StaticResource Space6}">
         <TextBlock Classes="secondary" Text="From" />
         <TextBlock Grid.Column="1" Classes="mono" Text="{Binding FromText}" />
         <TextBlock Grid.Row="1" Classes="secondary" Text="To" />

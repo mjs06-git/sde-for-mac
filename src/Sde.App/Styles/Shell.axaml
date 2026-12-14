@@ -45,6 +45,23 @@
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameTertiary}" />
     <Setter Property="Margin" Value="10,10,8,6" />
   </Style>
+  <!-- A section's header is a button that folds it: the label, and a small caret that turns down while it is open -->
+  <Style Selector="Button.sectionHeader">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0,0,6,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.sectionHeader /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.sidebar Button.sectionHeader c|Icon.sectionCaret">
+    <Setter Property="Foreground" Value="{DynamicResource TextOnFrameTertiary}" />
+  </Style>
+  <Style Selector="Button.sectionHeader c|Icon.sectionCaret.open">
+    <Setter Property="RenderTransform" Value="rotate(90deg)" />
+  </Style>
   <!-- The sidebar's header under the window's title strip: the mark, "SDE" and the open database -->
   <Style Selector="Grid.brandHeader">
     <Setter Property="Margin" Value="20,0,12,18" />
@@ -91,6 +108,8 @@
 
   <!-- The toolbar: a large white title and a quiet subtitle, 32 px items, the view switch, New and the search field -->
   <Style Selector="TextBlock.toolbarTitle">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
     <Setter Property="LetterSpacing" Value="-0.3" />
     <Setter Property="FontWeight" Value="Bold" />

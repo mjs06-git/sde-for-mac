@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Sde.App.Maps;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Photos;
 
@@ -18,7 +19,7 @@ public sealed class MarkupCanvas : Control
 	public static readonly StyledProperty<Bitmap> SourceProperty =
 		AvaloniaProperty.Register<MarkupCanvas, Bitmap>(nameof(Source));
 
-	private static readonly Pen HaloPen = new Pen(new SolidColorBrush(Colors.White, 0.8), 4);
+	private static readonly Pen HaloPen = new Pen(new SolidColorBrush(MapColors.MarkupHalo, 0.8), 4);
 
 	private Point? _start;
 	private Point _current;
@@ -67,7 +68,7 @@ public sealed class MarkupCanvas : Control
 		{
 			return;
 		}
-		Color colour = Color.TryParse(sheet.Colour?.Hex, out Color c) ? c : Colors.Red;
+		Color colour = Color.TryParse(sheet.Colour?.Hex, out Color c) ? c : MapColors.MissingMarkup;
 		if (_dragPen == null || _dragPenColor != colour)
 		{
 			_dragPenColor = colour;

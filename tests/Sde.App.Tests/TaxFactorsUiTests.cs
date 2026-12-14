@@ -45,6 +45,7 @@ public class TaxFactorsUiTests
 		sheet.Rows[0].Factor = 1.3m;
 		ui.Pump();
 		Assert.Equal("Fills in the factor on 2 assessments.", sheet.Summary);
+		Assert.Equal("Set Factors", sheet.ApplyText);
 		Assert.Equal(2, sheet.Matches.Count);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		Assert.Null(ui.Store.LoadAssessment(ids[0]).Assessment.FactorAdjustment);
@@ -53,5 +54,26 @@ public class TaxFactorsUiTests
 		await task;
 		Assert.All(ids, id => Assert.Equal(1.3m, ui.Store.LoadAssessment(id).Assessment.FactorAdjustment));
 		Assert.Equal(1.3m, ui.Store.GetTaxFactors()[2026]);
+	}
+
+	[AvaloniaFact]
+	public async Task SetTaxFactors_WithNoStructures_SavesTheTableAlone()
+	{
+		using UiSession ui = new UiSession();
+		Task task = ui.Main.Structures.SetTaxFactorsCommand.ExecuteAsync(null);
+		ui.Pump();
+		TaxFactorsSheetViewModel sheet = Assert.IsType<TaxFactorsSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.False(sheet.CanApply);
+		Assert.Equal("Save Table", sheet.ApplyText);
+
+		sheet.AddYearCommand.Execute(null);
+		sheet.Rows[0].Year = 2026;
+		sheet.Rows[0].Factor = 1.25m;
+		Assert.True(sheet.CanApply);
+		Assert.StartsWith("Nothing to fill in yet. Save Table", sheet.Summary);
+		sheet.ApplyCommand.Execute(null);
+		await task;
+		Assert.Equal(1.25m, ui.Store.GetTaxFactors()[2026]);
+		Assert.True(SetupChecklistSheetViewModel.Read(ui.Services).Single(s => s.Title == "Tax factors").IsDone);
 	}
 }

@@ -14,13 +14,13 @@
     <!-- One quality finding in a check's card: where, and Open / Merge / Set aside (or, set aside, the reason and Bring back) -->
     <DataTemplate x:Key="FindingRow" x:DataType="vm:QaFindingViewModel">
       <Border Classes="cardRow">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
           <StackPanel Spacing="1" VerticalAlignment="Center">
             <TextBlock Text="{Binding Address}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
             <TextBlock Classes="rowDetail" Text="{Binding Message}" ToolTip.Tip="{Binding Message}" IsVisible="{Binding IsOpen}" />
             <TextBlock Classes="rowDetail" Text="{Binding DismissedText}" TextWrapping="Wrap" IsVisible="{Binding IsDismissed}" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
             <Button Content="Merge…" IsVisible="{Binding CanMerge}" ToolTip.Tip="Merge the two records of this building into one"
                     Command="{Binding Merge}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding AccessibleMerge}" />
             <Button Content="{Binding OpenText}" IsVisible="{Binding CanOpen}" ToolTip.Tip="{Binding OpenTip}"
@@ -40,7 +40,7 @@
     <StackPanel Classes="pageToolbar">
       <Button Classes="chip" IsVisible="{Binding HasOnly}" Command="{Binding ClearOnlyCommand}"
               ToolTip.Tip="Show every assessment again" AutomationProperties.Name="{Binding OnlyLabel, StringFormat='{}{0}. Show every assessment'}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
           <TextBlock Text="{Binding OnlyLabel}" VerticalAlignment="Center" />
           <c:Icon Kind="Close" Size="12" VerticalAlignment="Center" />
         </StackPanel>
@@ -52,6 +52,8 @@
       <Button Content="Check Again" Command="{Binding RunChecksCommand}" ToolTip.Tip="Read the assessments again and run the quality checks" />
       <Button Content="Pick a Sample…" Command="{Binding PickSampleCommand}" IsVisible="{Binding IsQueueTab}"
               ToolTip.Tip="Pick a random share of each inspector's assessments for a second review" />
+      <Button Content="Next Unreviewed" Command="{Binding NextUnreviewedCommand}" IsVisible="{Binding IsQueueTab}"
+              ToolTip.Tip="Open the next assessment waiting for review (⇧⌘U)" />
       <Button Classes="primary" Content="Mark Reviewed" Command="{Binding MarkReviewedCommand}"
               ToolTip.Tip="The checked assessments, or the selected one. Final and Letter Sent ones are left alone." />
       <Button Classes="icon toolbar" Command="{Binding Shell.Structures.ToggleInspectorCommand}" IsVisible="{Binding IsQueueTab}"
@@ -81,7 +83,7 @@
           <TextBlock IsVisible="{Binding !HasChecked}">
             <Run Text="{Binding CountText}" /><Run Text=" · " /><Run Text="{Binding OpenFindingCount, StringFormat='{}{0} open checks'}" /><Run Text=" · " /><Run Text="{Binding OpenCommentCount, StringFormat='{}{0} open comments'}" />
           </TextBlock>
-          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasChecked}">
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space10}" IsVisible="{Binding HasChecked}">
             <TextBlock Text="{Binding CheckedText}" />
             <Button Classes="link" Content="Clear" Command="{Binding ClearCheckedCommand}" AutomationProperties.Name="Uncheck every assessment" />
           </StackPanel>
@@ -91,7 +93,7 @@
       <Grid>
         <Border Classes="tableSheet" IsVisible="{Binding HasRows}">
           <Border Classes="tableClip">
-            <DataGrid Name="Queue" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
+            <DataGrid Name="Queue" v:TableLayout.Key="Review" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
                       IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
                       GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
                       AutomationProperties.Name="Assessments to review" ToolTip.Tip="Problems first. Double-click to open."
@@ -131,7 +133,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" Width="136">
+                <DataGridTemplateColumn Header="Damaged" SortMemberPath="PercentSort" HeaderTemplate="{StaticResource NumericHeader}" Width="136">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:ReviewRowViewModel">
                       <Grid ColumnDefinitions="*,Auto">
@@ -155,7 +157,7 @@
                 <DataGridTemplateColumn Header="Checks" SortMemberPath="FindingCount" Width="96">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:ReviewRowViewModel">
-                      <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding FindingTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding FindingTip}">
                         <TextBlock Classes="num" Text="{Binding FindingText}" IsVisible="{Binding HasFindings}" />
                         <TextBlock Classes="sm danger" Text="{Binding ErrorText}" IsVisible="{Binding HasErrors}" VerticalAlignment="Center" />
                       </StackPanel>
@@ -190,12 +192,12 @@
                             Verdict="{Binding Result}" IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" />
 
               <Border Classes="sideCard">
-                <StackPanel Spacing="12">
+                <StackPanel Spacing="{StaticResource Space12}">
                   <TextBlock Classes="cardTitle" Text="Checks" />
                   <TextBlock Classes="muted" Text="No open checks" IsVisible="{Binding !HasSelectedFindings}" />
                   <ItemsControl ItemsSource="{Binding SelectedFindings}" IsVisible="{Binding HasSelectedFindings}">
                     <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                      <ItemsPanelTemplate><StackPanel Spacing="{StaticResource Space12}" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:QaFindingViewModel">
@@ -205,7 +207,7 @@
                             <TextBlock Text="{Binding Rule.Title}" TextWrapping="Wrap" />
                             <TextBlock Classes="rowDetail" Text="{Binding Message}" ToolTip.Tip="{Binding Message}" />
                           </StackPanel>
-                          <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Top">
+                          <StackPanel Grid.Column="2" Spacing="{StaticResource Space2}" VerticalAlignment="Top">
                             <Button Classes="link" Content="Show" IsVisible="{Binding HasField}" HorizontalAlignment="Right"
                                     Command="{Binding Open}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding AccessibleOpen}" />
                             <Button Classes="link" Content="Merge…" IsVisible="{Binding CanMerge}" HorizontalAlignment="Right"
@@ -216,7 +218,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Border Classes="hairline" />
-                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                     <Button Content="Mark Reviewed" Command="{Binding MarkReviewedCommand}" AutomationProperties.Name="Mark the selected assessment reviewed" />
                     <Button Classes="primary" Content="Open" Command="{Binding OpenSelectedCommand}" MinWidth="88" HorizontalContentAlignment="Center"
                             AutomationProperties.Name="Open the assessment" />
@@ -225,7 +227,7 @@
               </Border>
 
               <Border Classes="sideCard">
-                <StackPanel Spacing="12">
+                <StackPanel Spacing="{StaticResource Space12}">
                   <TextBlock Classes="cardTitle" Text="Comments" />
                   <v:CommentThreadsView DataContext="{Binding SelectedComments}" />
                 </StackPanel>
@@ -243,7 +245,7 @@
         <StackPanel Classes="filterRow">
           <ComboBox Classes="sm" ItemsSource="{x:Static vm:ReviewViewModel.SeverityChoices}" SelectedIndex="{Binding SeverityFilter}" MinWidth="160"
                     AutomationProperties.Name="Which checks to show" />
-          <CheckBox Content="Show Set Aside" IsChecked="{Binding ShowDismissed}" Margin="8,0,0,0" />
+          <CheckBox Content="Show Set Aside" IsChecked="{Binding ShowDismissed}" Margin="{StaticResource GapBefore8}" />
         </StackPanel>
       </Border>
       <Grid>
@@ -253,14 +255,14 @@
             <ItemsControl ItemsSource="{Binding Groups}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Spacing="16" />
+                  <StackPanel Spacing="{StaticResource Space16}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:QaGroupViewModel">
                   <Border Classes="groupCard">
                     <StackPanel>
-                      <Grid Classes="groupHead" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                      <Grid Classes="groupHead" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space10}">
                         <c:Icon Kind="{Binding Icon}" Size="16" Classes.danger="{Binding IsError}" Classes.warning="{Binding IsWarning}" Classes.accent="{Binding IsNote}"
                                 VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Classes="groupTitle" Text="{Binding Title}" ToolTip.Tip="{Binding Description}" TextTrimming="CharacterEllipsis" />
@@ -276,15 +278,15 @@
 
             <!-- Checks that could not run, quietly -->
             <Border Classes="quietGroup" IsVisible="{Binding HasNotChecked}">
-              <StackPanel Spacing="10">
+              <StackPanel Spacing="{StaticResource Space10}">
                 <TextBlock Classes="groupTitle" Text="Not checked" />
                 <ItemsControl ItemsSource="{Binding NotChecked}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel Spacing="{StaticResource Space8}" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:QaNotCheckedViewModel">
-                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space10}">
                         <c:Icon Kind="Info" Size="14" Classes="secondary" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}">
                           <Run Text="{Binding Title}" /><Run Text=" · " /><Run Foreground="{DynamicResource TextSecondary}" Text="{Binding Message}" />
@@ -302,6 +304,13 @@
         <c:EmptyState IsVisible="{Binding ShowsChecksEmptyState}" Title="{Binding ChecksEmptyTitle}" />
       </Grid>
     </DockPanel>
-    <TextBlock Text="Loading…" Classes="muted" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding IsLoading}">
+      <c:SkeletonRows VerticalAlignment="Top" />
+    </Border>
+    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding LoadFailed}">
+      <c:ErrorState Title="Couldn't Read the Review Queue" Text="Something went wrong reading the assessments.">
+        <Button Content="Try Again" Command="{Binding RetryCommand}" />
+      </c:ErrorState>
+    </Border>
   </Panel>
 </UserControl>

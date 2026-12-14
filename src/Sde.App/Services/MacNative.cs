@@ -66,11 +66,17 @@ public static class MacNative
 	/// <summary>For tests and other platforms: set to answer instead of asking the Mac.</summary>
 	public static bool? IncreaseContrastOverride { get; set; }
 
+	/// <summary>For tests and other platforms: set to answer instead of asking the Mac.</summary>
+	public static bool? DifferentiateWithoutColorOverride { get; set; }
+
 	/// <summary>Reduce Motion is on: the app shows sheets and changes without animating them.</summary>
 	public static bool ReduceMotion => ReduceMotionOverride ?? WorkspaceFlag("accessibilityDisplayShouldReduceMotion");
 
 	/// <summary>Increase Contrast is on: borders and dividers are drawn stronger.</summary>
 	public static bool IncreaseContrast => IncreaseContrastOverride ?? WorkspaceFlag("accessibilityDisplayShouldIncreaseContrast");
+
+	/// <summary>Differentiate Without Color is on: shapes and patterns tell results apart in addition to colour.</summary>
+	public static bool DifferentiateWithoutColor => DifferentiateWithoutColorOverride ?? WorkspaceFlag("accessibilityDisplayShouldDifferentiateWithoutColor");
 
 	private static bool WorkspaceFlag(string property)
 	{

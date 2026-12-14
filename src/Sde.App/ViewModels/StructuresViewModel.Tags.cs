@@ -223,7 +223,13 @@ public sealed partial class StructuresViewModel
 	{
 		try
 		{
+			ILookup<Guid, TagRecord> had = _app.Store.GetTagsForMany(propertyIds);
+			List<Guid> without = propertyIds.Distinct().Where(id => !had[id].Any(t => t.TagID == tagId)).ToList();
 			_app.Store.AddTag(tagId, propertyIds);
+			if (without.Count > 0)
+			{
+				PushTagUndo(tagId, without, added: true);
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
@@ -232,12 +238,39 @@ public sealed partial class StructuresViewModel
 		Reload();
 	}
 
+	/// <summary>Command-Z after a tag change puts the tag back on, or off, just the structures it changed.</summary>
+	private void PushTagUndo(long tagId, IReadOnlyList<Guid> changed, bool added)
+	{
+		string name = AllTags.FirstOrDefault(t => t.Id == tagId)?.Name ?? "tag";
+		string structures = $"{changed.Count:N0} structure{(changed.Count == 1 ? "" : "s")}";
+		string Apply(bool add)
+		{
+			if (add)
+			{
+				_app.Store.AddTag(tagId, changed);
+			}
+			else
+			{
+				_app.Store.RemoveTag(tagId, changed);
+			}
+			Reload();
+			return $"{(add ? "Put" : "Took")} \"{name}\" {(add ? "on" : "off")} {structures}.";
+		}
+		_app.ListUndo.Push(new ListUndoEntry("Tag", () => Apply(!added), () => Apply(added)));
+	}
+
 	/// <summary>Takes a tag off structures.</summary>
 	public void RemoveTag(long tagId, IReadOnlyList<Guid> propertyIds)
 	{
 		try
 		{
+			ILookup<Guid, TagRecord> had = _app.Store.GetTagsForMany(propertyIds);
+			List<Guid> with = propertyIds.Distinct().Where(id => had[id].Any(t => t.TagID == tagId)).ToList();
 			_app.Store.RemoveTag(tagId, propertyIds);
+			if (with.Count > 0)
+			{
+				PushTagUndo(tagId, with, added: false);
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{

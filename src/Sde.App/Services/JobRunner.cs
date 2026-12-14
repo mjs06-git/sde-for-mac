@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -23,6 +24,13 @@ public sealed record JobOutcome<T>(JobOutcomeKind Kind, T Value, Exception Error
 public sealed partial class JobViewModel : ObservableObject
 {
 	private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
+
+	/// <summary>Completed when a queued job reaches the front.</summary>
+	internal TaskCompletionSource Gate { get; } = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+	/// <summary>True while the job waits behind the running one.</summary>
+	[ObservableProperty]
+	public partial bool IsWaiting { get; set; }
 
 	public JobViewModel(string title, bool canStop)
 	{
@@ -73,13 +81,60 @@ public sealed partial class JobViewModel : ObservableObject
 	internal void Finish() => _cancel.Dispose();
 }
 
+/// <summary>A job that has ended, kept in memory so the person can see how it went and reveal its file.</summary>
+public sealed class FinishedJob(string title, JobOutcomeKind kind, DateTime finished, string outputPath, Action<string> reveal)
+{
+	public string Title { get; } = title;
+
+	public JobOutcomeKind Kind { get; } = kind;
+
+	public string Result => Kind switch { JobOutcomeKind.Completed => "Done", JobOutcomeKind.Stopped => "Stopped", _ => "Failed" };
+
+	public DateTime Finished { get; } = finished;
+
+	public string FinishedText => Finished.ToString("h:mm tt");
+
+	public string OutputPath { get; } = outputPath;
+
+	public bool HasOutput => !string.IsNullOrEmpty(OutputPath);
+
+	public IRelayCommand RevealCommand { get; } = new RelayCommand(() => reveal?.Invoke(outputPath));
+}
+
 /// <summary>
-/// Runs long tasks off the UI thread with progress and Stop, one at a time, and reports failures through the
-/// <see cref="ErrorPresenter"/>. The work is responsible for cleaning up after itself when stopped (deleting a partly
+/// Runs long tasks off the UI thread with progress and Stop, one at a time (a second job waits its turn), and reports
+/// failures through the <see cref="ErrorPresenter"/>. The work is responsible for cleaning up after itself when stopped (deleting a partly
 /// written folder, rolling back a transaction).
 /// </summary>
-public sealed partial class JobRunner(ErrorPresenter errors) : ObservableObject
+public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reveal = null) : ObservableObject
 {
+	private const int KeepFinished = 8;
+
+	/// <summary>Jobs queued behind <see cref="Current"/>, oldest first.</summary>
+	public ObservableCollection<JobViewModel> Waiting { get; } = new ObservableCollection<JobViewModel>();
+
+	/// <summary>The last few jobs that ended, newest first.</summary>
+	public ObservableCollection<FinishedJob> Finished { get; } = new ObservableCollection<FinishedJob>();
+
+	public bool HasFinished => Finished.Count > 0;
+
+	[RelayCommand]
+	public void ClearFinished()
+	{
+		Finished.Clear();
+		OnPropertyChanged(nameof(HasFinished));
+	}
+
+	private void Record(string title, JobOutcomeKind kind, string path)
+	{
+		Finished.Insert(0, new FinishedJob(title, kind, DateTime.Now, path, reveal));
+		while (Finished.Count > KeepFinished)
+		{
+			Finished.RemoveAt(Finished.Count - 1);
+		}
+		OnPropertyChanged(nameof(HasFinished));
+	}
+
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsBusy))]
 	public partial JobViewModel Current { get; private set; }
@@ -87,44 +142,79 @@ public sealed partial class JobRunner(ErrorPresenter errors) : ObservableObject
 	public bool IsBusy => Current != null;
 
 	/// <summary>
-	/// Runs <paramref name="work"/> on a background thread. Returns Completed with its value, Stopped when the person
+	/// Runs <paramref name="work"/> on a background thread; when another job is running it waits its turn first (the
+	/// returned task completes when the job really ends). Returns Completed with its value, Stopped when the person
 	/// pressed Stop, or Failed (already shown to the person, titled <paramref name="failureTitle"/>).
+	/// <paramref name="resultPath"/> names the file the value points at, for the finished list's Reveal button.
 	/// </summary>
 	public async Task<JobOutcome<T>> RunAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, T> work,
-		string failureTitle = null, bool canStop = true)
+		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null)
 	{
+		JobViewModel job = new JobViewModel(title, canStop);
 		if (Current != null)
 		{
-			InvalidOperationException busy = new InvalidOperationException($"Wait for \"{Current.Title}\" to finish first.");
-			errors.Show(failureTitle ?? "Couldn't start " + title.ToLowerInvariant(), busy);
-			return new JobOutcome<T>(JobOutcomeKind.Failed, default, busy);
+			job.IsWaiting = true;
+			job.ProgressText = "Waiting";
+			Waiting.Add(job);
+			try
+			{
+				await job.Gate.Task.WaitAsync(job.Token);
+			}
+			catch (OperationCanceledException)
+			{
+				Waiting.Remove(job);
+				job.Finish();
+				Record(title, JobOutcomeKind.Stopped, null);
+				return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
+			}
 		}
-		JobViewModel job = new JobViewModel(title, canStop);
-		Current = job;
+		else
+		{
+			Current = job;
+		}
 		Progress<JobProgress> progress = new Progress<JobProgress>(job.Report);
+		JobOutcomeKind kind = JobOutcomeKind.Failed;
+		string path = null;
 		try
 		{
 			T value = await Task.Run(() => work(progress, job.Token), CancellationToken.None);
+			kind = JobOutcomeKind.Completed;
+			path = resultPath?.Invoke(value);
 			return new JobOutcome<T>(JobOutcomeKind.Completed, value, null);
 		}
 		catch (OperationCanceledException) when (job.Token.IsCancellationRequested)
 		{
+			kind = JobOutcomeKind.Stopped;
 			return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			errors.Show(failureTitle ?? "Couldn't finish " + title.ToLowerInvariant(), ex);
+			errors.Show(failureTitle ?? "Couldn't finish " + title.ToLowerInvariant(), ex, guideSection);
 			return new JobOutcome<T>(JobOutcomeKind.Failed, default, ex);
 		}
 		finally
 		{
-			Current = null;
+			Record(title, kind, path);
 			job.Finish();
+			// Hand over in the same step so a job started right now queues behind the next one instead of jumping ahead.
+			if (Waiting.Count > 0)
+			{
+				JobViewModel next = Waiting[0];
+				Waiting.RemoveAt(0);
+				next.IsWaiting = false;
+				next.ProgressText = "Starting…";
+				Current = next;
+				next.Gate.TrySetResult();
+			}
+			else
+			{
+				Current = null;
+			}
 		}
 	}
 
 	/// <summary>Async work (online look-ups); same rules as the synchronous overload.</summary>
 	public Task<JobOutcome<T>> RunTaskAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, Task<T>> work,
-		string failureTitle = null, bool canStop = true) =>
-		RunAsync<T>(title, (p, ct) => work(p, ct).GetAwaiter().GetResult(), failureTitle, canStop);
+		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null) =>
+		RunAsync<T>(title, (p, ct) => work(p, ct).GetAwaiter().GetResult(), failureTitle, canStop, resultPath, guideSection);
 }

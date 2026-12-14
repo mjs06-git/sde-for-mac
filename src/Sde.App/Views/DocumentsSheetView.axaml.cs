@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Sde.App.ViewModels.Sheets;
 
 namespace Sde.App.Views;
@@ -13,6 +14,10 @@ public partial class DocumentsSheetView : UserControl
 		InitializeComponent();
 		AddHandler(DragDrop.DragOverEvent, OnDragOver);
 		AddHandler(DragDrop.DropEvent, OnDrop);
+		// A row can be dragged out to Finder or an email.
+		FileDragOut.Attach(this, c => c.FindAncestorOfType<Button>(includeSelf: true) == null
+			&& c.FindAncestorOfType<Border>(includeSelf: true) is { DataContext: DocumentRowViewModel row } && Vm?.FilePath(row) is string path ? new[] { path } : null,
+			c => c.FindAncestorOfType<Border>(includeSelf: true) is { DataContext: DocumentRowViewModel row } ? row.Record.OriginalName ?? row.Record.Title : null);
 	}
 
 	private DocumentsSheetViewModel Vm => DataContext as DocumentsSheetViewModel;

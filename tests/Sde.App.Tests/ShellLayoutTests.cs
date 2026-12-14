@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -39,13 +41,14 @@ public class ShellLayoutTests
 	/// usual window size the search box is full width.
 	/// </summary>
 	[AvaloniaTheory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public void TheTitleBand_FitsTheMinimumWindow(bool largerText)
+	[InlineData(TextSize.Default)]
+	[InlineData(TextSize.Larger)]
+	[InlineData(TextSize.Largest)]
+	public void TheTitleBand_FitsTheMinimumWindow(TextSize size)
 	{
 		try
 		{
-			Appearance.SetLargerText(Application.Current!, largerText);
+			Appearance.SetTextSize(Application.Current!, size);
 			using UiSession ui = WithSamples(1100, 680);
 			double inside = ui.Window.Bounds.Width - 16;
 			TextBox search = Named<TextBox>(ui, "SearchBox");
@@ -64,7 +67,7 @@ public class ShellLayoutTests
 		}
 		finally
 		{
-			Appearance.SetLargerText(Application.Current!, false);
+			Appearance.SetTextSize(Application.Current!, TextSize.Default);
 		}
 	}
 
@@ -354,6 +357,41 @@ public class ShellLayoutTests
 		Assert.Null(TableLayout.Parse("wide"));
 	}
 
+	[AvaloniaTheory]
+	[InlineData(Page.Review, "Queue", "Review")]
+	[InlineData(Page.Compliance, "Cases", "Compliance")]
+	public void ColumnWidthAndSort_OnReviewComplianceAndAssignments_SurviveARestart(Page page, string gridName, string table)
+	{
+		using UiSession ui = WithSamples();
+		ui.Main.ShowCommand.Execute(page);
+		ui.Pump();
+		DataGrid grid = Named<DataGrid>(ui, gridName);
+		Assert.Equal(table, TableLayout.GetKey(grid));
+		DataGridColumn column = grid.Columns.Where(c => c.SortMemberPath != null && c.CanUserResize).Last();
+		DataGridLength before = column.Width;
+		column.Width = new DataGridLength(222);
+		grid.CollectionView!.SortDescriptions.Add(DataGridSortDescription.FromPath(column.SortMemberPath, ListSortDirection.Descending));
+		TableLayout.Remember(grid);
+		ui.Main.SaveLayout();
+		AppSettings saved = AppSettings.Load(Path.Combine(ui.Folder, "app-settings.json"));
+		Assert.Equal("222", saved.Layout.ColumnWidths[table][column.SortMemberPath]);
+		Assert.Equal("-" + column.SortMemberPath, saved.Layout.Sorts[table]);
+
+		// The window forgets everything, as a new launch does, then loads what the settings file kept.
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Pump();
+		ui.Main.RestoreLayout(new LayoutState());
+		ui.Main.RestoreLayout(saved.Layout);
+		ui.Main.ShowCommand.Execute(page);
+		ui.Pump();
+		grid = Named<DataGrid>(ui, gridName);
+		column = grid.Columns.Single(c => c.SortMemberPath == column.SortMemberPath);
+		Assert.Equal(222, column.Width.Value);
+		Assert.NotEqual(before.UnitType == DataGridLengthUnitType.Pixel ? before.Value : -1, column.Width.Value);
+		DataGridSortDescription sort = Assert.Single(grid.CollectionView!.SortDescriptions);
+		Assert.Equal((column.SortMemberPath, ListSortDirection.Descending), (sort.PropertyPath, sort.Direction));
+	}
+
 	[AvaloniaFact]
 	public void Toasts_CentreOnThePage_FollowingTheSidebarsWidth()
 	{
@@ -393,11 +431,11 @@ public class ShellLayoutTests
 		{
 			"Save Now", "Undo", "Redo", "History…", "Comments…", "Copy from Another Structure…", "Set Event…", "Elevation Certificate…",
 			"Flood Depth from High-Water Marks…", "Copy from a Work Package…", "Improvements and SI…", "Appeal…", "Compliance Case…",
-			"Mark Letter as Sent…", "Move to Recently Deleted",
+			"Mark Letter as Sent…", "Move to Recently Deleted", "Copy Link", "Apply Building Preset…", "Save Building as Preset…",
 		};
 		List<MenuItem> commands = items.Where(i => !i.Classes.Contains("menuGroup")).ToList();
 		Assert.All(before, h => Assert.Single(commands, i => (string)i.Header == h && i.Command != null));
-		Assert.Equal(before.Length + 5, commands.Count);                        // and Pin, Unpin, Case File, Documents…, Compare Assessments…
+		Assert.Equal(before.Length + 6, commands.Count);                        // and Pin, Unpin, Case File, Open in New Window, Documents…, Compare Assessments…
 		Assert.Equal(Avalonia.Input.KeyGesture.Parse("Cmd+S"), commands.Single(i => (string)i.Header == "Save Now").InputGesture);
 		Assert.Equal(Avalonia.Input.KeyGesture.Parse("Cmd+Shift+Z"), commands.Single(i => (string)i.Header == "Redo").InputGesture);
 		Assert.Equal(new[] { "This Assessment", "Structure", "Fill In", "Letters and Determinations" },

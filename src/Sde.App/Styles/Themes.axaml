@@ -216,6 +216,42 @@
     </Setter>
   </ControlTheme>
 
+  <!-- Error state: an empty state with the title in the error colour -->
+  <ControlTheme x:Key="{x:Type c:ErrorState}" TargetType="c:ErrorState" BasedOn="{StaticResource {x:Type c:EmptyState}}">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="6" Margin="{TemplateBinding Padding}">
+          <TextBlock Classes="lg" Text="{TemplateBinding Title}" Foreground="{DynamicResource DangerFg}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Classes="sm" Text="{TemplateBinding Text}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                     IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Skeleton rows: grey placeholder bars while a list loads (one "Loading" name for the whole control) -->
+  <ControlTheme x:Key="{x:Type c:SkeletonRows}" TargetType="c:SkeletonRows">
+    <Setter Property="Padding" Value="{StaticResource PagePadding}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Classes="skeleton" Spacing="{StaticResource Space8}" Margin="{TemplateBinding Padding}">
+          <Border Classes="bar" Width="360" />
+          <Border Classes="bar" Width="300" />
+          <Border Classes="bar" Width="340" />
+          <Border Classes="bar" Width="280" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ StackPanel.skeleton > Border.bar">
+      <Setter Property="Height" Value="{StaticResource TableRowHeight}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+    </Style>
+  </ControlTheme>
+
   <!-- Card header: icon tile, title and sentence, actions on the right -->
   <ControlTheme x:Key="{x:Type c:CardHeader}" TargetType="c:CardHeader">
     <Setter Property="Template">
@@ -240,7 +276,7 @@
       <ControlTemplate>
         <!-- The toolbar names the page, so this row holds only the page's actions; the subtitle is the tooltip -->
         <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{TemplateBinding Subtitle}">
-          <TextBlock Classes="h2" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+          <TextBlock Classes="h2" AutomationProperties.HeadingLevel="1" AutomationProperties.ControlTypeOverride="Header" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                      IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" Margin="16,0,0,0" />
         </Grid>

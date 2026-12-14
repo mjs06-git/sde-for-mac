@@ -90,6 +90,22 @@ public sealed partial class StructureRowViewModel(StructureSummary s, ReferenceD
 	[ObservableProperty]
 	public partial bool IsChecked { get; set; }
 
+	/// <summary>The field team the structure is assigned to (for the chosen event), or null.</summary>
+	[ObservableProperty]
+	public partial string Team { get; set; }
+
+	/// <summary>True while the Status cell shows its choices (double-click or Return on the cell).</summary>
+	[ObservableProperty]
+	public partial bool IsEditingStatus { get; set; }
+
+	[ObservableProperty]
+	public partial bool IsEditingTeam { get; set; }
+
+	/// <summary>The group the row sits in while the list is grouped, and the text that puts the groups in order.</summary>
+	public string Group { get; set; }
+
+	public string GroupSort { get; set; }
+
 	/// <summary>The structure's tags, in list order (the Tags column and the tag filter).</summary>
 	public IReadOnlyList<TagViewModel> Tags { get; init; } = Array.Empty<TagViewModel>();
 
@@ -194,6 +210,8 @@ public sealed class ListViewState
 	public string SortKey { get; set; }
 	public bool SortDescending { get; set; }
 	public List<string> Columns { get; set; }
+	/// <summary>Group the list by Status, Team, Tag or Determination, or null for no groups.</summary>
+	public string GroupBy { get; set; }
 }
 
 /// <summary>The home screen: every structure with its latest result, search, filters, sorting, columns and quick totals.</summary>
@@ -208,6 +226,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		("Inspected", "Inspected", true),
 		("Inspector", "Inspector", false),
 		("Status", "Status", true),
+		("Team", "Team", false),
 		("Tags", "Tags", false),
 		("Zip", "ZIP", false),
 		("Parcel", "Parcel", false),
@@ -395,14 +414,14 @@ public sealed partial class StructuresViewModel : ViewModelBase
 	public partial int IncompleteCount { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasChecked), nameof(CheckedText))]
+	[NotifyPropertyChangedFor(nameof(HasChecked))]
 	public partial int CheckedCount { get; set; }
 
 	/// <summary>True while any structure is checked (the selection bar shows).</summary>
 	public bool HasChecked => CheckedCount > 0;
 
 	/// <summary>"3 selected", for the selection bar.</summary>
-	public string CheckedText => $"{CheckedCount:N0} selected";
+	public string CheckedText => CheckedTotalsText.Length == 0 ? $"{CheckedCount:N0} selected" : $"{CheckedCount:N0} selected · {CheckedTotalsText}";
 
 	/// <summary>"3 structures", or "2 of 3 structures" while a search or filter hides some.</summary>
 	public string CountText => Rows.Count == _all.Count
@@ -527,6 +546,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		{
 			r.PropertyChanged += RowChanged;
 		}
+		ReadTeams();
 		FinishReload(previous);
 	}
 
@@ -567,6 +587,10 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		else
 		{
+			if (ReadTeams())
+			{
+				Apply();
+			}
 			Reloaded?.Invoke();
 		}
 	}
@@ -609,6 +633,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		_all = MergeNewestFirst(rows, added, r => r.Summary.LastUpdate);
 		Everything = MergeNewestFirst(Everything.Where(s => !delta.Properties.Contains(s.PropertyID)).ToList(), delta.Rows, s => s.LastUpdate);
+		ReadTeams();
 		FinishReload(previous);
 	}
 
@@ -829,6 +854,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		rows = FilterByTags(rows);
 		rows = Sort(rows);
+		rows = GroupRows(rows);
 		Rows.ReplaceAll(rows);
 		OnPropertyChanged(nameof(IsEmpty));
 		OnPropertyChanged(nameof(CanOpenSample));
@@ -877,6 +903,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		"Inspector" => r.Inspector ?? "",
 		"Community" => r.Place ?? "",
 		"Type" => r.Type,
+		"Team" => r.Team ?? "",
 		"Result" => r.Result,
 		"Zip" => r.Zip ?? "",
 		"Parcel" => r.Parcel ?? "",
@@ -980,6 +1007,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			SortKey = SortKey,
 			SortDescending = SortDescending,
 			Columns = Columns.Where(c => c.IsVisible).Select(c => c.Key).ToList(),
+			GroupBy = GroupByIndex == 0 ? null : GroupChoices[GroupByIndex],
 		};
 		filter?.Invoke(state);
 		RestoreState(state);
@@ -1010,6 +1038,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		SortKey = SortKey,
 		SortDescending = SortDescending,
 		Columns = Columns.Where(c => c.IsVisible).Select(c => c.Key).ToList(),
+		GroupBy = GroupByIndex == 0 ? null : GroupChoices[GroupByIndex],
 	};
 
 	private void RestoreState(ListViewState state)
@@ -1036,6 +1065,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			_pendingFilters.Clear();
 			SortKey = state.SortKey;
 			SortDescending = state.SortDescending;
+			GroupByIndex = Math.Max(0, GroupChoices.ToList().IndexOf(state.GroupBy));
 			foreach (ColumnChoice c in Columns)
 			{
 				c.IsVisible = state.Columns == null ? DefaultVisible(c.Key) : state.Columns.Contains(c.Key);
@@ -1185,6 +1215,19 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		_main.OpenDraft(_app.Store.NewDraft(p, _app.Store.GetPreferences().UseDefaults));
 	}
 
+	/// <summary>New, Structure from Building Preset: a new structure of the preset's type with the preset's building choices filled in.</summary>
+	[RelayCommand]
+	private async Task NewFromPreset()
+	{
+		if (await _app.Sheets.ShowAsync<BuildingPreset>(new BuildingPresetSheetViewModel(_app.Store, "New structure from a building preset")) is not BuildingPreset preset)
+		{
+			return;
+		}
+		int type = preset.Values.TryGetValue(nameof(Sde.Core.Records.PropertyRecord.StructureTypeID), out string t) && int.TryParse(t, out int id) ? id : 1;
+		NewStructure(type.ToString(System.Globalization.CultureInfo.InvariantCulture));
+		_main.Editor.ApplyBuildingPreset(preset);
+	}
+
 	/// <summary>The checked assessments: those shown first, in the list's order, then any checked but filtered out.</summary>
 	public IReadOnlyList<Guid> CheckedAssessmentIds()
 	{
@@ -1319,20 +1362,18 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 	}
 
-	/// <summary>Change, then Set tax factors: fills in blank tax factor adjustments by damage year, for the checked assessments (or all shown).</summary>
+	/// <summary>
+	/// Change, then Set tax factors: fills in blank tax factor adjustments by damage year, for the checked assessments
+	/// (or all shown). With none, it still opens so the table can be saved before any structures are in.
+	/// </summary>
 	[RelayCommand]
 	private async Task SetTaxFactors()
 	{
 		IReadOnlyList<Guid> ids = TargetIds();
-		if (ids.Count == 0)
-		{
-			_app.Dialogs.Notify("Nothing to change", "Check some structures first, or clear the search.");
-			return;
-		}
 		if (await _app.Sheets.ShowAsync(new TaxFactorsSheetViewModel(_app, ids)) is BulkResult result)
 		{
 			_app.RaiseDataChanged();
-			_app.Dialogs.Notify("Tax factors set", $"{result.Changed:N0} assessment{(result.Changed == 1 ? "" : "s")} changed."
+			_app.Dialogs.Notify("Tax factors set", result.Changed == 0 && result.Locked.Count == 0 ? "The table is saved." : $"{result.Changed:N0} assessment{(result.Changed == 1 ? "" : "s")} changed."
 				+ (result.Locked.Count > 0 ? $" {result.Locked.Count:N0} Final, Letter sent or checked out {(result.Locked.Count == 1 ? "was" : "were")} left alone." : ""));
 		}
 	}
@@ -1407,24 +1448,39 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		}
 		DeletedItemRecord deleted = _app.Store.GetDeletedItems().FirstOrDefault(d => row.AssessmentID is Guid aid && d.AssessmentID == aid && d.Value == DeletedKind.Assessment
 			|| d.PropertyID == row.Summary.PropertyID && d.Value == DeletedKind.Structure);
+		ListUndoEntry entry = TrashEntry(row, deleted);
+		_app.ListUndo.Push(entry);
 		_app.Dialogs.Notify("Moved to Recently Deleted", $"{row.Address} can be restored from Recently Deleted for {_app.Store.GetTrashKeepDays()} days.",
-			"Undo", () => UndoTrash(deleted, row.Address));
+			"Undo", () => _app.ListUndo.Undo(entry));
 	}
 
-	/// <summary>The toast's Undo after moving a structure or assessment to Recently deleted: puts it back.</summary>
-	private void UndoTrash(DeletedItemRecord deleted, string address)
+	/// <summary>Command-Z after a delete restores it from Recently Deleted; redo moves it there again.</summary>
+	private ListUndoEntry TrashEntry(StructureRowViewModel row, DeletedItemRecord deleted)
 	{
-		if (deleted == null)
-		{
-			return;
-		}
-		try
-		{
-			_app.Writes.Write(deleted.AssessmentID is Guid id ? new[] { id } : null, () => _app.Store.Restore(deleted.ItemKey));
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			_app.Errors.Show("Couldn't put back " + address, ex);
-		}
+		bool assessmentOnly = deleted?.Value == DeletedKind.Assessment;
+		return new ListUndoEntry("Delete",
+			() =>
+			{
+				if (deleted == null)
+				{
+					throw new InvalidOperationException($"{row.Address} isn't in Recently Deleted any more.");
+				}
+				_app.Writes.Write(deleted.AssessmentID is Guid id ? new[] { id } : null, () => _app.Store.Restore(deleted.ItemKey));
+				return $"{row.Address} is back from Recently Deleted.";
+			},
+			() =>
+			{
+				if (assessmentOnly && row.AssessmentID is Guid id)
+				{
+					_app.Writes.Write(new[] { id }, () => _app.Store.TrashAssessment(id));
+				}
+				else
+				{
+					_app.Writes.Write(row.AssessmentID is Guid only ? new[] { only } : null, () => _app.Store.TrashProperty(row.Summary.PropertyID));
+				}
+				deleted = _app.Store.GetDeletedItems().FirstOrDefault(d => row.AssessmentID is Guid aid && d.AssessmentID == aid && d.Value == DeletedKind.Assessment
+					|| d.PropertyID == row.Summary.PropertyID && d.Value == DeletedKind.Structure);
+				return $"{row.Address} is in Recently Deleted again.";
+			});
 	}
 }

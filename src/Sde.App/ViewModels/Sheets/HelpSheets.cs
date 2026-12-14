@@ -128,11 +128,12 @@ public sealed partial class UserGuideSheetViewModel : SheetViewModel
 	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
-	public UserGuideSheetViewModel()
+	/// <summary>The guide, with <paramref name="section"/> chosen (the first when null).</summary>
+	public UserGuideSheetViewModel(GuideSection section = null)
 		: base("SDE User Guide")
 	{
 		Sections = UserGuide.Sections;
-		Selected = Sections.FirstOrDefault();
+		Selected = section ?? Sections.FirstOrDefault();
 	}
 
 	/// <summary>The sections whose heading or text has every word of the search.</summary>
@@ -161,76 +162,4 @@ public sealed partial class UserGuideSheetViewModel : SheetViewModel
 		}
 		OnPropertyChanged(nameof(CountText));
 	}
-}
-
-/// <summary>
-/// One page of the walkthrough: one or two short sentences. The sheet's title is the only heading on screen, so a
-/// page shows only its body; <see cref="Heading"/> names the page.
-/// </summary>
-public sealed record WalkthroughPage(string Heading, string Body);
-
-/// <summary>The walkthrough shown on first launch and from Help: a few short pages with Back and Next.</summary>
-public sealed partial class WalkthroughSheetViewModel : SheetViewModel
-{
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
-	public override SheetSize Size => SheetSize.Medium;
-
-	/// <summary>The result of the sheet when "Open the sample database" was chosen.</summary>
-	public const string OpenSampleResult = "sample";
-
-	public WalkthroughSheetViewModel()
-		: base("Welcome to the Substantial Damage Estimator")
-	{
-	}
-
-	public IReadOnlyList<WalkthroughPage> Pages { get; } = new[]
-	{
-		new WalkthroughPage("What SDE does",
-			"SDE works out whether a building is substantially damaged: repairs costing 50 percent or more of its value before the damage. It uses FEMA's own method."),
-		new WalkthroughPage("The Structures list",
-			"Structures lists every building with its percent damaged. Press Return to open one, or ⌘N to add one."),
-		new WalkthroughPage("Eight steps and a live result",
-			"Each assessment has eight steps, and the result updates as you type. Your work saves itself."),
-		new WalkthroughPage("Import and export",
-			"Import SDE Data (⌘I) and Export All to SDE (⌘E) exchange folders with FEMA's SDE."),
-		new WalkthroughPage("Where to find help",
-			"The ? beside a field explains it. The Help menu has SDE Help, the sample database and this walkthrough."),
-	};
-
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Current), nameof(CanGoBack), nameof(IsLast), nameof(NextText), nameof(PositionText))]
-	[NotifyCanExecuteChangedFor(nameof(BackCommand))]
-	public partial int PageIndex { get; private set; }
-
-	public WalkthroughPage Current => Pages[PageIndex];
-
-	public bool CanGoBack => PageIndex > 0;
-
-	public bool IsLast => PageIndex == Pages.Count - 1;
-
-	public string NextText => IsLast ? "Done" : "Next";
-
-	/// <summary>"Page 2 of 5".</summary>
-	public string PositionText => $"Page {PageIndex + 1} of {Pages.Count}";
-
-	[RelayCommand(CanExecute = nameof(CanGoBack))]
-	private void Back() => PageIndex--;
-
-	/// <summary>Next, or Done on the last page.</summary>
-	[RelayCommand]
-	private void Next()
-	{
-		if (IsLast)
-		{
-			Close(null);
-		}
-		else
-		{
-			PageIndex++;
-		}
-	}
-
-	/// <summary>Closes the walkthrough and asks for the sample database to be opened.</summary>
-	[RelayCommand]
-	private void OpenSample() => Close(OpenSampleResult);
 }

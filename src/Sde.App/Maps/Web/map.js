@@ -29,6 +29,7 @@
     measureArea: false,
     measurementLine: "",
     hint: "",
+    edit: null,
     legendTitle: "Structures",
     countText: "",
     legendOpen: true,
@@ -117,6 +118,12 @@
     maxWidth: "260px",
   });
 
+  const suppressClick = () => {
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 0);
+  };
+  const editor = window.sdeEditor({ map, post, getState: () => state, suppressClick });
+
   const emptyFc = () => ({ type: "FeatureCollection", features: [] });
   const absUrl = (rel) => new URL(rel, window.location.href).href;
   const tileUrlFor = (id, retina) => {
@@ -127,6 +134,28 @@
   const hexToRgba = (hex, alpha) => {
     const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
     return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})` : `rgba(23,105,194,${alpha})`;
+  };
+
+  // Differentiate Without Color: a non-circle dot is a white SDF shape drawn on a canvas (no network, no glyphs),
+  // tinted by icon-color. The circle layer stays under it, invisible, so hit testing is unchanged.
+  const registerShapeImages = () => {
+    const size = 24, c = size / 2, r = 9;
+    const paths = {
+      square: (g) => g.rect(c - 7.5, c - 7.5, 15, 15),
+      triangle: (g) => { g.moveTo(c, c - 9); g.lineTo(c + 9, c + 7); g.lineTo(c - 9, c + 7); g.closePath(); },
+      diamond: (g) => { g.moveTo(c, c - r); g.lineTo(c + r, c); g.lineTo(c, c + r); g.lineTo(c - r, c); g.closePath(); },
+      triangledown: (g) => { g.moveTo(c - 9, c - 7); g.lineTo(c + 9, c - 7); g.lineTo(c, c + 9); g.closePath(); },
+    };
+    for (const [name, path] of Object.entries(paths)) {
+      if (map.hasImage("sde-shape-" + name)) continue;
+      const g = document.createElement("canvas").getContext("2d");
+      g.canvas.width = g.canvas.height = size;
+      g.fillStyle = "#000";
+      g.beginPath();
+      path(g);
+      g.fill();
+      map.addImage("sde-shape-" + name, g.getImageData(0, 0, size, size), { sdf: true });
+    }
   };
 
   const ensureCoreSourcesAndLayers = () => {
@@ -195,7 +224,26 @@
         id: "sde-markers",
         type: "circle",
         source: "sde-structures",
-        paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": outline },
+        paint: {
+          "circle-radius": 6.5,
+          "circle-color": ["get", "color"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": outline,
+          // Non-circle shapes are drawn by sde-marker-shapes; this circle stays under them, invisible, for hit testing.
+          "circle-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+          "circle-stroke-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+        },
+      });
+    }
+    registerShapeImages();
+    if (!map.getLayer("sde-marker-shapes")) {
+      map.addLayer({
+        id: "sde-marker-shapes",
+        type: "symbol",
+        source: "sde-structures",
+        filter: ["!=", ["get", "shape"], "circle"],
+        layout: { "icon-image": ["concat", "sde-shape-", ["get", "shape"]], "icon-allow-overlap": true, "icon-ignore-placement": true },
+        paint: { "icon-color": ["get", "color"], "icon-halo-color": outline, "icon-halo-width": 2 },
       });
     }
     if (!map.getLayer("sde-cluster-circles")) {
@@ -260,6 +308,7 @@
         paint: labelPaint(),
       });
     }
+    editor.ensureLayers();
   };
 
   let activeBasemapKey = null;
@@ -482,6 +531,7 @@
         properties: {
           id: m.id,
           color: m.color || "#6b7280",
+          shape: m.shape || "circle",
           label: m.label || "",
           address: m.address || "",
           detail: m.detail || "",
@@ -574,6 +624,7 @@
     const isHeatmap = state.display === "Heatmap";
 
     map.setLayoutProperty("sde-markers", "visibility", isMarkers ? "visible" : "none");
+    map.setLayoutProperty("sde-marker-shapes", "visibility", isMarkers ? "visible" : "none");
     applyScaleRanges();   // the structures' labels: with Markers, inside their scale range
     map.setLayoutProperty("sde-selected-rings", "visibility", isMarkers ? "visible" : "none");
     map.setLayoutProperty("sde-highlight-ring", "visibility", isMarkers ? "visible" : "none");
@@ -595,6 +646,7 @@
     for (const lid of ["sde-markers", "sde-cluster-circles", "sde-cluster-unclustered"]) {
       if (map.getLayer(lid)) map.setPaintProperty(lid, "circle-stroke-color", outline);
     }
+    if (map.getLayer("sde-marker-shapes")) map.setPaintProperty("sde-marker-shapes", "icon-halo-color", outline);
     if (map.getLayer("sde-selected-rings")) map.setPaintProperty("sde-selected-rings", "circle-stroke-color", accent);
     if (map.getLayer("sde-highlight-ring")) {
       map.setPaintProperty("sde-highlight-ring", "circle-stroke-color", accent);
@@ -689,7 +741,8 @@
     if (state.sketch !== "None" && sketchPoints.length > 0 && !sketchFinished) {
       renderSketch([e.lngLat.lng, e.lngLat.lat]);
     }
-    if (boxStart) return;
+    editor.hover(e);
+    if (boxStart || editor.dragging()) return;
 
     const layers = [];
     if (state.display === "Markers" && map.getLayer("sde-markers")) layers.push("sde-markers");
@@ -712,7 +765,7 @@
       }
     } else {
       hoverPopup.remove();
-      const isCross = state.mode === "SetLocation" || state.sketch !== "None";
+      const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       map.getCanvas().style.cursor = isCross ? "crosshair" : "";
     }
   });
@@ -724,6 +777,8 @@
     if (ev.button !== 0) return;
     const rect = mapEl.getBoundingClientRect();
     const pt = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+
+    if (editor.mousedown(ev, pt)) return;
 
     if (state.mode === "SetLocation" && state.display === "Markers" && map.getLayer("sde-markers")) {
       const hits = map.queryRenderedFeatures(markerQueryBox(pt), { layers: ["sde-markers"] });
@@ -769,6 +824,11 @@
   };
 
   window.addEventListener("mousemove", (ev) => {
+    if (editor.dragging()) {
+      const r = mapEl.getBoundingClientRect();
+      editor.mousemove({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+      return;
+    }
     if (lassoDrag) {
       const rect = mapEl.getBoundingClientRect();
       const pt = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
@@ -792,6 +852,11 @@
   });
 
   window.addEventListener("mouseup", (ev) => {
+    if (editor.dragging()) {
+      const r = mapEl.getBoundingClientRect();
+      editor.mouseup({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+      return;
+    }
     if (lassoDrag) {
       lassoEnd();
       suppressNextClick = true;
@@ -850,7 +915,8 @@
       const ids = (state.markers || [])
         .filter((m) => m.lon >= minLon && m.lon <= maxLon && m.lat >= minLat && m.lat <= maxLat)
         .map((m) => m.id);
-      post({ type: "areaSelected", ids, add: additive });
+      const corners = [[minLat, minLon], [maxLat, minLon], [maxLat, maxLon], [minLat, maxLon]].map(([lat, lon]) => ({ lat, lon }));
+      post({ type: "areaSelected", ids, add: additive, corners });
     }
   });
 
@@ -897,6 +963,7 @@
       post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished: false });
       return;
     }
+    if (editor.click(e)) return;
 
     if (state.display === "Clusters" && map.getLayer("sde-cluster-circles")) {
       const chits = map.queryRenderedFeatures(markerQueryBox(e.point), { layers: ["sde-cluster-circles"] });
@@ -1002,13 +1069,16 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.metaKey) {
-      const k = e.key.toLowerCase();
-      if (k === "k" || k === "s" || k === "1" || k === "2" || k === "3" || k === "n") {
+      // The Command shortcuts the app's menus define; the keys are read by position so Option doesn't change them.
+      const code = e.code || "";
+      const k = code.startsWith("Key") ? code.slice(3).toLowerCase() : code.startsWith("Digit") ? code.slice(5) : code === "BracketLeft" ? "[" : code === "BracketRight" ? "]" : "";
+      if (k && "kosiefnz[]123456789".includes(k)) {
         e.preventDefault();
         post({ type: "shortcut", key: k, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey });
       }
       return;
     }
+    if (editor.key(e)) return;
     if (e.key === "Escape") {
       if (lassoDrag) lassoEnd();
       if (sketchPoints.length > 0) {
@@ -1069,6 +1139,7 @@
       syncStructures();
       applyScaleRanges();
       renderSketch();
+      editor.sync();
       renderHud();
       // A structure highlighted from the keyboard (or the list) is brought into view if it's off the map.
       const lit = state.highlightedId && state.highlightedId !== prevHighlight ? (state.markers || []).find((m) => m.id === state.highlightedId) : null;
@@ -1097,6 +1168,10 @@
     setViewImmediate(lat, lon, zoom) {
       if (!mapReady) return;
       map.jumpTo({ center: [lon, lat], zoom });
+    },
+
+    showSnap(lat, lon) {
+      editor.showSnap(lat, lon);
     },
 
     clearSketch() {

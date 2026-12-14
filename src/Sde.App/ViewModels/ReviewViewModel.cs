@@ -507,11 +507,19 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial bool IsLoading { get; private set; }
 
+	/// <summary>True when the last background read failed (the page shows an error state with Try Again).</summary>
+	[ObservableProperty]
+	public partial bool LoadFailed { get; private set; }
+
+	/// <summary>Tests set this to run (or fail) first inside the background read.</summary>
+	internal Action BeforeRead { get; set; }
+
 	private int _loadId;
 
 	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
 	private ReviewData Read()
 	{
+		BeforeRead?.Invoke();
 		(int Version, long Commits) stamp = _app.Quality.Stamp;
 		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
 		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
@@ -541,6 +549,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	{
 		_loadId++;
 		IsLoading = false;
+		LoadFailed = false;
 		Apply(Read());
 	}
 
@@ -552,6 +561,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	{
 		int id = ++_loadId;
 		IsLoading = true;
+		LoadFailed = false;
 		ReviewData data;
 		try
 		{
@@ -563,6 +573,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			if (id == _loadId)
 			{
 				IsLoading = false;
+				LoadFailed = true;
 			}
 			return;
 		}
@@ -572,6 +583,10 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			Apply(data);
 		}
 	}
+
+	/// <summary>The error state's Try Again.</summary>
+	[RelayCommand]
+	private Task Retry() => ReloadAsync();
 
 	/// <summary>Shows what <see cref="Read"/> found, keeping the checked and selected assessments.</summary>
 	private void Apply(ReviewData data)
@@ -885,6 +900,30 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	private bool CanOpenSelected() => Selected != null;
 
+	/// <summary>
+	/// Opens the next assessment still waiting for review (Draft or Appeal) after the open one, or after the selected row
+	/// when none is open, and starts over at the top of the queue after the last.
+	/// </summary>
+	[RelayCommand]
+	private void NextUnreviewed()
+	{
+		if (Rows.Count == 0 && !IsActive)
+		{
+			Reload();
+		}
+		Guid? current = _main.Editor?.Assessment?.AssessmentID ?? Selected?.AssessmentID;
+		int at = current is Guid id ? Rows.ToList().FindIndex(r => r.AssessmentID == id) : -1;
+		ReviewRowViewModel next = Rows.Skip(at + 1).Concat(Rows.Take(Math.Max(at, 0)))
+			.FirstOrDefault(r => r.StatusValue is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current);
+		if (next == null)
+		{
+			_app.Dialogs.Notify("Nothing else to review", "No other assessment in the queue is waiting for review.");
+			return;
+		}
+		Selected = next;
+		Open(next);
+	}
+
 	/// <summary>Opens the assessment a finding is about, at its field when it names one.</summary>
 	[RelayCommand]
 	private void OpenFinding(QaFindingViewModel finding)
@@ -1082,7 +1121,18 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		string kept = sheet.Keep.Address;
 		string merged = sheet.Other.Address;
 		AfterChange();
-		_app.Dialogs.Notify("Structures merged", $"{merged} was merged into {kept}.", "Undo", () => UndoMerge(result.BatchId));
+		ListUndoEntry entry = new("Merge", () =>
+		{
+			_app.Store.UndoMerge(result.BatchId);
+			if (LastMergeBatchId == result.BatchId)
+			{
+				LastMergeBatchId = null;
+			}
+			AfterChange();
+			return "Both structures are back as they were.";
+		}, null);
+		_app.ListUndo.Push(entry);
+		_app.Dialogs.Notify("Structures merged", $"{merged} was merged into {kept}.", "Undo", () => _app.ListUndo.Undo(entry));
 	}
 
 	/// <summary>Undoes a merge made here (the toast's Undo); refused, it says why and changes nothing.</summary>

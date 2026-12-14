@@ -6,7 +6,7 @@
              x:Class="Sde.App.Views.EcFolderSheetView"
              x:DataType="sh:EcFolderSheetViewModel">
   <!-- A folder of elevation certificates: one row per PDF; open a row to see its proposed changes -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap"
                ToolTip.Tip="Each certificate is matched to a structure by the address in section A2. Nothing changes until you import." />
     <Border Classes="sheetTable">
@@ -24,18 +24,18 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="sh:EcFolderRowViewModel">
                 <Border Classes="sheetTableRow">
-                  <StackPanel Spacing="4">
+                  <StackPanel Spacing="{StaticResource Space4}">
                     <Grid ColumnDefinitions="30,1.3*,1.3*,1.6*,70">
                       <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanInclude}" AutomationProperties.Name="{Binding CheckName}" />
-                      <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                      <TextBlock Grid.Column="2" Text="{Binding Address}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Address}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
                       <ComboBox Grid.Column="3" ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate}" IsVisible="{Binding IsAmbiguous}"
-                                HorizontalAlignment="Stretch" PlaceholderText="Choose a structure" AutomationProperties.Name="Structure for this certificate" Margin="0,0,8,0">
+                                HorizontalAlignment="Stretch" PlaceholderText="Choose a structure" AutomationProperties.Name="Structure for this certificate" Margin="{StaticResource GapAfter8}">
                         <ComboBox.ItemTemplate>
                           <DataTemplate x:DataType="ec:EcCandidate"><TextBlock Text="{Binding Address}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
-                      <TextBlock Grid.Column="3" Classes="medium" Text="{Binding Structure}" IsVisible="{Binding !IsAmbiguous}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="3" Classes="medium" Text="{Binding Structure}" IsVisible="{Binding !IsAmbiguous}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />
                       <TextBlock Grid.Column="4" Classes="num" Text="{Binding ChangeCount}" IsVisible="{Binding CanInclude}" VerticalAlignment="Center" TextAlignment="Right" />
                     </Grid>
                     <TextBlock Classes="secondary issue" Text="{Binding Reason}" IsVisible="{Binding IsProblem}" TextWrapping="Wrap" Margin="30,0,0,0" />
@@ -43,7 +43,7 @@
                       <ItemsControl ItemsSource="{Binding Details}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="x:String">
-                            <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+                            <TextBlock Classes="secondary" Text="{Binding}" TextWrapping="Wrap" Margin="{StaticResource LineInset}" />
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

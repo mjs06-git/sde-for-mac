@@ -125,13 +125,39 @@ public class AppLevelUiTests
 		foreach (WhatsNewGroup g in WhatsNew.Groups)
 		{
 			Assert.False(string.IsNullOrEmpty(g.Icon));
-			Assert.All(g.Items, line =>
+			Assert.All(g.Items.Select(i => i.Text), line =>
 			{
 				Assert.DoesNotContain('—', line);
 				Assert.InRange(line.Length, 5, 80);
 				Assert.False(line.EndsWith('.'), line);
 			});
 		}
+	}
+
+	[AvaloniaFact]
+	public void WhatsNew_ShowMe_ClosesTheSheet_AndOpensTheFeature()
+	{
+		using UiSession ui = new UiSession();
+		Assert.Contains(WhatsNew.Groups.SelectMany(g => g.Items), i => i.Target != null);
+		Assert.Contains(WhatsNew.Groups.SelectMany(g => g.Items), i => i.Target == null);
+
+		_ = ui.Main.ShowWhatsNew();
+		ui.Pump();
+		WhatsNewSheetViewModel sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
+		WhatsNewLine agenda = sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Agenda", StringComparison.Ordinal));
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Show me");
+		agenda.ShowMeCommand.Execute(null);
+		ui.Pump();
+		Assert.False(ui.Main.Sheets.HasSheet);
+		Assert.Equal(Page.Agenda, ui.Main.ActivePage);
+
+		_ = ui.Main.ShowWhatsNew();
+		ui.Pump();
+		sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
+		sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Appearance", StringComparison.Ordinal)).ShowMeCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(Page.Settings, ui.Main.ActivePage);
+		Assert.Equal(SettingsCategory.Appearance, ui.Main.Settings.SelectedCategory.Category);
 	}
 
 	[AvaloniaTheory]
@@ -409,7 +435,7 @@ public class AppLevelUiTests
 	[AvaloniaFact]
 	public void NothingAsksForUpdates_AtStartUp()
 	{
-		// The real start-up: services, the main view model and window, then What's New and the walkthrough.
+		// The real start-up: services, the main view model and window, then What's New and the setup checklist.
 		using TempDatabase db = new TempDatabase();
 		Environment.SetEnvironmentVariable("SDE_DATABASE", db.Database.FilePath);
 		AppServices services = null;
@@ -433,7 +459,7 @@ public class AppLevelUiTests
 				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 			}
 			_ = main.ShowWhatsNewIfUpdated("3.5.0", isFirstRun: false);
-			_ = main.ShowWalkthroughIfFirstRun();
+			_ = main.ShowSetupChecklistIfEmpty();
 			_ = main.ShowWhatsNewIfUpdated();
 			Thread.Sleep(50);
 			Dispatcher.UIThread.RunJobs();
@@ -534,6 +560,33 @@ public class AppLevelUiTests
 		AssertDropIcon(ui, overlay, "BgSubtle", "TextSecondary");
 		ui.Snapshot("95b-drop-overlay-refused");
 		Drag(ui, RawDragEventType.DragLeave, odd);
+	}
+
+	[AvaloniaFact]
+	public async Task AFileDraggedOutOfTheApp_DoesNotLightTheOverlay_OrImportItself()
+	{
+		using UiSession ui = new UiSession();
+		DropOverlay overlay = ui.Window.DropOverlayView;
+		DataTransfer export = Files(ui, LegacyFixtures.WriteSde2Export(ui.Folder));
+		FileDragOut.InProgress = true;
+		try
+		{
+			Drag(ui, RawDragEventType.DragEnter, export);
+			Drag(ui, RawDragEventType.DragOver, export);
+			Assert.False(overlay.IsVisible);
+			Drag(ui, RawDragEventType.Drop, export);
+			await Task.Delay(50);
+			ui.Pump();
+			Assert.NotEqual(Page.ImportExport, ui.Main.ActivePage);
+		}
+		finally
+		{
+			FileDragOut.InProgress = false;
+		}
+		// The same drag from outside the app still shows it.
+		Drag(ui, RawDragEventType.DragOver, export);
+		Assert.True(overlay.IsVisible);
+		Drag(ui, RawDragEventType.DragLeave, export);
 	}
 
 	/// <summary>The overlay's icon badge and icon use these colour tokens.</summary>

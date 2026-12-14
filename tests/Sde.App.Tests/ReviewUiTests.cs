@@ -51,6 +51,51 @@ public class ReviewUiTests
 		ui.Pump();
 	}
 
+	/// <summary>The page shows grey placeholder rows (named "Loading" once) while it reads, then an error state with Try Again when the read fails.</summary>
+	[AvaloniaFact]
+	public async Task Page_ShowsSkeletonRowsWhileLoading_AndAnErrorStateWhenTheReadFails()
+	{
+		using UiSession ui = WithSamples();
+		using ManualResetEventSlim release = new ManualResetEventSlim(false);
+		bool fail = true;
+		ui.Main.Review.BeforeRead = () =>
+		{
+			release.Wait();
+			if (fail)
+			{
+				throw new InvalidOperationException("The read failed on purpose.");
+			}
+		};
+		ui.Main.ShowCommand.Execute(Page.Review);
+		ui.Pump();
+		SkeletonRows skeleton = ui.Window.GetVisualDescendants().OfType<SkeletonRows>().Single();
+		ErrorState error = ui.Window.GetVisualDescendants().OfType<ErrorState>().Single(e => e.Title.StartsWith("Couldn't Read the Review", StringComparison.Ordinal));
+		Assert.True(ui.Main.Review.IsLoading);
+		Assert.True(skeleton.IsEffectivelyVisible);
+		Assert.False(error.IsEffectivelyVisible);
+		Assert.Equal("Loading", Avalonia.Automation.AutomationProperties.GetName(skeleton));
+
+		release.Set();
+		for (int i = 0; i < 100 && ui.Main.Review.IsLoading; i++)
+		{
+			await Task.Delay(20);
+			ui.Pump();
+		}
+		Assert.True(ui.Main.Review.LoadFailed);
+		Assert.False(skeleton.IsEffectivelyVisible);
+		Assert.True(error.IsEffectivelyVisible);
+
+		fail = false; // Try Again reads for real this time
+		ui.Main.Review.RetryCommand.Execute(null);
+		for (int i = 0; i < 100 && ui.Main.Review.IsLoading; i++)
+		{
+			await Task.Delay(20);
+			ui.Pump();
+		}
+		Assert.False(ui.Main.Review.LoadFailed);
+		Assert.False(error.IsEffectivelyVisible);
+	}
+
 	[AvaloniaFact]
 	public void Queue_ShowsDraftAndReviewed_WithChecksAndComments_AndFollowsTheEvent()
 	{
@@ -254,6 +299,34 @@ public class ReviewUiTests
 		r.Selected = r.Rows.Single(x => x.AssessmentID == river);
 		r.MarkReviewedCommand.Execute(null);
 		Assert.Equal(AssessmentStatus.Reviewed, ui.Store.GetStatus(river).Value);
+	}
+
+	[AvaloniaFact]
+	public void NextUnreviewed_OpensTheNextAssessmentWaiting_AndStartsOverAtTheEnd()
+	{
+		using UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		Guid mill = Row(ui, "48");
+		ui.Store.SetStatus(Row(ui, "700"), AssessmentStatus.Final);
+		ReviewViewModel r = ShowReview(ui);
+		Assert.Equal(new[] { mill, river }, r.Rows.Select(x => x.AssessmentID));
+
+		// Nothing selected: the first one waiting.
+		r.NextUnreviewedCommand.Execute(null);
+		ui.Pump();
+		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
+		// From the open assessment: the next, then back to the first.
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(river, ui.Main.Editor.Assessment.AssessmentID);
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
+
+		// A reviewed one is skipped; with none left, it says so.
+		ui.Store.SetStatus(river, AssessmentStatus.Reviewed);
+		r.Reload();
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Nothing else to review", StringComparison.Ordinal));
+		Assert.Contains(new ShortcutsSheetViewModel().Shortcuts, s => s.Keys == "⇧⌘U");
 	}
 
 	[AvaloniaFact]

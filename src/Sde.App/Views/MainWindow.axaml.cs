@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels;
@@ -38,7 +39,10 @@ public partial class MainWindow : Window, IDialogs
 			Classes.Add(Motion.Class);
 		}
 		this.FindControl<ItemsControl>("ToastList").ItemsSource = Toasts.Items;
+		// The Mac sends no appearance change for Differentiate Without Color, so read it again on coming back from System Settings
+		Activated += (_, _) => DifferentiateWithoutColor.Refresh();
 		SetUpWindowDrops();
+		SetUpSidebarReorder();
 		// Tab always moves on; a sheet or the palette keeps Tab inside it and gives focus back when it closes.
 		KeyboardFocus.Attach(this, "SheetLayer", "SheetCard", "PaletteLayer");
 		ContentControl pages = this.FindControl<ContentControl>("PageHost");
@@ -51,6 +55,7 @@ public partial class MainWindow : Window, IDialogs
 					if (e.Property == Avalonia.Controls.Presenters.ContentPresenter.ChildProperty)
 					{
 						ShowPageToolbar(pages.Content, presenter.Child);
+						FadeIn(presenter.Child);
 					}
 				};
 			}
@@ -66,13 +71,33 @@ public partial class MainWindow : Window, IDialogs
 		bar.Content = view is null ? null : PageChrome.GetToolbar(view);
 	}
 
+	/// <summary>The structures open in windows of their own (Open in New Window); set once the window has its view model.</summary>
+	public StructureWindowHost StructureWindows { get; private set; }
+
+	/// <summary>A page that opens fades in over the MotionFast time (only with motion on).</summary>
+	private void FadeIn(Control view)
+	{
+		if (view is null || !Classes.Contains(Motion.Class) || !IsLoaded || this.FindResource("MotionFast") is not TimeSpan duration)
+		{
+			return;
+		}
+		Animation fade = new Animation
+		{
+			Duration = duration,
+			Easing = new CubicEaseOut(),
+			Children =
+			{
+				new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0d) } },
+				new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1d) } },
+			},
+		};
+		_ = fade.RunAsync(view);
+	}
+
 	/// <summary>The toasts shown at the bottom of the window (<see cref="Notify(string, string, bool)"/> adds one).</summary>
 	public ToastHost Toasts { get; } = new ToastHost();
 
 	// ───────────── Shell: the sidebar, the palette ─────────────
-
-	/// <summary>How long the sidebar takes to slide in or out (only with motion on).</summary>
-	private static readonly TimeSpan SidebarSlide = TimeSpan.FromMilliseconds(180);
 
 	/// <summary>
 	/// Shows or hides the sidebar. With motion on, its width slides between nothing and its full width (the host clips
@@ -82,7 +107,7 @@ public partial class MainWindow : Window, IDialogs
 	{
 		Panel host = this.FindControl<Panel>("SidebarHost");
 		bool visible = main.IsSidebarVisible;
-		if (!animate || !Classes.Contains(Motion.Class) || !IsLoaded)
+		if (!animate || !Classes.Contains(Motion.Class) || !IsLoaded || this.FindResource("MotionStandard") is not TimeSpan slideTime)
 		{
 			host.IsVisible = visible;
 			return;
@@ -90,7 +115,7 @@ public partial class MainWindow : Window, IDialogs
 		double full = main.SidebarWidth;
 		Animation slide = new Animation
 		{
-			Duration = SidebarSlide,
+			Duration = slideTime,
 			Easing = new CubicEaseOut(),
 			Children =
 			{
@@ -135,6 +160,58 @@ public partial class MainWindow : Window, IDialogs
 		AddHandler(DragDrop.DropEvent, OnWindowDrop, RoutingStrategies.Bubble, handledEventsToo: true);
 	}
 
+	/// <summary>What a pinned structure or saved view being dragged to a new place carries (only within this window).</summary>
+	private static readonly DataFormat<object> SidebarRowFormat = DataFormat.CreateInProcessFormat<object>("sde-sidebar-row");
+
+	/// <summary>
+	/// Pinned structures and saved views are reordered by dragging a row onto another of its kind (the row menu's Move Up
+	/// and Move Down do the same from the keyboard). A press that moves past a few pixels is a drag, so a click still opens it.
+	/// </summary>
+	private void SetUpSidebarReorder()
+	{
+		Point? pressed = null;
+		PointerPressedEventArgs press = null;
+		object row = null;
+		DragDrop.SetAllowDrop(SourceList, true);
+		static object RowUnder(object source) =>
+			(source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext is PinnedRowViewModel or SavedViewRowViewModel ? ((source as Visual).FindAncestorOfType<Button>(includeSelf: true)).DataContext : null;
+		SourceList.AddHandler(PointerPressedEvent, (_, e) =>
+		{
+			row = RowUnder(e.Source);
+			pressed = row != null && e.GetCurrentPoint(SourceList).Properties.IsLeftButtonPressed ? e.GetPosition(SourceList) : null;
+			press = e;
+		}, RoutingStrategies.Tunnel, handledEventsToo: true);
+		SourceList.AddHandler(PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Bubble, handledEventsToo: true);
+		SourceList.AddHandler(PointerMovedEvent, async (_, e) =>
+		{
+			if (pressed is not Point start || row == null || Math.Abs(e.GetPosition(SourceList).Y - start.Y) + Math.Abs(e.GetPosition(SourceList).X - start.X) < 8)
+			{
+				return;
+			}
+			pressed = null;
+			DataTransfer data = new DataTransfer();
+			data.Add(DataTransferItem.Create(SidebarRowFormat, row));
+			await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
+		}, RoutingStrategies.Bubble, handledEventsToo: true);
+		SourceList.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+		{
+			if (e.DataTransfer.TryGetValue(SidebarRowFormat) is object dragged)
+			{
+				object target = RowUnder(e.Source);
+				e.DragEffects = target != null && target.GetType() == dragged.GetType() && !ReferenceEquals(target, dragged) ? DragDropEffects.Move : DragDropEffects.None;
+				e.Handled = true;
+			}
+		});
+		SourceList.AddHandler(DragDrop.DropEvent, (_, e) =>
+		{
+			if (e.DataTransfer.TryGetValue(SidebarRowFormat) is object dragged)
+			{
+				(DataContext as MainViewModel)?.MoveSidebarRow(dragged, RowUnder(e.Source));
+				e.Handled = true;
+			}
+		});
+	}
+
 	/// <summary>The local paths of the files being dragged (none for text, or for files without a path).</summary>
 	private static IReadOnlyList<string> DraggedPaths(DragEventArgs e) =>
 		e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => p != null).ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
@@ -144,6 +221,13 @@ public partial class MainWindow : Window, IDialogs
 
 	private void OnWindowDragOver(object sender, DragEventArgs e)
 	{
+		if (FileDragOut.InProgress)
+		{
+			// A file dragged out of SDE is not an import.
+			e.DragEffects = DragDropEffects.None;
+			HideDropOverlay();
+			return;
+		}
 		if (DataContext is not MainViewModel main || e.Handled)
 		{
 			// A page's own drop zone has it (its tint shows instead).
@@ -170,7 +254,7 @@ public partial class MainWindow : Window, IDialogs
 	private async void OnWindowDrop(object sender, DragEventArgs e)
 	{
 		HideDropOverlay();
-		if (e.Handled || DataContext is not MainViewModel main || DropsBlocked(main))
+		if (FileDragOut.InProgress || e.Handled || DataContext is not MainViewModel main || DropsBlocked(main))
 		{
 			return;
 		}
@@ -224,6 +308,16 @@ public partial class MainWindow : Window, IDialogs
 
 	private void OnZoom(object sender, EventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
+	/// <summary>Window, then Bring All to Front. Avalonia's menu has no built-in item for it, so this raises the app's own windows.</summary>
+	private void OnBringAllToFront(object sender, EventArgs e)
+	{
+		foreach (Window w in (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Windows ?? new[] { this }.ToList())
+		{
+			w.Activate();
+		}
+		Activate();
+	}
+
 	// ───────────── File, then Open Recent ─────────────
 
 	protected override void OnDataContextChanged(EventArgs e)
@@ -234,6 +328,13 @@ public partial class MainWindow : Window, IDialogs
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
 			Closed += (_, _) => main.CancelLayoutSave();
+			// Structure windows share these services; they close with this window and when another database replaces the open one.
+			StructureWindows = new StructureWindowHost(main.Services);
+			main.StructureWindowOpener = id => StructureWindows.Open(id);
+			main.Services.DatabaseChanged += StructureWindows.CloseAll;
+			Closed += (_, _) => StructureWindows.CloseAll();
+			// The Edit menu leaves Undo on while a text box has the cursor (it undoes its own typing).
+			GotFocus += (_, _) => main.SetTextFocused(FocusedTextBox != null);
 			// Others' saves are checked for while the window is active (and at once when it becomes active).
 			Activated += (_, _) => main.WindowActivated(true);
 			Deactivated += (_, _) => main.WindowActivated(false);
@@ -306,9 +407,16 @@ public partial class MainWindow : Window, IDialogs
 		// The Dock icon's menu (macOS) lists the same databases, and is kept in step with them.
 		if (Application.Current != null)
 		{
-			NativeMenu dock = new NativeMenu();
+			// Refilled in place: setting a second menu makes Avalonia's macOS exporter throw ("The menu being updated
+			// does not match") on every database switch.
+			NativeMenu dock = NativeDock.GetMenu(Application.Current);
+			if (dock == null)
+			{
+				dock = new NativeMenu();
+				NativeDock.SetMenu(Application.Current, dock);
+			}
+			dock.Items.Clear();
 			RecentItems(main).ForEach(dock.Items.Add);
-			NativeDock.SetMenu(Application.Current, dock);
 		}
 		NativeMenu menu = NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "File")?.Menu?
 			.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "Open Recent")?.Menu;
@@ -403,6 +511,8 @@ public partial class MainWindow : Window, IDialogs
 
 	public void Open(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { path }, UseShellExecute = false });
 
+	public bool CanPreviewPdf => Controls.MacWebView.IsSupportedFor(this);
+
 	public void Reveal(string path) => Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", path }, UseShellExecute = false });
 
 	public Task CopyTextAsync(string text) => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
@@ -416,8 +526,8 @@ public static class SheetConverters
 	/// <summary>True when the sheet size equals the parameter ("Small", "Medium" or "Large"), for the sheet chrome's width class.</summary>
 	public static readonly IValueConverter IsSize = new FuncValueConverter<SheetSize, string, bool>((size, name) => size.ToString() == name);
 
-	/// <summary>True for the first-run walkthrough and What's New, which show their own large title in place of the chrome's.</summary>
-	public static readonly IValueConverter IsWelcome = new FuncValueConverter<SheetViewModel, bool>(sheet => sheet is WalkthroughSheetViewModel or WhatsNewSheetViewModel);
+	/// <summary>True for the setup checklist and What's New, which show their own large title in place of the chrome's.</summary>
+	public static readonly IValueConverter IsWelcome = new FuncValueConverter<SheetViewModel, bool>(sheet => sheet is SetupChecklistSheetViewModel or WhatsNewSheetViewModel);
 
 	/// <summary>True when both values are the same object (a walkthrough page and the page being read).</summary>
 	public static readonly IMultiValueConverter Same = new FuncMultiValueConverter<object, bool>(values =>

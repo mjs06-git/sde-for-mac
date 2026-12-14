@@ -58,6 +58,14 @@ public abstract partial class FieldViewModel : ObservableObject
 	[RelayCommand]
 	private void ShowHelp() => HelpHandler?.Invoke(this);
 
+	/// <summary>"Last changed by Pat on Oct 1, 2026 9:30 AM. Was: Lee." Set by the editor from the assessment's history; null where there is none.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasHistory))]
+	public partial string HistoryText { get; set; }
+
+	/// <summary>The history button beside the label is shown.</summary>
+	public bool HasHistory => !string.IsNullOrEmpty(HistoryText);
+
 	public string Placeholder { get; init; }
 
 	/// <summary>Spans the full width of the form.</summary>
@@ -114,6 +122,12 @@ public abstract partial class FieldViewModel : ObservableObject
 	}
 
 	protected abstract void LoadValue(object value);
+
+	/// <summary>What the record holds for this field now.</summary>
+	public object RawValue => _member.GetValue(_target());
+
+	/// <summary>Puts a value in the field as if it was typed: validation, history and recalculation follow like any edit.</summary>
+	public void Assign(object value) => LoadValue(value);
 
 	protected void Store(object value)
 	{

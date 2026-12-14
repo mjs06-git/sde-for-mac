@@ -15,7 +15,7 @@
     <Panel>
       <Rectangle Classes="dropEdge" />
       <Border Classes="dropPanel">
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="{StaticResource Space10}">
           <Border Classes="dropIcon" Margin="0,0,0,6">
             <c:Icon Kind="Import" />
           </Border>

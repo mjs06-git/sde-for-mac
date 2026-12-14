@@ -69,7 +69,7 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="cardTitle" Text="Teams" Margin="16,14,16,2" />
             <Border DockPanel.Dock="Bottom" Classes="cardFooter">
-              <StackPanel Orientation="Horizontal" Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                 <Button Classes="icon sm" Command="{Binding NewTeamCommand}" AutomationProperties.Name="New team" ToolTip.Tip="New Team…">
                   <c:Icon Kind="Plus" Size="14" />
                 </Button>
@@ -88,12 +88,12 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:TeamRowViewModel">
                   <Border Classes="teamRow" AutomationProperties.Name="{Binding Name}">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space10}">
                       <Border Classes="teamChip" Background="{Binding Colour}" />
-                      <StackPanel Grid.Column="1" Spacing="2">
+                      <StackPanel Grid.Column="1" Spacing="{StaticResource Space2}">
                         <TextBlock Classes="medium" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="secondary sm" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Members}" />
-                        <ProgressBar Value="{Binding Fraction}" Maximum="1" Height="4" MinHeight="4" MinWidth="0" Margin="0,4,0,0"
+                        <ProgressBar Value="{Binding Fraction}" Maximum="1" Height="4" MinHeight="4" MinWidth="0" Margin="{StaticResource SpaceAbove4}"
                                      IsVisible="{Binding Assigned, Converter={x:Static app:Converters.IsPositive}}" AutomationProperties.AccessibilityView="Raw" />
                       </StackPanel>
                     </Grid>
@@ -108,7 +108,7 @@
         <Grid Grid.Column="1">
           <Border Classes="tableSheet" IsVisible="{Binding HasStops}">
             <Border Classes="tableClip">
-              <DataGrid Name="Route" ItemsSource="{Binding Stops}" SelectedItem="{Binding SelectedStop}"
+              <DataGrid Name="Route" v:TableLayout.Key="Assignments" ItemsSource="{Binding Stops}" SelectedItem="{Binding SelectedStop}"
                         IsReadOnly="True" CanUserSortColumns="True" CanUserReorderColumns="False" CanUserResizeColumns="True" SelectionMode="Single"
                         GridLinesVisibility="Horizontal" HeadersVisibility="Column" RowHeight="{DynamicResource TableRowHeight}"
                         AutomationProperties.Name="Route" ToolTip.Tip="In route order. Click a column to sort; click # to go back to route order. Double-click to open."
@@ -199,28 +199,28 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="inspectorStack">
             <Border Classes="sideCard" IsVisible="{Binding HasTeam}">
-              <StackPanel Spacing="12">
-                <StackPanel Spacing="12" DataContext="{Binding SelectedTeam}" x:DataType="vm:TeamRowViewModel">
-                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="10">
+              <StackPanel Spacing="{StaticResource Space12}">
+                <StackPanel Spacing="{StaticResource Space12}" DataContext="{Binding SelectedTeam}" x:DataType="vm:TeamRowViewModel">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space10}">
                     <Border Classes="teamChip" Background="{Binding Colour}" Margin="0,5,0,0" />
                     <TextBlock Grid.Column="1" Classes="cardTitle" Text="{Binding Name}" TextWrapping="Wrap" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Classes="secondary sm" Text="{Binding Members}" TextWrapping="Wrap" />
                   </Grid>
-                  <StackPanel Spacing="6">
+                  <StackPanel Spacing="{StaticResource Space6}">
                     <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" />
                     <ProgressBar Value="{Binding Fraction}" Maximum="1" Height="6" MinHeight="6" MinWidth="0" AutomationProperties.AccessibilityView="Raw" />
                   </StackPanel>
                 </StackPanel>
                 <Border Classes="hairline" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                   <Button Content="Worksheets…" Command="{Binding WorksheetsCommand}" IsEnabled="{Binding HasStops}" AutomationProperties.Name="Save the field worksheets as a PDF" />
                   <Button Content="Edit Team…" Command="{Binding EditTeamCommand}" AutomationProperties.Name="Edit the team" />
                 </StackPanel>
               </StackPanel>
             </Border>
             <Border Classes="sideCard" IsVisible="{Binding HasSelectedStop}">
-              <StackPanel Spacing="12">
-                <StackPanel Spacing="12" DataContext="{Binding SelectedStop}" x:DataType="vm:AssignmentRowViewModel">
+              <StackPanel Spacing="{StaticResource Space12}">
+                <StackPanel Spacing="{StaticResource Space12}" DataContext="{Binding SelectedStop}" x:DataType="vm:AssignmentRowViewModel">
                   <TextBlock Classes="cardTitle" Text="{Binding Address}" TextWrapping="Wrap" />
                   <Grid Classes="facts" ColumnDefinitions="76,*" RowDefinitions="Auto,Auto,Auto,Auto">
                     <TextBlock Classes="factLabel" Text="Stop" />
@@ -234,7 +234,7 @@
                   </Grid>
                 </StackPanel>
                 <Border Classes="hairline" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" HorizontalAlignment="Right">
                   <Button Content="Directions" Command="{Binding DirectionsCommand}" CommandParameter="{Binding SelectedStop}" AutomationProperties.Name="Directions to the selected stop in Maps" />
                   <Button Classes="primary" Content="Open" Command="{Binding OpenCommand}" CommandParameter="{Binding SelectedStop}" MinWidth="88" HorizontalContentAlignment="Center"
                           AutomationProperties.Name="Open the selected stop" />

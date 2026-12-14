@@ -51,20 +51,22 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private void ShowCaseFile(object structure)
 	{
-		Guid? id = structure switch
-		{
-			Guid g => g,
-			StructureRowViewModel row => row.Summary.PropertyID,
-			StructureSummary summary => summary.PropertyID,
-			_ => CurrentStructureId,
-		};
-		if (id is not Guid propertyId || propertyId == Guid.Empty)
+		if (StructureIdOf(structure) is not Guid propertyId || propertyId == Guid.Empty)
 		{
 			_app.Dialogs.Notify("No structure", "Choose a structure first.");
 			return;
 		}
 		ShowCaseFile(propertyId);
 	}
+
+	/// <summary>The structure a command was given: an ID, a list row or a search result; null means the current structure.</summary>
+	private Guid? StructureIdOf(object structure) => structure switch
+	{
+		Guid g => g,
+		StructureRowViewModel row => row.Summary.PropertyID,
+		StructureSummary summary => summary.PropertyID,
+		_ => CurrentStructureId,
+	};
 
 	/// <summary>Shows a structure's case file, remembering where to go back to.</summary>
 	public void ShowCaseFile(Guid propertyId)
@@ -91,6 +93,7 @@ public sealed partial class MainViewModel
 		ActivePage = Page.CaseFile;
 		CurrentPage = page;
 		RefreshStatus();
+		RecordPlace();
 	}
 
 	/// <summary>The case file's back button: the open assessment it came from, or the page.</summary>

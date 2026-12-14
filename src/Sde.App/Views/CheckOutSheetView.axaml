@@ -5,10 +5,10 @@
              x:Class="Sde.App.Views.CheckOutSheetView"
              x:DataType="sh:CheckOutSheetViewModel">
   <!-- For a Mac in the field: the package is worked on offline there and sent back -->
-  <StackPanel Spacing="16">
+  <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="medium" Text="{Binding Summary}" TextWrapping="Wrap"
                ToolTip.Tip="For a Mac in the field: work offline there, then send it back." />
-    <StackPanel Spacing="4">
+    <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Checked out to" />
       <TextBox Text="{Binding CheckedOutTo}" PlaceholderText="Team North, or a person" AutomationProperties.Name="Who the work package is checked out to" />
     </StackPanel>

@@ -66,6 +66,9 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		_app = app;
 		app.Writes.Attach(this);
+		app.ListUndo.Changed += RaiseUndoMenu;
+		app.Errors.ExportDiagnostics = () => ExportDiagnosticsCommand.ExecuteAsync(null);
+		app.Errors.OpenGuide = heading => ShowUserGuideSection(Sde.App.Help.UserGuide.Sections.FirstOrDefault(s => s.Title.Contains(heading, StringComparison.OrdinalIgnoreCase)));
 		Structures = Timed(nameof(Structures), () => new StructuresViewModel(app, this));
 		ImportExport = Timed(nameof(ImportExport), () => new ImportExportViewModel(app, this));
 		SourceImport = Timed(nameof(SourceImport), () => new SourceImportViewModel(app, this));
@@ -134,6 +137,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Editor = null;
 			CaseFilePage = null;
+			_history.Clear();
+			_historyAt = -1;
 			LoadPins();
 			Structures.DatabaseChanged();
 			Settings = new SettingsViewModel(app);
@@ -289,7 +294,9 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	private IReadOnlyList<NavItemViewModel> BuildPages()
 	{
 		int n = 0;
-		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p));
+		// The pages in the sidebar's Workflow and Data sections can be hidden; Structures and Settings cannot.
+		NavItemViewModel Item(Page page, string title, string icon, bool numbered = true) => new NavItemViewModel(page, title, icon, numbered ? ++n : 0, p => Show(p),
+			page is Page.Structures or Page.Map or Page.Dashboard or Page.Settings ? null : HidePage);
 		return new[]
 		{
 			Item(Page.Structures, "Structures", "Structures"),
@@ -320,15 +327,23 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		RebuildEventRows();
 		Events.Events.CollectionChanged += (_, _) => RebuildEventRows();
 		NavItemViewModel Page_(Page page) => SidebarItems.Single(i => i.Page == page);
+		SourceSectionViewModel Section(string title, System.Collections.ObjectModel.ObservableCollection<object> rows) =>
+			new SourceSectionViewModel(title, rows, _app.Settings.CollapsedSidebarSections.Contains(title), RememberCollapsed);
+		_workflowPages = new[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) };
+		_dataPages = new[] { Page_(Page.ImportExport), Page_(Page.Trash) };
+		SourceSectionViewModel workflow = Section("Workflow", new());
+		SourceSectionViewModel data = Section("Data", new());
+		_pageSections = new[] { (workflow, _workflowPages), (data, _dataPages) };
+		ShowVisiblePages();
 		return new[]
 		{
-			new SourceSectionViewModel("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
-			new SourceSectionViewModel("Pinned", _pinnedRows),
-			new SourceSectionViewModel("Saved Views", _savedViewRows),
-			new SourceSectionViewModel("Tags", _tagRows),
-			new SourceSectionViewModel("Events", _eventRows),
-			new SourceSectionViewModel("Workflow", new(new object[] { Page_(Page.Review), Page_(Page.Compliance), Page_(Page.Agenda), Page_(Page.Assignments) })),
-			new SourceSectionViewModel("Data", new(new object[] { Page_(Page.ImportExport), Page_(Page.Trash) })),
+			Section("Library", new(new object[] { _allStructures }.Concat(_smartGroups))),
+			Section("Pinned", _pinnedRows),
+			Section("Saved Views", _savedViewRows),
+			Section("Tags", _tagRows),
+			Section("Events", _eventRows),
+			workflow,
+			data,
 		};
 	}
 
@@ -425,7 +440,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		OnPropertyChanged(nameof(HasPageParent));
 	}
 
-	partial void OnActivePageChanged(Page value) => UpdateSidebar();
+	partial void OnActivePageChanged(Page value)
+	{
+		UpdateSidebar();
+		PrintPageCommand.NotifyCanExecuteChanged();
+	}
 
 	partial void OnEditorChanged(AssessmentEditorViewModel oldValue, AssessmentEditorViewModel newValue)
 	{
@@ -752,6 +771,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			CaseFilePage?.Reload();
 		}
+		RecordPlace();
 	}
 
 	/// <summary>The window became active (check for others' saves now, then every 1.5 seconds) or inactive (stop checking).</summary>
@@ -826,6 +846,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.UndoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Undo();
+		}
 	}
 
 	[RelayCommand]
@@ -839,7 +863,46 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Map.RedoEditCommand.Execute(null);
 		}
+		else
+		{
+			_app.ListUndo.Redo();
+		}
 	}
+
+	private bool _textFocused;
+
+	/// <summary>Off the editor and the map's edit mode, Undo and Redo act on the list actions.</summary>
+	private bool UndoIsForLists => !(CurrentPage == Editor && Editor != null) && !(CurrentPage == Map && Map.IsEdit);
+
+	/// <summary>The Edit menu's Undo: "Undo Bulk Edit" for the newest list action, otherwise plain "Undo" (the editor's own text is unchanged).</summary>
+	public string UndoMenuText => UndoIsForLists && _app.ListUndo.UndoLabel is string label ? "Undo " + label : "Undo";
+
+	public string RedoMenuText => UndoIsForLists && _app.ListUndo.RedoLabel is string label ? "Redo " + label : "Redo";
+
+	/// <summary>Disabled when a list page has nothing to undo, unless a text box has the cursor (it undoes its own typing).</summary>
+	public bool UndoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.UndoLabel != null;
+
+	public bool RedoMenuEnabled => _textFocused || !UndoIsForLists || _app.ListUndo.RedoLabel != null;
+
+	/// <summary>The window tells whether a text box has the cursor, so the menu leaves Undo on for typing.</summary>
+	public void SetTextFocused(bool focused)
+	{
+		if (_textFocused != focused)
+		{
+			_textFocused = focused;
+			RaiseUndoMenu();
+		}
+	}
+
+	private void RaiseUndoMenu()
+	{
+		OnPropertyChanged(nameof(UndoMenuText));
+		OnPropertyChanged(nameof(RedoMenuText));
+		OnPropertyChanged(nameof(UndoMenuEnabled));
+		OnPropertyChanged(nameof(RedoMenuEnabled));
+	}
+
+	partial void OnCurrentPageChanged(ViewModelBase value) => RaiseUndoMenu();
 
 	/// <summary>Edit, then Find (Cmd+F): the Structures search box.</summary>
 	[RelayCommand]
@@ -849,7 +912,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Avalonia.Threading.Dispatcher.UIThread.Post(Structures.FocusSearch, Avalonia.Threading.DispatcherPriority.Background);
 	}
 
-	/// <summary>View, then Next Step (Cmd+]).</summary>
+	/// <summary>View, then Next Step (⌥⌘]).</summary>
 	[RelayCommand]
 	private void NextStep()
 	{
@@ -859,7 +922,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 	}
 
-	/// <summary>View, then Previous Step (Cmd+[).</summary>
+	/// <summary>View, then Previous Step (⌥⌘[).</summary>
 	[RelayCommand]
 	private void PreviousStep()
 	{
@@ -896,6 +959,30 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_app.Dialogs.Reveal(AppLog.Folder);
 	}
 
+	/// <summary>
+	/// Help, then Report a Problem: opens the new-issue form on SDE's GitHub repository (the one the update check reads
+	/// releases from) and writes the diagnostics zip into the log folder, shown in Finder, ready to attach.
+	/// </summary>
+	[RelayCommand]
+	private async Task ReportProblem()
+	{
+		_app.Dialogs.Open(ReportProblemUrl);
+		Directory.CreateDirectory(AppLog.Folder);
+		string path = Path.Combine(AppLog.Folder, "SDE diagnostics " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip");
+		await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
+		{
+			Diagnostics.Write(path, _app.Settings, _app.Store);
+			return true;
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
+		if (File.Exists(path))
+		{
+			_app.Dialogs.Reveal(path);
+		}
+	}
+
+	/// <summary>The repository's new-issue form.</summary>
+	public static string ReportProblemUrl => "https://github.com/" + Sde.Interop.Online.UpdateChecker.Repository + "/issues/new";
+
 	/// <summary>Help, then Export Diagnostics: the logs, settings and versions in one zip, shown in Finder.</summary>
 	[RelayCommand]
 	private async Task ExportDiagnostics()
@@ -909,7 +996,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			Diagnostics.Write(path, _app.Settings, _app.Store);
 			return true;
-		}, "Couldn't write the diagnostics");
+		}, "Couldn't write the diagnostics", resultPath: _ => path);
 		if (result.Completed)
 		{
 			_app.Dialogs.Reveal(path);
@@ -942,6 +1029,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		ActivePage = Page.Editor;
 		CurrentPage = Editor;
 		RefreshStatus();
+		RecordPlace();
 	}
 
 	/// <summary>Opens a new assessment that isn't saved yet (see <see cref="Sde.Data.SdeStore.NewDraft"/>).</summary>

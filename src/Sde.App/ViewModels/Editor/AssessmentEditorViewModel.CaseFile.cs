@@ -30,6 +30,20 @@ public sealed partial class AssessmentEditorViewModel
 		}
 	}
 
+	/// <summary>⋯, then Open in New Window: this structure's result, damage and photos in a window of their own, to read beside this one.</summary>
+	[RelayCommand]
+	private void OpenInNewWindow()
+	{
+		if (SaveForStructure())
+		{
+			_main.OpenStructureWindow(Property.PropertyID);
+		}
+	}
+
+	/// <summary>⋯, then Copy Link: an sde:// link to this structure.</summary>
+	[RelayCommand]
+	private void CopyLink() => _main.CopyStructureLinkCommand.Execute(Property.PropertyID);
+
 	/// <summary>⋯, then Documents…: the structure's documents, to open, add or remove.</summary>
 	[RelayCommand]
 	private async Task ShowDocuments()

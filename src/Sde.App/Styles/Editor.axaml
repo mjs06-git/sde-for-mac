@@ -58,7 +58,7 @@
   <Style Selector=":is(Window).motion ListBox.steps ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" />
       </Transitions>
     </Setter>
   </Style>
@@ -146,5 +146,9 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
     <Setter Property="Padding" Value="20,18" />
+  </Style>
+  <!-- A photo thumbnail that opens Quick Look: the picture fills the button. -->
+  <Style Selector="Button.photoThumb">
+    <Setter Property="Padding" Value="0" />
   </Style>
 </Styles>

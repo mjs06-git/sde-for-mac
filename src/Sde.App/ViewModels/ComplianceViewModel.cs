@@ -596,6 +596,97 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 
 	private bool CanOpenSelected() => Selected != null;
 
+	// ───────────── Several cases at once ─────────────
+
+	private List<ComplianceRowViewModel> _selection = new();
+
+	/// <summary>How many cases are selected in the table (the window sets it as the selection changes).</summary>
+	public int SelectionCount => _selection.Count;
+
+	public bool HasManySelected => _selection.Count > 1;
+
+	public string SelectionText => $"{_selection.Count:N0} cases selected";
+
+	public void SetSelection(IEnumerable<ComplianceRowViewModel> rows)
+	{
+		_selection = rows.ToList();
+		OnPropertyChanged(nameof(SelectionCount));
+		OnPropertyChanged(nameof(HasManySelected));
+		OnPropertyChanged(nameof(SelectionText));
+	}
+
+	/// <summary>Closes every selected open case (one batch; Undo on the notice puts them back).</summary>
+	[RelayCommand]
+	private void CloseSelected() => SetSelectedStatus(ComplianceStatuses.Closed, "Closed");
+
+	/// <summary>Reopens every selected closed case.</summary>
+	[RelayCommand]
+	private void ReopenSelected() => SetSelectedStatus(ComplianceStatuses.Open, "Reopened");
+
+	private void SetSelectedStatus(string status, string verb)
+	{
+		List<ComplianceRowViewModel> targets = _selection.Where(r => r.Case.Status != status).ToList();
+		if (targets.Count == 0)
+		{
+			_app.Dialogs.Notify("Nothing to change", status == ComplianceStatuses.Closed ? "The selected cases are already closed." : "The selected cases are already open.");
+			return;
+		}
+		SaveContext batch = SaveContext.Batch(SaveVia.App);
+		List<(Guid Id, string Was)> changed = new();
+		List<string> problems = new();
+		foreach (ComplianceRowViewModel r in targets)
+		{
+			try
+			{
+				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(r.Case.CaseID);
+				string was = fresh.Status;
+				fresh.Status = status;
+				_app.Store.SaveComplianceCase(fresh, batch);
+				changed.Add((fresh.CaseID, was));
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				problems.Add($"{r.Address}: {ErrorPresenter.Describe(null, ex).Message}");
+			}
+		}
+		_app.RaiseDataChanged();
+		if (!IsActive)
+		{
+			Reload();
+		}
+		string message = (changed.Count == 1 ? $"{verb} 1 case." : $"{verb} {changed.Count:N0} cases.")
+			+ (problems.Count == 0 ? "" : " Not changed: " + string.Join(" ", problems));
+		LastResult = message;
+		_app.Dialogs.Notify(verb + " cases", message, "Undo", () => UndoStatus(changed), isError: problems.Count > 0);
+	}
+
+	private void UndoStatus(List<(Guid Id, string Was)> changed)
+	{
+		SaveContext batch = SaveContext.Batch(SaveVia.App);
+		foreach ((Guid id, string was) in changed)
+		{
+			try
+			{
+				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(id);
+				if (fresh != null)
+				{
+					fresh.Status = was;
+					_app.Store.SaveComplianceCase(fresh, batch);
+				}
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				_app.Errors.Show("Couldn't undo the change to a case", ex);
+				break;
+			}
+		}
+		_app.RaiseDataChanged();
+		if (!IsActive)
+		{
+			Reload();
+		}
+	}
+
 	/// <summary>
 	/// Opens a case for each substantially damaged structure in scope that has none yet (for its newest assessment in
 	/// scope), and says how many were opened.

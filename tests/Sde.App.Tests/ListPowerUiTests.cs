@@ -203,4 +203,180 @@ public class ListPowerUiTests
 		Assert.Equal(2, ui.Main.Structures.Rows.Count);
 		Assert.Single(ui.Store.GetDeletedItems());
 	}
+
+	[AvaloniaFact]
+	public void GroupBy_OrdersRowsIntoGroups_ShowsThemInTheTable_AndIsRemembered()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Guid river = s.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).Summary.PropertyID;
+		Guid mill = s.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal)).Summary.PropertyID;
+		ui.Store.SetStatus(s.Rows.First(r => r.Summary.PropertyID == mill).AssessmentID!.Value, AssessmentStatus.Reviewed);
+		TeamRecord team = ui.Store.SaveTeam(new TeamRecord { Name = "North crew" });
+		ui.Store.AssignToTeam(new[] { river }, team.TeamID);
+		TagRecord tag = ui.Store.CreateTag("Revisit");
+		ui.Store.AddTag(tag.TagID, new[] { river, mill });
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		int By(string name) => StructuresViewModel.GroupChoices.ToList().IndexOf(name);
+
+		s.GroupByIndex = By("Status");
+		Assert.Equal(new[] { "Draft", "Draft", "Reviewed" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Team");
+		Assert.Equal(new[] { "North crew", "No team", "No team" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Tag");
+		Assert.Equal(new[] { "Revisit", "Revisit", "No tag" }, s.Rows.Select(r => r.Group));
+		s.GroupByIndex = By("Determination");
+		Assert.Equal(s.Rows.Select(r => r.GroupSort).OrderBy(x => x), s.Rows.Select(r => r.GroupSort));
+		Assert.Equal("Grouped by determination", s.GroupText);
+
+		// The table reads the rows in groups, and the choice comes back with the database's list view.
+		ui.Pump();
+		DataGrid grid = ui.Window.GetVisualDescendants().OfType<DataGrid>().Single();
+		Avalonia.Collections.DataGridCollectionView view = Assert.IsType<Avalonia.Collections.DataGridCollectionView>(grid.ItemsSource);
+		Assert.Equal(s.Rows.Select(r => r.Group).Distinct().Count(), view.Groups.Cast<object>().Count());
+		Assert.Equal("Determination", ui.Store.GetSetting<ListViewState>(StructuresViewModel.ViewSettingKey).GroupBy);
+		s.DatabaseChanged();
+		Assert.Equal(By("Determination"), s.GroupByIndex);
+
+		s.GroupByIndex = 0;
+		ui.Pump();
+		Assert.Same(s.Rows, grid.ItemsSource);
+		Assert.Null(ui.Store.GetSetting<ListViewState>(StructuresViewModel.ViewSettingKey).GroupBy);
+	}
+
+	[AvaloniaFact]
+	public async Task InlineStatusAndTeam_GoThroughTheSamePathAsTheEditor_AndRespectCheckOut()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		StructureRowViewModel river = s.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal));
+		Guid riverId = river.AssessmentID!.Value;
+
+		// Double-click or Return shows the choices; picking one saves it, with history, and the list catches up.
+		s.BeginEdit(river, "Status");
+		Assert.True(river.IsEditingStatus);
+		await s.ChangeStatusAsync(river, "Reviewed");
+		ui.Pump();
+		Assert.False(river.IsEditingStatus);
+		Assert.Equal(AssessmentStatus.Reviewed, ui.Store.GetStatus(riverId).Value);
+		Assert.Contains(ui.Store.GetHistory(riverId), h => h.Label == "Status: Reviewed");
+		Assert.Equal("Reviewed", s.Rows.First(r => r.AssessmentID == riverId).Status);
+
+		// A team, then none again.
+		TeamRecord team = ui.Store.SaveTeam(new TeamRecord { Name = "North crew" });
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		river = s.Rows.First(r => r.AssessmentID == riverId);
+		s.BeginEdit(river, "Team");
+		Assert.Contains("North crew", s.TeamChoices);
+		s.ChangeTeam(river, "North crew");
+		Assert.Equal("North crew", river.Team);
+		Assert.Equal(team.TeamID, Assert.Single(ui.Store.GetAssignments()).TeamID);
+		s.ChangeTeam(river, "No team");
+		Assert.Null(river.Team);
+		Assert.Empty(ui.Store.GetAssignments());
+
+		// A checked-out assessment is refused, as the editor's Status menu refuses it.
+		Guid millId = s.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal)).AssessmentID!.Value;
+		WorkPackages.CheckOut(ui.Store, new[] { millId }, Path.Combine(ui.Folder, "trip.sdework"), "Team 2");
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		await s.ChangeStatusAsync(s.Rows.First(r => r.AssessmentID == millId), "Final");
+		Assert.Equal(AssessmentStatus.Draft, ui.Store.GetStatus(millId).Value);
+	}
+
+	[AvaloniaFact]
+	public void CheckedRows_ShowTheirTotals_AndACellCanFilterTheListOrBeCopied()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Assert.Equal("", s.CheckedTotalsText);
+		s.Rows[0].IsChecked = true;
+		s.Rows[1].IsChecked = true;
+		decimal damages = ui.Store.LoadAssessmentHeaders(s.Rows.Take(2).Select(r => r.AssessmentID!.Value)).Sum(f => f.Assessment.ComputedDamages ?? 0m);
+		Assert.StartsWith("2 selected · Actual cash value $", s.CheckedText);
+		Assert.EndsWith("Damages " + damages.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-US")), s.CheckedText);
+		s.Rows[1].IsChecked = false;
+		s.Rows[0].IsChecked = false;
+		Assert.Equal("", s.CheckedTotalsText);
+
+		StructureRowViewModel row = s.Rows.First(r => !string.IsNullOrWhiteSpace(r.Inspector));
+		Assert.Equal(row.Inspector, StructuresViewModel.CellText(row, "Inspector"));
+		Assert.False(StructuresViewModel.CanFilterByValue(row, "Damaged"));
+		Assert.Equal(row.Inspector.Trim(), s.FilterByValue(row, "Inspector"));
+		Assert.Equal(row.Inspector.Trim(), s.InspectorFilter);
+		Assert.All(s.Rows, r => Assert.Equal(row.Inspector.Trim(), r.Inspector.Trim()));
+		Assert.Null(s.FilterByValue(row, "Updated"));
+		s.FilterByValue(row, "Owner");
+		Assert.Equal(row.Owner, s.Search);
+
+		// A row has a cell for every column, hidden ones too, which is how the menu finds the clicked column.
+		ui.Pump();
+		DataGrid grid = ui.Window.GetVisualDescendants().OfType<DataGrid>().Single();
+		DataGridRow first = grid.GetVisualDescendants().OfType<DataGridRow>().First();
+		Assert.InRange(first.GetVisualDescendants().OfType<DataGridCell>().Count(), grid.Columns.Count, grid.Columns.Count + 1); // plus the filler at the end
+	}
+	[AvaloniaFact]
+	public void CommandZ_OffTheEditor_UndoesTheLastListAction_AndRedoPutsItBack()
+	{
+		using UiSession ui = WithSamples();
+		MainViewModel main = ui.Main;
+		StructuresViewModel s = main.Structures;
+		Assert.Equal("Undo", main.UndoMenuText);
+		Assert.False(main.UndoMenuEnabled);
+		Assert.False(main.RedoMenuEnabled);
+
+		// Bulk edit two structures, then Command-Z puts both values back.
+		s.Rows[0].IsChecked = true;
+		s.Rows[1].IsChecked = true;
+		List<Guid> ids = s.Rows.Where(r => r.IsChecked).Select(r => r.AssessmentID!.Value).ToList();
+		Dictionary<Guid, string> before = ids.ToDictionary(id => id, id => ui.Store.LoadAssessment(id).Assessment.InspectorName);
+		_ = s.BulkEditCommand.ExecuteAsync(null);
+		ui.Pump();
+		BulkEditSheetViewModel sheet = Assert.IsType<BulkEditSheetViewModel>(main.Sheets.Current);
+		sheet.SelectedField = sheet.Fields.Single(f => f.Field.Member == nameof(AssessmentRecord.InspectorName));
+		Assert.IsType<TextFieldViewModel>(sheet.Input).Text = "Team B";
+		sheet.ApplyCommand.Execute(null);
+		Assert.Equal("Undo Bulk Edit", main.UndoMenuText);
+		Assert.True(main.UndoMenuEnabled);
+		Assert.All(ids, id => Assert.Equal("Team B", ui.Store.LoadAssessment(id).Assessment.InspectorName));
+
+		main.UndoCommand.Execute(null);
+		Assert.All(ids, id => Assert.Equal(before[id], ui.Store.LoadAssessment(id).Assessment.InspectorName));
+		Assert.Equal("Undo", main.UndoMenuText);
+		Assert.Equal("Redo Bulk Edit", main.RedoMenuText);
+
+		main.RedoCommand.Execute(null);
+		Assert.All(ids, id => Assert.Equal("Team B", ui.Store.LoadAssessment(id).Assessment.InspectorName));
+		main.UndoCommand.Execute(null);
+
+		// Delete, then Command-Z restores it from Recently Deleted.
+		StructureRowViewModel row = s.Rows.First(r => r.Address.StartsWith("700"));
+		s.TrashCommand.Execute(row);
+		ui.Pump();
+		Assert.Single(ui.Store.GetDeletedItems());
+		Assert.Equal("Undo Delete", main.UndoMenuText);
+		main.UndoCommand.Execute(null);
+		ui.Pump();
+		Assert.Empty(ui.Store.GetDeletedItems());
+		Assert.Contains(s.Rows, r => r.Address.StartsWith("700"));
+
+		// Tag: Command-Z takes the tag off again.
+		long tag = ui.Store.CreateTag("Revisit", "Blue").TagID;
+		Guid property = s.Rows[0].Summary.PropertyID;
+		s.AddTag(tag, new[] { property });
+		Assert.Equal("Undo Tag", main.UndoMenuText);
+		Assert.Single(ui.Store.GetTagsForMany(new[] { property })[property]);
+		main.UndoCommand.Execute(null);
+		Assert.Empty(ui.Store.GetTagsForMany(new[] { property })[property]);
+
+		// A text box with the cursor keeps Undo on for its own typing; a new database starts empty.
+		main.SetTextFocused(true);
+		Assert.True(main.UndoMenuEnabled);
+		main.SetTextFocused(false);
+		s.AddTag(tag, new[] { property });
+		ui.Services.ListUndo.Clear();
+		Assert.False(main.UndoMenuEnabled);
+	}
 }

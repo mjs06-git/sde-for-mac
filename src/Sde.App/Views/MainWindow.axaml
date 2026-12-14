@@ -40,6 +40,8 @@
           <NativeMenuItem Header="Restore from Backup…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Save" Gesture="Cmd+S" Command="{Binding SaveCommand}" />
+          <NativeMenuItem Header="Print…" Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
+          <NativeMenuItem Header="Open Structure in New Window" Command="{Binding OpenInNewWindowCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Import SDE Data…" Gesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />
           <NativeMenuItem Header="Export All to SDE…" Gesture="Cmd+E" Command="{Binding ImportExport.ExportAllCommand}" />
@@ -49,8 +51,8 @@
       </NativeMenuItem>
       <NativeMenuItem Header="Edit">
         <NativeMenu>
-          <NativeMenuItem Header="Undo" Gesture="Cmd+Z" Click="OnUndo" />
-          <NativeMenuItem Header="Redo" Gesture="Cmd+Shift+Z" Click="OnRedo" />
+          <NativeMenuItem Header="{Binding UndoMenuText}" IsEnabled="{Binding UndoMenuEnabled}" Gesture="Cmd+Z" Click="OnUndo" />
+          <NativeMenuItem Header="{Binding RedoMenuText}" IsEnabled="{Binding RedoMenuEnabled}" Gesture="Cmd+Shift+Z" Click="OnRedo" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="Cut" Gesture="Cmd+X" Click="OnCut" />
           <NativeMenuItem Header="Copy" Gesture="Cmd+C" Click="OnCopy" />
@@ -70,8 +72,11 @@
           <NativeMenuItem Header="Hide or Show Inspector" Gesture="Alt+Cmd+I" Command="{Binding Structures.ToggleInspectorCommand}" />
           <NativeMenuItem Header="Search and Commands…" Gesture="Cmd+K" Command="{Binding Palette.OpenCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Previous Step" Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-          <NativeMenuItem Header="Next Step" Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+          <NativeMenuItem Header="Back" Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+          <NativeMenuItem Header="Forward" Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Previous Step" Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+          <NativeMenuItem Header="Next Step" Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Event">
@@ -87,6 +92,8 @@
         <NativeMenu>
           <NativeMenuItem Header="Minimize" Gesture="Cmd+M" Click="OnMinimize" />
           <NativeMenuItem Header="Zoom" Click="OnZoom" />
+          <NativeMenuItemSeparator />
+          <NativeMenuItem Header="Bring All to Front" Click="OnBringAllToFront" />
         </NativeMenu>
       </NativeMenuItem>
       <NativeMenuItem Header="Help">
@@ -95,7 +102,7 @@
           <NativeMenuItem Header="SDE User Guide" Command="{Binding ShowUserGuideCommand}" />
           <NativeMenuItem Header="FEMA SDE User Manual" Command="{Binding OpenManualCommand}" />
           <NativeMenuItemSeparator />
-          <NativeMenuItem Header="Show the Walkthrough" Command="{Binding ShowWalkthroughCommand}" />
+          <NativeMenuItem Header="Setup Checklist" Command="{Binding ShowSetupChecklistCommand}" />
           <NativeMenuItem Header="Open Sample Database" Command="{Binding OpenSampleDatabaseCommand}" />
           <NativeMenuItemSeparator />
           <NativeMenuItem Header="What's New in SDE" Command="{Binding ShowWhatsNewCommand}" />
@@ -105,6 +112,7 @@
           <NativeMenuItem Header="Show Log Folder" Command="{Binding ShowLogsCommand}" />
           <NativeMenuItem Header="Install Command Line Tool…" Command="{Binding InstallCommandLineToolCommand}" />
           <NativeMenuItem Header="Export Diagnostics…" Command="{Binding ExportDiagnosticsCommand}" />
+          <NativeMenuItem Header="Report a Problem…" Command="{Binding ReportProblemCommand}" />
         </NativeMenu>
       </NativeMenuItem>
     </NativeMenu>
@@ -126,6 +134,7 @@
     <DataTemplate DataType="vm:ComplianceViewModel"><v:ComplianceView /></DataTemplate>
     <DataTemplate DataType="vm:CaseFileViewModel"><v:CaseFileView /></DataTemplate>
     <DataTemplate DataType="sh:PrintCaseFileSheetViewModel"><v:PrintCaseFileSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ReportPreviewSheetViewModel"><v:ReportPreviewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:DocumentsSheetViewModel"><v:DocumentsSheetView /></DataTemplate>
     <DataTemplate DataType="sh:QuickLookSheetViewModel"><v:QuickLookSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CompareAssessmentsSheetViewModel"><v:CompareAssessmentsSheetView /></DataTemplate>
@@ -159,7 +168,7 @@
     <DataTemplate DataType="sh:FieldHelpSheetViewModel"><v:FieldHelpSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HelpIndexSheetViewModel"><v:HelpIndexSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UserGuideSheetViewModel"><v:UserGuideSheetView /></DataTemplate>
-    <DataTemplate DataType="sh:WalkthroughSheetViewModel"><v:WalkthroughSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:SetupChecklistSheetViewModel"><v:SetupChecklistSheetView /></DataTemplate>
     <DataTemplate DataType="sh:WhatsNewSheetViewModel"><v:WhatsNewSheetView /></DataTemplate>
     <DataTemplate DataType="sh:UpdateSheetViewModel"><v:UpdateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SpreadsheetDropSheetViewModel"><v:SpreadsheetDropSheetView /></DataTemplate>
@@ -176,6 +185,7 @@
     <DataTemplate DataType="sh:ReopenSheetViewModel"><v:ReopenSheetView /></DataTemplate>
     <DataTemplate DataType="sh:HistorySheetViewModel"><v:HistorySheetView /></DataTemplate>
     <DataTemplate DataType="sh:NameSheetViewModel"><v:NameSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:BuildingPresetSheetViewModel"><v:BuildingPresetSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkEditSheetViewModel"><v:BulkEditSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SearchReplaceSheetViewModel"><v:SearchReplaceSheetView /></DataTemplate>
     <DataTemplate DataType="sh:CopyFromSheetViewModel"><v:CopyFromSheetView /></DataTemplate>
@@ -202,8 +212,12 @@
     <KeyBinding Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
     <KeyBinding Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
     <KeyBinding Gesture="Cmd+O" Command="{Binding Settings.OpenDatabaseCommand}" />
-    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
-    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+    <KeyBinding Gesture="Cmd+P" Command="{Binding PrintPageCommand}" />
+    <KeyBinding Gesture="Cmd+OemOpenBrackets" Command="{Binding GoBackCommand}" />
+    <KeyBinding Gesture="Cmd+OemCloseBrackets" Command="{Binding GoForwardCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemOpenBrackets" Command="{Binding PreviousStepCommand}" />
+    <KeyBinding Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
+    <KeyBinding Gesture="Cmd+Shift+U" Command="{Binding Review.NextUnreviewedCommand}" />
   </Window.KeyBindings>
 
   <Panel>
@@ -214,7 +228,7 @@
         structure list, Pinned opens a structure, a saved view or an event scopes the list, Workflow and Data are pages,
         and Settings sits at the foot. The host clips the sidebar while it slides in or out (only with motion on).
       -->
-      <Panel Name="SidebarHost" Classes="sidebarHost">
+      <Panel Name="SidebarHost" Classes="sidebarHost" AutomationProperties.LandmarkType="Navigation">
       <Border Classes="sidebar onFrame" Width="{Binding SidebarWidth}" Name="Sidebar">
         <Border.Styles>
           <StyleInclude Source="avares://SDE/Styles/Scope.Frame.axaml" />
@@ -245,7 +259,7 @@
             <ListBox Classes="steps" Margin="0" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" AutomationProperties.Name="Steps">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="ed:SectionViewModel">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" ToolTip.Tip="{Binding StatusText}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space10}" ToolTip.Tip="{Binding StatusText}">
                     <Border Classes="stepBadge" Classes.required="{Binding HasRequiredIssues}" Classes.done="{Binding IsDone}">
                       <TextBlock Classes="stepNumber" Text="{Binding Number}" />
                     </Border>
@@ -260,17 +274,32 @@
           </StackPanel>
           </Panel>
 
-          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}">
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEditorPage}" Background="Transparent">
+            <ScrollViewer.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Show Hidden Pages" Command="{Binding ShowHiddenPagesCommand}" IsEnabled="{Binding HasHiddenPages}" />
+              </ContextMenu>
+            </ScrollViewer.ContextMenu>
             <ItemsControl ItemsSource="{Binding SourceSections}" Classes="sidebarList" Name="SourceList">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="shell:SourceSectionViewModel">
                   <StackPanel Classes="sourceSection" IsVisible="{Binding !!Rows.Count}">
-                    <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
-                    <ItemsControl ItemsSource="{Binding Rows}">
+                    <Button Classes="sectionHeader" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding ToggleName}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="sourceHeader" Text="{Binding Title}" />
+                        <c:Icon Grid.Column="1" Kind="CaretRight" Size="10" Classes="sectionCaret" Classes.open="{Binding IsExpanded}" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding IsExpanded}">
                       <ItemsControl.DataTemplates>
                         <DataTemplate DataType="shell:NavItemViewModel">
                           <Button Classes="nav" Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}"
                                   AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding ToolTip}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Hide" Command="{Binding HideCommand}" IsVisible="{Binding CanHide}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                               <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
@@ -302,6 +331,9 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Open" Command="{Binding ShowCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
+                                <Separator />
                                 <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" />
                               </ContextMenu>
                             </Button.ContextMenu>
@@ -321,6 +353,8 @@
                             <Button.ContextMenu>
                               <ContextMenu>
                                 <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                <MenuItem Header="Move Up" Command="{Binding MoveUpCommand}" />
+                                <MenuItem Header="Move Down" Command="{Binding MoveDownCommand}" />
                                 <Separator />
                                 <MenuItem Header="Delete" Classes="destructive" Command="{Binding DeleteCommand}" />
                               </ContextMenu>
@@ -383,7 +417,7 @@
           The unified toolbar: under the window's title bar, so its empty parts drag the window. On the left the back
           button (above an assessment), the title and the database; on the right the view switch, New and search.
         -->
-        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+        <Border DockPanel.Dock="Top" Classes="titleBand onFrame" Name="TitleBand" AutomationProperties.LandmarkType="Banner" chrome:WindowDecorationProperties.ElementRole="TitleBar">
           <!-- The title gives up width, ending in an ellipsis, only when the toolbar needs it after the search box has narrowed -->
           <c:TitleBandPanel>
             <DockPanel HorizontalSpacing="6" VerticalAlignment="Center">
@@ -401,11 +435,11 @@
               </StackPanel>
             </DockPanel>
             <!-- The actions (always full width), then the search box (it narrows first, from 220 down to 120) -->
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
               <!-- The open assessment's actions: save state, status, steps, comments, assessments, reports, more -->
               <Panel IsVisible="{Binding IsEditorPage}">
-                <StackPanel Orientation="Horizontal" Spacing="6" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
-                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}" DataContext="{Binding Editor}" x:DataType="ed:AssessmentEditorViewModel" Name="EditorToolbar">
+                  <TextBlock Classes="toolbarSubtitle" Text="{Binding SaveState}" VerticalAlignment="Center" Margin="{StaticResource GapAfter4}" />
                   <DropDownButton Classes="sm" AutomationProperties.Name="{Binding StatusLabel, StringFormat='Status: {0}. Change status'}"
                           ToolTip.Tip="Where this assessment is in review. Final and Letter sent lock it." Content="{Binding StatusLabel}">
                     <DropDownButton.Flyout>
@@ -436,7 +470,7 @@
                     <c:Icon Kind="History" Size="16" />
                     <DropDownButton.Flyout>
                       <Flyout Placement="BottomEdgeAlignedRight">
-                        <StackPanel Spacing="4" MinWidth="240">
+                        <StackPanel Spacing="{StaticResource Space4}" MinWidth="240">
                           <ItemsControl ItemsSource="{Binding OtherAssessments}">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="ed:AssessmentChoice">
@@ -483,11 +517,16 @@
                         <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" IsVisible="{Binding IsPinned}" />
                         <MenuItem Header="Improvements and SI…" Command="{Binding ShowImprovementsCommand}" />
                         <MenuItem Header="Case File" Command="{Binding ShowCaseFileCommand}" IsEnabled="{Binding !IsDraft}" />
+                        <MenuItem Header="Open in New Window" Command="{Binding OpenInNewWindowCommand}" IsEnabled="{Binding !IsDraft}"
+                                  ToolTip.Tip="This structure's result, damage and photos in a window of their own, for reading side by side" />
+                        <MenuItem Header="Copy Link" Command="{Binding CopyLinkCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Documents…" Command="{Binding ShowDocumentsCommand}" IsEnabled="{Binding !IsDraft}" />
                         <MenuItem Header="Compare Assessments…" Command="{Binding CompareAssessmentsCommand}" IsEnabled="{Binding CanCompareAssessments}"
                                   ToolTip.Tip="{Binding CompareAssessmentsTip}" ToolTip.ShowOnDisabled="True" />
                         <Separator />
                         <MenuItem Classes="menuGroup" Header="Fill In" />
+                        <MenuItem Header="Apply Building Preset…" Command="{Binding ApplyBuildingPresetFromListCommand}" IsEnabled="{Binding IsEditable}" />
+                        <MenuItem Header="Save Building as Preset…" Command="{Binding SaveBuildingPresetCommand}" />
                         <MenuItem Header="Copy from Another Structure…" Command="{Binding CopyFromCommand}" IsEnabled="{Binding IsEditable}" />
                         <MenuItem Header="Copy from a Work Package…" Command="{Binding CopyFromPackageCommand}" IsEnabled="{Binding IsEditable}" />
                         <MenuItem Header="Elevation Certificate…" Command="{Binding ImportElevationCertificateCommand}" IsEnabled="{Binding IsEditable}" />
@@ -513,7 +552,7 @@
                 <ListBoxItem AutomationProperties.Name="Summary" ToolTip.Tip="Summary (⌘3)"><c:Icon Kind="Dashboard" Size="16" /></ListBoxItem>
               </ListBox>
               <DropDownButton Classes="toolbar newButton" Name="NewButton" AutomationProperties.Name="New" ToolTip.Tip="New">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">
                   <c:Icon Kind="Plus" Size="14" VerticalAlignment="Center" />
                   <TextBlock Text="New" />
                 </StackPanel>
@@ -521,6 +560,7 @@
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuItem Header="Residential Structure" InputGesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
                     <MenuItem Header="Non-Residential Structure" InputGesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
+                    <MenuItem Header="Structure from Building Preset…" Command="{Binding Structures.NewFromPresetCommand}" />
                     <Separator />
                     <MenuItem Header="Import Inspections or Parcels…" InputGesture="Cmd+Shift+I" Command="{Binding OpenSourceImportCommand}" />
                     <MenuItem Header="Import SDE Data…" InputGesture="Cmd+I" Command="{Binding ImportExport.ChooseSdeFolderCommand}" />
@@ -531,10 +571,10 @@
                 </DropDownButton.Flyout>
               </DropDownButton>
             </StackPanel>
-            <TextBox Classes="toolbarSearch" Name="SearchBox" Text="{Binding Structures.Search}" PlaceholderText="Search"
+            <TextBox Classes="toolbarSearch" Name="SearchBox" AutomationProperties.LandmarkType="Search" Text="{Binding Structures.Search}" PlaceholderText="Search"
                      IsVisible="{Binding IsListPage}" VerticalAlignment="Center" AutomationProperties.Name="Search structures">
               <TextBox.InnerLeftContent>
-                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="8,0,0,0" />
+                <c:Icon Kind="Search" Size="13" Classes="tertiary" Margin="{StaticResource GapBefore8}" />
               </TextBox.InnerLeftContent>
             </TextBox>
           </c:TitleBandPanel>
@@ -554,7 +594,7 @@
                   Text="{Binding WorkPackageText}" AutomationProperties.Name="Work package notice">
           <Button Classes="link" Content="Send Back to the Office…" Command="{Binding SendBackCommand}" />
         </c:Banner>
-        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" />
+        <ContentControl Content="{Binding CurrentPage}" Name="PageHost" AutomationProperties.LandmarkType="Main" />
         </DockPanel>
         <!-- The rounded corner where the panel meets the frame (Styles/Shell.axaml), only while the sidebar shows -->
         <Path Classes="contentCorner" IsVisible="{Binding IsSidebarVisible}" />
@@ -599,7 +639,7 @@
     <ItemsControl Name="ToastList" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{StaticResource ToastMargin}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <StackPanel Spacing="8" />
+          <StackPanel Spacing="{StaticResource Space8}" />
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -611,15 +651,44 @@
     </ItemsControl>
     </Panel>
 
-    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. -->
-    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Task in progress">
-      <StackPanel Spacing="8" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
-        <TextBlock Classes="jobTitle" Text="{Binding Title}" />
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
-          <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+    <!-- A long task: progress and Stop, over the bottom right corner, above any sheet so Stop can always be pressed. Hidden when idle; tasks that already ended are listed under the running one. -->
+    <Border Classes="jobCard" IsVisible="{Binding Jobs.IsBusy}" AutomationProperties.Name="Tasks">
+      <StackPanel Spacing="{StaticResource Space8}">
+        <StackPanel IsVisible="{Binding Jobs.IsBusy}">
+         <StackPanel Spacing="{StaticResource Space8}" DataContext="{Binding Jobs.Current}" x:DataType="svc:JobViewModel">
+          <TextBlock Classes="jobTitle" Text="{Binding Title}" />
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="Progress" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" IsVisible="{Binding CanStop}" IsEnabled="{Binding !IsStopping}" Command="{Binding StopCommand}" />
+            <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+         </StackPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Jobs.Waiting}" AutomationProperties.Name="Waiting tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:JobViewModel">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Stop" AutomationProperties.Name="Remove from the queue" Command="{Binding StopCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Text="Waiting" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Jobs.Finished}" AutomationProperties.Name="Finished tasks">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="svc:FinishedJob">
+              <DockPanel Margin="{StaticResource SpaceBelow4}">
+                <Button DockPanel.Dock="Right" Classes="subtle" Content="Reveal" AutomationProperties.Name="Show in Finder" IsVisible="{Binding HasOutput}" Command="{Binding RevealCommand}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" Margin="{StaticResource GapBefore8}" VerticalAlignment="Center">
+                  <Run Text="{Binding Result}" /><Run Text=", " /><Run Text="{Binding FinishedText}" />
+                </TextBlock>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="subtle" HorizontalAlignment="Right" Content="Clear" IsVisible="{Binding Jobs.HasFinished}" Command="{Binding Jobs.ClearFinishedCommand}" AutomationProperties.Name="Clear finished tasks" />
       </StackPanel>
     </Border>
   </Panel>
