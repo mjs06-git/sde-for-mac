@@ -1284,9 +1284,11 @@ Everything else is listed as "not imported", each with its reason:
 
 Only cells you changed are read. Numbers that Excel shows rounded (money to the cent) are never written back as rounded.
 
-If you exported with **Leave out owner details**, the owner and mailing columns are blank. SDE sees that the whole group
-is blank, says so in the preview and does not import it, so no owner is erased. In a normal export, clearing an owner cell
-is a change like any other and the preview shows it.
+If you exported with **Leave out owner details**, the owner and mailing columns are blank and the file is marked as
+exported without them. A blank owner cell in that file changes nothing, so no owner is erased, and a name you type into
+one changes that row only. A file exported by SDE 4.0.0 has no mark: SDE leaves its owner columns out of the import only
+when the whole group is blank. In a normal export, clearing an owner cell is a change like any other and the preview
+shows it.
 
 ---
 
