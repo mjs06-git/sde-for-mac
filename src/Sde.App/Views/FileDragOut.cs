@@ -27,14 +27,18 @@ public static class FileDragOut
 	/// SDE stores photos and documents under ID names, so this copies the file into a temporary folder under the name the
 	/// person knows. Returns <paramref name="path"/> itself when the name is blank or already right, or the copy fails.
 	/// </summary>
-	public static string Named(string path, string name)
+	/// <param name="alwaysCopy">
+	/// For a drag that offers Move: Finder may move what it is given, so the stored file is never handed out. A blank or
+	/// matching name still gets a copy (under the stored name), and a failed copy gives null: no file to drag.
+	/// </param>
+	public static string Named(string path, string name, bool alwaysCopy = false)
 	{
-		if (string.IsNullOrWhiteSpace(name) || !File.Exists(path))
+		if (!File.Exists(path))
 		{
-			return path;
+			return alwaysCopy ? null : path;
 		}
 		string ext = Path.GetExtension(path);
-		string stem = name.Trim();
+		string stem = (name ?? "").Trim();
 		if (string.Equals(Path.GetExtension(stem), ext, StringComparison.OrdinalIgnoreCase))
 		{
 			stem = Path.GetFileNameWithoutExtension(stem);
@@ -43,7 +47,11 @@ public static class FileDragOut
 		stem = string.Concat(stem.Select(ch => invalid.Contains(ch) || ch == ':' ? '-' : ch)).Trim(' ', '.');
 		if (stem.Length == 0 || string.Equals(stem + ext, Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))
 		{
-			return path;
+			if (!alwaysCopy)
+			{
+				return path;
+			}
+			stem = Path.GetFileNameWithoutExtension(path);
 		}
 		try
 		{
@@ -60,13 +68,14 @@ public static class FileDragOut
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
-			return path;
+			return alwaysCopy ? null : path;
 		}
 	}
 
 	/// <summary>
 	/// Starts dragging <paramref name="paths"/> (those that exist) from <paramref name="source"/>. <paramref name="data"/>
-	/// can already hold other items (a photo's reorder handle adds its own). Returns without dragging when no file exists.
+	/// can already hold other items (a photo's reorder handle adds its own). Returns without dragging when no file exists
+	/// and there is nothing else to drag.
 	/// </summary>
 	public static async Task StartAsync(Control source, PointerPressedEventArgs trigger, IEnumerable<string> paths, DataTransfer data = null,
 		DragDropEffects effects = DragDropEffects.Copy)
@@ -86,7 +95,7 @@ public static class FileDragOut
 				files++;
 			}
 		}
-		if (files == 0)
+		if (files == 0 && data == null)
 		{
 			return;
 		}
