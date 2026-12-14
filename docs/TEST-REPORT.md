@@ -323,7 +323,7 @@ Merged line coverage, counting a line as covered when any test project covers it
 no coverage report, so the app project's own code is not in the figure.
 
 ## v4.0.1: the audit fixes
-4.0.1 fixes problems found in an audit of 4.0.0 (PRs 126 to 133). It changes neither the calculation nor the database,
+4.0.1 fixes problems found in an audit of 4.0.0 (PRs 126 to 134). It changes neither the calculation nor the database,
 but two fixes touch how results are classified against a database's own thresholds, so the answer-key tests ran again.
 They need FEMA's installer unpacked by `tools/answer-key/setup.sh`; its `extracted/`, `decomp/` and
 `reference/OriginalCalc/` folders were copied into the checkout's ignored folders for this run, and all 34 ran and
