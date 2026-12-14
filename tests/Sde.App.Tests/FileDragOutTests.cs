@@ -53,6 +53,31 @@ public sealed class FileDragOutTests : IDisposable
 		Assert.Equal(stored, FileDragOut.Named(stored, name));
 	}
 
+	[Theory]
+	[InlineData(null, "plan.jpg")]
+	[InlineData("  ", "plan.jpg")]
+	[InlineData("plan.jpg", "plan.jpg")]
+	[InlineData("Front porch", "Front porch.jpg")]
+	public void Named_WithAlwaysCopy_NeverHandsOutTheStoredFile(string name, string expected)
+	{
+		string stored = Stored("plan.jpg");
+		string copy = FileDragOut.Named(stored, name, alwaysCopy: true);
+		Assert.NotEqual(stored, copy);
+		Assert.StartsWith(FileDragOut.CopiesFolder, copy);
+		Assert.Equal(expected, Path.GetFileName(copy));
+		File.Delete(copy);   // what a drop that moves the file does
+		Assert.True(File.Exists(stored));
+	}
+
+	[Fact]
+	public void Named_WithAlwaysCopy_GivesNoFile_WhenTheCopyFails()
+	{
+		string stored = Stored();
+		File.WriteAllText(FileDragOut.CopiesFolder, "in the way");   // a file where the copies folder goes
+		Assert.Null(FileDragOut.Named(stored, "Front porch", alwaysCopy: true));
+		Assert.Equal(stored, FileDragOut.Named(stored, "Front porch"));   // a copy-only drag still falls back to the stored file
+	}
+
 	[Fact]
 	public void Named_RemovesTheLastDragsCopy()
 	{
