@@ -12,7 +12,9 @@ See [What's new in 4.0](docs/WHATS-NEW-4.0.md).
 
 - Add malformed-file tests and fix the four reader problems they found, add release checks, log startup timing, and
   clear three recorded shortcuts ([#120](https://github.com/mjs06-git/sde-for-mac/pull/120)).
-- TODO: item 93 PRs
+- Split six of the largest source files into smaller partial files with no change in behavior
+  ([#121](https://github.com/mjs06-git/sde-for-mac/pull/121), [#122](https://github.com/mjs06-git/sde-for-mac/pull/122),
+  [#123](https://github.com/mjs06-git/sde-for-mac/pull/123)).
 - Name a photo or document dragged out to Finder by its caption, not its stored ID
   ([#119](https://github.com/mjs06-git/sde-for-mac/pull/119)).
 - Open a structure's result, damage and photos in a read-only window of its own
