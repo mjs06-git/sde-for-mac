@@ -17,7 +17,8 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
 - To build the app itself (`out/<arch>/SDE.app` and a zip in `out/`), use the three packaging scripts described in
   [RELEASING.md](docs/RELEASING.md).
 - The UI tests render the real windows off-screen. On macOS they refresh `docs/screenshots/`; restore those files
-  unless your change is meant to alter the UI.
+  unless your change is meant to alter the UI. New PNGs there are ignored by git, so add a new screenshot the guides
+  use with `git add -f`.
 - The image regression tests (`tests/Sde.App.Tests/SnapshotTests.cs`) compare renders of Structures, the editor's
   Result step, Review, Summary, the Bulk Edit sheet and the component gallery with the PNGs in
   `tests/Sde.App.Tests/Baselines/`, in light, dark, high contrast, Compact, Larger Text and the 1100 by 680 minimum
