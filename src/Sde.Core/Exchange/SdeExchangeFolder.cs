@@ -46,14 +46,22 @@ public static class SdeExchangeFolder
 
 	private static void EnsureLists(SdeDataset data)
 	{
-		data.Properties ??= new();
-		data.Assessments ??= new();
-		data.Attachments ??= new();
-		data.ElementPercentages ??= new();
-		data.CostAdjustments ??= new();
-		data.AdditionalAdjustments ??= new();
-		data.CustomFieldsResults ??= new();
-		data.Shapes ??= new();
+		// A hand-edited or damaged file can hold "null" as a record: drop those, as the import indexes every record.
+		data.Properties = Clean(data.Properties);
+		data.Assessments = Clean(data.Assessments);
+		data.Attachments = Clean(data.Attachments);
+		data.ElementPercentages = Clean(data.ElementPercentages);
+		data.CostAdjustments = Clean(data.CostAdjustments);
+		data.AdditionalAdjustments = Clean(data.AdditionalAdjustments);
+		data.CustomFieldsResults = Clean(data.CustomFieldsResults);
+		data.Shapes = Clean(data.Shapes);
+	}
+
+	private static List<T> Clean<T>(List<T> list) where T : class
+	{
+		list ??= new();
+		list.RemoveAll(x => x == null);
+		return list;
 	}
 
 	/// <summary>

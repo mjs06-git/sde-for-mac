@@ -3,6 +3,8 @@
 # mdbtools read an .mdb, and the app starts on a scratch database and stays up without an unhandled exception.
 # Usage: tools/packaging/smoke_app.sh [osx-arm64|osx-x64 ...]   (after package_app.sh; build_mdbtools.sh is optional)
 # An Intel build runs only where Rosetta is installed; otherwise it is skipped with a note.
+# SDE_EXPECT_NOTARIZED=1 (release.yml sets it only when the notary secrets are present) also requires a stapled ticket
+# and a Gatekeeper assessment of "Notarized Developer ID", so a notarization that silently failed fails the smoke test.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -17,6 +19,12 @@ for RID in $RIDS; do
   fi
   echo "== $RID"
   codesign --verify --deep --strict "$APP" || fail "signature does not verify"
+  if [ "${SDE_EXPECT_NOTARIZED:-}" = 1 ]; then
+    xcrun stapler validate "$APP" || fail "no valid notarization ticket is stapled to the app"
+    ASSESS="$(spctl --assess --type execute --verbose "$APP" 2>&1)" || fail "Gatekeeper rejects the app: $ASSESS"
+    echo "$ASSESS" | grep -q "source=Notarized Developer ID" || fail "Gatekeeper source is not Notarized Developer ID: $ASSESS"
+    echo "   notarization: ticket stapled, Gatekeeper accepts (Notarized Developer ID)"
+  fi
 
   plutil -lint "$APP/Contents/Info.plist" >/dev/null || fail "Info.plist is not valid"
   plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$APP/Contents/Info.plist" | grep -qx sde || fail "the sde:// link scheme is not registered"
