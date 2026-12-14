@@ -36,6 +36,39 @@ public class DiagnosticsUiTests
 		Assert.DoesNotContain(zip.Entries, e => e.FullName.EndsWith(".sqlite", StringComparison.Ordinal));
 	}
 
+	[Fact]
+	public void ExportDiagnostics_WritesTheHomeFolderAsTilde_InTheSettingsAndLogs()
+	{
+		string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		string folder = Directory.CreateDirectory(Path.Combine(home, "diagnostics-" + Guid.NewGuid().ToString("N"))).FullName;
+		string database = Path.Combine(home, "Documents", "Town.sqlite");
+		string previous = AppLog.FolderOverride.Value;
+		try
+		{
+			AppLog.FolderOverride.Value = Path.Combine(folder, "Logs");
+			Directory.CreateDirectory(AppLog.FolderOverride.Value);
+			File.WriteAllText(Path.Combine(AppLog.FolderOverride.Value, "sde-2026-12-14.log"), "Opened " + database + "\n");
+			string path = Path.Combine(folder, "diagnostics.zip");
+
+			Diagnostics.Write(path, new AppSettings { DatabasePath = database, RecentDatabases = { database } }, null);
+
+			using ZipArchive zip = ZipFile.OpenRead(path);
+			string all = string.Concat(zip.Entries.Select(e =>
+			{
+				using StreamReader r = new StreamReader(e.Open());
+				return r.ReadToEnd();
+			}));
+			Assert.DoesNotContain(home, all);
+			Assert.Contains("Opened ~/Documents/Town.sqlite", all);
+			Assert.Contains("\"~/Documents/Town.sqlite\"", all);
+		}
+		finally
+		{
+			AppLog.FolderOverride.Value = previous;
+			Directory.Delete(folder, recursive: true);
+		}
+	}
+
 	[AvaloniaFact]
 	public async Task ExportDiagnostics_Cancelled_WritesNothing()
 	{
