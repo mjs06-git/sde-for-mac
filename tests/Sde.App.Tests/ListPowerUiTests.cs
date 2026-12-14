@@ -291,7 +291,11 @@ public class ListPowerUiTests
 	{
 		using UiSession ui = WithSamples();
 		StructuresViewModel s = ui.Main.Structures;
-		Guid[] ids = s.Rows.Where(r => r.AssessmentID != null).Select(r => r.AssessmentID!.Value).Take(4).ToArray();
+		// Assessments with a value and damage, each a different value, so the edit and the swap both change the text.
+		Guid[] ids = ui.Store.LoadAssessmentHeaders(s.Rows.Where(r => r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToList())
+			.Where(f => f.Assessment.ComputedActualCashValue > 0m && f.Assessment.ComputedDamages > 0m)
+			.DistinctBy(f => f.Assessment.ComputedActualCashValue)
+			.Select(f => f.Assessment.AssessmentID).Take(4).ToArray();
 		Assert.True(ids.Length >= 2);
 		string Expected(IEnumerable<Guid> some)
 		{

@@ -2,8 +2,8 @@
 
 On 2026-12-14 (v4.0.1), 3,042 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
 installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and one list test
-failed intermittently because of how it picks its row, not because of the app. "v4.0.1" below has the details and the
-speed benchmarks beside the 4.0 baselines.
+failed intermittently because of how it picked its row, not because of the app; it was fixed before the release.
+"v4.0.1" below has the details and the speed benchmarks beside the 4.0 baselines.
 
 On 2026-12-01 (v3.5 plus PRs 49-70), 1,857 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the
 answer key installed: Core 451, App (UI) 505, Interop 336, Gis 211, Field 162, Reports 109 and Mcp 83. One was
@@ -343,7 +343,8 @@ The run included the `Category=Slow` tests (the 50,000-structure scale test), an
 run. The one failure, `ListPowerUiTests.CheckedTotals_FollowAnEditToTheCheckedRows_AndASwapToOthersOfTheSameCount`,
 also failed in a second full run and once in three runs of its class alone. Each time, the assessment it checked
 already showed "Actual cash value $0 · Damages $0", so doubling its base cost left the text the same and
-`Assert.NotEqual` failed. The test needs to pick an assessment with a value; the totals themselves follow the edit.
+`Assert.NotEqual` failed. The test now picks assessments that have a value and damage, each a different value, and
+passed five runs in a row; the totals themselves follow the edit.
 
 ### Speed against the 4.0 baselines
 `tests/Sde.Benchmarks` ran again on 2026-12-14 on the same Mac (Apple M3 Max, 14 cores, 36 GB, macOS 27.2.1,
