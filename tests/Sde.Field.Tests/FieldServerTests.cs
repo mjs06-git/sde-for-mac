@@ -20,7 +20,10 @@ internal sealed class RecordingConverter : IPhotoConverter
 	/// <summary>What the "camera data" of every upload says (null: nothing readable).</summary>
 	public Sde.Core.Quality.PhotoPlace Details { get; set; }
 
-	public Sde.Core.Quality.PhotoPlace ReadDetails(string path) => Details;
+	/// <summary>When true, reading a photo's camera data fails, as a damaged file can make it.</summary>
+	public bool FailDetails { get; set; }
+
+	public Sde.Core.Quality.PhotoPlace ReadDetails(string path) => FailDetails ? throw new InvalidOperationException("unreadable") : Details;
 
 	public string ToCompatible(string path, string tempFolder)
 	{
@@ -734,6 +737,49 @@ public class FieldServerTests
 	}
 
 	/// <summary>Holds every change until released, and says when two are waiting.</summary>
+	[Fact]
+	public async Task StatusChange_ForAnAssessmentDeletedMeanwhile_Is404()
+	{
+		PhoneSession s = null;
+		await using PhoneSession session = s = new PhoneSession(writer: inner => new DeletingWriter(inner, () => s.Store));
+		await s.PairAsync();
+		HttpResponseMessage res = await s.Post($"/api/assessments/{s.AssessmentId}/status", new { status = "Reviewed" });
+		Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+	}
+
+	/// <summary>Moves the assessment to Recently deleted just after its status is set, as the Mac could at that moment.</summary>
+	private sealed class DeletingWriter(IFieldWriter inner, Func<SdeStore> store) : IFieldWriter
+	{
+		public Task<AssessmentFile> ApplyAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context) => inner.ApplyAsync(assessmentId, change, context);
+
+		public Task<AssessmentFile> AddAsync(AssessmentFile file, SaveContext context) => inner.AddAsync(file, context);
+
+		public async Task SetStatusAsync(Guid assessmentId, Action setStatus, SaveContext context)
+		{
+			await inner.SetStatusAsync(assessmentId, setStatus, context);
+			store().TrashAssessment(assessmentId);
+		}
+	}
+
+	[Fact]
+	public async Task APhotoWhoseDetailsCantBeRead_FreesItsConversionSlot()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		s.Converter.FailDetails = true;
+		// More failures than there are conversion slots: each must give its slot back.
+		for (int i = 0; i < 3; i++)
+		{
+			Assert.Equal(HttpStatusCode.InternalServerError, (await s.Upload(PhoneSession.Jpeg(256), "IMG_000" + i + ".JPG", "image/jpeg")).StatusCode);
+		}
+		s.Converter.FailDetails = false;
+		using CancellationTokenSource soon = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+		soon.CancelAfter(TimeSpan.FromSeconds(20));
+		Task<HttpResponseMessage> upload = s.Upload(PhoneSession.Jpeg(256), "IMG_0009.JPG", "image/jpeg");
+		Assert.Same(upload, await Task.WhenAny(upload, Task.Delay(Timeout.Infinite, soon.Token)));
+		Assert.Equal(HttpStatusCode.OK, (await upload).StatusCode);
+	}
+
 	private sealed class GatedWriter(IFieldWriter inner, Task release) : IFieldWriter
 	{
 		private int _waiting;

@@ -753,11 +753,12 @@ public sealed partial class FieldServer : IAsyncDisposable
 			}
 		}, context);
 		AssessmentFile after = Load(store, id);
-		if (after != null)
+		if (after == null)
 		{
-			await MarkVisited(store, after.Property.PropertyID, id, ctx);
+			return NotFound();   // deleted on the Mac while the status was being set
 		}
-		return Results.Json(FieldApi.Describe(store, Load(store, id)));
+		await MarkVisited(store, after.Property.PropertyID, id, ctx);
+		return Results.Json(FieldApi.Describe(store, Load(store, id) ?? after));
 	}
 
 	/// <summary>A status the phone can't change (Appeal); answered with 409.</summary>
@@ -830,7 +831,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		bool? seen = uploadId.Length > 0 ? phone.BeginUpload(uploadKey) : null;
 		if (seen == true)
 		{
-			return Results.Json(new { photoCount = store.LoadAssessment(id).Attachments.Count });
+			return Load(store, id) is AssessmentFile already ? Results.Json(new { photoCount = already.Attachments.Count }) : NotFound();
 		}
 		if (seen == false)
 		{
@@ -862,9 +863,10 @@ public sealed partial class FieldServer : IAsyncDisposable
 			{
 				return Results.Json(new { error = "The Mac is busy with other photos. Try again in a moment." }, statusCode: StatusCodes.Status503ServiceUnavailable);
 			}
-			PhotoPlace details = _photos.ReadDetails(upload);
+			PhotoPlace details;
 			try
 			{
+				details = _photos.ReadDetails(upload);
 				converted = _photos.ToCompatible(upload, _tempFolder);
 			}
 			catch (IOException)
