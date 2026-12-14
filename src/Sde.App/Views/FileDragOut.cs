@@ -73,11 +73,11 @@ public static class FileDragOut
 	}
 
 	/// <summary>
-	/// Starts dragging <paramref name="paths"/> (those that exist) from <paramref name="source"/>. <paramref name="data"/>
-	/// can already hold other items (a photo's reorder handle adds its own). Returns without dragging when no file exists
-	/// and there is nothing else to drag.
+	/// Starts dragging <paramref name="paths"/> (those that exist) from <paramref name="source"/>. <paramref name="extra"/>
+	/// is data for drops inside the window (a photo's reorder handle adds its own). Returns without dragging when no file
+	/// exists and there is nothing else to drag.
 	/// </summary>
-	public static async Task StartAsync(Control source, PointerPressedEventArgs trigger, IEnumerable<string> paths, DataTransfer data = null,
+	public static async Task StartAsync(Control source, PointerPressedEventArgs trigger, IEnumerable<string> paths, DataTransferItem extra = null,
 		DragDropEffects effects = DragDropEffects.Copy)
 	{
 		IStorageProvider storage = TopLevel.GetTopLevel(source)?.StorageProvider;
@@ -85,20 +85,19 @@ public static class FileDragOut
 		{
 			return;
 		}
-		DataTransfer transfer = data ?? new DataTransfer();
-		int files = 0;
+		List<IStorageItem> files = new List<IStorageItem>();
 		foreach (string path in paths.Where(p => !string.IsNullOrEmpty(p) && File.Exists(p)))
 		{
 			if (await storage.TryGetFileFromPathAsync(path) is IStorageFile file)
 			{
-				transfer.Add(DataTransferItem.CreateFile(file));
-				files++;
+				files.Add(file);
 			}
 		}
-		if (files == 0 && data == null)
+		if (files.Count == 0 && extra == null)
 		{
 			return;
 		}
+		DataTransfer transfer = Transfer(files, extra);
 		InProgress = true;
 		try
 		{
@@ -108,6 +107,34 @@ public static class FileDragOut
 		{
 			InProgress = false;
 		}
+	}
+
+	/// <summary>
+	/// What a drag of <paramref name="files"/> carries: one item per file, with <paramref name="extra"/> on the first file's
+	/// item rather than an item of its own. With a separate item, Avalonia on macOS starts the drag with two drag images
+	/// but one pasteboard item, and AppKit throws an exception that quits the app.
+	/// </summary>
+	internal static DataTransfer Transfer(IEnumerable<IStorageItem> files, DataTransferItem extra)
+	{
+		DataTransfer transfer = new DataTransfer();
+		foreach (IStorageItem file in files)
+		{
+			if (extra == null)
+			{
+				transfer.Add(DataTransferItem.CreateFile(file));
+			}
+			else
+			{
+				extra.SetFile(file);
+				transfer.Add(extra);
+				extra = null;
+			}
+		}
+		if (extra != null)
+		{
+			transfer.Add(extra);
+		}
+		return transfer;
 	}
 
 	/// <summary>
