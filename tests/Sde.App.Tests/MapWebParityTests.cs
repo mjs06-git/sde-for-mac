@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
@@ -88,6 +89,33 @@ public class MapWebParityTests
 
 		// Find goes to the Structures search.
 		Send(view, """{"type":"shortcut","key":"f"}""");
+		Assert.True(ui.Main.IsListPage);
+	}
+
+	[AvaloniaFact]
+	public void CommandBracketsFromThePage_GoBackAndForward_AndWithOptionStep()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+
+		// ⌥⌘[ is Previous Step, which does nothing outside the editor: the map stays.
+		Send(view, """{"type":"shortcut","key":"[","alt":true}""");
+		Assert.True(ui.Main.IsMapPage);
+
+		// ⌘[ is Back, to Structures.
+		Send(view, """{"type":"shortcut","key":"["}""");
+		Assert.True(ui.Main.IsListPage);
+
+		// ⌘] is Forward: from the map, with Structures ahead of it.
+		ui.Main.ShowCommand.Execute(Page.Map);
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Main.GoBackCommand.Execute(null);
+		ui.Pump();
+		view = ui.Window.GetVisualDescendants().OfType<MapView>().Single();
+		Send(view, """{"type":"shortcut","key":"]","alt":true}""");
+		Assert.True(ui.Main.IsMapPage);
+		Send(view, """{"type":"shortcut","key":"]"}""");
 		Assert.True(ui.Main.IsListPage);
 	}
 }
