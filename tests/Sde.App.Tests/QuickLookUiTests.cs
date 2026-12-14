@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -261,6 +262,40 @@ public class QuickLookUiTests
 		Assert.Equal("3 of 3", sheet.PositionText);
 		Assert.True(strip[2].Classes.Contains("current"));
 		Assert.False(strip[0].Classes.Contains("current"));
+	}
+
+	[AvaloniaFact]
+	public async Task SpaceOnAThumbnail_PicksIt_AndEnterAfterACommandClick_PicksRatherThanCompares()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		QuickLookSheetViewModel sheet = await Open(ui, editor, 0);
+		List<Button> strip = ui.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("filmThumb")).ToList();
+
+		// Space on a focused thumbnail clicks it, as on any button, and leaves Quick Look open.
+		strip[1].Focus();
+		ui.Pump();
+		ui.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+		ui.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+		await sheet.Loaded;
+		ui.Pump();
+		Assert.False(sheet.IsClosed);
+		Assert.Equal("2 of 3", sheet.PositionText);
+
+		// A Command-click puts a photo beside; Enter on another thumbnail later picks that one.
+		Point third = strip[2].TranslatePoint(new Point(strip[2].Bounds.Width / 2, strip[2].Bounds.Height / 2), ui.Window)!.Value;
+		ui.Window.MouseDown(third, MouseButton.Left, RawInputModifiers.Meta);
+		ui.Window.MouseUp(third, MouseButton.Left, RawInputModifiers.Meta);
+		await sheet.CompareLoaded;
+		ui.Pump();
+		Assert.Equal(2, sheet.CompareIndex);
+		strip[0].Focus();
+		ui.Pump();
+		ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+		await sheet.Loaded;
+		ui.Pump();
+		Assert.Equal("1 of 3", sheet.PositionText);
+		Assert.Equal(2, sheet.CompareIndex);
 	}
 
 	[AvaloniaFact]

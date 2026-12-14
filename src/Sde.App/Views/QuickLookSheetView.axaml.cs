@@ -10,7 +10,8 @@ namespace Sde.App.Views;
 
 /// <summary>
 /// Quick Look: the photo on a dark stage as tall as the window allows. Left and Right step through the photos and Space
-/// closes (Esc closes too, as for every sheet); the keys are taken before a focused button sees them.
+/// closes (Esc closes too, as for every sheet); the arrows are taken before a focused button sees them, and Space on a
+/// focused button clicks it.
 /// </summary>
 public partial class QuickLookSheetView : UserControl
 {
@@ -81,7 +82,10 @@ public partial class QuickLookSheetView : UserControl
 	{
 		if (e.Source is Button { DataContext: FilmstripItem item } && Vm is { } vm)
 		{
-			if (_commandDown)
+			bool compare = _commandDown;
+			// Used up by this click: Enter or Space on a thumbnail later picks it.
+			_commandDown = false;
+			if (compare)
 			{
 				vm.CompareWithCommand.Execute(item);
 			}
@@ -135,7 +139,7 @@ public partial class QuickLookSheetView : UserControl
 				vm.NextCommand.Execute(null);
 				e.Handled = true;
 				break;
-			case Key.Space:
+			case Key.Space when e.Source is not Button:
 				vm.Cancel();
 				e.Handled = true;
 				break;
