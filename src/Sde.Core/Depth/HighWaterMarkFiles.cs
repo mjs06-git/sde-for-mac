@@ -145,8 +145,8 @@ public static class HighWaterMarkFiles
 			{
 				JsonElement f = features[i];
 				string where = "Feature " + (i + 1).ToString(CultureInfo.InvariantCulture);
-				if (!f.TryGetProperty("geometry", out JsonElement g) || g.ValueKind != JsonValueKind.Object
-					|| !g.TryGetProperty("type", out JsonElement gt) || gt.GetString() != "Point"
+				if (f.ValueKind != JsonValueKind.Object || !f.TryGetProperty("geometry", out JsonElement g) || g.ValueKind != JsonValueKind.Object
+					|| !g.TryGetProperty("type", out JsonElement gt) || gt.ValueKind != JsonValueKind.String || gt.GetString() != "Point"
 					|| !g.TryGetProperty("coordinates", out JsonElement c) || c.ValueKind != JsonValueKind.Array || c.GetArrayLength() < 2)
 				{
 					Skip(result, where + ": not a point.");

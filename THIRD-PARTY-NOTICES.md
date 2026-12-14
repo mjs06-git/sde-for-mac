@@ -15,19 +15,19 @@ Versions are those resolved for the macOS app. Licenses are taken from each pack
 
 | Package | Version | License | Project |
 | --- | --- | --- | --- |
-| Avalonia | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.Desktop | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.Native | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.Skia | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.HarfBuzz | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.Themes.Fluent | 12.1.3 | MIT | https://avaloniaui.net/ |
+| Avalonia | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.Desktop | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.Native | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.Skia | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.HarfBuzz | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.Themes.Fluent | 12.2.1 | MIT | https://avaloniaui.net/ |
 | Avalonia.Controls.DataGrid | 12.1.2 | MIT | https://avaloniaui.net/ |
-| Avalonia.Fonts.Inter | 12.1.3 | MIT (the Inter font inside it is SIL OFL 1.1, see below) | https://avaloniaui.net/ |
-| Avalonia.Remote.Protocol | 12.1.3 | MIT | https://avaloniaui.net/ |
-| Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.X11, Avalonia.Win32 | 12.1.3 | MIT | https://avaloniaui.net/ |
+| Avalonia.Fonts.Inter | 12.2.1 | MIT (the Inter font inside it is SIL OFL 1.1, see below) | https://avaloniaui.net/ |
+| Avalonia.Remote.Protocol | 12.2.1 | MIT | https://avaloniaui.net/ |
+| Avalonia.FreeDesktop, Avalonia.FreeDesktop.AtSpi, Avalonia.X11, Avalonia.Win32 | 12.2.1 | MIT | https://avaloniaui.net/ |
 | Avalonia.Angle.Windows.Natives (Windows only, pulled in by Avalonia.Win32; a build of Google's ANGLE) | 2.1.27548.20260419 | BSD-3-Clause (the package's `LICENSE` file) | https://avaloniaui.net/ |
-| Avalonia.BuildServices | 11.3.2 | MIT | https://avaloniaui.net/ |
-| MicroCom.Runtime | 0.11.6 | MIT | https://github.com/kekekeks/MicroCom |
+| Avalonia.BuildServices | 12.0.0 | MIT | https://avaloniaui.net/ |
+| MicroCom.Runtime | 0.11.7 | MIT | https://github.com/kekekeks/MicroCom |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | https://github.com/tmds/Tmds.DBus |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | https://github.com/CommunityToolkit/dotnet |
 
@@ -54,9 +54,9 @@ and https://github.com/harfbuzz/harfbuzz/blob/main/COPYING.
 
 | Package | Version | License | Project |
 | --- | --- | --- | --- |
-| Microsoft.Data.Sqlite, Microsoft.Data.Sqlite.Core | 10.0.12 | MIT | https://learn.microsoft.com/dotnet/standard/data/sqlite/ |
-| SQLitePCLRaw.bundle_e_sqlite3, .core, .lib.e_sqlite3, .provider.e_sqlite3 | 2.1.12 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
-| Dapper | 2.1.89 | Apache-2.0 | https://github.com/DapperLib/Dapper |
+| Microsoft.Data.Sqlite, Microsoft.Data.Sqlite.Core | 10.0.15 | MIT | https://learn.microsoft.com/dotnet/standard/data/sqlite/ |
+| SQLitePCLRaw.bundle_e_sqlite3, .core, .lib.e_sqlite3, .provider.e_sqlite3 | 2.1.13 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
+| Dapper | 2.1.100 | Apache-2.0 | https://github.com/DapperLib/Dapper |
 
 `libe_sqlite3` (in SQLitePCLRaw.lib.e_sqlite3) is a build of SQLite, which is in the public domain
 (https://sqlite.org/copyright.html).
@@ -69,11 +69,11 @@ and https://github.com/harfbuzz/harfbuzz/blob/main/COPYING.
 | ClosedXML.Parser | 2.0.0 | MIT | https://github.com/ClosedXML/ClosedXML.Parser |
 | ExcelNumberFormat | 1.1.0 | MIT | https://github.com/andersnm/ExcelNumberFormat |
 | ExcelDataReader | 3.9.0 | MIT | https://github.com/ExcelDataReader/ExcelDataReader |
-| DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | 3.3.0 | MIT | https://github.com/dotnet/Open-XML-SDK |
+| DocumentFormat.OpenXml, DocumentFormat.OpenXml.Framework | 3.5.1 | MIT | https://github.com/dotnet/Open-XML-SDK |
 | PDFsharp, PDFsharp-MigraDoc | 6.2.4 | MIT | https://docs.pdfsharp.net/ |
 | RBush.Signed | 4.0.0 | MIT | https://github.com/viceroypenguin/RBush |
 | Newtonsoft.Json | 13.0.4 | MIT | https://www.newtonsoft.com/json |
-| QRCoder (the phone form's pairing QR code and the field worksheets' codes) | 1.6.0 | MIT | https://github.com/Shane32/QRCoder |
+| QRCoder (the phone form's pairing QR code and the field worksheets' codes) | 1.9.0 | MIT | https://github.com/Shane32/QRCoder |
 
 PDFsharp and MigraDoc are kept on 6.2.x: version 6.5 and later are licensed under the AGPL-3.0 or a commercial
 license, not MIT.
@@ -93,11 +93,11 @@ publishes its XMP Toolkit SDK under BSD-3-Clause (https://github.com/adobe/XMP-T
 
 | Package | Version | License | Project |
 | --- | --- | --- | --- |
-| ModelContextProtocol, ModelContextProtocol.Core | 2.3.0 | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
+| ModelContextProtocol, ModelContextProtocol.Core | 2.4.1 | Apache-2.0 | https://github.com/modelcontextprotocol/csharp-sdk |
 | Microsoft.Extensions.AI.Abstractions (pulled in by ModelContextProtocol.Core) | 10.11.0 | MIT | https://github.com/dotnet/extensions |
 | Microsoft.Extensions.Hosting and the Microsoft.Extensions libraries it uses (configuration, dependency injection, logging, options) | 10.0.13 | MIT | https://github.com/dotnet/runtime |
 
-The MCP C# SDK ships no NOTICE file (none in the 2.3.0 packages or in its repository at that release). Its `LICENSE`
+The MCP C# SDK ships no NOTICE file (none in the 2.4.1 packages). Its `LICENSE`
 says some older contributions remain under the MIT license, and its `THIRD-PARTY-NOTICES.txt` lists the MIT-licensed
 code it includes; both are in the repository linked above. In SDE.app the Microsoft.Extensions libraries are the copies
 in the ASP.NET Core shared framework (below), whose version they match.
@@ -106,9 +106,9 @@ in the ASP.NET Core shared framework (below), whose version they match.
 
 | Package | Version | License | Project |
 | --- | --- | --- | --- |
-| Mapsui | 5.1.0 | MIT | https://github.com/Mapsui/Mapsui |
+| Mapsui | 5.2.0 | MIT | https://github.com/Mapsui/Mapsui |
 | Mapsui.Avalonia12 | 5.1.0 | MIT | https://github.com/Mapsui/Mapsui |
-| Mapsui.Nts | 5.1.0 | MIT | https://github.com/Mapsui/Mapsui |
+| Mapsui.Nts | 5.2.0 | MIT | https://github.com/Mapsui/Mapsui |
 | Mapsui.Rendering.Skia | 5.1.0 | MIT | https://github.com/Mapsui/Mapsui |
 | Mapsui.Tiling | 5.1.0 | MIT | https://github.com/Mapsui/Mapsui |
 | BruTile (map tiles for Mapsui) | 6.0.0 | Apache-2.0 | https://github.com/BruTile/BruTile |
@@ -148,7 +148,9 @@ metres. SDE is free; nothing is charged for the dataset.
 | Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.13 | MIT | https://github.com/dotnet/runtime |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.13 | MIT | https://github.com/dotnet/runtime |
 | Microsoft.IO.RecyclableMemoryStream | 3.0.1 | MIT | https://github.com/microsoft/Microsoft.IO.RecyclableMemoryStream |
-| System.IO.Packaging | 8.0.1 | MIT | https://github.com/dotnet/runtime |
+| Microsoft.Win32.SystemEvents | 6.0.0 | MIT | https://github.com/dotnet/runtime |
+| System.Drawing.Common | 6.0.0 | MIT | https://github.com/dotnet/runtime |
+| System.IO.Packaging | 10.0.2 | MIT | https://github.com/dotnet/runtime |
 | System.Security.Cryptography.Pkcs | 8.0.2 | MIT | https://github.com/dotnet/runtime |
 
 SDE is published self-contained, so the .NET runtime (MIT, https://github.com/dotnet/runtime) travels inside the app,

@@ -119,12 +119,18 @@ public static class SourceValues
 		{
 			return known;
 		}
-		if (cache.Count > 20000)
+		LookupRecord found = FindLookup(text, lookupType, reference);
+		// Once full, new values aren't kept, so the common ones stay cached and a free-text column can't churn it.
+		if (cache.Count < MaxCachedMatches)
 		{
-			cache.Clear();   // shortcut: a crude bound for free-text columns mapped to a choice; an LRU if that ever matters
+			cache[(lookupType, text)] = found;
 		}
-		return cache[(lookupType, text)] = FindLookup(text, lookupType, reference);
+		return found;
 	}
+
+	internal const int MaxCachedMatches = 20000;
+
+	internal static int CachedMatches(ReferenceData reference) => Matched.GetOrCreateValue(reference).Count;
 
 	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ReferenceData, System.Collections.Concurrent.ConcurrentDictionary<(int, string), LookupRecord>> Matched = new();
 
