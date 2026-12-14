@@ -456,11 +456,7 @@ public static class SourceFields
 				}
 			}
 		}
-		if (!profile.IsMapped("StreetNumber") && profile.IsMapped("StreetName") && profile.StreetNameParsing == StreetNameParsing.None)
-		{
-			profile.StreetNameParsing = profile.IsMapped("StreetSuffix") ? StreetNameParsing.Name : StreetNameParsing.NameSuffix;
-		}
-		else if (profile.IsMapped("StreetName") && profile.StreetNameParsing == StreetNameParsing.None)
+		if (profile.IsMapped("StreetName") && profile.StreetNameParsing == StreetNameParsing.None)
 		{
 			profile.StreetNameParsing = profile.IsMapped("StreetSuffix") ? StreetNameParsing.Name : StreetNameParsing.NameSuffix;
 		}

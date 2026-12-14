@@ -321,16 +321,11 @@ public static class SourceImport
 			return preview;
 		}
 
-		Dictionary<Guid, List<ShapeRecord>> preloadedShapes = null;
-		if (columns.ContainsKey(nameof(EnterpriseField.TotalSquareFootage)) || !string.IsNullOrWhiteSpace(profile[nameof(EnterpriseField.TotalSquareFootage)]?.Constant))
-		{
-			preloadedShapes = null;
-		}
 		SourceRowBuilder builder = new SourceRowBuilder(profile, store, columns);
 		Matcher matcher = new Matcher(profile, store, builder, structures);
 		if (columns.ContainsKey(nameof(EnterpriseField.TotalSquareFootage)) || !string.IsNullOrWhiteSpace(profile[nameof(EnterpriseField.TotalSquareFootage)]?.Constant))
 		{
-			preloadedShapes = matcher.PropertiesById.Count > 0 ? store.GetShapes(matcher.PropertiesById.Keys) : new Dictionary<Guid, List<ShapeRecord>>();
+			Dictionary<Guid, List<ShapeRecord>> preloadedShapes = matcher.PropertiesById.Count > 0 ? store.GetShapes(matcher.PropertiesById.Keys) : new Dictionary<Guid, List<ShapeRecord>>();
 			builder = new SourceRowBuilder(profile, store, columns, preloadedShapes);
 		}
 		Dictionary<Guid, AssessmentFile> preloadedAssessments = null;
