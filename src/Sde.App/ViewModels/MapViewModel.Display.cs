@@ -216,7 +216,8 @@ public sealed partial class MapViewModel
 		int h = (int)Math.Clamp(Math.Ceiling((north - south) * MetersPerDegree / 30), 1, 1000);
 		try
 		{
-			GeoTiffWriter.Write(path, DepthSurface.Compute(marks, west, south, east, north, w, h, options));
+			// Up to a million cells: computed and written off the UI thread.
+			await Task.Run(() => GeoTiffWriter.Write(path, DepthSurface.Compute(marks, west, south, east, north, w, h, options)));
 			Message = $"Saved the water surface as {Path.GetFileName(path)}. Its values are elevations in feet, not depths.";
 		}
 		catch (Exception ex) when (ex is GisException or IOException or UnauthorizedAccessException)
