@@ -587,10 +587,10 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		return set;
 	}
 
-	/// <summary>Fills a field with the last value entered for it in this session. False when there is none.</summary>
+	/// <summary>Fills a field with the last value entered for it in this session. False when there is none, or a drop-down doesn't offer it.</summary>
 	public bool RepeatLastValue(FieldViewModel field)
 	{
-		if (!field.IsEnabled || !_app.LastEntered.TryGetValue(field.HelpKey, out object last))
+		if (!field.IsEnabled || !_app.LastEntered.TryGetValue(field.HelpKey, out object last) || (field is ChoiceFieldViewModel choice && !choice.Offers(last)))
 		{
 			return false;
 		}

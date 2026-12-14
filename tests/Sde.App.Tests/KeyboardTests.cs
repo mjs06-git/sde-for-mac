@@ -183,6 +183,35 @@ public class KeyboardTests
 		Assert.NotNull(quality);
 	}
 
+	[AvaloniaFact]
+	public void CmdD_LeavesADropDownAlone_WhenTheRememberedValueIsNotOneOfItsChoices()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		ChoiceFieldViewModel county = Field<ChoiceFieldViewModel>(e, nameof(PropertyRecord.CountyID));
+		county.Selected = county.Options[1];
+		Assert.NotNull(e.Property.CountyID);
+
+		// A structure in another state: the remembered county is not one of its counties, so ⌘D keeps the one it has.
+		AssessmentFile other = SampleCases.RanchFlood(ui.Store);
+		int otherState = ui.Store.Reference.States.First(s => s.StateID != 36 && ui.Store.Reference.CountiesIn(s.StateID).Count > 0).StateID;
+		other.Property.StateID = otherState;
+		other.Property.CountyID = ui.Store.Reference.CountiesIn(otherState)[0].CountyID;
+		ui.Store.SaveProperty(other.Property);
+		ui.Main.OpenAssessment(other.Assessment.AssessmentID);
+		ui.Pump();
+		AssessmentEditorViewModel e2 = ui.Main.Editor;
+		int? stored = e2.Property.CountyID;
+		Assert.NotNull(stored);
+		Assert.False(e2.RepeatLastValue(Field<ChoiceFieldViewModel>(e2, nameof(PropertyRecord.CountyID))));
+		Assert.Equal(stored, e2.Property.CountyID);
+
+		// What was entered belongs to the database it was entered in.
+		Assert.NotEmpty(ui.Services.LastEntered);
+		ui.Services.Open(Path.Combine(ui.Folder, "other.sqlite"));
+		Assert.Empty(ui.Services.LastEntered);
+	}
+
 	private static T Field<T>(AssessmentEditorViewModel e, string member)
 		where T : FieldViewModel => e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
 
