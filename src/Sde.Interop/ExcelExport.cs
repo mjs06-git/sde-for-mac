@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Xml;
+using System.Xml.Linq;
 using ClosedXML.Excel;
 using Sde.Core;
 using Sde.Core.Assessments;
@@ -60,7 +63,30 @@ public static class ExcelExport
 		IXLWorksheet ws = wb.Worksheets.Add("Sheet1");
 		int[] longest = SheetWriter.WriteText(ws, Headers, StreamRows(Strip(assessments, leaveOutOwnerDetails), reference));
 		SheetWriter.Finish(ws, Headers.Count, longestData: longest);
+		if (leaveOutOwnerDetails)
+		{
+			wb.CustomProperties.Add(OwnersLeftOutProperty, true);
+		}
 		wb.SaveAs(xlsxPath);
+	}
+
+	/// <summary>The workbook custom property that marks an export written without owner details (Excel keeps it on save).</summary>
+	public const string OwnersLeftOutProperty = "SDE owner details left out";
+
+	/// <summary>True when the .xlsx at <paramref name="path"/> carries <see cref="OwnersLeftOutProperty"/>; false for any other file.</summary>
+	public static bool OwnersLeftOut(string path)
+	{
+		try
+		{
+			using ZipArchive zip = ZipFile.OpenRead(path);
+			using Stream custom = zip.GetEntry("docProps/custom.xml")?.Open();
+			return custom != null && XDocument.Load(custom).Descendants()
+				.Any(e => e.Name.LocalName == "property" && (string)e.Attribute("name") == OwnersLeftOutProperty && e.Value.Trim() == "true");
+		}
+		catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or XmlException or ArgumentException or NotSupportedException)
+		{
+			return false;
+		}
 	}
 
 	/// <summary>The display text of every cell, one list per assessment, in <see cref="Headers"/> order.</summary>

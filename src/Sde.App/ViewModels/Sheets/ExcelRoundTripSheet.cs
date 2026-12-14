@@ -69,7 +69,7 @@ public sealed partial class ExcelRoundTripSheetViewModel : SheetViewModel
 			.ToList();
 		Summary = BuildSummary();
 		OwnerNote = _preview.OwnerDetailsLeftOut
-			? "This file was exported without owner details, so its owner and mailing columns are blank. They are not imported, and no owner is erased."
+			? "This file was exported without owner details. Its blank owner and mailing cells are left as they are, so no owner is erased; a value typed into one is imported for that row only."
 			: null;
 	}
 

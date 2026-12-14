@@ -257,6 +257,49 @@ public class ExcelRoundTripTests
 	}
 
 	[Fact]
+	public void ExportWithoutOwnerDetails_OneTypedOwner_ChangesThatRowOnly()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		AssessmentFile second = SampleCases.RanchFlood(t.Store);
+		string path = Export(t, leaveOutOwner: true);
+		Edit(path, new Dictionary<string, object> { ["Structure Owner First Name"] = "Sam" });
+
+		RoundTripPreview preview = Preview(t, path);
+
+		Assert.True(preview.OwnerDetailsLeftOut);
+		RoundTripRow typed = Assert.Single(preview.Rows, r => r.Status == RoundTripStatus.Changed);
+		RoundTripChange change = Assert.Single(typed.Changes);
+		Assert.Equal(("Pat", "Sam"), (change.OldValue, change.NewValue));
+		ExcelRoundTrip.Import(t.Store, preview, path);
+		AssessmentFile[] after = { t.Store.LoadAssessment(first.Assessment.AssessmentID), t.Store.LoadAssessment(second.Assessment.AssessmentID) };
+		Assert.Equal(new[] { "Pat", "Sam" }, after.Select(f => f.Property.OwnerFirstName).Order());
+		Assert.All(after, f => Assert.Equal("Example", f.Property.OwnerLastName));
+	}
+
+	[Fact]
+	public void UnmarkedExportWithoutOwnerDetails_AsFrom400_StillLeavesTheBlankOwnerColumnsOut()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile saved = SampleCases.RanchFlood(t.Store);
+		string path = Export(t, leaveOutOwner: true);
+		Assert.True(ExcelExport.OwnersLeftOut(path));
+		using (XLWorkbook wb = new XLWorkbook(path))
+		{
+			wb.CustomProperties.Delete(ExcelExport.OwnersLeftOutProperty);
+			wb.Save();
+		}
+		Assert.False(ExcelExport.OwnersLeftOut(path));
+		Assert.False(ExcelExport.OwnersLeftOut(Export(t, name: "full.xlsx")));
+
+		RoundTripPreview preview = Preview(t, path);
+
+		Assert.True(preview.OwnerDetailsLeftOut);
+		Assert.Equal(RoundTripStatus.Unchanged, Assert.Single(preview.Rows).Status);
+		Assert.Equal("Pat", t.Store.LoadAssessment(saved.Assessment.AssessmentID).Property.OwnerFirstName);
+	}
+
+	[Fact]
 	public void FullExport_BlankedOwnerCell_IsAnEdit()
 	{
 		using TempDatabase t = new TempDatabase();
