@@ -139,6 +139,7 @@ public sealed partial class StructuresViewModel
 	private void DeleteView(string name)
 	{
 		_app.Store.DeleteView(name);
+		RenameInOrder(name, null);
 		if (string.Equals(AppliedView, name, StringComparison.OrdinalIgnoreCase))
 		{
 			AppliedView = null;
@@ -176,11 +177,36 @@ public sealed partial class StructuresViewModel
 			_app.Store.DeleteView(v.Name);
 		}
 		_app.Store.SaveView(renamed.Trim(), v.State);
+		RenameInOrder(v.Name, renamed.Trim());
 		if (string.Equals(AppliedView, v.Name, StringComparison.OrdinalIgnoreCase))
 		{
 			AppliedView = renamed.Trim();
 		}
 		ReloadSavedViews();
+	}
+
+	/// <summary>Keeps the sidebar's order of saved views: a renamed view keeps its place, a deleted one (renamed null) leaves it.</summary>
+	private void RenameInOrder(string name, string renamed)
+	{
+		try
+		{
+			List<string> order = _app.Store.GetSetting<List<string>>(MainViewModel.SavedViewOrderKey);
+			if (order == null)
+			{
+				return;
+			}
+			int at = order.FindIndex(o => string.Equals(o, name, StringComparison.OrdinalIgnoreCase));
+			order.RemoveAll(o => string.Equals(o, name, StringComparison.OrdinalIgnoreCase) || string.Equals(o, renamed, StringComparison.OrdinalIgnoreCase));
+			if (renamed != null && at >= 0)
+			{
+				order.Insert(Math.Min(at, order.Count), renamed);
+			}
+			_app.Store.SetSetting(MainViewModel.SavedViewOrderKey, order);
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AppLog.Write("Couldn't keep the order of the saved views", ex);
+		}
 	}
 
 	// ───────────── Commands ─────────────

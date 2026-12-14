@@ -412,7 +412,7 @@ changing the cause of damage away from flood clears the flood details.
 ### Entering values faster
 - **Return** in a one-line box or a closed drop-down moves to the next field in the step. In **Notes**, Return starts
   a new line.
-- **⌘D** fills the field you are in with the last value you entered for that field in this session.
+- **⌘D** fills the field you are in with the last value you entered for that field since you opened this database. A drop-down is left alone when that value is not one of its choices, such as a county from another state.
 - **A field's history button** (beside the field's name, on a field that has been changed) shows who last changed it,
   when, and what it was before.
 - **Building presets** keep the Building step's choices under a name, for rows of similar buildings. Choose **⋯ > Save

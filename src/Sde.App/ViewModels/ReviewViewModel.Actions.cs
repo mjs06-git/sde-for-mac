@@ -46,8 +46,10 @@ public sealed partial class ReviewViewModel
 		}
 		Guid? current = _main.Editor?.Assessment?.AssessmentID ?? Selected?.AssessmentID;
 		int at = current is Guid id ? Rows.ToList().FindIndex(r => r.AssessmentID == id) : -1;
+		// The statuses as stored now: the rows' may be older than a review just marked. Reload would also rerun the checks.
+		Dictionary<Guid, AssessmentStatus> statuses = _app.Store.ActiveAssessmentStatuses();
 		ReviewRowViewModel next = Rows.Skip(at + 1).Concat(Rows.Take(Math.Max(at, 0)))
-			.FirstOrDefault(r => r.StatusValue is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current);
+			.FirstOrDefault(r => statuses.TryGetValue(r.AssessmentID, out AssessmentStatus status) && status is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current);
 		if (next == null)
 		{
 			_app.Dialogs.Notify("Nothing else to review", "No other assessment in the queue is waiting for review.");

@@ -321,9 +321,8 @@ public class ReviewUiTests
 		r.NextUnreviewedCommand.Execute(null);
 		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
 
-		// A reviewed one is skipped; with none left, it says so.
+		// A reviewed one is skipped, even before the queue reloads; with none left, it says so.
 		ui.Store.SetStatus(river, AssessmentStatus.Reviewed);
-		r.Reload();
 		r.NextUnreviewedCommand.Execute(null);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Nothing else to review", StringComparison.Ordinal));
 		Assert.Contains(new ShortcutsSheetViewModel().Shortcuts, s => s.Keys == "⇧⌘U");

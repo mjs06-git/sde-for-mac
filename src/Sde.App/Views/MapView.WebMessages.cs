@@ -332,8 +332,8 @@ public partial class MapView
 			"o" => main.Settings.OpenDatabaseCommand,
 			"f" => main.FindCommand,
 			"z" => shift ? main.RedoCommand : main.UndoCommand,
-			"[" => main.PreviousStepCommand,
-			"]" => main.NextStepCommand,
+			"[" => alt ? main.PreviousStepCommand : main.GoBackCommand,
+			"]" => alt ? main.NextStepCommand : main.GoForwardCommand,
 			"escape" => main.EscapeCommand,
 			_ => null,
 		};
