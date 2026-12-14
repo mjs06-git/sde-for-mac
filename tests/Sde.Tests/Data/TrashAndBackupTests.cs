@@ -279,6 +279,31 @@ public class TrashAndBackupTests
 		Assert.Equal(2, b.List().Count);
 	}
 
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	public void Restore_TheOldestBackupAtTheKeepLimit_KeepsItAndPutsTheDataBack(int keep)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		DateTime now = new DateTime(2026, 10, 1, 8, 0, 0);
+		BackupService b = new BackupService(t.Database, () => now, keep: keep);
+		BackupInfo oldest = b.BackUp(null);
+		for (int i = 1; i < keep; i++)
+		{
+			now = now.AddMinutes(1);
+			b.BackUp(null);
+		}
+		t.Store.TrashProperty(f.Property.PropertyID);
+		t.Store.EmptyTrash();
+
+		now = now.AddMinutes(5);
+		b.Restore(oldest);
+
+		Assert.True(Directory.Exists(oldest.Folder));   // the "before restore" backup didn't rotate it out
+		Assert.Equal((1, 1), new SdeStore(SdeDatabase.Open(t.Database.FilePath)).Counts());
+	}
+
 	/// <summary>Breaks the b-tree page of one index in a SQLite file (its type byte), the kind of damage quick_check finds.</summary>
 	private static void DamageAnIndex(string path, Action beforeWriting = null)
 	{

@@ -203,7 +203,10 @@ public sealed class BackupService
 	/// <summary>Backs up now and removes the oldest beyond <see cref="Keep"/> (none while the database fails its check).</summary>
 	public BackupInfo BackUp(string reason) => BackUpInternal(reason, List());
 
-	private BackupInfo BackUpInternal(string reason, List<BackupInfo> existing)
+	/// <param name="beforeRestore">
+	/// The backup <see cref="Restore"/> takes first: it removes no backup (the one being restored may be the oldest).
+	/// </param>
+	private BackupInfo BackUpInternal(string reason, List<BackupInfo> existing, bool beforeRestore = false)
 	{
 		string health = CheckLive();
 		Directory.CreateDirectory(BackupsFolder);
@@ -239,11 +242,12 @@ public sealed class BackupService
 		existing.Insert(0, made);
 		existing.Sort((a, b) => b.TakenOn.CompareTo(a.TakenOn));
 		bool damaged = health != "ok";
-		if (!damaged)
+		bool prune = !damaged && !beforeRestore;
+		if (prune)
 		{
 			PruneList(existing);
 		}
-		CopyToSecond(made, damaged);
+		CopyToSecond(made, prune);
 		(int structures, int assessments) = Counts(finalDb);
 		return made with { Structures = structures, Assessments = assessments, Problem = damaged ? health : null };
 	}
@@ -254,7 +258,7 @@ public sealed class BackupService
 	/// backup is never listed. A folder that isn't there (an unplugged disk) is never created, and nothing here throws:
 	/// the main backup is already safe, so a failure is only reported through <see cref="SecondCopied"/>.
 	/// </summary>
-	private void CopyToSecond(BackupInfo backup, bool damaged)
+	private void CopyToSecond(BackupInfo backup, bool prune)
 	{
 		if (Second == null)
 		{
@@ -285,7 +289,7 @@ public sealed class BackupService
 					throw;
 				}
 			}
-			if (!damaged)
+			if (prune)
 			{
 				Second.Prune();
 			}
@@ -500,7 +504,8 @@ public sealed class BackupService
 	/// Replaces the database, its layers and its photos and documents with a backup. Refused while another copy of SDE
 	/// (the AI assistant server, another window) has the database open: <paramref name="lease"/> is the caller's own
 	/// lease, which must be the only one; without one, a lease is taken here. The current state is backed up first
-	/// ("before restore"), so a restore can itself be undone. The write-ahead log is checkpointed, then each file is
+	/// ("before restore"), so a restore can itself be undone; that backup removes no older one. The write-ahead log is
+	/// checkpointed, then each file is
 	/// copied beside its target and renamed over it (the layers first, then the database), so a failure part-way never
 	/// leaves a half-written database. The caller must reopen the database afterwards; every connection is closed here.
 	/// Photos and documents added since the backup are kept (unused).
@@ -520,7 +525,7 @@ public sealed class BackupService
 			{
 				throw new InvalidOperationException($"This backup is damaged, so nothing was changed. Choose an earlier one. (SQLite: {health})");
 			}
-			BackupInfo before = BackUp("before restore");
+			BackupInfo before = BackUpInternal("before restore", List(), beforeRestore: true);
 			_database.Read(c => c.Execute("PRAGMA wal_checkpoint(TRUNCATE)"));
 			SqliteConnection.ClearAllPools();
 
