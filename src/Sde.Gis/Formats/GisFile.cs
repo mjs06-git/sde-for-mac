@@ -46,7 +46,8 @@ public static class GisFile
 			using ZipArchive zip = ZipFile.OpenRead(path);
 			List<ZipArchiveEntry> parts = zip.Entries.Where(e => ShapefileParts.Contains(Path.GetExtension(e.Name).ToLowerInvariant())
 				&& !e.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal) && !e.Name.StartsWith("._", StringComparison.Ordinal)).ToList();
-			List<string> shapefiles = parts.Where(e => e.Name.EndsWith(".shp", StringComparison.OrdinalIgnoreCase)).Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			// Keyed by the entry's full path, so parcels.shp in two folders counts as two Shapefiles.
+			List<string> shapefiles = parts.Where(e => e.Name.EndsWith(".shp", StringComparison.OrdinalIgnoreCase)).Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 			if (shapefiles.Count == 0)
 			{
 				throw new GisException("This zip has no Shapefile (.shp) in it.", path);
@@ -55,6 +56,9 @@ public static class GisFile
 			{
 				throw new GisException($"This zip has {shapefiles.Count} Shapefiles in it ({string.Join(", ", shapefiles)}). Unzip it and add the one you want.", path);
 			}
+			// Only the parts beside the chosen .shp: same folder and same name.
+			string stem = shapefiles[0][..^4];
+			parts = parts.Where(e => string.Equals(e.FullName[..^Path.GetExtension(e.Name).Length], stem, StringComparison.OrdinalIgnoreCase)).ToList();
 			if (parts.Sum(e => e.Length) > MaxUnzippedBytes)
 			{
 				throw new GisException("This zip unpacks to more than 2 GB, which is more than a map layer should be.", path);
@@ -63,7 +67,7 @@ public static class GisFile
 			{
 				part.ExtractToFile(Path.Combine(folder, part.Name), overwrite: true);
 			}
-			return ShapefileFormat.Read(Path.Combine(folder, shapefiles[0]));
+			return ShapefileFormat.Read(Path.Combine(folder, parts.First(e => e.FullName.Equals(shapefiles[0], StringComparison.OrdinalIgnoreCase)).Name));
 		}
 		catch (InvalidDataException ex)
 		{
