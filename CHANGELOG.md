@@ -8,7 +8,8 @@ says so.
 
 ## 4.0.0 (date TBD)
 
-See [What's new in 4.0](docs/WHATS-NEW-4.0.md).
+See [What's new in 4.0](docs/WHATS-NEW-4.0.md) and the
+[release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.0).
 
 - Add malformed-file tests and fix the four reader problems they found, add release checks, log startup timing, and
   clear three recorded shortcuts ([#120](https://github.com/mjs06-git/sde-for-mac/pull/120)).
