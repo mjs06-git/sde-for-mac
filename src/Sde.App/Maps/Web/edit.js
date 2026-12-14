@@ -330,6 +330,7 @@
       if (!shapeOf() || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || "")) return false;
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();
+        if (e.repeat) return true;   // holding the key would take the corner, then the whole shape
         const v = selectedCorner();
         if (v) {
           selected = null;
