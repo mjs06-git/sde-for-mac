@@ -466,17 +466,12 @@ internal static class SheetReader
 				{
 					i++;
 				}
-				if (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '\r')
+				if (i < len && text[i] != ',' && text[i] != '\n')
 				{
 					field ??= new StringBuilder();
 					field.Append(value);
 					while (i < len && text[i] != ',' && text[i] != '\n')
 					{
-						if (text[i] == '\r')
-						{
-							i++;
-							continue;
-						}
 						if (text[i] == '"')
 						{
 							i++;
@@ -511,14 +506,10 @@ internal static class SheetReader
 					field.Clear();
 				}
 				fields.Add(value);
-				if (i < len && text[i] == '\r')
-				{
-					i++;
-				}
 				if (i < len && text[i] == ',')
 				{
 					i++;
-					if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+					if (i == len || text[i] == '\n')
 					{
 						fields.Add("");
 					}
@@ -532,10 +523,6 @@ internal static class SheetReader
 					line++;
 					rowStart = line;
 				}
-			}
-			else if (ch == '\r')
-			{
-				i++;
 			}
 			else if (ch == '\n')
 			{
@@ -555,7 +542,7 @@ internal static class SheetReader
 				any = true;
 				fields.Add("");
 				i++;
-				if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+				if (i == len || text[i] == '\n')
 				{
 					fields.Add("");
 				}
@@ -564,22 +551,17 @@ internal static class SheetReader
 			{
 				any = true;
 				int start = i;
-				while (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '\r' && text[i] != '"')
+				while (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '"')
 				{
 					i++;
 				}
 				string value;
-				if (i < len && (text[i] == '"' || (text[i] == '\r' && i + 1 < len && text[i + 1] != '\n')))
+				if (i < len && text[i] == '"')
 				{
 					field ??= new StringBuilder();
 					field.Append(text, start, i - start);
 					while (i < len && text[i] != ',' && text[i] != '\n')
 					{
-						if (text[i] == '\r')
-						{
-							i++;
-							continue;
-						}
 						if (text[i] == '"')
 						{
 							i++;
@@ -618,14 +600,10 @@ internal static class SheetReader
 					value = text.Substring(start, i - start);
 				}
 				fields.Add(value);
-				if (i < len && text[i] == '\r')
-				{
-					i++;
-				}
 				if (i < len && text[i] == ',')
 				{
 					i++;
-					if (i == len || text[i] == '\n' || (text[i] == '\r' && (i + 1 == len || text[i + 1] == '\n')))
+					if (i == len || text[i] == '\n')
 					{
 						fields.Add("");
 					}
