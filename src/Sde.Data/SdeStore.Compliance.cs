@@ -1,5 +1,7 @@
 using System.Globalization;
 using Dapper;
+using Sde.Core;
+using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data.Infrastructure;
 
@@ -150,28 +152,33 @@ public sealed partial class SdeStore
 		Database.Read(c => TableMap<ComplianceCaseRecord>.Select(c, "AssessmentID = @assessmentId", new { assessmentId }).FirstOrDefault());
 
 	/// <summary>
-	/// Opens the compliance case for a substantially damaged assessment (50% or more), or returns the one it already has.
-	/// Throws for an assessment that isn't substantially damaged.
+	/// Opens the compliance case for a substantially damaged assessment (by the database's threshold, as
+	/// <see cref="Determinations.Classify(AssessmentRecord, decimal, decimal)"/> decides it), or returns the one it
+	/// already has. Throws for an assessment that isn't substantially damaged.
 	/// </summary>
-	public ComplianceCaseRecord OpenComplianceCase(Guid assessmentId, SaveContext context = null) => Database.InTransaction((c, tx) =>
+	public ComplianceCaseRecord OpenComplianceCase(Guid assessmentId, SaveContext context = null)
 	{
-		ComplianceCaseRecord existing = TableMap<ComplianceCaseRecord>.Select(c, "AssessmentID = @assessmentId", new { assessmentId }, tx).FirstOrDefault();
-		if (existing != null)
+		MethodsSettings methods = GetMethods();
+		return Database.InTransaction((c, tx) =>
 		{
-			return existing;
-		}
-		AssessmentRecord a = TableMap<AssessmentRecord>.Get(c, new { AssessmentID = assessmentId }, tx) ?? throw new ArgumentException("That assessment no longer exists.");
-		if (!(a.PercentDamage >= 50m) || a.PhysicalDamage)
-		{
-			throw new InvalidOperationException("Only a substantially damaged building (50% or more) needs a compliance case.");
-		}
-		ComplianceCaseRecord created = NewCase(a.PropertyID, "SD", context);
-		created.AssessmentID = assessmentId;
-		TableMap<ComplianceCaseRecord>.Insert(c, created, tx);
-		AddEntry(c, tx, created.CaseID, "Status", "Case opened for the substantial damage determination", null, context);
-		ApplyDeadlineRule(c, tx, created, GetDeadlineRules(c, tx), context);
-		return created;
-	});
+			ComplianceCaseRecord existing = TableMap<ComplianceCaseRecord>.Select(c, "AssessmentID = @assessmentId", new { assessmentId }, tx).FirstOrDefault();
+			if (existing != null)
+			{
+				return existing;
+			}
+			AssessmentRecord a = TableMap<AssessmentRecord>.Get(c, new { AssessmentID = assessmentId }, tx) ?? throw new ArgumentException("That assessment no longer exists.");
+			if (Determinations.Classify(a, methods.SubstantialPercent, methods.ClosePercent) != DeterminationClass.Substantial || a.PhysicalDamage)
+			{
+				throw new InvalidOperationException($"Only a substantially damaged building ({methods.SubstantialPercent.ToString("0.##", CultureInfo.InvariantCulture)}% or more) needs a compliance case.");
+			}
+			ComplianceCaseRecord created = NewCase(a.PropertyID, "SD", context);
+			created.AssessmentID = assessmentId;
+			TableMap<ComplianceCaseRecord>.Insert(c, created, tx);
+			AddEntry(c, tx, created.CaseID, "Status", "Case opened for the substantial damage determination", null, context);
+			ApplyDeadlineRule(c, tx, created, GetDeadlineRules(c, tx), context);
+			return created;
+		});
+	}
 
 	/// <summary>Opens the compliance case for a substantial improvement determination, or returns the one it already has.</summary>
 	public ComplianceCaseRecord OpenComplianceCaseForImprovement(Guid determinationId, SaveContext context = null) => Database.InTransaction((c, tx) =>

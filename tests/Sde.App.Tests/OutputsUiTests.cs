@@ -211,6 +211,20 @@ public class OutputsUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task WhatIf_LabelsEachSideByTheDatabasesThresholds()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile ranch = SampleCases.RanchFlood(ui.Store);
+		ui.Store.SetMethods(new MethodsSettings { SubstantialPercent = 30m, ClosePercent = 20m });
+		ScenarioSheetViewModel sheet = new ScenarioSheetViewModel(ui.Services, new[] { ranch.Assessment.AssessmentID });
+		sheet.Change = ScenarioSheetViewModel.Changes[2];
+		sheet.Amount = 200m;   // 75% of three times the value: 25%, between the Close line and the threshold
+		await sheet.RunCommand.ExecuteAsync(null);
+
+		Assert.Equal("75.0% Substantial → 25.0% Close", Assert.Single(sheet.Flips).Change);
+	}
+
+	[AvaloniaFact]
 	public async Task Appeal_BidWhatIfMatchesTheEngine_AndUsingABidReopensFirst()
 	{
 		BindingErrors.Instance.Messages.Clear();

@@ -1,3 +1,4 @@
+using Dapper;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Depth;
@@ -79,5 +80,29 @@ public class MethodsSettingsTests
 		Assert.True(Assert.Single(DepthFromMarks.Propose(t.Store, ids, marks)).CanApply);
 		t.Store.SetMethods(new MethodsSettings { Marks = new HighWaterMarkOptions { RadiusMeters = 500 } });
 		Assert.False(Assert.Single(DepthFromMarks.Propose(t.Store, ids, marks)).CanApply);
+	}
+
+	[Theory]
+	[InlineData(45, 47.0, "Not Substantially Damaged", true)]    // a stricter threshold reaches a building FEMA calls not substantial
+	[InlineData(45, 44.0, "Not Substantially Damaged", false)]
+	[InlineData(50, 50.0, "Not Substantially Damaged", false)]   // 49.96% shown as 50.0: FEMA compares the unrounded result
+	[InlineData(50, 75.0, "Substantially Damaged", true)]
+	public void ComplianceCases_FollowTheDatabasesThreshold(int threshold, double percent, string message, bool opens)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		t.Store.SetMethods(new MethodsSettings { SubstantialPercent = threshold, ClosePercent = threshold - 10 });
+		t.Database.InTransaction((c, tx) => c.Execute("UPDATE Assessment SET PercentDamage = @percent, DamageMessage = @message WHERE AssessmentID = @id",
+			new { percent = (decimal)percent, message, id = f.Assessment.AssessmentID }, tx));
+
+		if (opens)
+		{
+			Assert.NotNull(t.Store.OpenComplianceCase(f.Assessment.AssessmentID));
+		}
+		else
+		{
+			InvalidOperationException refused = Assert.Throws<InvalidOperationException>(() => t.Store.OpenComplianceCase(f.Assessment.AssessmentID));
+			Assert.Contains($"{threshold}% or more", refused.Message);
+		}
 	}
 }

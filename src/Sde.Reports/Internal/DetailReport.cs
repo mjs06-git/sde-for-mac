@@ -39,11 +39,11 @@ internal static class DetailReport
 	}
 
 	/// <summary>The calculation's steps in plain English (<see cref="ResultExplainer"/>), on a page of their own.</summary>
-	private static void WhyThisNumber(Section sec, AssessmentView v, AssessmentCalculator calculator, ReferenceData reference)
+	private static void WhyThisNumber(Section sec, AssessmentView v, AssessmentCalculator calculator, ReferenceData reference, MethodsSettings methods)
 	{
 		Table t = Kit.NewTable(sec, new[] { 7.3 });
 		Kit.TitleCell(t.AddRow(), 0, 1, "Why This Number");
-		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference, v.SubstantialPercent))
+		foreach (string line in ResultExplainer.Explain(calculator.Calculate(v.File), v.A, reference, v.SubstantialPercent, methods.ClosePercent))
 		{
 			Row row = t.AddRow();
 			row.TopPadding = Unit.FromPoint(3);
@@ -252,7 +252,7 @@ internal static class DetailReport
 				case DetailSection.WhyThisNumber:
 					if (calculator != null)
 					{
-						WhyThisNumber(sec, v, calculator, reference);
+						WhyThisNumber(sec, v, calculator, reference, methods);
 					}
 					break;
 				case DetailSection.Methods:
