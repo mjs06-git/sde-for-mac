@@ -126,6 +126,11 @@ public static class EcImport
 		ArgumentNullException.ThrowIfNull(store);
 		ArgumentNullException.ThrowIfNull(preview);
 		changes ??= Array.Empty<FieldInputChange>();
+		// Checked before anything is written: AddDocument would throw only after the values were saved.
+		if (!File.Exists(preview.PdfPath))
+		{
+			throw new FileNotFoundException("The document isn't there any more.", preview.PdfPath);
+		}
 		SaveContext ctx = new SaveContext
 		{
 			User = context?.User,

@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Sde.App.Services;
 using Sde.Data;
 
 namespace Sde.App.Tests;
@@ -23,5 +24,52 @@ public class OtherMacWarningTests
 
 		ui.Dialogs.Answers.Enqueue(true);
 		Assert.True(await ui.Services.ConfirmOpenAsync(path));
+	}
+
+	[AvaloniaFact]
+	public async Task OpeningAnotherDatabase_WhileATaskIsRunning_LeavesTheDatabaseAsItIs()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase other = new TempDatabase();
+		string mine = ui.Store.Database.FilePath;
+		ManualResetEventSlim release = new ManualResetEventSlim();
+		TaskCompletionSource started = new TaskCompletionSource();
+		Task<JobOutcome<int>> running = ui.Services.Jobs.RunAsync("Copying the database", (p, ct) =>
+		{
+			started.SetResult();
+			release.Wait(TimeSpan.FromSeconds(10));
+			return 1;
+		});
+		await started.Task;
+
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(other.Store.Database.FilePath);
+		Assert.Equal(mine, ui.Store.Database.FilePath);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("Wait for \"Copying the database\" to finish, or stop it"));
+
+		// The other ways to switch refuse the same way: the sample database, and back from it.
+		ui.Services.SampleFolder = Path.Combine(ui.Folder, SampleDatabase.FolderName);
+		ui.Dialogs.Answers.Enqueue(true);
+		await ui.Main.OpenSampleDatabase();
+		Assert.Equal(mine, ui.Store.Database.FilePath);
+		ui.Dialogs.Answers.Clear();
+		ui.Main.LeaveSampleDatabaseCommand.Execute(null);
+		Assert.Equal(mine, ui.Store.Database.FilePath);
+		Assert.Equal(3, ui.Dialogs.Notifications.Count(n => n.Contains("to finish, or stop it")));
+
+		release.Set();
+		Assert.True((await running).Completed);
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(other.Store.Database.FilePath);
+		Assert.Equal(other.Store.Database.FilePath, ui.Store.Database.FilePath);
+	}
+
+	[AvaloniaFact]
+	public void Quitting_RemovesThisMacsMarker_SoAnotherMacIsNotWarned()
+	{
+		using UiSession ui = new UiSession();
+		string path = ui.Store.Database.FilePath;
+		string[] Markers() => Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + ".mac-*");
+		Assert.Single(Markers());
+		ui.Services.QuitCleanly();
+		Assert.Empty(Markers());
 	}
 }

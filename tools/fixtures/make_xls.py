@@ -1,7 +1,8 @@
 """Writes the synthetic legacy .xls fixtures used by tests/Sde.Interop.Tests.
 
 Needs xlwt (BSD): python3 -m pip install xlwt, then python3 -I tools/fixtures/make_xls.py
-Writes tests/fixtures/sheets/parcels.xls and tests/fixtures/accela/inspections-wide.xls. All data is invented.
+Writes tests/fixtures/sheets/parcels.xls, tests/fixtures/sheets/percent.xls and tests/fixtures/accela/inspections-wide.xls.
+All data is invented.
 """
 import csv
 import datetime
@@ -52,6 +53,19 @@ def parcels(path):
     wb.save(path)
 
 
+def percent(path):
+    """A damage column shown as a percent: the cells hold 0.5 and 0.125, Excel shows 50% and 12.5%."""
+    wb = xlwt.Workbook(encoding="utf-8")
+    ws = wb.add_sheet("Damage")
+    ws.write(0, 0, "Address")
+    ws.write(0, 1, "Damage")
+    ws.write(1, 0, "123 Example Road")
+    ws.write(1, 1, 0.5, xlwt.easyxf(num_format_str="0%"))
+    ws.write(2, 0, "9 Elm Street")
+    ws.write(2, 1, 0.125, xlwt.easyxf(num_format_str="0.0%"))
+    wb.save(path)
+
+
 def accela(csv_path, path):
     """The Accela fixture as a workbook: plain whole numbers become number cells, everything else text."""
     wb = xlwt.Workbook(encoding="utf-8")
@@ -70,5 +84,6 @@ def accela(csv_path, path):
 
 if __name__ == "__main__":
     parcels(os.path.join(ROOT, "tests", "fixtures", "sheets", "parcels.xls"))
+    percent(os.path.join(ROOT, "tests", "fixtures", "sheets", "percent.xls"))
     accela(os.path.join(ROOT, "tests", "fixtures", "accela", "inspections-wide.csv"),
            os.path.join(ROOT, "tests", "fixtures", "accela", "inspections-wide.xls"))

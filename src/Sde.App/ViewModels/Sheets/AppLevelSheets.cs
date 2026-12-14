@@ -52,7 +52,7 @@ public sealed partial class CrashRecoverySheetViewModel(Func<Task> exportDiagnos
 {
 	public override SheetSize Size => SheetSize.Small;
 
-	public string Message => "SDE didn't close properly last time. Your database is open as it was last saved. If this keeps happening, export the diagnostics and send them with your report.";
+	public string Message => "SDE didn't close properly last time. Your database is open as it was last saved. If this keeps happening, export the diagnostics and send them with your report. The diagnostics hold SDE's logs and settings, with file paths and database file names, and no assessments.";
 
 	[RelayCommand]
 	private Task ExportDiagnostics() => exportDiagnostics();

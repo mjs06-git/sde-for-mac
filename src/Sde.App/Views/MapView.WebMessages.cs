@@ -85,9 +85,9 @@ public partial class MapView
 					break;
 
 				case "mapClicked":
-					if (_vm != null)
+					if (_vm != null && TryLatLon(root, out LatLon clicked))
 					{
-						_vm.ClickMap(root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
+						_vm.ClickMap(clicked.Latitude, clicked.Longitude);
 					}
 					break;
 
@@ -104,9 +104,9 @@ public partial class MapView
 						}
 						bool add = root.TryGetProperty("add", out JsonElement a) && a.GetBoolean();
 						_vm.SelectArea(ids, add);
-						if (root.TryGetProperty("corners", out JsonElement corners))
+						if (root.TryGetProperty("corners", out JsonElement corners) && TryLatLons(corners, out List<LatLon> area))
 						{
-							_vm.NoteArea(corners.EnumerateArray().Select(c => new LatLon(c.GetProperty("lat").GetDouble(), c.GetProperty("lon").GetDouble())).ToList());
+							_vm.NoteArea(area);
 						}
 					}
 					break;
@@ -129,19 +129,20 @@ public partial class MapView
 				case "markerDragged":
 					if (_vm != null && Guid.TryParse(root.GetProperty("id").GetString(), out Guid dragId))
 					{
-						LatLon to = new(root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
-						_ = _vm.DragStructureAsync(dragId, to);
+						if (TryLatLon(root, out LatLon to))
+						{
+							_ = _vm.DragStructureAsync(dragId, to);
+						}
+						else
+						{
+							QueueWebPush();   // puts the dot back where it was
+						}
 					}
 					break;
 
 				case "sketchChanged":
-					if (_vm != null)
+					if (_vm != null && TryLatLons(root.GetProperty("points"), out List<LatLon> pts))
 					{
-						List<LatLon> pts = new();
-						foreach (JsonElement el in root.GetProperty("points").EnumerateArray())
-						{
-							pts.Add(new LatLon(el.GetProperty("lat").GetDouble(), el.GetProperty("lon").GetDouble()));
-						}
 						bool finished = root.TryGetProperty("finished", out JsonElement f) && f.GetBoolean();
 						_vm.SketchChanged(_vm.IsEdit && finished ? SnapSketch(pts) : pts, finished);
 						QueueWebPush();
@@ -149,7 +150,7 @@ public partial class MapView
 					break;
 
 				case "setMode":
-					if (_vm != null && Enum.TryParse(root.GetProperty("mode").GetString(), out MapMode mode))
+					if (_vm != null && Enum.TryParse(root.GetProperty("mode").GetString(), out MapMode mode) && Enum.IsDefined(mode))
 					{
 						_vm.SetModeCommand.Execute(mode);
 					}
@@ -219,10 +220,10 @@ public partial class MapView
 					break;
 
 				case "menuAction":
-					if (_vm != null)
+					if (_vm != null && TryLatLon(root, out LatLon menuAt))
 					{
 						Guid? target = root.TryGetProperty("id", out JsonElement idEl) && Guid.TryParse(idEl.GetString(), out Guid tid) ? tid : null;
-						_ = _vm.MenuAction(root.GetProperty("action").GetString(), target, root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
+						_ = _vm.MenuAction(root.GetProperty("action").GetString(), target, menuAt.Latitude, menuAt.Longitude);
 					}
 					break;
 
@@ -308,6 +309,32 @@ public partial class MapView
 		}
 	}
 
+	/// <summary>A position the page sent: finite, latitude within 90 and longitude within 180.</summary>
+	internal static bool ValidLatLon(double lat, double lon) =>
+		double.IsFinite(lat) && double.IsFinite(lon) && Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180;
+
+	/// <summary>The element's position (its "lat" and "lon", or the names given), when it is a valid one.</summary>
+	private static bool TryLatLon(JsonElement el, out LatLon at, string lat = "lat", string lon = "lon")
+	{
+		at = new LatLon(el.GetProperty(lat).GetDouble(), el.GetProperty(lon).GetDouble());
+		return ValidLatLon(at.Latitude, at.Longitude);
+	}
+
+	/// <summary>Every position in the array, or false when any of them isn't valid.</summary>
+	private static bool TryLatLons(JsonElement array, out List<LatLon> points)
+	{
+		points = new List<LatLon>();
+		foreach (JsonElement el in array.EnumerateArray())
+		{
+			if (!TryLatLon(el, out LatLon at))
+			{
+				return false;
+			}
+			points.Add(at);
+		}
+		return true;
+	}
+
 	/// <summary>
 	/// A Command shortcut the window's menus define, pressed while the page has the focus (the page doesn't pass key
 	/// presses on to the app, so it sends the ones the menus use). The digits are the sidebar's pages in its order.
@@ -332,8 +359,8 @@ public partial class MapView
 			"o" => main.Settings.OpenDatabaseCommand,
 			"f" => main.FindCommand,
 			"z" => shift ? main.RedoCommand : main.UndoCommand,
-			"[" => main.PreviousStepCommand,
-			"]" => main.NextStepCommand,
+			"[" => alt ? main.PreviousStepCommand : main.GoBackCommand,
+			"]" => alt ? main.NextStepCommand : main.GoForwardCommand,
 			"escape" => main.EscapeCommand,
 			_ => null,
 		};

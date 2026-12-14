@@ -451,6 +451,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
 	[RelayCommand]
 	private async Task NewDatabase()
 	{
+		if (!_app.CanSwitchDatabase())
+		{
+			return;
+		}
 		string path = await _app.Dialogs.SaveFileAsync("Create a new, empty SDE database", "SDE " + DateTime.Today.ToString("yyyy-MM-dd") + ".sqlite", "SDE database", "sqlite");
 		if (path == null)
 		{

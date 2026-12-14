@@ -42,6 +42,9 @@ public sealed class ComplianceReportOptions
 
 	/// <summary>Date printed in the footer; default DateTime.Now.</summary>
 	public DateTime? GeneratedOn { get; init; }
+
+	/// <summary>Leave out the Owner column.</summary>
+	public bool LeaveOutOwnerDetails { get; init; }
 }
 
 /// <summary>
@@ -173,11 +176,17 @@ public static class ComplianceReport
 		List<ComplianceRow> closed = rows.Where(r => !r.Case.IsOpen).ToList();
 		Column[] columns =
 		{
-			new Column("Address", 1.9), new Column("Owner", 1.3), new Column("Kind", 0.45), new Column("Path", 1.25),
+			new Column("Address", o.LeaveOutOwnerDetails ? 3.2 : 1.9), new Column("Owner", 1.3), new Column("Kind", 0.45), new Column("Path", 1.25),
 			new Column("Permit", 0.85), new Column("Deadline", 1.0), new Column("ICC", 0.85), new Column("ICC amount", 0.85, ParagraphAlignment.Right),
 			new Column("EC", 0.75), new Column("Final insp.", 0.8),
 		};
-		Kit.Data(sec, "Open cases", columns, open.Select(Cells));
+		Func<ComplianceRow, string[]> cells = Cells;
+		if (o.LeaveOutOwnerDetails)
+		{
+			columns = columns.Where((_, i) => i != OwnerColumn).ToArray();
+			cells = r => Cells(r).Where((_, i) => i != OwnerColumn).ToArray();
+		}
+		Kit.Data(sec, "Open cases", columns, open.Select(cells));
 		if (open.Any(r => r.IsOverdue))
 		{
 			Kit.Note(sec, "Overdue: the deadline has passed and the case is still open.");
@@ -185,10 +194,12 @@ public static class ComplianceReport
 		if (closed.Count > 0)
 		{
 			Kit.Gap(sec, 10);
-			Kit.Data(sec, "Closed cases", columns, closed.Select(Cells));
+			Kit.Data(sec, "Closed cases", columns, closed.Select(cells));
 		}
 		return doc;
 	}
+
+	private const int OwnerColumn = 1;
 
 	private static string[] Cells(ComplianceRow r)
 	{

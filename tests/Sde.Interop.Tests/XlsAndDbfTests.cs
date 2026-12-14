@@ -1,4 +1,6 @@
+using ClosedXML.Excel;
 using Sde.Core;
+using Sde.Interop.Internal;
 
 
 namespace Sde.Interop.Tests;
@@ -205,5 +207,43 @@ public class XlsAndDbfTests
 	{
 		NotSupportedException ex = Assert.Throws<NotSupportedException>(() => EnterpriseImport.ReadTable("/tmp/notes.docx"));
 		Assert.Contains("notes.docx", ex.Message);
+	}
+
+	// ───────────────────────── percent cells ─────────────────────────
+
+	/// <summary>A cell Excel shows as 50% holds 0.5; it reads as 50, the same number the text "50%" gives.</summary>
+	[Fact]
+	public void PercentFormattedCells_ReadAsTheNumberShown_InXlsAndXlsx()
+	{
+		Assert.True(Text.TryParseDecimal("50%", out decimal typed));
+		SourceTable xls = EnterpriseImport.ReadTable(Sheets("percent.xls"));
+		Assert.Equal(new[] { typed.ToString(System.Globalization.CultureInfo.InvariantCulture), "12.5" }, xls.Rows.Select(r => r[xls.IndexOf("Damage")]));
+
+		string path = Path.Combine(Path.GetTempPath(), "sde-percent-" + Guid.NewGuid().ToString("N") + ".xlsx");
+		try
+		{
+			using (XLWorkbook wb = new XLWorkbook())
+			{
+				IXLWorksheet ws = wb.AddWorksheet("Damage");
+				ws.Cell(1, 1).Value = "Address";
+				ws.Cell(1, 2).Value = "Damage";
+				ws.Cell(2, 1).Value = "123 Example Road";
+				ws.Cell(2, 2).Value = 0.5;
+				ws.Cell(2, 2).Style.NumberFormat.Format = "0%";
+				ws.Cell(3, 1).Value = "9 Elm Street";
+				ws.Cell(3, 2).Value = 0.125;
+				ws.Cell(3, 2).Style.NumberFormat.NumberFormatId = 10;   // Excel's built-in "0.00%"
+				ws.Cell(4, 1).Value = "45 Oak Street";
+				ws.Cell(4, 2).Value = 75;
+				ws.Cell(4, 2).Style.NumberFormat.Format = "0.0 \\%";      // an escaped sign: shown as 75.0 %, not scaled
+				wb.SaveAs(path);
+			}
+			SourceTable xlsx = EnterpriseImport.ReadTable(path);
+			Assert.Equal(new[] { "50", "12.5", "75" }, xlsx.Rows.Select(r => r[xlsx.IndexOf("Damage")]));
+		}
+		finally
+		{
+			File.Delete(path);
+		}
 	}
 }

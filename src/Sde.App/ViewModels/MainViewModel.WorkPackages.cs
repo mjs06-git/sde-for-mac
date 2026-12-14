@@ -35,6 +35,10 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private async Task OpenWorkPackage()
 	{
+		if (!_app.CanSwitchDatabase())
+		{
+			return;
+		}
 		IReadOnlyList<string> picked = await _app.Dialogs.PickFilesAsync("Open a work package", false, "SDE work package", "*" + WorkPackages.Extension);
 		if (picked == null || picked.Count == 0)
 		{

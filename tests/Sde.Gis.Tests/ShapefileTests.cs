@@ -55,6 +55,10 @@ public class ShapefileTests
 			Assert.Contains("no Shapefile", none.Message);
 			GisException two = Assert.Throws<GisException>(() => GisFile.Read(Zip("two.zip", Parts("a/").Concat(new[] { ("b/other.shp", Fixtures.Town("parcels-stateplane.shp")) }).ToArray())));
 			Assert.Contains("2 Shapefiles", two.Message);
+			// The same name in two folders is two Shapefiles, not one made of both.
+			GisException twoYears = Assert.Throws<GisException>(() => GisFile.Read(Zip("years.zip", Parts("2023/").Concat(Parts("2024/")).ToArray())));
+			Assert.Contains("2 Shapefiles", twoYears.Message);
+			Assert.Contains("2024/parcels-stateplane.shp", twoYears.Message);
 		}
 		finally
 		{

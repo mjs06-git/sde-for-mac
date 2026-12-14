@@ -95,6 +95,42 @@ public class EventArchiveTests
 	}
 
 	[Fact]
+	public void Archive_KeepsNoOtherEventsData_InCustomFieldsSettingsOrFreePages()
+	{
+		using Setup t = new Setup();
+		SdeStore s = t.Office.Store;
+		t.Other.Property.OwnerLastName = "Quillfeather";
+		s.SaveAssessment(t.Other);
+		Guid field = Guid.NewGuid();
+		string ranchBatch = s.Database.Read(c => Dapper.SqlMapper.ExecuteScalar<string>(c,
+			"SELECT BatchId FROM EditHistory WHERE AssessmentID = @id AND BatchId IS NOT NULL LIMIT 1", new { id = t.RanchId }))
+			?? throw new InvalidOperationException("The sample has no batch on Ranch.");
+		s.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c, """
+			INSERT INTO CustomField (CustomFieldID, CustomField) VALUES (@field, 'Permit');
+			INSERT INTO CustomField_Results (ObjectIdentifier, CustomFieldID, Result, ResultType)
+				VALUES (@ranch, @field, 'P-1', 'property'), (@other, @field, 'P-2 Quillfeather', 'property'), (@otherVisit, @field, 'P-3', 'assessment');
+			INSERT INTO MacSetting (Key, Value) VALUES ('Merge.elsewhere', @merge), ('Reverted.elsewhere', ''), ('Reverted.' || @ranchBatch, '');
+			""", new
+		{
+			field, ranch = t.Ranch.Property.PropertyID, other = t.Other.Property.PropertyID, otherVisit = t.Other.Assessment.AssessmentID,
+			merge = "{\"MergePropertyID\":\"" + t.Other.Property.PropertyID + "\",\"Owner\":\"Quillfeather\"}", ranchBatch,
+		}, tx));
+		s.Database.Read(c => Dapper.SqlMapper.Execute(c, "PRAGMA wal_checkpoint(TRUNCATE)"));
+		string source = Path.Combine(t.Office.Folder, "source.sqlite");
+		s.Database.Read(c => Dapper.SqlMapper.Execute(c, "VACUUM INTO @source", new { source }));
+
+		EventArchive.Write(s, t.Flood.EventID, t.Target);
+
+		SdeStore archive = new SdeStore(SdeDatabase.Open(t.Target));
+		Assert.Equal(new[] { "P-1" }, archive.Database.Read(c => Dapper.SqlMapper.Query<string>(c, "SELECT Result FROM CustomField_Results")));
+		Assert.Equal(new[] { "Reverted." + ranchBatch }, archive.Database.Read(c => Dapper.SqlMapper.Query<string>(c,
+			"SELECT Key FROM MacSetting WHERE Key LIKE 'Merge.%' OR Key LIKE 'Reverted.%'")));
+		Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+		Assert.DoesNotContain("Quillfeather", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(t.Target)));
+		Assert.True(new FileInfo(t.Target).Length < new FileInfo(source).Length);
+	}
+
+	[Fact]
 	public void Archive_CopiesASharedStructure_AndLeavesItHere()
 	{
 		using Setup t = new Setup();

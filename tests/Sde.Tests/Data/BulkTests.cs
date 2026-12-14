@@ -70,6 +70,28 @@ public class BulkTests
 	}
 
 	[Fact]
+	public void ApplyChanges_ToTwoAssessmentsOfOneStructure_WritesTheStructureFieldOnce_AndRevertPutsItBack()
+	{
+		using TempDatabase t = new TempDatabase();
+		PropertyRecord p = t.Store.SaveProperty(new PropertyRecord { StreetNumber = "9", StreetName = "Elm", StructureTypeID = 1 });
+		List<Guid> ids = new List<Guid>();
+		for (int i = 0; i < 2; i++)
+		{
+			AssessmentFile f = t.Store.CreateAssessment(p.PropertyID, false);
+			t.Store.SaveAssessment(f);
+			ids.Add(f.Assessment.AssessmentID);
+		}
+		int ae = t.Store.Reference.OfType(LookupTypes.FirmZone).Single(l => l.LookupFieldName == "AE").LookupID;
+
+		BulkResult r = t.Store.ApplyChanges(ids, new[] { new FieldChange("Property.FIRMZone", ae) }, SaveContext.Batch(SaveVia.BulkEdit));
+
+		Assert.Equal(ae, t.Store.LoadAssessment(ids[0]).Property.FIRMZone);
+		Assert.Single(t.Store.GetBatch(r.BatchId), h => h.Field == "Property.FIRMZone");
+		t.Store.RevertBatch(r.BatchId);
+		Assert.Null(t.Store.LoadAssessment(ids[0]).Property.FIRMZone);
+	}
+
+	[Fact]
 	public void SearchFields_AreFemasList()
 	{
 		using TempDatabase t = new TempDatabase();

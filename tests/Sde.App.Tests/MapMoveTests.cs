@@ -83,6 +83,26 @@ public class MapMoveTests
 	}
 
 	[AvaloniaFact]
+	public void DecliningTheSameDragTwice_PutsTheWebMapsDotBackEachTime()
+	{
+		(UiSession ui, MapView view, MapPointViewModel river) = SetLocationAtRiver();
+		using (ui)
+		{
+			string drag = "{\"type\":\"markerDragged\",\"id\":\"" + river.Id + "\",\"lat\":39.1035,\"lon\":-84.5125}";
+			for (int i = 0; i < 2; i++)
+			{
+				view.OnWebMessage(drag);
+				ui.Pump();
+				int before = view.WebPushRequests;
+				Assert.IsType<MoveStructureSheetViewModel>(ui.Main.Sheets.Current).Cancel();
+				ui.Pump();
+				// The page drew the dot where it was dropped; nothing in the state changed, so only this push puts it back.
+				Assert.True(view.WebPushRequests > before);
+			}
+		}
+	}
+
+	[AvaloniaFact]
 	public void FinalAndCheckedOutAssessments_CantBeMoved_AndSaySo()
 	{
 		(UiSession ui, MapView view, MapPointViewModel river) = SetLocationAtRiver();

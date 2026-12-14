@@ -64,8 +64,10 @@ public sealed class RoundTripPreview
 	public List<string> MissingColumns { get; } = new();
 
 	/// <summary>
-	/// The file was exported with owner details left out, so its owner columns are blank. They are not imported, so
-	/// nothing about an owner is erased.
+	/// The file was exported with owner details left out, so a blank owner cell is no change and nothing about an owner is
+	/// erased. In a file SDE marked (<see cref="ExcelExport.OwnersLeftOutProperty"/>) a value typed into an owner cell is an
+	/// edit to that row; a file without the mark (from 4.0.0) counts as left out only when every owner cell is blank, and
+	/// then its owner columns are not imported at all.
 	/// </summary>
 	public bool OwnerDetailsLeftOut { get; internal set; }
 
@@ -189,15 +191,27 @@ public static class ExcelRoundTrip
 		imported = imported.OrderBy(c => IndexOf(c.Field)).ToList();
 
 		List<(int Export, int Sheet, FieldInfo Field)> owner = imported.Where(c => c.Field.Model == FieldModel.Property && OwnerMembers.Contains(c.Field.Member)).ToList();
-		bool ownerLeftOut = owner.Count > 0 && table.Rows.Count > 0 && table.Rows.All(r => owner.All(c => string.IsNullOrWhiteSpace(r[c.Sheet])));
+		bool marked = table.Path != null && ExcelExport.OwnersLeftOut(table.Path);
+		bool ownerLeftOut = owner.Count > 0 && table.Rows.Count > 0 && (marked || table.Rows.All(r => owner.All(c => string.IsNullOrWhiteSpace(r[c.Sheet]))));
+		HashSet<int> blankIsNoChange = null;
 		if (ownerLeftOut)
 		{
 			preview.OwnerDetailsLeftOut = true;
+			string reason = marked
+				? "The file was exported without owner details, so a blank cell in these columns changes nothing. A value typed in is imported."
+				: "The file was exported without owner details, so these columns are blank. Nothing is erased.";
 			foreach ((int export, _, _) in owner)
 			{
-				preview.NotImported.Add(new ExportColumn(info[export].Header, null, "The file was exported without owner details, so these columns are blank. Nothing is erased."));
+				preview.NotImported.Add(new ExportColumn(info[export].Header, null, reason));
 			}
-			imported.RemoveAll(c => owner.Contains(c));
+			if (marked)
+			{
+				blankIsNoChange = owner.Select(c => c.Export).ToHashSet();
+			}
+			else
+			{
+				imported.RemoveAll(c => owner.Contains(c));
+			}
 		}
 
 		Dictionary<Guid, AssessmentFile> found = new();
@@ -235,21 +249,21 @@ public static class ExcelRoundTrip
 				row.Status = RoundTripStatus.Locked;
 				continue;
 			}
-			Work(row, sheetRow, found[id], imported, store, calculator, reference);
+			Work(row, sheetRow, found[id], imported, blankIsNoChange, store, calculator, reference);
 		}
 		return preview;
 	}
 
 	/// <summary>Reads each cell that differs from what the export would write today and applies it to a copy.</summary>
 	private static void Work(RoundTripRow row, SourceRow sheetRow, AssessmentFile before, List<(int Export, int Sheet, FieldInfo Field)> columns,
-		SdeStore store, AssessmentCalculator calculator, ReferenceData reference)
+		HashSet<int> blankIsNoChange, SdeStore store, AssessmentCalculator calculator, ReferenceData reference)
 	{
 		IReadOnlyList<string> today = ExcelExport.Rows(new[] { before }, reference)[0];
 		AssessmentFile after = null;
 		foreach ((int export, int sheet, FieldInfo field) in columns)
 		{
 			string cell = sheetRow[sheet];
-			if (cell.Trim() == today[export].Trim())
+			if (cell.Trim() == today[export].Trim() || (cell.Trim().Length == 0 && blankIsNoChange?.Contains(export) == true))
 			{
 				continue;
 			}

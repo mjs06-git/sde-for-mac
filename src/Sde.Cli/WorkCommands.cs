@@ -72,6 +72,7 @@ public static class WorkCommands
 		{
 			throw new ArgumentException("No assessment " + ids.First(id => files.All(f => f.Assessment.AssessmentID != id)));
 		}
+		files.ForEach(RefuseDeleted);
 		MethodsSettings methods = s.GetMethods();
 		IReadOnlyList<RecalculationRow> rows = EventRecalculation.Preview(files, s.Calculator, s.Reference, methods.SubstantialPercent, methods.ClosePercent);
 		// The same skip rule as the app's sheet: Final, Letter sent and checked-out assessments are left alone.
@@ -129,6 +130,15 @@ public static class WorkCommands
 		return 0;
 	}
 
+	/// <summary>The rule the MCP tools apply: an assessment, or its structure, in Recently deleted is not changed.</summary>
+	private static void RefuseDeleted(AssessmentFile file)
+	{
+		if (!file.Assessment.Active || file.Property == null || !file.Property.Active)
+		{
+			throw new ArgumentException($"Assessment {file.Assessment.AssessmentID} is in Recently deleted in SDE, so it can't be changed here.");
+		}
+	}
+
 	/// <summary>Changes fields on one assessment with the MCP edit tools' rules, as one batch in edit history.</summary>
 	public static int Edit(SdeStore s, Guid id, IReadOnlyList<string> assignments, bool json)
 	{
@@ -146,6 +156,7 @@ public static class WorkCommands
 			throw new ArgumentException($"One command changes at most {EditTools.MaxChanges} fields.");
 		}
 		AssessmentFile check = s.LoadAssessment(id) ?? throw new ArgumentException("No assessment " + id);
+		RefuseDeleted(check);
 		EditTools.RefuseLocked(s, id, "the sde command");
 		// Every value is checked on a copy first, so a refused value changes nothing.
 		List<FieldInputChange> resolved = EditTools.Resolve(check, changes, s);

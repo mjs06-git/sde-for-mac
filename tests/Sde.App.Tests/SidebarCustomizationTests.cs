@@ -139,5 +139,19 @@ public class SidebarCustomizationTests
 		ui.Main.Structures.DatabaseChanged();
 		ui.Pump();
 		Assert.Equal(new[] { "Charlie", "Bravo", "Alpha", "Delta" }, Titles());
+
+		// A renamed view keeps its place.
+		ui.Main.Structures.RenameSavedView("Charlie", "Echo");
+		ui.Pump();
+		Assert.Equal(new[] { "Echo", "Bravo", "Alpha", "Delta" }, Titles());
+
+		// A deleted view leaves the order, so a new view of the same name goes after the ordered ones, not back in its old place.
+		ui.Main.Structures.DeleteViewCommand.Execute("Bravo");
+		ui.Pump();
+		Assert.DoesNotContain("Bravo", ui.Store.GetSetting<List<string>>(MainViewModel.SavedViewOrderKey));
+		ui.Store.SaveView("Bravo", "{\"Search\":\"Bravo\"}");
+		ui.Main.Structures.DatabaseChanged();
+		ui.Pump();
+		Assert.Equal(new[] { "Echo", "Alpha", "Bravo", "Delta" }, Titles());
 	}
 }

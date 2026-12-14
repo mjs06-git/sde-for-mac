@@ -13,8 +13,14 @@ public sealed partial class MainViewModel
 	/// </summary>
 	public async Task OpenExternalAsync(string target)
 	{
-		if (string.IsNullOrWhiteSpace(target) || Sheets.HasSheet)
+		if (string.IsNullOrWhiteSpace(target))
 		{
+			return;
+		}
+		if (Sheets.HasSheet)
+		{
+			string what = target.StartsWith(SdeLink.Scheme + ":", StringComparison.OrdinalIgnoreCase) ? "the link" : Path.GetFileName(target);
+			_app.Dialogs.Notify("Close the sheet that is open", $"SDE can't open {what} while a sheet is open. Close the sheet, then open {what} again.");
 			return;
 		}
 		string extension = Path.GetExtension(target);

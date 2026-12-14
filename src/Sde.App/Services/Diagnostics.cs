@@ -1,16 +1,18 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Sde.Data;
 
 namespace Sde.App.Services;
 
 /// <summary>
 /// Help, then Export Diagnostics: one zip to attach when reporting a problem. It holds the logs, the app's settings
-/// without the name written in edit history, and a short "about" file (versions, schema, database size). No assessment
-/// data and no database.
+/// without the name written in edit history, and a short "about" file (versions, schema, database size). File paths in
+/// the logs and settings name the home folder as "~". No assessment data and no database.
 /// </summary>
 public static class Diagnostics
 {
@@ -24,19 +26,27 @@ public static class Diagnostics
 			AddText(zip, "about.txt", About(store));
 			JsonNode json = JsonSerializer.SerializeToNode(settings);
 			json!.AsObject().Remove(nameof(AppSettings.YourName));
-			AddText(zip, "app-settings.json", json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+			// Relaxed escaping keeps a non-ASCII home folder as written, so it is found and replaced.
+			AddText(zip, "app-settings.json", HomeAsTilde(json.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
 			if (Directory.Exists(AppLog.Folder))
 			{
 				foreach (string log in Directory.GetFiles(AppLog.Folder, "sde-*.log").Order())
 				{
 					// The log may be written to while it is copied.
 					using FileStream source = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-					using Stream entry = zip.CreateEntry("Logs/" + Path.GetFileName(log)).Open();
-					source.CopyTo(entry);
+					using StreamReader reader = new StreamReader(source);
+					AddText(zip, "Logs/" + Path.GetFileName(log), HomeAsTilde(reader.ReadToEnd()));
 				}
 			}
 		}
 		File.Move(partial, zipPath, overwrite: true);
+	}
+
+	/// <summary>The home folder (which carries the Mac account's name) written as "~", but not inside a longer name such as /Users/patricia.</summary>
+	private static string HomeAsTilde(string text)
+	{
+		string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd('/');
+		return home.Length == 0 ? text : Regex.Replace(text, Regex.Escape(home) + @"(?![\w-])", "~");
 	}
 
 	private static string About(SdeStore store)
