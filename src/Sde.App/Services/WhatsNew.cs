@@ -35,7 +35,7 @@ public sealed record WhatsNewGroup(string Heading, string Icon, IReadOnlyList<Wh
 /// </summary>
 public static class WhatsNew
 {
-	/// <summary>The version these notes are for, as the heading shows it ("What's new in SDE 3.5").</summary>
+	/// <summary>The version these notes are for, as the heading shows it ("What's new in SDE 4.0").</summary>
 	public const string Version = "4.0";
 
 	/// <summary>The sheet's large heading.</summary>

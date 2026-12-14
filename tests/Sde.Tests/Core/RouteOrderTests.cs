@@ -114,6 +114,18 @@ public class RouteOrderTests
 		Assert.Equal(Order(RouteOrder.Plan(stops)), Order(RouteOrder.Plan(stops)));
 	}
 
+	[Fact]
+	public void TheInteractiveBudget_HoldsAboveTheMatrixLimit()
+	{
+		// Above MatrixLimit nearest neighbour itself is quadratic, so it has to watch the deadline too.
+		RouteStop[] stops = RandomStops(40_000, 19);
+		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+		RoutePlan plan = RouteOrder.Plan(stops, 39.1, -84.5, RouteOrder.InteractiveBudget);
+		clock.Stop();
+		Assert.True(clock.ElapsedMilliseconds < 5000, $"{clock.ElapsedMilliseconds} ms");
+		Assert.Equal(stops.Select(s => s.Id).Order(), plan.Stops.Select(s => s.Id).Order());
+	}
+
 	[Theory]
 	[InlineData(1500)]
 	[InlineData(3000)]
