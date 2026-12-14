@@ -1,5 +1,10 @@
 # Step 4 test report: does the Mac SDE work?
 
+On 2026-12-14 (v4.0.1), 3,042 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
+installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and one list test
+failed intermittently because of how it picked its row, not because of the app; it was fixed before the release.
+"v4.0.1" below has the details and the speed benchmarks beside the 4.0 baselines.
+
 On 2026-12-01 (v3.5 plus PRs 49-70), 1,857 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the
 answer key installed: Core 451, App (UI) 505, Interop 336, Gis 211, Field 162, Reports 109 and Mcp 83. One was
 skipped: the GeoPackage check needs GDAL's validator. Every answer-key test ran and passed. Releases now also run
@@ -255,8 +260,8 @@ subtype.
 closely, but a refresh on a Mac is the final reference.
 
 ## v4.0: speed baselines before the speed work
-v4.0 plans to speed up recalculation, the quality checks and list refreshes. These numbers were taken on 2026-12-10,
-before any of that work, so each change can be measured against them. `tests/Sde.Benchmarks` (BenchmarkDotNet 0.15.8)
+v4.0 set out to speed up recalculation, the quality checks and list refreshes. These numbers were taken on 2026-12-10,
+before any of that work, so each change could be measured against them ("v4.0.1" below has them again). `tests/Sde.Benchmarks` (BenchmarkDotNet 0.15.8)
 runs them from the repository root:
 
 ```bash
@@ -316,6 +321,57 @@ Most of each test's time goes to filling the database. The 50,000 test is marked
 Merged line coverage, counting a line as covered when any test project covers it, was 91.72 %
 (24,408 of 26,612 lines) before these tests. CI now fails below 91 % (`tools/coverage_floor.py`). Sde.App.Tests writes
 no coverage report, so the app project's own code is not in the figure.
+
+## v4.0.1: the audit fixes
+4.0.1 fixes problems found in an audit of 4.0.0 (PRs 126 to 134). It changes neither the calculation nor the database,
+but two fixes touch how results are classified against a database's own thresholds, so the answer-key tests ran again.
+They need FEMA's installer unpacked by `tools/answer-key/setup.sh`; its `extracted/`, `decomp/` and
+`reference/OriginalCalc/` folders were copied into the checkout's ignored folders for this run, and all 34 ran and
+passed. The run was of PRs 126 to 132 together; PR 133 came after it.
+
+| Project | Passed | Skipped | Failed |
+|---|---|---|---|
+| Sde.Tests (calculation, data, command line, answer key) | 1,225 | 0 | 0 |
+| Sde.App.Tests (the app, rendered off-screen) | 749 | 0 | 1 |
+| Sde.Interop.Tests | 435 | 0 | 0 |
+| Sde.Gis.Tests | 222 | 1 (needs GDAL) | 0 |
+| Sde.Field.Tests (phone form) | 195 | 0 | 0 |
+| Sde.Reports.Tests | 128 | 0 | 0 |
+| Sde.Mcp.Tests (AI assistant server) | 88 | 0 | 0 |
+
+The run included the `Category=Slow` tests (the 50,000-structure scale test), and the timed tests passed on their first
+run. The one failure, `ListPowerUiTests.CheckedTotals_FollowAnEditToTheCheckedRows_AndASwapToOthersOfTheSameCount`,
+also failed in a second full run and once in three runs of its class alone. Each time, the assessment it checked
+already showed "Actual cash value $0 · Damages $0", so doubling its base cost left the text the same and
+`Assert.NotEqual` failed. The test now picks assessments that have a value and damage, each a different value, and
+passed five runs in a row; the totals themselves follow the edit.
+
+### Speed against the 4.0 baselines
+`tests/Sde.Benchmarks` ran again on 2026-12-14 on the same Mac (Apple M3 Max, 14 cores, 36 GB, macOS 27.2.1,
+.NET 10.0.13). No other test runs were using it; the load average was 4 to 5 from the desktop apps that were open.
+Every result's error margin is 2 % of its mean or less.
+
+| Benchmark | 2026-12-10 | 4.0.1 | Allocated (4.0.1) |
+|---|---|---|---|
+| `CalculationBenchmarks.RecalculateOne` | 7.07 µs | 6.82 µs | 18 KB |
+| `CalculationBenchmarks.Recalculate1000` | 9.94 ms | 9.04 ms | 17.6 MB |
+| `QualityBenchmarks.CheckWithStatus` (1,000) | 26.8 ms | 27.4 ms | 43.8 MB |
+| `QualityBenchmarks.CheckWithStatus` (10,000) | 493 ms | 484 ms | 529 MB |
+| `StoreBenchmarks.ListStructures` | 53.3 ms | 50.5 ms | 14.1 MB |
+| `StoreBenchmarks.LoadAllAssessments` | 1,096 ms | 1,075 ms | 250 MB |
+| `DepthBenchmarks.EstimateOne` | 23.4 µs | 21.9 µs | 33 KB |
+| `DepthBenchmarks.Estimate10000WithIndex` | 162 ms | 160 ms | 285 MB |
+| `RouteBenchmarks.Plan` (500) | 3.04 ms | 16.5 ms | 1.9 MB |
+| `RouteBenchmarks.Plan` (2,000) | 63.3 ms | 1,362 ms | 30.6 MB |
+
+All but route planning are within 10 % of the baseline. Route planning is slower because 4.0 added an Or-opt pass
+(PR 88, merged after the baselines were taken), which made a 500-stop route 2.1 % shorter. Up to 2,000 stops it runs
+to the end, so 2,000 scattered stops take 1.4 s. Above 2,000 the app's 2-second limit now holds: 40,000 stops took
+18.6 s before 4.0.1 and finish within it now (`RouteOrderTests.TheInteractiveBudget_HoldsAboveTheMatrixLimit`).
+
+### Coverage floor
+Merged line coverage on CI's Linux run, after PRs 126 to 132, is 91.49 % (27,691 of 30,268 lines), up from 91.41 % at
+the audit. A full macOS run gives 91.51 %. CI now fails below 91.4 %.
 
 ## Not covered
 - **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the

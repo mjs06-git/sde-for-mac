@@ -92,11 +92,12 @@ jobs:
           --filter "Category!=Slow"
           ${{ runner.os == 'Linux' && '--collect:"XPlat Code Coverage"' || '' }}
 
-      # Fails when merged line coverage drops below the floor: 91.72% when it was set (2026-12-10, on macOS). Raise it as
-      # coverage grows. Sde.App.Tests writes no coverage report, so the app's own code isn't counted.
+      # Fails when merged line coverage drops below the floor: 91.72% when it was set (2026-12-10, on macOS), 91.49% here
+      # on Linux for 4.0.1 (2026-12-14). Raise it as coverage grows. Sde.App.Tests writes no coverage report, so the
+      # app's own code isn't counted.
       - name: Check line coverage
         if: runner.os == 'Linux'
-        run: python3 tools/coverage_floor.py TestResults 91
+        run: python3 tools/coverage_floor.py TestResults 91.4
 
       # A snapshot test that fails saves its render in the temporary folder (SnapshotTests); keep those with the results.
       - name: Collect failed snapshot renders
