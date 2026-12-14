@@ -100,7 +100,7 @@ public static class RouteOrder
 		}
 		else
 		{
-			route = NearestNeighbour(placed, start);
+			route = NearestNeighbour(placed, start, deadline);
 			TwoOpt(route, start, deadline);
 			if (orOpt)
 			{
@@ -158,7 +158,8 @@ public static class RouteOrder
 		return total;
 	}
 
-	private static List<RouteStop> NearestNeighbour(List<RouteStop> stops, RouteStop start)
+	/// <summary>Nearest neighbour; once the deadline passes, the stops not yet placed follow in their given order.</summary>
+	private static List<RouteStop> NearestNeighbour(List<RouteStop> stops, RouteStop start, long deadline)
 	{
 		List<RouteStop> route = new List<RouteStop>(stops.Count);
 		List<RouteStop> left = new List<RouteStop>(stops);
@@ -185,6 +186,11 @@ public static class RouteOrder
 			current = left[best];
 			left.RemoveAt(best);
 			route.Add(current);
+			if (Expired(deadline))
+			{
+				route.AddRange(left);
+				break;
+			}
 		}
 		return route;
 	}
