@@ -409,6 +409,8 @@ internal static class SheetReader
 	/// <summary>RFC 4180: comma-separated, double-quoted fields may contain commas, quotes ("") and line breaks.</summary>
 	internal static List<(int, List<string>)> ParseCsv(string text)
 	{
+		// Excel's "CSV (Macintosh)" ends lines with a lone carriage return; every line ending is read as one break.
+		text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 		List<(int, List<string>)> rows = new List<(int, List<string>)>();
 		List<string> fields = new List<string>();
 		StringBuilder field = null;

@@ -28,7 +28,8 @@ public class CsvReaderTests
 	[Theory]
 	[InlineData("a,\"b\nc\"\nd,e\n", "1: a|b\\nc ; 3: d|e")]           // a line break inside quotes stays in the field
 	[InlineData("a,b\r\nc,d", "1: a|b ; 2: c|d")]                      // Windows line endings, no final line break
-	[InlineData("a\rb,c\n", "1: ab|c")]                                // a lone carriage return is dropped
+	[InlineData("a,b\rc,d\r", "1: a|b ; 2: c|d")]                    // Excel's "CSV (Macintosh)" ends lines with a lone carriage return
+	[InlineData("a,\"b\rc\"\rd,e", "1: a|b\\nc ; 3: d|e")]          // inside quotes it is a line break in the field
 	[InlineData("\"ab\"cd,e\n", "1: abcd|e")]                          // text after a closing quote joins the field, as Excel reads it
 	[InlineData("a,\"\"\n,\n", "1: a| ; 2: |")]                        // an empty quoted field, and a line of only a comma
 	public void ParseCsv_SplitsOddLinesTheWayExcelDoes(string text, string expected)
