@@ -67,6 +67,9 @@ public sealed partial class StructuresViewModel
 
 	private TeamRecord[] _teams = Array.Empty<TeamRecord>();
 
+	/// <summary>The event of the assignment each row's team comes from, so a change under All events acts on that one.</summary>
+	private Dictionary<Guid, Guid?> _teamEvents = new();
+
 	/// <summary>The event the team column and the inline team change use: the event chosen in the sidebar, or none for every event.</summary>
 	private Guid? TeamEventId => _app.Scope.IsAll ? null : _app.Scope.EventId;
 
@@ -78,8 +81,10 @@ public sealed partial class StructuresViewModel
 		{
 			_teams = _app.Store.GetTeams().ToArray();
 			Dictionary<Guid, string> names = _app.Store.GetTeams(activeOnly: false).ToDictionary(t => t.TeamID, t => t.Name);
-			byProperty = _app.Store.GetAssignments(null, TeamEventId).GroupBy(a => a.PropertyID)
-				.ToDictionary(g => g.Key, g => names.GetValueOrDefault(g.OrderByDescending(a => a.EventID == null).ThenByDescending(a => a.AssignedOn).First().TeamID));
+			Dictionary<Guid, AssignmentRecord> shown = _app.Store.GetAssignments(null, TeamEventId).GroupBy(a => a.PropertyID)
+				.ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.EventID == null).ThenByDescending(a => a.AssignedOn).First());
+			byProperty = shown.ToDictionary(kv => kv.Key, kv => names.GetValueOrDefault(kv.Value.TeamID));
+			_teamEvents = shown.ToDictionary(kv => kv.Key, kv => kv.Value.EventID);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
@@ -177,16 +182,20 @@ public sealed partial class StructuresViewModel
 			return;
 		}
 		Guid[] property = { row.Summary.PropertyID };
+		Guid? eventId = TeamEventId ?? _teamEvents.GetValueOrDefault(row.Summary.PropertyID);
 		try
 		{
 			if (choice == "No team")
 			{
-				_app.Writes.WriteForStructures(property, () => _app.Store.Unassign(property, TeamEventId));
+				if (_app.Writes.WriteForStructures(property, () => _app.Store.Unassign(property, eventId)) == 0)
+				{
+					_app.Dialogs.Notify("Still on its team", $"{row.Address} wasn't taken off {row.Team}: its assignment changed or was removed elsewhere.");
+				}
 			}
 			else if (_teams.FirstOrDefault(t => t.Name == choice) is TeamRecord team)
 			{
 				SaveContext ctx = SaveContext.Batch(SaveVia.App, "Assign to " + team.Name);
-				_app.Writes.WriteForStructures(property, () => _app.Store.AssignToTeam(property, team.TeamID, TeamEventId, null, false, ctx));
+				_app.Writes.WriteForStructures(property, () => _app.Store.AssignToTeam(property, team.TeamID, eventId, null, false, ctx));
 			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)

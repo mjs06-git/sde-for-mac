@@ -95,6 +95,12 @@ public sealed partial class MainViewModel
 			return;
 		}
 		NavPlace place = _history[at];
+		if (ActivePage == Page.Map && place.Page != Page.Map && Map.HasUnsavedEdits)
+		{
+			// The map asks about its edits first, and the place moves only once the page has: staying keeps it.
+			_ = StepOnceTheMapIsLeftAsync(direction);
+			return;
+		}
 		_historyAt = at;
 		_navigatingHistory = true;
 		try
@@ -118,5 +124,13 @@ public sealed partial class MainViewModel
 		}
 		GoBackCommand.NotifyCanExecuteChanged();
 		GoForwardCommand.NotifyCanExecuteChanged();
+	}
+
+	private async Task StepOnceTheMapIsLeftAsync(int direction)
+	{
+		if (await Map.ConfirmLeaveEditsAsync())
+		{
+			Step(direction);
+		}
 	}
 }
