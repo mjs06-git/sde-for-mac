@@ -316,12 +316,14 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 			return;
 		}
 		byte[] bytes = new FileInfo(files[0]).Length <= Sde.Reports.ReportLogo.MaxBytes ? File.ReadAllBytes(files[0]) : null;
-		if (!Sde.Reports.ReportLogo.IsUsable(bytes))
+		// Kept re-encoded, so a PNG or JPEG the PDF writer can't embed still shows on every report.
+		byte[] logo = Sde.Reports.ReportLogo.IsUsable(bytes) ? Sde.Reports.ReportLogo.Normalized(bytes) : null;
+		if (logo == null || logo.Length > Sde.Reports.ReportLogo.MaxBytes)
 		{
 			_app.Dialogs.Notify("Logo Not Used", "Choose a PNG or JPEG image of 1 MB or less.", isError: true);
 			return;
 		}
-		SetLogo(bytes);
+		SetLogo(logo);
 	}
 
 	[RelayCommand]

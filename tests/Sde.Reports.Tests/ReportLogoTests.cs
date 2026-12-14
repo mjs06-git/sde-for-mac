@@ -23,6 +23,34 @@ public sealed class ReportLogoTests
 	}
 
 	[Fact]
+	public void Normalized_MakesA1BitLogoUsable_AndRefusesWhatSkiaCantRead()
+	{
+		using TempDatabase db = new TempDatabase();
+		AssessmentFile f = Fixtures.Ranch(db.Store);
+		byte[] gray = File.ReadAllBytes(Fixtures.Asset("logo-1bit-gray.png"));
+		byte[] logo = ReportLogo.Normalized(gray);
+		Assert.NotNull(logo);
+		Assert.Equal(6, logo[25]); // PNG color type 6: 8-bit RGBA, which the PDF writer always embeds
+		try
+		{
+			ReportLogo.Image = logo;
+			string path = Path.Combine(db.Folder, "gray.pdf");
+			ReportGenerator.RenderToFile(new ReportRequest { Kind = ReportKind.Detail, Assessments = new[] { f }, GeneratedOn = new DateTime(2026, 10, 7) }, db.Store.Reference, path);
+			Assert.Equal(Enumerable.Range(1, Poppler.Pages(path)), Poppler.Images(path).Select(i => i.Page));
+		}
+		finally
+		{
+			ReportLogo.Image = null;
+		}
+
+		// A PNG header with nothing readable after it is refused.
+		byte[] broken = gray[..40];
+		Assert.True(ReportLogo.IsUsable(broken));
+		Assert.Null(ReportLogo.Normalized(broken));
+		Assert.Null(ReportLogo.Normalized(null));
+	}
+
+	[Fact]
 	public void TheLogo_IsDrawnInEveryPagesHeader_OnlyWhenSet()
 	{
 		using TempDatabase db = new TempDatabase();
