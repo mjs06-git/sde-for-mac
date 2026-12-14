@@ -95,6 +95,12 @@ public static class EventArchive
 			{
 				throw new InvalidDataException($"The archive holds {result.Assessments} assessments but the event has {expected}.");
 			}
+			// Rewrites the file so the pages the deletes freed, which still hold other events' rows, are gone.
+			using (SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = partial, Pooling = false }.ToString()))
+			{
+				c.Open();
+				c.Execute("VACUUM");
+			}
 
 			progress?.Report((0, 0, "Checking the archive…"));
 			SqliteConnection.ClearAllPools();
@@ -246,7 +252,7 @@ public static class EventArchive
 
 	/// <summary>
 	/// The SQL condition a row must meet to stay in the archive, or null for a table that is kept whole (reference data,
-	/// settings, cost data, tax factors, teams, tags and map layers). Tables are matched by their columns, so a table
+	/// cost data, tax factors, teams, tags and map layers; settings lose only merge undo records and stale revert marks). Tables are matched by their columns, so a table
 	/// added later that names an assessment or structure is pruned without being listed here.
 	/// </summary>
 	private static string RuleFor(string table, HashSet<string> columns)
@@ -273,6 +279,15 @@ public static class EventArchive
 			case "RowVersion":
 			case "QaDismissal":
 				return $"(ObjectID COLLATE NOCASE IN {a} OR ObjectID COLLATE NOCASE IN {p} OR ObjectID COLLATE NOCASE IN {e})";
+			case "CustomField_Results":
+				return $"(ObjectIdentifier COLLATE NOCASE IN {a} OR ObjectIdentifier COLLATE NOCASE IN {p})";
+			case "MacSetting":
+				// A merge's undo record holds the merged structure's rows, so none comes along. A revert mark is kept while
+				// its batch still has history in the archive (the same rule EditHistory gets), so Activity still shows it.
+				return $"""
+					(Key NOT LIKE 'Merge.%' AND (Key NOT LIKE 'Reverted.%' OR substr(Key, 10) IN
+						(SELECT BatchId FROM EditHistory WHERE BatchId IS NOT NULL AND {RuleFor("EditHistory", new HashSet<string> { "AssessmentID", "PropertyID" })})))
+					""";
 		}
 		List<string> parts = new List<string>();
 		if (columns.Contains("AssessmentID"))

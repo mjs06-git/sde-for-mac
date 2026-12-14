@@ -25,6 +25,9 @@ public sealed class CaseFileReportOptions
 
 	/// <summary>The database's substantial-damage threshold (<c>SdeStore.GetMethods()</c>); the NFIP's 50 by default.</summary>
 	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
+
+	/// <summary>Leave out the owner's name.</summary>
+	public bool LeaveOutOwnerDetails { get; init; }
 }
 
 /// <summary>
@@ -82,7 +85,7 @@ public static class CaseFileReport
 		Document doc = Theme.NewDocument(Title, v.StreetAddress);
 		Section sec = Kit.NewSection(doc, landscape: false, Title, printed, footerCenter: null, restartPageNumbers: false);
 
-		Hero(sec, v, cf);
+		Hero(sec, v, cf, options.LeaveOutOwnerDetails);
 		Kit.Gap(sec, 2);
 		Kit.Panels(sec,
 			new Panel("Structure", new[]
@@ -92,7 +95,7 @@ public static class CaseFileReport
 				new Field("City, State Zip", v.CityStateZip),
 				new Field("County/Parish", v.County),
 				new Field("Parcel #", v.P.ParcelNumber),
-			}, 1.25, 2.25),
+			}.Where(x => !options.LeaveOutOwnerDetails || x.Label != "Owner's Name").ToArray(), 1.25, 2.25),
 			new Panel("Community", new[]
 			{
 				new Field("NFIP Community Name", v.P.NFIPCommunityName),
@@ -119,7 +122,7 @@ public static class CaseFileReport
 	}
 
 	/// <summary>The structure on the left; the current result (with the staff gauge) in a colored panel on the right.</summary>
-	private static void Hero(Section sec, AssessmentView v, CaseFile cf)
+	private static void Hero(Section sec, AssessmentView v, CaseFile cf, bool leaveOutOwner)
 	{
 		Table t = Kit.NewTable(sec, new[] { 3.6, 0.15, 3.55 });
 		Row row = t.AddRow();
@@ -137,7 +140,10 @@ public static class CaseFileReport
 		Paragraph meta = a.AddParagraph();
 		meta.Style = Theme.LabelStyle;
 		meta.Format.SpaceBefore = 6;
-		AddMeta(meta, "Owner", v.OwnerName);
+		if (!leaveOutOwner)
+		{
+			AddMeta(meta, "Owner", v.OwnerName);
+		}
 		AddMeta(meta, "Parcel", v.P.ParcelNumber);
 		AddMeta(meta, "NFIP Community", Fmt.Join(" ", v.P.NFIPCID, v.P.NFIPCommunityName));
 		int trashed = cf.Assessments.Count(x => x.IsTrashed);

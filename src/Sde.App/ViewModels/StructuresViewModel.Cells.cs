@@ -15,10 +15,13 @@ public sealed partial class StructuresViewModel
 	/// <summary>"Actual cash value $1,200,000 · Damages $310,000" for the checked structures, or empty.</summary>
 	public string CheckedTotalsText { get; private set; } = "";
 
-	partial void OnCheckedCountChanged(int value)
+	partial void OnCheckedCountChanged(int value) => RefreshCheckedTotals();
+
+	/// <summary>Reads the checked rows' totals again: after a change in the count, a reload (new figures) or other rows checked in place of the same number.</summary>
+	private void RefreshCheckedTotals()
 	{
 		string text = "";
-		if (value is > 0 and <= TotalsLimit && CheckedAssessmentIds() is { Count: > 0 } ids)
+		if (CheckedCount is > 0 and <= TotalsLimit && CheckedAssessmentIds() is { Count: > 0 } ids)
 		{
 			List<AssessmentFile> files = _app.Store.LoadAssessmentHeaders(ids);
 			decimal cashValue = files.Sum(f => f.Assessment?.ComputedActualCashValue ?? 0m);

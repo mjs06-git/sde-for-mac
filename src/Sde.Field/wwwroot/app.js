@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  var state = { assessment: null, pairToken: null };
+  var state = { assessment: null, pairToken: null, run: null };
 
   function $(id) { return document.getElementById(id); }
 
@@ -94,11 +94,12 @@
       }
       state.pairToken = null;
       $("pair-pin").value = "";
-      paired(r.data.name);
+      paired(r.data.name, r.data.run);
     });
   });
 
-  function paired(name) {
+  function paired(name, run) {
+    state.run = run;
     $("who").textContent = "Paired as " + name;
     $("who").hidden = false;
     message("");
@@ -737,14 +738,17 @@
   // ───────── The send queue ─────────
   // Every save against an existing assessment is queued first (IndexedDB, or memory when the browser has none), then sent
   // one at a time in the order made. A dropped signal leaves it queued and it is tried again; any other refusal drops it
-  // and shows the error. IndexedDB is scoped to this address and port, and the Mac picks a new port each time the phone
-  // form starts, so a queue only survives a reload while the same run is going.
+  // and shows the error. IndexedDB is scoped to this address and port, and the Mac reuses the last port when it can, so a
+  // queue can outlive the phone form run it was made in. Each entry carries the run id the Mac gave at pairing, and
+  // entries from another run wait until the inspector says whether to send or discard them.
 
   var memoryQueue = [];
   var dbPromise = null;
   var seqCounter = 0;
   var waiting = 0;
   var pumping = false, again = false, retryTimer = null;
+  // A photo that met a server error (500, 502, 504) is tried again, up to this many tries in all, before its error shows.
+  var photoTries = {}, maxPhotoTries = 5;
 
   function nextSeq() { seqCounter = (seqCounter + 1) % 1000; return Date.now() * 1000 + seqCounter; }
 
@@ -813,7 +817,7 @@
   function send(what, body, errorId) {
     var id = state.assessment.assessmentId;
     $("save-status").textContent = "Saving…";
-    queueAdd({ seq: nextSeq(), assessmentId: id, what: what, body: body, errorId: errorId }).then(flush);
+    queueAdd({ seq: nextSeq(), run: state.run, assessmentId: id, what: what, body: body, errorId: errorId }).then(flush);
   }
 
   function request(e) {
@@ -841,15 +845,19 @@
   function step() {
     return queueAll().then(function (list) {
       waiting = list.length;
-      if (list.length === 0) { return; }
+      if (list.length === 0 || !state.run) { return; }   // not paired yet: paired() starts the queue
       var e = list[0];
+      if (e.run !== state.run) { askAboutEarlier(list); return; }
       return request(e).then(function (r) {
         if (r.status === 401) { return; }   // paired() resumes the queue once this phone pairs again
-        if (r.status === 0 || r.status === 429 || r.status === 503) {
+        var photoRetry = e.what === "photos" && (r.status === 500 || r.status === 502 || r.status === 504) &&
+          (photoTries[e.seq] = (photoTries[e.seq] || 0) + 1) < maxPhotoTries;
+        if (r.status === 0 || r.status === 429 || r.status === 503 || photoRetry) {
           if (state.assessment) { $("save-status").textContent = waitingText(list.length); }
           retryTimer = setTimeout(flush, 15000);
           return;
         }
+        delete photoTries[e.seq];
         return queueRemove(e.seq).then(function () {
           waiting = list.length - 1;
           var more = list.slice(1).some(function (o) { return o.assessmentId === e.assessmentId; });
@@ -881,6 +889,34 @@
     }
     if (state.assessment) { $("save-status").textContent = status; }
   }
+
+  // Changes made before the phone form was last started on the Mac. The Mac may have newer edits by now, so the inspector
+  // chooses: send them (each replaces the Mac's value for that field) or discard them.
+  function earlierOf(list) { return list.filter(function (o) { return o.run !== state.run; }); }
+
+  function askAboutEarlier(list) {
+    var n = earlierOf(list).length;
+    $("earlier-text").textContent = (n === 1
+      ? "1 change made before the phone form was last started on the Mac is still on this phone. Send it to the Mac, or discard it?"
+      : n + " changes made before the phone form was last started on the Mac are still on this phone. Send them to the Mac, or discard them?") +
+      " A change that is sent replaces the Mac's value for that field, even one edited on the Mac since.";
+    if (state.assessment) { $("save-status").textContent = waitingText(list.length); }
+    $("earlier").hidden = false;
+  }
+
+  function answerEarlier(keep) {
+    $("earlier").hidden = true;
+    queueAll().then(function (list) {
+      return Promise.all(earlierOf(list).map(function (e) {
+        if (!keep) { return queueRemove(e.seq); }
+        e.run = state.run;   // a memory entry is the same object, so this is enough for it
+        return memoryQueue.indexOf(e) >= 0 ? null : inStore("readwrite", function (s) { return s.put(e); }).then(null, function () { });
+      }));
+    }).then(flush);
+  }
+
+  $("earlier-send").addEventListener("click", function () { answerEarlier(true); });
+  $("earlier-discard").addEventListener("click", function () { answerEarlier(false); });
 
   window.addEventListener("online", flush);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { flush(); } });
@@ -1190,7 +1226,7 @@
     var ready = mark.prepared && mark.prepared.file === file ? mark.prepared.promise : shrink(file);
     ready.then(function (blob) {
       var name = file.name || "photo.jpg";
-      return queueAdd({ seq: nextSeq(), assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
+      return queueAdd({ seq: nextSeq(), run: state.run, assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
     }).then(function () {
       button.disabled = false;
       message("");
@@ -1208,6 +1244,6 @@
     window.history.replaceState(null, "", "/");
   }
   api("GET", "/api/session").then(function (r) {
-    if (r.ok) { paired(r.data.name); } else { showPair(token, token ? "" : null); }
+    if (r.ok) { paired(r.data.name, r.data.run); } else { showPair(token, token ? "" : null); }
   });
 })();

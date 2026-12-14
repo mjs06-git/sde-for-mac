@@ -81,15 +81,13 @@ public partial class MapView
 				_vm.SnapToShapes = root.GetProperty("on").GetBoolean();
 				break;
 			case "editPoint":
-				if (_vm.EditLayer != null && _vm.EditTool == MapEditTool.AddPoint)
+				if (_vm.EditLayer != null && _vm.EditTool == MapEditTool.AddPoint && SnapForEdit(root) is (double lat, double lon, _))
 				{
-					(double lat, double lon, _) = SnapForEdit(root);
 					_vm.AddEditPoint(GisSetup.Factory.CreatePoint(new Coordinate(lon, lat)));
 				}
 				break;
 			case "editProbe":
-				(double pLat, double pLon, bool snapped) = SnapForEdit(root);
-				WebSnapRing(snapped ? (pLat, pLon) : null);
+				WebSnapRing(SnapForEdit(root) is (double pLat, double pLon, true) ? (pLat, pLon) : null);
 				break;
 			case "editPick":
 				if (_vm.EditTool == MapEditTool.Change)
@@ -101,10 +99,10 @@ public partial class MapView
 				ChangeCorner(type, root);
 				break;
 			case "editMoveShape":
-				if (PickedShape() is Geometry shape)
+				if (PickedShape() is Geometry shape && TryLatLon(root, out LatLon from, "fromLat", "fromLon") && TryLatLon(root, out LatLon to, "toLat", "toLon"))
 				{
-					(double x1, double y1) = WebMercator.ToMetres(root.GetProperty("fromLon").GetDouble(), root.GetProperty("fromLat").GetDouble());
-					(double x2, double y2) = WebMercator.ToMetres(root.GetProperty("toLon").GetDouble(), root.GetProperty("toLat").GetDouble());
+					(double x1, double y1) = WebMercator.ToMetres(from.Longitude, from.Latitude);
+					(double x2, double y2) = WebMercator.ToMetres(to.Longitude, to.Latitude);
 					_vm.ChangeEditShape(BuiltFeatureLayer.ToWgs84(GeometryEdit.Translate(BuiltFeatureLayer.ToMetres(shape), x2 - x1, y2 - y1)), "Move shape");
 				}
 				break;
@@ -149,15 +147,19 @@ public partial class MapView
 			Surface.DeleteCorner(at);
 			return;
 		}
+		if (!TryLatLon(root, out LatLon dropped))
+		{
+			return;
+		}
 		bool moving = type == "editMoveVertex";
-		(double lat, double lon, _) = Surface.SnapLatLon(root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble(), onPicked: true, moving ? at : null);
+		(double lat, double lon, _) = Surface.SnapLatLon(dropped.Latitude, dropped.Longitude, onPicked: true, moving ? at : null);
 		Coordinate to = new Coordinate(lon, lat);
 		_vm.ChangeEditShape(moving ? GeometryEdit.MoveVertex(shape, at, to) : GeometryEdit.InsertVertex(shape, at, to), moving ? "Move corner" : "Add corner");
 	}
 
-	/// <summary>The message's "lat" and "lon" snapped as a click on the Classic map would be.</summary>
-	private (double Latitude, double Longitude, bool Snapped) SnapForEdit(JsonElement root) =>
-		Surface.SnapLatLon(root.GetProperty("lat").GetDouble(), root.GetProperty("lon").GetDouble());
+	/// <summary>The message's "lat" and "lon" snapped as a click on the Classic map would be, or null when they aren't a valid position.</summary>
+	private (double Latitude, double Longitude, bool Snapped)? SnapForEdit(JsonElement root) =>
+		TryLatLon(root, out LatLon at) ? Surface.SnapLatLon(at.Latitude, at.Longitude) : null;
 
 	/// <summary>Tells the page where the snapping ring goes (null: nowhere).</summary>
 	private void WebSnapRing((double Latitude, double Longitude)? at)

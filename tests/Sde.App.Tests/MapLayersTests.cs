@@ -315,4 +315,18 @@ public class MapLayersTests
 		Point p = view.Map.ToScreen(39.60 + 0.00015, -84.10 + 0.00015);
 		Assert.Equal(0L, view.Map.FeatureAt(p)?.Feature["n"]);
 	}
+
+	[Fact]
+	public void TheMapGetsACopyOfTheSelectionNotTheLiveSet()
+	{
+		// The map server reads the layer on its own thread while the UI thread changes the selection.
+		MapLayerViewModel layer = new MapLayerViewModel(new MapLayerRecord { LayerID = Guid.NewGuid(), Name = "parcels", SourceKind = MapLayerKinds.File }, _ => { })
+		{
+			Data = new FeatureLayer("parcels", GeometryKind.Polygon),
+		};
+		layer.Select(new long[] { 1, 2 }, add: false);
+		MapFeatureLayer sent = (MapFeatureLayer)layer.ToMapLayer();
+		layer.Select(new long[] { 3 }, add: false);
+		Assert.Equal(new long[] { 1, 2 }, sent.Selected.OrderBy(x => x));
+	}
 }

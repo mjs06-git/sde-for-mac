@@ -98,4 +98,25 @@ public class EcFolderImportTests
 		Assert.Single(t.Store.GetDocuments(t.Store.LoadAssessment(good).Property.PropertyID));   // the PDF stays
 		Assert.Empty(t.Store.GetDocuments(t.Store.LoadAssessment(final).Property.PropertyID));
 	}
+
+	[Fact]
+	public void APdfDeletedBetweenScanAndApply_IsRefused_AndItsStructureIsUnchanged()
+	{
+		using TempDatabase t = new TempDatabase();
+		Guid kept = AddStructure(t, "123", "Example");
+		Guid gone = AddStructure(t, "45", "Oak Street");
+		List<string> pdfs = new List<string> { WriteCertificate(t, "1.pdf", "123 Example Road"), WriteCertificate(t, "2.pdf", "45 Oak Street") };
+		List<EcFolderEntry> entries = EcFolderImport.Scan(t.Store, pdfs);
+		File.Delete(pdfs[1]);
+
+		EcFolderResult result = EcFolderImport.Apply(t.Store, entries.Select(e => e.Preview).ToList());
+
+		Assert.Equal(1, result.Imported);
+		Assert.Contains("2.pdf", Assert.Single(result.Refused));
+		Assert.Equal(742.5m, t.Store.LoadAssessment(kept).Property.BFE);
+		AssessmentFile untouched = t.Store.LoadAssessment(gone);
+		Assert.Null(untouched.Property.BFE);
+		Assert.Empty(t.Store.GetDocuments(untouched.Property.PropertyID));
+		Assert.All(t.Store.GetBatch(result.BatchId), h => Assert.Equal(kept, h.AssessmentID ?? kept));
+	}
 }

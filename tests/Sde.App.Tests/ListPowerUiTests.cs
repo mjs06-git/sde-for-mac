@@ -287,6 +287,42 @@ public class ListPowerUiTests
 	}
 
 	[AvaloniaFact]
+	public void CheckedTotals_FollowAnEditToTheCheckedRows_AndASwapToOthersOfTheSameCount()
+	{
+		using UiSession ui = WithSamples();
+		StructuresViewModel s = ui.Main.Structures;
+		Guid[] ids = s.Rows.Where(r => r.AssessmentID != null).Select(r => r.AssessmentID!.Value).Take(4).ToArray();
+		Assert.True(ids.Length >= 2);
+		string Expected(IEnumerable<Guid> some)
+		{
+			List<AssessmentFile> files = ui.Store.LoadAssessmentHeaders(some.ToList());
+			System.Globalization.CultureInfo us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+			return $"Actual cash value {files.Sum(f => f.Assessment.ComputedActualCashValue ?? 0m).ToString("C0", us)} · Damages {files.Sum(f => f.Assessment.ComputedDamages ?? 0m).ToString("C0", us)}";
+		}
+
+		s.CheckOnly(ids.Take(1));
+		string before = s.CheckedTotalsText;
+		Assert.Equal(Expected(ids.Take(1)), before);
+
+		// The same one, edited and saved elsewhere: the list reloads with the count unchanged.
+		foreach (Guid id in ids.Take(1))
+		{
+			AssessmentFile f = ui.Store.LoadAssessment(id);
+			f.Assessment.BaseCost = (f.Assessment.BaseCost ?? 100m) * 2;
+			ui.Store.SaveAssessment(f);
+		}
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		Assert.Equal(1, s.CheckedCount);
+		Assert.NotEqual(before, s.CheckedTotalsText);
+		Assert.Equal(Expected(ids.Take(1)), s.CheckedTotalsText);
+
+		// Another one instead.
+		s.CheckOnly(ids.Skip(1).Take(1));
+		Assert.Equal(Expected(ids.Skip(1).Take(1)), s.CheckedTotalsText);
+	}
+
+	[AvaloniaFact]
 	public void CheckedRows_ShowTheirTotals_AndACellCanFilterTheListOrBeCopied()
 	{
 		using UiSession ui = WithSamples();

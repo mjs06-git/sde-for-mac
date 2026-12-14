@@ -205,7 +205,7 @@ public static class SubmissionFolder
 			if (options.IncludeComplianceReport)
 			{
 				Step("Compliance report");
-				WriteComplianceReport(store, files, Path.Combine(folder, ComplianceFile), now, sharedEvent);
+				WriteComplianceReport(store, files, Path.Combine(folder, ComplianceFile), now, sharedEvent, options.LeaveOutOwnerDetails);
 				done++;
 			}
 			if (options.IncludeEventSummary)
@@ -217,7 +217,7 @@ public static class SubmissionFolder
 			if (options.IncludeCaseFiles)
 			{
 				Step("Case files");
-				WriteCaseFiles(store, files, Path.Combine(folder, CaseFilesFolder), now);
+				WriteCaseFiles(store, files, Path.Combine(folder, CaseFilesFolder), now, options.LeaveOutOwnerDetails);
 				done++;
 			}
 			progress?.Report(new SubmissionProgress(done, total, "Done"));
@@ -409,13 +409,13 @@ public static class SubmissionFolder
 	}
 
 	/// <summary>The compliance cases of the structures in the folder (a substantial damage case only when its assessment is in it).</summary>
-	private static void WriteComplianceReport(SdeStore store, IReadOnlyList<AssessmentFile> files, string path, DateTime now, EventRecord sharedEvent)
+	private static void WriteComplianceReport(SdeStore store, IReadOnlyList<AssessmentFile> files, string path, DateTime now, EventRecord sharedEvent, bool leaveOutOwner)
 	{
 		HashSet<Guid> structures = files.Select(f => f.Property.PropertyID).ToHashSet();
 		HashSet<Guid> assessments = files.Select(f => f.Assessment.AssessmentID).ToHashSet();
 		List<ComplianceCaseRecord> cases = store.GetActiveComplianceCases()
 			.Where(c => structures.Contains(c.PropertyID) && (c.AssessmentID is not Guid a || assessments.Contains(a))).ToList();
-		ComplianceReport.RenderToFile(ComplianceReport.Rows(store, now, cases), new ComplianceReportOptions { GeneratedOn = now, EventName = sharedEvent?.Label }, path);
+		ComplianceReport.RenderToFile(ComplianceReport.Rows(store, now, cases), new ComplianceReportOptions { GeneratedOn = now, EventName = sharedEvent?.Label, LeaveOutOwnerDetails = leaveOutOwner }, path);
 	}
 
 	/// <summary>The event summary of the assessments in the folder, named after their event when they all share one.</summary>
@@ -435,7 +435,7 @@ public static class SubmissionFolder
 	}
 
 	/// <summary>One case file per structure in the folder, named after its address ("123 River Street.pdf").</summary>
-	private static void WriteCaseFiles(SdeStore store, IReadOnlyList<AssessmentFile> files, string folder, DateTime now)
+	private static void WriteCaseFiles(SdeStore store, IReadOnlyList<AssessmentFile> files, string folder, DateTime now, bool leaveOutOwner)
 	{
 		Directory.CreateDirectory(folder);
 		HashSet<string> used = new(StringComparer.OrdinalIgnoreCase);
@@ -448,7 +448,7 @@ public static class SubmissionFolder
 				unique = $"{name} ({n})";
 			}
 			CaseFileReport.RenderToFile(store.GetCaseFile(f.Property.PropertyID), store.Reference, Path.Combine(folder, unique + ".pdf"),
-				new CaseFileReportOptions { GeneratedOn = now, SubstantialPercent = store.GetMethods().SubstantialPercent });
+				new CaseFileReportOptions { GeneratedOn = now, SubstantialPercent = store.GetMethods().SubstantialPercent, LeaveOutOwnerDetails = leaveOutOwner });
 		}
 	}
 

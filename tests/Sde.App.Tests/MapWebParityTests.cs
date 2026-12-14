@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
@@ -57,6 +58,36 @@ public class MapWebParityTests
 	}
 
 	[AvaloniaFact]
+	public void PositionsOutsideTheWorld_AndModesTheAppDoesntHave_AreIgnored()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+
+		// A number that parses as a MapMode but names none of them.
+		map.SetModeCommand.Execute(MapMode.Select);
+		Send(view, """{"type":"setMode","mode":"99"}""");
+		Assert.Equal(MapMode.Select, map.Mode);
+
+		// A drawn area with a corner past the pole selects nothing and isn't kept for Save as Zone.
+		map.IsPolygonSelect = true;
+		ui.Pump();
+		string corners = string.Join(",", new[] { (39.100, -84.515), (139.106, -84.515), (39.106, -84.508), (39.100, -84.508) }.Select(c => "{\"lat\":" + c.Item1 + ",\"lon\":" + c.Item2 + "}"));
+		Send(view, "{\"type\":\"sketchChanged\",\"points\":[" + corners + "],\"finished\":true}");
+		Assert.False(map.HasChecked);
+		Send(view, "{\"type\":\"areaSelected\",\"ids\":[],\"corners\":[" + corners + "]}");
+		Assert.False(map.HasLastArea);
+
+		// A dot dragged to a longitude past 180 isn't offered as a move.
+		map.SetModeCommand.Execute(MapMode.SetLocation);
+		Guid river = map.Visible.First(p => p.HasLocation).Id;
+		Send(view, "{\"type\":\"markerDragged\",\"id\":\"" + river + "\",\"lat\":39.1,\"lon\":-284.5}");
+		ui.Pump();
+		Assert.Null(ui.Main.Sheets.Current);
+	}
+
+	[AvaloniaFact]
 	public void ThePrintedAreaMatchesTheInteractiveMapsZoom_WhichCountsFrom512PixelTiles()
 	{
 		using UiSession ui = new UiSession();
@@ -88,6 +119,33 @@ public class MapWebParityTests
 
 		// Find goes to the Structures search.
 		Send(view, """{"type":"shortcut","key":"f"}""");
+		Assert.True(ui.Main.IsListPage);
+	}
+
+	[AvaloniaFact]
+	public void CommandBracketsFromThePage_GoBackAndForward_AndWithOptionStep()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+
+		// ⌥⌘[ is Previous Step, which does nothing outside the editor: the map stays.
+		Send(view, """{"type":"shortcut","key":"[","alt":true}""");
+		Assert.True(ui.Main.IsMapPage);
+
+		// ⌘[ is Back, to Structures.
+		Send(view, """{"type":"shortcut","key":"["}""");
+		Assert.True(ui.Main.IsListPage);
+
+		// ⌘] is Forward: from the map, with Structures ahead of it.
+		ui.Main.ShowCommand.Execute(Page.Map);
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Main.GoBackCommand.Execute(null);
+		ui.Pump();
+		view = ui.Window.GetVisualDescendants().OfType<MapView>().Single();
+		Send(view, """{"type":"shortcut","key":"]","alt":true}""");
+		Assert.True(ui.Main.IsMapPage);
+		Send(view, """{"type":"shortcut","key":"]"}""");
 		Assert.True(ui.Main.IsListPage);
 	}
 }

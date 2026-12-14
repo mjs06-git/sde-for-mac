@@ -89,7 +89,7 @@ public partial class App : Application
 			bool crashed = services.Settings.BeginSession();
 			window.Closed += (_, _) =>
 			{
-				services.PhoneForm.StopForQuit();
+				services.QuitCleanly();
 				services.Settings.EndSession();
 			};
 			desktop.MainWindow = window;

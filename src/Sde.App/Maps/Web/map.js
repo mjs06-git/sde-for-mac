@@ -905,17 +905,16 @@
       const ids = [...new Set(hits.map((h) => h.properties._id).filter((id) => id != null))];
       post({ type: "featuresSelected", layerKey: state.selectLayer, featureIds: ids, add: additive });
     } else {
-      // Geographic bounds check works across Markers, Clusters, and Heatmap modes.
-      const p1 = map.unproject(bbox[0]);
-      const p2 = map.unproject(bbox[1]);
-      const minLon = Math.min(p1.lng, p2.lng);
-      const maxLon = Math.max(p1.lng, p2.lng);
-      const minLat = Math.min(p1.lat, p2.lat);
-      const maxLat = Math.max(p1.lat, p2.lat);
+      // Test in screen space, so a rotated map selects what the drawn box covers; works across Markers, Clusters, and Heatmap.
       const ids = (state.markers || [])
-        .filter((m) => m.lon >= minLon && m.lon <= maxLon && m.lat >= minLat && m.lat <= maxLat)
+        .filter((m) => {
+          const p = map.project([m.lon, m.lat]);
+          return p.x >= bbox[0][0] && p.x <= bbox[1][0] && p.y >= bbox[0][1] && p.y <= bbox[1][1];
+        })
         .map((m) => m.id);
-      const corners = [[minLat, minLon], [maxLat, minLon], [maxLat, maxLon], [minLat, maxLon]].map(([lat, lon]) => ({ lat, lon }));
+      const corners = [[bbox[0][0], bbox[1][1]], [bbox[0][0], bbox[0][1]], [bbox[1][0], bbox[0][1]], [bbox[1][0], bbox[1][1]]]
+        .map((pt) => map.unproject(pt))
+        .map((ll) => ({ lat: ll.lat, lon: ll.lng }));
       post({ type: "areaSelected", ids, add: additive, corners });
     }
   });

@@ -273,14 +273,23 @@ public sealed partial class ChoiceFieldViewModel : FieldViewModel
 	protected override void LoadValue(object value)
 	{
 		_lastValue = value;
-		int? id = value switch
-		{
-			null => null,
-			string s => int.TryParse(s, out int i) ? i : null,
-			_ => Convert.ToInt32(value),
-		};
+		int? id = IdOf(value);
 		Selected = Options.FirstOrDefault(o => o.Id == id) ?? Options.FirstOrDefault(o => o.Id == null);
 	}
+
+	/// <summary>True when the value is one of the choices offered now (a county from another state is not).</summary>
+	public bool Offers(object value)
+	{
+		int? id = IdOf(value);
+		return Options.Any(o => o.Id == id);
+	}
+
+	private static int? IdOf(object value) => value switch
+	{
+		null => null,
+		string s => int.TryParse(s, out int i) ? i : null,
+		_ => Convert.ToInt32(value),
+	};
 
 	private static IReadOnlyList<ChoiceOption> WithNone(IReadOnlyList<ChoiceOption> options) =>
 		options.Any(o => o.Id == null) ? options : new[] { ChoiceOption.None }.Concat(options).ToList();

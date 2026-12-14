@@ -412,7 +412,7 @@ changing the cause of damage away from flood clears the flood details.
 ### Entering values faster
 - **Return** in a one-line box or a closed drop-down moves to the next field in the step. In **Notes**, Return starts
   a new line.
-- **⌘D** fills the field you are in with the last value you entered for that field in this session.
+- **⌘D** fills the field you are in with the last value you entered for that field since you opened this database. A drop-down is left alone when that value is not one of its choices, such as a county from another state.
 - **A field's history button** (beside the field's name, on a field that has been changed) shows who last changed it,
   when, and what it was before.
 - **Building presets** keep the Building step's choices under a name, for rows of similar buildings. Choose **⋯ > Save
@@ -1248,10 +1248,11 @@ SDE submission 2026-10-08 1430/
 ### Leaving out owner details
 Tick **Leave out owner details** in the Reports and Export menus on Structures, on the Submission Folder panel, or beside
 **Export to Excel…** on Import & Export. The choice applies to the PDF reports, the Excel export, the list exports and the
-submission folder's results.csv, and SDE remembers it for the database. The owner's name, the mailing address and the
+submission folder's results.csv, compliance report and case files, and SDE remembers it for the database. The owner's name, the mailing address and the
 phone numbers are left out (blank cells in Excel, no owner column in the lists, no owner lines in the reports), and the
 structure's own address stays. Owner letters, the FEMA package and the GIS files are not affected (GIS files have their own
-**Include Owner Names** choice).
+**Include Owner Names** choice). The Compliance page's own report and CSV, and a case file printed from its page, still show
+the owner.
 
 ### Other exports
 - **Excel**: **Export ▾ > Excel…** on Structures, or **Import & Export > Export > Excel > Export to Excel…**: every assessment
@@ -1283,9 +1284,11 @@ Everything else is listed as "not imported", each with its reason:
 
 Only cells you changed are read. Numbers that Excel shows rounded (money to the cent) are never written back as rounded.
 
-If you exported with **Leave out owner details**, the owner and mailing columns are blank. SDE sees that the whole group
-is blank, says so in the preview and does not import it, so no owner is erased. In a normal export, clearing an owner cell
-is a change like any other and the preview shows it.
+If you exported with **Leave out owner details**, the owner and mailing columns are blank and the file is marked as
+exported without them. A blank owner cell in that file changes nothing, so no owner is erased, and a name you type into
+one changes that row only. A file exported by SDE 4.0.0 has no mark: SDE leaves its owner columns out of the import only
+when the whole group is blank. In a normal export, clearing an owner cell is a change like any other and the preview
+shows it.
 
 ---
 
@@ -1682,7 +1685,7 @@ nothing. The same rules apply to the tables in a community profile.
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |
 | I can't find a page that used to be in the sidebar | Map and Summary are in the toolbar's switch (**List**, **Map**, **Summary**). Review, Compliance, Agenda and Assignments are in the sidebar's Workflow section; Import & Export (⌘8) and Recently Deleted (⌘7) in its Data section; Settings at its foot (or **SDE > Settings…**, ⌘,). Events are under **Events** in the sidebar and in the **Event** menu; databases are in the **File** menu. |
 | A result differs from FEMA's SDE on Windows | Compare the inputs first (cost data, square footage, depreciation, adjustments, value and repair bases). If they match, please [report it](../README.md#getting-help) with the values, not the owner's details. |
-| SDE shows "Something went wrong" | Click **Show details** for the technical message, **Copy Details** to copy it, or **Export Diagnostics…** to save the diagnostics zip from the sheet. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report; it holds no assessments. **Help > Report a Problem…** opens SDE's issue form on GitHub in your browser and writes the same zip into the log folder, shown in Finder, ready to attach. Read the logs first and remove anything personal. |
+| SDE shows "Something went wrong" | Click **Show details** for the technical message, **Copy Details** to copy it, or **Export Diagnostics…** to save the diagnostics zip from the sheet. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report. The logs and settings hold file paths and database file names, with your home folder written as `~`; the zip holds no assessments. **Help > Report a Problem…** opens SDE's issue form on GitHub in your browser and writes the same zip into the log folder, shown in Finder, ready to attach. Read the logs first and remove anything personal. |
 
 ---
 
