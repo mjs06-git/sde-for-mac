@@ -51,7 +51,7 @@ public class AppLevelUiTests
 		_ = ui.Main.ShowWhatsNewIfUpdated("3.5.0", isFirstRun: false);
 		ui.Pump();
 		WhatsNewSheetViewModel sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
-		Assert.Equal("What's new in SDE 3.5", sheet.Heading);
+		Assert.Equal("What's new in SDE 4.0", sheet.Heading);
 		Assert.Equal("3.5.0", ui.Services.Settings.LastSeenVersion);
 		Assert.Equal("3.5.0", AppSettings.Load(SettingsFile(ui)).LastSeenVersion);   // saved
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
@@ -144,20 +144,20 @@ public class AppLevelUiTests
 		_ = ui.Main.ShowWhatsNew();
 		ui.Pump();
 		WhatsNewSheetViewModel sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
-		WhatsNewLine agenda = sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Agenda", StringComparison.Ordinal));
+		WhatsNewLine agenda = sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Recalculate an event", StringComparison.Ordinal));
 		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Show me");
 		agenda.ShowMeCommand.Execute(null);
 		ui.Pump();
 		Assert.False(ui.Main.Sheets.HasSheet);
-		Assert.Equal(Page.Agenda, ui.Main.ActivePage);
+		Assert.Equal(Page.Dashboard, ui.Main.ActivePage);
 
 		_ = ui.Main.ShowWhatsNew();
 		ui.Pump();
 		sheet = Assert.IsType<WhatsNewSheetViewModel>(ui.Main.Sheets.Current);
-		sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("Appearance", StringComparison.Ordinal)).ShowMeCommand.Execute(null);
+		sheet.Groups.SelectMany(g => g.Items).Single(l => l.Text.StartsWith("A stricter substantial damage threshold", StringComparison.Ordinal)).ShowMeCommand.Execute(null);
 		ui.Pump();
 		Assert.Equal(Page.Settings, ui.Main.ActivePage);
-		Assert.Equal(SettingsCategory.Appearance, ui.Main.Settings.SelectedCategory.Category);
+		Assert.Equal(SettingsCategory.Methods, ui.Main.Settings.SelectedCategory.Category);
 	}
 
 	[AvaloniaTheory]

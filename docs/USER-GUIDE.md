@@ -93,6 +93,19 @@ Case File, and Pin or Unpin.
 Map and Summary aren't in the sidebar. Open them from the **View** menu, their shortcuts or the toolbar switch.
 **Event > Summary** opens the summary. Open Settings with **SDE > Settings…** (⌘,); **SDE > About Substantial Damage Estimator** opens **Settings > About**, with the version.
 
+**View > Back** (⌘[) and **View > Forward** (⌘]) step through the pages and structures you have been to, like a
+browser's history. **File > Print…** (⌘P) prints what the current page offers: the Percent Damaged List on Structures,
+the open assessment's Summary report, the map, a case file or the Summary PDF. On a page with nothing to print it is
+dimmed.
+
+**Open in New Window** (**File > Open Structure in New Window**, **⋯ > Open in New Window** in the editor, or right-click
+a row on Structures) shows one structure's result, damage and photos in a window of its own, to read beside the main
+one. It is read only, and it isn't offered for a draft that hasn't been saved.
+
+A long task, such as an import or a report, shows its progress at the bottom right with **Stop**. If you start a second
+task while one is running, it waits its turn and is listed as **Waiting**; **Stop** on its line removes it. Finished
+tasks stay in the list with their result, and **Reveal** shows the file one wrote in Finder. **Clear** empties the list.
+
 Each database opens where you left it: on the same page, with the same structure chosen in the list. An assessment or
 case file that was open comes back as its page with that structure chosen.
 
@@ -140,6 +153,7 @@ from a different database than the one open, SDE says so and doesn't guess. Open
 
 ### What's new and updates
 After an update, SDE shows **What's New** once. **Help > What's New in SDE** and **Settings > About** show it again.
+The changes in 4.0 are listed in [What's new in 4.0](WHATS-NEW-4.0.md).
 
 **Help > SDE User Guide** (also on **Settings > About**) shows this guide inside SDE: pick a section on the left, or type words in the search box to list only the sections that contain all of them.
 
@@ -156,6 +170,12 @@ and choose Open instead.
 
 ## 2. Setting up for an event
 Set up the event once at the start. This takes about ten minutes and saves typing later.
+
+**Help > Setup Checklist** lists what is not yet set up in the open database: community details, report logo, letter
+templates, depth tables, cost data, methods, tax factors and the phone form. A line's button (**Set up**, or **Review**
+once it is done) opens the place that sets it, and the top of the sheet counts how many are done. **Open the Sample
+Database** at the bottom opens a practice database. SDE shows the checklist when you open a database with no structures in it
+and a line is not done.
 
 ### 2.1 Make a database for the event
 1. Choose **File > New Database…** (or **Database…** in the toolbar's **New** pull-down, or **New Empty Database…** in
@@ -380,13 +400,25 @@ has the rest of the assessment's commands.
 
 ![The editor's Result step](screenshots/16-editor-result.png)
 
-Move between steps by clicking them in the sidebar, using the **‹ ›** buttons in the toolbar, or pressing ⌘[ and ⌘].
+Move between steps by clicking them in the sidebar, using the **Previous Step** and **Next Step** buttons in the
+toolbar, or choosing **View > Previous Step** (⌥⌘[) or **Next Step** (⌥⌘]).
 Click the arrow (‹) beside the address in the toolbar to return to the list. Hold the pointer over a field's name for
 a short explanation; the **?** next to it explains what to enter and identifies the relevant page of FEMA's SDE User
 Manual.
 
 When you change something that makes other fields irrelevant, SDE clears them, as FEMA's SDE does. For example,
 changing the cause of damage away from flood clears the flood details.
+
+### Entering values faster
+- **Return** in a one-line box or a closed drop-down moves to the next field in the step. In **Notes**, Return starts
+  a new line.
+- **⌘D** fills the field you are in with the last value you entered for that field in this session.
+- **A field's history button** (beside the field's name, on a field that has been changed) shows who last changed it,
+  when, and what it was before.
+- **Building presets** keep the Building step's choices under a name, for rows of similar buildings. Choose **⋯ > Save
+  Building as Preset…** to name the current choices, and **⋯ > Apply Building Preset…** to set them on another
+  assessment. **New ▾ > Structure from Building Preset…** on Structures starts a new structure with a preset already
+  applied. A preset leaves out any field left blank.
 
 ### Step 1: Location & owner
 The address, parcel number, owner, owner's phone numbers, the mailing address if it differs, and the latitude and
@@ -429,6 +461,9 @@ fully replaced. FEMA's tables set each part's share of the replacement cost (**S
 element's cost and damage, as well as the total.
 
 - On a slider, the keys **0** to **4** set 0, 25, 50, 75 and 100 percent.
+- To paste a column of percentages from a spreadsheet, copy it, click the first damage box to fill and paste. The values
+  go into that row and the rows below it, one per line (**40**, **40%** or **12.5**). If a line isn't a number, or
+  there are more values than rows, SDE pastes nothing and says why. **Undo** takes the whole paste back.
 - **Using a depth table** (if your community made one in **Settings > Depth tables**):
   1. If there is more than one, choose the table beside **Suggest from Depth Table**.
   2. Click **Suggest from Depth Table**. SDE fills in the values your table gives for the depth above the lowest floor,
@@ -496,6 +531,12 @@ structure and tick the steps to copy. The location, owner and damage are never c
 
 ![Photo order](screenshots/61-photo-order.png)
 
+### Quick Look
+Click a photo, or select it and press Space, to see it large. The arrow keys step through the photos, and Space or Esc
+closes it. Zoom up to 8 times with a pinch, ⌘+ and ⌘−, and return to the whole photo with ⌘0. When there is more than
+one photo, a filmstrip of thumbnails under the photo jumps to any of them. **Side by Side** shows a second photo next
+to the first: Command-click a thumbnail, or right-click it and choose **Compare With**. **Single Photo** goes back.
+
 ### Marking up a photo
 Click the pencil at the top of a photo to draw on it: a **Water line** where the water reached (with an optional
 label such as "Water 2 ft 6 in"), an **Arrow**, a **Box**, an **Ellipse** or **Text**.
@@ -561,6 +602,8 @@ seconds after anything changes.
   inspector at the right. Write a comment for
   the inspector or other reviewers, **Reply** to one, and **Resolve** it when it is settled. In the editor, the
   comments button in the toolbar (or **⋯ > Comments…**) shows the same threads. A comment about a field links to it.
+- **Next Unreviewed** (⇧⌘U) opens the next Draft or Appeal assessment after the open one, and starts over at the top
+  after the last. It says so when nothing else is waiting for review.
 - **Mark Reviewed** (in the toolbar) sets the ticked assessments (or the selected one) to Reviewed. Final and Letter
   sent assessments are left alone. **Check Again** runs the checks again.
 - The status bar under the list shows how many assessments, open checks and open comments there are.
@@ -612,7 +655,8 @@ form. To change it, choose another status from the status pop-up. SDE asks for a
 
 ### History
 **⋯ > History…** in the editor shows who changed what and when, including bulk changes, imports and changes made from
-a phone. A change can be reversed from the history with **Undo this change**.
+a phone. A change can be reversed from the history with **Undo this change**. Once the assessment has been marked
+Reviewed, tick **Changed since Reviewed** to list only the fields changed after that.
 
 ![Edit history](screenshots/54-editor-history.png)
 
@@ -664,6 +708,13 @@ square-footage shapes included.
     code**, **Parcel number** and **Status**. **Clear Filters** removes them. Filters are remembered.
 
 The status bar under the table says how many structures are shown and how they are sorted, or how many are checked.
+
+### Grouping the list
+**Group by** above the table lists the structures in groups by **Status**, **Team**, **Tag** or **Determination**
+(**None** turns it off). The status bar says what the list is grouped by. A structure with several tags is listed
+under its first tag. Sorting still works inside each group.
+
+To change a structure's **Status** or **Team** without opening it, double-click that cell and pick a value.
 
 ### Sorting, columns and saved views
 - Click a column heading to sort by it. **The order you see is the order reports print in.**
@@ -719,6 +770,21 @@ assessments at once.
 Final, Letter sent and checked-out assessments, and structures the set has no row for, are left alone and counted. The
 whole change is one entry in each assessment's history. Deleting a set later does not change any assessment.
 
+### The command line
+Once **Help > Install Command Line Tool…** has linked `sde` ([Review](#the-review-page)), it can work through many
+assessments from Terminal. Add `--json` to print list, show, validate, calc, recalc, events and qa as JSON, and
+`--db PATH` to choose a database.
+
+- `sde recalc [--event NAME-OR-ID | ASSESSMENT-ID...] [--save]` lists the assessments whose stored values would change
+  on recalculation, as **Recalculate…** on the Summary does. Nothing is saved without `--save`, which saves one batch
+  in the history.
+- `sde edit ASSESSMENT-ID FIELD=VALUE...` changes fields on one assessment, checked the way the phone form and AI
+  assistants are, and saves them as one batch.
+- `sde calc INPUT` runs FEMA's calculation on a `.json` file (one input), or on every row of a `.csv` or `.jsonl`
+  file (one result per row).
+
+Run `sde COMMAND --help` for the options of each.
+
 ### Right-clicking a row
 **Open**, **Copy from Another Structure…**, **Set a Field on the Checked Structures…**, **Set Event for the Checked
 Structures…** and **Move to Recently Deleted**.
@@ -741,6 +807,10 @@ worksheets. When an event is selected in the sidebar, the page shows that event'
    many are assigned, assessed and done (so does the status bar), and the Summary has a **Field teams** chart with
    the same numbers.
 6. To take structures off a team, check them and click **Remove from Team…** (in the toolbar, or right-click).
+7. **More > Split Among Teams…** shares the checked structures between teams you choose, or the event's unassigned
+   ones when none are checked. Each team gets structures close together, and the counts differ by at most one. The
+   sheet shows each team's count and route length first. **Assign** then assigns them as one batch in the history and
+   puts each team's route in order.
 
 ![Assignments](screenshots/115-assignments.png)
 
@@ -867,8 +937,14 @@ time the depth tool opens for that event, the kept marks are loaded already, wit
 **Remove Stored Marks** forgets them. Kept marks are also what the Review page's high-water mark check and the map's
 water surface use. They stay on your Mac and are never exported.
 
+**Check the marks** tries each mark against the others nearby and says how far off its estimate is on average. It lists
+the marks that miss their neighbors by more than 1 ft, with the size of the miss.
+
 When an event's marks use a different datum from your elevation certificates, set the event's **datum offset** (see
-[Events](#26-events)).
+[Events](#26-events)). To look it up, turn on **Settings > Online services > NOAA VDatum (NGVD 29 to NAVD 88 offset)**,
+then click **Look Up Offset Online…** in the event's settings. SDE asks NOAA's VDatum for the offset at the center of the
+event's mapped structures, sending only a latitude and longitude rounded to about 1 km, and asks you to confirm the
+offset before it fills it in.
 
 ![Flood depth](screenshots/65b-flood-depth.png)
 
@@ -1063,6 +1139,12 @@ or below the event's mean (**vs event**), and how far each of their assessments 
 the neighbor radius (**vs near**, 300 m unless **Settings > Methods** says otherwise). Only assessments with a result
 and a percent count, and hovering **vs near** shows how many were compared. A large gap isn't proof of a problem, since
 inspectors may work different areas, but it shows who to compare notes with.
+
+With two or more events in the database, **Compare Events** puts two of them side by side: their counts, the split
+of determinations and a histogram of percent damaged. Pick the two events in the pop-ups beside it.
+
+Each chart has a **Show as Table** button that swaps the chart for a table of the same rows. Hold the pointer over a bar
+to see its values, or move to a chart and step through its bars with the arrow keys (Esc leaves the bar).
 
 The **Export** menu in the toolbar has:
 - **Event Summary PDF…**: the same numbers as a report. With no event chosen, type an **Event name** under **Event
@@ -1360,7 +1442,7 @@ assessments and take photos. Nothing is installed on the phone. For details, inc
 protect against, see [Phone form](PHONE-FORM.md).
 
 > **Use it only on a network you trust** (your organization's Wi-Fi, or a hotspot you control). The phone form uses
-> plain HTTP, so anyone watching traffic on the same network could read what is sent.
+> plain HTTP unless you turn on HTTPS, so anyone watching traffic on the same network could read what is sent.
 
 ### On the Mac
 1. Open **Settings > Phone form** and click **Start Phone Form**. SDE shows a QR code, an address and a 6-digit PIN.
@@ -1374,6 +1456,12 @@ protect against, see [Phone form](PHONE-FORM.md).
 4. Search for a structure or tap **Add a structure**, then fill in the steps. Each field is saved on the Mac when you
    leave it. **Add photo** takes or chooses a photo.
 
+### HTTPS
+**Settings > Phone form > Use HTTPS (needs a profile on each phone)** is off by default. Turn it on before you start
+the form to encrypt what the phone and the Mac send. SDE then shows an **Install the profile** card with its own QR
+code, and each phone installs the profile once. [Phone form](PHONE-FORM.md#https-mode) has the steps. Full trust on a
+real iPhone and Android's handling of the profile have not been tried.
+
 ### When you're done
 Click **Stop Phone Form**. The form also stops when you quit SDE or after 12 hours. If a phone is lost, click
 **Revoke** next to it.
@@ -1384,7 +1472,7 @@ Click **Stop Phone Form**. The form also stops when you quit SDE or after 12 hou
 An AI assistant such as Claude Desktop or Claude Code can find structures, read and explain assessments, run quality
 checks, summarize an event, and make reports, GeoJSON files and web maps. SDE includes the server the assistant uses
 to access the database through the Model Context Protocol (MCP). The assistant runs SDE in the background; no window
-opens. For developer notes and the full tool list, see [MCP.md](MCP.md).
+opens. For developer notes and the full tool list, including the tools added in 4.0, see [MCP.md](MCP.md).
 
 ### Connecting an assistant
 1. Put SDE in the **Applications** folder, and open the database in SDE once.
@@ -1594,7 +1682,7 @@ nothing. The same rules apply to the tables in a community profile.
 | The sidebar has gone | Click the sidebar button at the left of the toolbar, or choose **View > Hide or Show Sidebar** (⌃⌘S). |
 | I can't find a page that used to be in the sidebar | Map and Summary are in the toolbar's switch (**List**, **Map**, **Summary**). Review, Compliance, Agenda and Assignments are in the sidebar's Workflow section; Import & Export (⌘8) and Recently Deleted (⌘7) in its Data section; Settings at its foot (or **SDE > Settings…**, ⌘,). Events are under **Events** in the sidebar and in the **Event** menu; databases are in the **File** menu. |
 | A result differs from FEMA's SDE on Windows | Compare the inputs first (cost data, square footage, depreciation, adjustments, value and repair bases). If they match, please [report it](../README.md#getting-help) with the values, not the owner's details. |
-| SDE shows "Something went wrong" | Click **Show details** for the technical message. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report; it holds no assessments. Read the logs first and remove anything personal. |
+| SDE shows "Something went wrong" | Click **Show details** for the technical message, **Copy Details** to copy it, or **Export Diagnostics…** to save the diagnostics zip from the sheet. **Help > Show Log Folder** opens the log files. **Help > Export Diagnostics…** saves the logs, SDE's settings (without your name) and the version numbers in one zip to attach to a report; it holds no assessments. **Help > Report a Problem…** opens SDE's issue form on GitHub in your browser and writes the same zip into the log folder, shown in Finder, ready to attach. Read the logs first and remove anything personal. |
 
 ---
 
@@ -1617,9 +1705,14 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 | ⌃⌘S | Hide or show the sidebar |
 | ⌥⌘I | Hide or show the inspector (Structures) |
 | ⌘K | Search structures, pages and commands |
-| ⌘[ / ⌘] | Previous / next step in the editor |
+| ⌘[ / ⌘] | Back / forward through the pages and structures you have been to |
+| ⌥⌘[ / ⌥⌘] | Previous / next step in the editor |
+| ⌘P | Print what the current page offers |
+| ⇧⌘U | On Review: open the next unreviewed assessment |
+| ⌘D | In the editor: repeat the last value entered for the field |
+| Return | In the editor: move to the next field |
 | 0 to 4 | On a damage slider: 0, 25, 50, 75 or 100 percent |
-| Return | Open the selected structure |
+| Return | On Structures: open the selected structure |
 | Esc | Close the open panel |
 | ⌘M | Minimize the window |
 | Tab / ⇧Tab | Next / previous control: down the sidebar, across the toolbar, through the page, then its inspector |
@@ -1636,5 +1729,9 @@ The menus show each shortcut beside its command, and **Help > Keyboard Shortcuts
 - **Increase Contrast.** When **Increase Contrast** is on in System Settings, Accessibility, Display, SDE draws
   borders, dividers and focus rings more strongly and makes secondary text darker (lighter in dark mode). **Settings >
   Appearance > Increase contrast** does the same while the Mac's setting is off.
-- **Larger text.** **Settings > Appearance > Larger text** makes every text size about 2 points larger, at once.
+- **Text size.** **Settings > Appearance > Text size** offers **Default**, **Larger** (about 2 points bigger) and
+  **Largest** (about 4), and changes every text size at once.
+- **Differentiate Without Color.** When **Differentiate Without Color** is on in System Settings, Accessibility,
+  Display, map dots take a different shape for each result, and chart pieces that are told apart by color also get a
+  pattern.
 - **Reduce Motion.** When **Reduce Motion** is on, sheets and the sidebar appear without sliding or fading.

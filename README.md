@@ -21,7 +21,7 @@ state.
 </picture>
 
 **[Download the latest release](../../releases/latest)** · [User guide](docs/USER-GUIDE.md) ·
-[Quick start video](#quick-start) · [What's new in 3.5](docs/WHATS-NEW-3.5.md) ·
+[Quick start video](#quick-start) · [What's new in 4.0](docs/WHATS-NEW-4.0.md) ·
 [Report a problem](../../issues/new/choose)
 
 ## What it does
@@ -33,8 +33,12 @@ state.
   structures, and let inspectors fill in assessments from a phone.
 - A map and events. Work on a map with your own layers and FEMA's flood zones, and keep each disaster separate.
 - Field and office work. Field teams and work packages, a review queue, a compliance tracker and owner letters.
-- Safety nets. Finished assessments lock, every edit is kept in the history, and backups run daily. AI assistants
-  can read a database, and change it only when you allow it.
+- Safety nets. Finished assessments lock, every edit is kept in the history and can be reverted, and backups run
+  daily. Check Database looks for damage. AI assistants can read a database, and change it only when you allow it.
+- Your own rules. Each database can set a stricter substantial damage threshold and keep its own cost data, and any
+  result can show the steps behind it.
+- Reach. Double-click a database or a community profile in Finder, link to a structure with `sde://`, and use the `sde`
+  command line for recalculation, edits and JSON output.
 
 The [user guide](docs/USER-GUIDE.md) covers all of it, including substantial improvement, appeals and cumulative
 damage.
@@ -106,8 +110,8 @@ https://github.com/user-attachments/assets/2a0e1517-e7ba-459c-b6ca-86bd8b1a0feb
 - [Owner letters](docs/LETTERS.md)
 - [Phone form](docs/PHONE-FORM.md)
 - [AI assistants (MCP)](docs/MCP.md)
-- What's new in [3.5](docs/WHATS-NEW-3.5.md), [3.0](docs/WHATS-NEW-3.0.md), [2.5](docs/WHATS-NEW-2.5.md) and
-  [2.0](docs/WHATS-NEW-2.0.md)
+- What's new in [4.0](docs/WHATS-NEW-4.0.md), [3.5](docs/WHATS-NEW-3.5.md), [3.0](docs/WHATS-NEW-3.0.md),
+  [2.5](docs/WHATS-NEW-2.5.md) and [2.0](docs/WHATS-NEW-2.0.md)
 
 **For developers and reviewers**
 - [How FEMA's SDE works](docs/SDE-ARCHITECTURE.md)
