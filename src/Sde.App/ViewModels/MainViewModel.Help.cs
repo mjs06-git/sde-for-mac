@@ -57,6 +57,10 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	public async Task OpenSampleDatabase()
 	{
+		if (!_app.CanSwitchDatabase())
+		{
+			return;
+		}
 		Editor?.Save();
 		if (!await _app.Dialogs.ConfirmAsync("Open the sample database?",
 			"This opens a practice database of made-up structures. It is rebuilt each time, so anything you changed in it before is discarded. Your own database is not touched, and comes back when you leave the sample.",
@@ -78,6 +82,10 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private void LeaveSampleDatabase()
 	{
+		if (!_app.CanSwitchDatabase())
+		{
+			return;
+		}
 		Editor?.Save();
 		string path = _app.SampleReturnPath is string back && File.Exists(back) ? back
 			: _app.Settings.DatabasePath is string p && File.Exists(p) ? p : Sde.Data.SdeDatabase.DefaultPath;

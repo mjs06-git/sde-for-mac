@@ -427,6 +427,9 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 #another { width: 100%; }
 #another-confirm .row { margin-top: 14px; }
 #another-confirm .row button { flex: 1; }
+#earlier { margin: 14px 16px 0; }
+#earlier .row { margin-top: 14px; }
+#earlier .row button { flex: 1; }
 
 /* Text only a screen reader reads */
 .sr-only {

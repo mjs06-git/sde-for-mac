@@ -267,6 +267,48 @@ public class AppServicesTests
 	}
 
 	[AvaloniaFact]
+	public async Task StoppingAWaitingJob_AsTheRunningOneEnds_DoesNotStickTheQueue()
+	{
+		using UiSession ui = new UiSession();
+		JobRunner jobs = ui.Services.Jobs;
+		ManualResetEventSlim release = new ManualResetEventSlim();
+		ManualResetEventSlim returned = new ManualResetEventSlim();
+		TaskCompletionSource started = new TaskCompletionSource();
+		Task<JobOutcome<int>> first = jobs.RunAsync("First", (p, ct) =>
+		{
+			started.SetResult();
+			release.Wait(TimeSpan.FromSeconds(10));
+			returned.Set();
+			return 1;
+		});
+		await started.Task;
+		bool secondRan = false;
+		Task<JobOutcome<int>> second = jobs.RunAsync("Second", (p, ct) => { secondRan = true; return 2; });
+		JobViewModel waiting = Assert.Single(jobs.Waiting);
+
+		// The first job's end is queued on the window's thread before Stop on the waiting one is handled: nothing here
+		// yields to the dispatcher in between.
+		release.Set();
+		Assert.True(returned.Wait(TimeSpan.FromSeconds(10)));
+		Thread.Sleep(200);
+		waiting.StopCommand.Execute(null);
+		// Stop ends a waiting job on the window's thread before it returns, and the hand-over runs on that thread too,
+		// so the hand-over never finds a stopped job still in the queue.
+		Assert.True(second.IsCompleted);
+		Assert.Empty(jobs.Waiting);
+
+		Assert.Equal(JobOutcomeKind.Completed, (await first).Kind);
+		Assert.Equal(JobOutcomeKind.Stopped, (await second).Kind);
+		Assert.False(secondRan);
+		ui.Pump();
+		Assert.False(jobs.IsBusy);
+		Assert.Empty(jobs.Waiting);
+		Task<JobOutcome<int>> later = jobs.RunAsync("Later", (p, ct) => 3);
+		Assert.Same(later, await Task.WhenAny(later, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)));
+		Assert.True((await later).Completed);
+	}
+
+	[AvaloniaFact]
 	public void OutsideWrite_ReachesTheOpenEditor_AndIsntOverwritten()
 	{
 		using UiSession ui = new UiSession();

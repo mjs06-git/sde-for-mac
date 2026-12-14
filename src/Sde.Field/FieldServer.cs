@@ -137,6 +137,12 @@ public sealed partial class FieldServer : IAsyncDisposable
 	/// <summary>Pairing and sessions; replaced on each start.</summary>
 	public PairingManager Pairing { get; private set; } = new PairingManager();
 
+	/// <summary>
+	/// New on each start. The page keeps its send queue per address and port, and the Mac reuses the last port, so the page
+	/// stores this with each queued change and asks before sending one left from an earlier run.
+	/// </summary>
+	public string RunId { get; private set; }
+
 	public bool IsRunning => _app != null;
 
 	/// <summary>The address phones use, e.g. http://192.168.1.20:52814/.</summary>
@@ -205,6 +211,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		Func<DateTime> clock = options.Clock ?? (() => DateTime.UtcNow);
 		_clock = clock;
 		Pairing = new PairingManager(clock);
+		RunId = Guid.NewGuid().ToString("N");
 		_tempFolder = options.TempFolder ?? Path.Combine(Path.GetTempPath(), "sde-phone-" + Guid.NewGuid().ToString("N")[..8]);
 		_hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HostName(address, port) };
 		if (alsoLoopback)
@@ -320,8 +327,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		res.Headers["X-Content-Type-Options"] = "nosniff";
 		res.Headers["Referrer-Policy"] = "no-referrer";
 		res.Headers["X-Frame-Options"] = "DENY";
-		// Nothing is kept by the phone's browser, the page's files and fonts included: one rule for every response, and
-		// the address changes with each start (a new port), so a cached font would rarely be used again anyway.
+		// Nothing is kept by the phone's browser, the page's files and fonts included: one rule for every response.
 		res.Headers["Cache-Control"] = "no-store";
 		res.Headers["Content-Security-Policy"] =
 			"default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -516,7 +522,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		}
 
 		app.MapPost("/api/pair", (HttpContext ctx, PairRequest req) => Pair(ctx, req)).WithMetadata(OpenToUnpaired.Yes);
-		app.MapGet("/api/session", (HttpContext ctx) => Results.Json(new { paired = true, name = PhoneOf(ctx).Name }));
+		app.MapGet("/api/session", (HttpContext ctx) => Results.Json(new { paired = true, name = PhoneOf(ctx).Name, run = RunId }));
 		app.MapGet("/api/lookups", () =>
 		{
 			byte[] json = LookupsJsonCache.GetValue(_store().Reference, static r => JsonSerializer.SerializeToUtf8Bytes(FieldApi.Lookups(r), WebJsonOptions));
@@ -602,7 +608,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			IsEssential = true,
 			Expires = new DateTimeOffset(StopsAtUtc, TimeSpan.Zero),
 		});
-		return Results.Json(new { paired = true, name = result.Phone.Name });
+		return Results.Json(new { paired = true, name = result.Phone.Name, run = RunId });
 	}
 
 	private async Task<IResult> AddStructure(HttpContext ctx, AddStructureRequest req)
@@ -747,11 +753,12 @@ public sealed partial class FieldServer : IAsyncDisposable
 			}
 		}, context);
 		AssessmentFile after = Load(store, id);
-		if (after != null)
+		if (after == null)
 		{
-			await MarkVisited(store, after.Property.PropertyID, id, ctx);
+			return NotFound();   // deleted on the Mac while the status was being set
 		}
-		return Results.Json(FieldApi.Describe(store, Load(store, id)));
+		await MarkVisited(store, after.Property.PropertyID, id, ctx);
+		return Results.Json(FieldApi.Describe(store, Load(store, id) ?? after));
 	}
 
 	/// <summary>A status the phone can't change (Appeal); answered with 409.</summary>
@@ -824,7 +831,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 		bool? seen = uploadId.Length > 0 ? phone.BeginUpload(uploadKey) : null;
 		if (seen == true)
 		{
-			return Results.Json(new { photoCount = store.LoadAssessment(id).Attachments.Count });
+			return Load(store, id) is AssessmentFile already ? Results.Json(new { photoCount = already.Attachments.Count }) : NotFound();
 		}
 		if (seen == false)
 		{
@@ -856,9 +863,10 @@ public sealed partial class FieldServer : IAsyncDisposable
 			{
 				return Results.Json(new { error = "The Mac is busy with other photos. Try again in a moment." }, statusCode: StatusCodes.Status503ServiceUnavailable);
 			}
-			PhotoPlace details = _photos.ReadDetails(upload);
+			PhotoPlace details;
 			try
 			{
+				details = _photos.ReadDetails(upload);
 				converted = _photos.ToCompatible(upload, _tempFolder);
 			}
 			catch (IOException)

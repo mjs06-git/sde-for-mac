@@ -551,11 +551,16 @@ public sealed class AppServices
 	private readonly HashSet<string> _warnedMacs = new HashSet<string>();
 
 	/// <summary>
-	/// Before opening <paramref name="path"/> by choice: when another Mac has it open, asks whether to open it anyway.
-	/// False means the person chose Cancel.
+	/// Before opening <paramref name="path"/> by choice: refuses while a task is running or waiting (see
+	/// <see cref="CanSwitchDatabase"/>), and when another Mac has it open, asks whether to open it anyway. False means
+	/// don't open it.
 	/// </summary>
 	public async Task<bool> ConfirmOpenAsync(string path)
 	{
+		if (!CanSwitchDatabase())
+		{
+			return false;
+		}
 		MacPresence other = MacHeartbeat.OtherMac(path);
 		if (other == null)
 		{
@@ -567,6 +572,21 @@ public sealed class AppServices
 			_warnedMacs.Add(Path.GetFullPath(path) + "|" + other.MachineId);
 		}
 		return open;
+	}
+
+	/// <summary>
+	/// False, after saying why, while a task is running or waiting: a task reads the open database when it starts, so
+	/// switching under it would send its work to the wrong database.
+	/// </summary>
+	public bool CanSwitchDatabase()
+	{
+		JobViewModel job = Jobs.Current ?? Jobs.Waiting.FirstOrDefault();
+		if (job == null)
+		{
+			return true;
+		}
+		Dialogs.Notify("A Task Is Still Running", $"Wait for \"{job.Title}\" to finish, or stop it, then open the database again.");
+		return false;
 	}
 
 	private void BeatHeartbeat(bool background)
@@ -1043,6 +1063,16 @@ public sealed class AppServices
 	}
 
 	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
+	/// <summary>
+	/// The window has closed and SDE is quitting: stops the phone form, then closes the database, which removes this
+	/// Mac's marker beside it so another Mac isn't told it is still open here.
+	/// </summary>
+	public void QuitCleanly()
+	{
+		PhoneForm.StopForQuit();
+		Close();
+	}
+
 	public void Close()
 	{
 		Changes.IsActive = false;
