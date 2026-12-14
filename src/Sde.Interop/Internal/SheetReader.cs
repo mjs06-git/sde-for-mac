@@ -207,7 +207,10 @@ internal static class SheetReader
 				{
 					return cell.GetFormattedString();
 				}
-				return v.GetNumber().ToString("R", CultureInfo.InvariantCulture);
+				// Excel's built-in 9 and 10 are "0%" and "0.00%", stored by id with no format text.
+				return IsPercent(format) || cell.Style.NumberFormat.NumberFormatId is 9 or 10
+					? Percent(v.GetNumber())
+					: v.GetNumber().ToString("R", CultureInfo.InvariantCulture);
 			case XLDataType.DateTime:
 				DateTime d = v.GetDateTime();
 				return d.TimeOfDay == TimeSpan.Zero ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
@@ -315,7 +318,7 @@ internal static class SheetReader
 				{
 					return PadToFormat(n, format);
 				}
-				return n.ToString("R", CultureInfo.InvariantCulture);
+				return IsPercent(format) ? Percent(n) : n.ToString("R", CultureInfo.InvariantCulture);
 			case int i:
 				return i.ToString(CultureInfo.InvariantCulture);
 			case DateTime d:
@@ -332,6 +335,14 @@ internal static class SheetReader
 				return "";
 		}
 	}
+
+	/// <summary>True for a number format that scales the value to a percent ("0%", "0.0%"); a quoted or escaped "%" ("0.0 \%") is only a sign.</summary>
+	private static bool IsPercent(string format) => !string.IsNullOrEmpty(format) && LiteralText.Replace(format, "").Contains('%');
+
+	private static readonly Regex LiteralText = new("\"[^\"]*\"|\\\\.", RegexOptions.Compiled);
+
+	/// <summary>A cell shown as 50% holds 0.5: it reads as "50", the number a person typing "50%" means.</summary>
+	private static string Percent(double value) => (value * 100).ToString("G15", CultureInfo.InvariantCulture);
 
 	/// <summary>A whole number shown with a zero-padded format such as "00000" or "00000-0000" (ZIP and ZIP+4 codes).</summary>
 	private static string PadToFormat(double value, string format)
