@@ -28,14 +28,18 @@ public class PermitImportUiTests
 		ui.Dialogs.Answers.Enqueue(new[] { csv });
 		Task open = ui.Main.ImportExport.ImportPermitListCommand.ExecuteAsync(null);
 		// The file is read in the background before the sheet opens, so wait for it whatever the machine's speed.
-		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-		while (ui.Main.Sheets.Current is not PermitImportSheetViewModel)
+		async Task<PermitImportSheetViewModel> Opened()
 		{
-			Assert.True(clock.ElapsedMilliseconds < 15000, "Timed out waiting for the permit sheet.");
-			ui.Pump();
-			await Task.Delay(10);
+			System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+			while (ui.Main.Sheets.Current is not PermitImportSheetViewModel)
+			{
+				Assert.True(clock.ElapsedMilliseconds < 15000, "Timed out waiting for the permit sheet.");
+				ui.Pump();
+				await Task.Delay(10);
+			}
+			return (PermitImportSheetViewModel)ui.Main.Sheets.Current;
 		}
-		PermitImportSheetViewModel sheet = (PermitImportSheetViewModel)ui.Main.Sheets.Current;
+		PermitImportSheetViewModel sheet = await Opened();
 		Assert.Equal("Permit No", sheet.PermitColumn);                    // last choices, minus the column this file lacks
 		Assert.Equal("(not imported)", sheet.DescriptionColumn);
 		Assert.False(sheet.HasProblems);
@@ -58,8 +62,7 @@ public class PermitImportUiTests
 		// The same file again: everything matched is already there.
 		ui.Dialogs.Answers.Enqueue(new[] { csv });
 		open = ui.Main.ImportExport.ImportPermitListCommand.ExecuteAsync(null);
-		ui.Pump();
-		PermitImportSheetViewModel again = Assert.IsType<PermitImportSheetViewModel>(ui.Main.Sheets.Current);
+		PermitImportSheetViewModel again = await Opened();
 		Assert.Equal(0, again.Matched);
 		Assert.Equal(2, again.AlreadyPresent);
 		Assert.False(again.AddCommand.CanExecute(null));

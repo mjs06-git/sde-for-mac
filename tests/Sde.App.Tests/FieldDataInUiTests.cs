@@ -266,4 +266,40 @@ public class FieldDataInUiTests
 		ui.Store.RevertBatch(batch);
 		Assert.NotEqual(742.5m, ui.Store.LoadAssessment(id).Property.BFE);
 	}
+
+	[AvaloniaFact]
+	public void PickingAStructureAnotherRowAlreadyHas_UnchecksThePick()
+	{
+		using UiSession ui = WithSamples();
+		string folder = Path.Combine(ui.Folder, "certificates");
+		Directory.CreateDirectory(folder);
+		Dictionary<string, string> values = EcTestForms.FilledValues();
+		values["headerBuildingStreetAddress"] = "123 River Street";
+		values["headerZIP"] = ui.Store.GetProperties().Single(p => p.StreetNumber == "123").ZipCode;
+		string pdf = Path.Combine(folder, "a-river.pdf");
+		File.WriteAllBytes(pdf, EcTestForms.Xfa(EcTestForms.Datasets(values)));
+		EcFolderEntry matched = Assert.Single(EcFolderImport.Scan(ui.Store, new[] { pdf }));
+		EcCandidate river = Assert.Single(matched.Candidates);
+		Guid other = ui.Store.ListStructures().First(s => s.AssessmentID != null && s.AssessmentID != river.AssessmentID).AssessmentID.Value;
+		// A second file whose address matched two structures, one of them the first file's.
+		EcFolderEntry ambiguous = new EcFolderEntry
+		{
+			PdfPath = pdf,
+			Read = matched.Read,
+			CertificateAddress = matched.CertificateAddress,
+			Candidates = new[] { new EcCandidate(other, "Other"), river },
+			Problem = "More than one structure has this address. Choose one, or skip it.",
+		};
+		EcFolderSheetViewModel sheet = new EcFolderSheetViewModel(ui.Services, folder, new[] { matched, ambiguous });
+		Assert.True(sheet.Rows[0].IsChecked);
+
+		sheet.Rows[1].SelectedCandidate = river;
+		Assert.True(sheet.Rows[0].IsChecked);
+		Assert.False(sheet.Rows[1].IsChecked);
+		Assert.Equal("Another file in this folder is for the same structure.", sheet.Rows[1].Reason);
+
+		sheet.Rows[1].SelectedCandidate = ambiguous.Candidates[0];
+		Assert.Null(sheet.Rows[1].Reason);
+		Assert.True(sheet.Rows[1].IsChecked);
+	}
 }

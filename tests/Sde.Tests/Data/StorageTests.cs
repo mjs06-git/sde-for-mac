@@ -47,6 +47,19 @@ public class StorageTests
 	}
 
 	[Fact]
+	public void Backups_UnderAFolderNamedDocuments_AreCounted()
+	{
+		using TempDatabase t = new TempDatabase();
+		string folder = Path.Combine(t.Folder, "documents", "SDE Backups");
+		Stray(Path.Combine(folder, "one"), "sde.sqlite", 20);
+		Stray(Path.Combine(folder, "one", "documents"), "d.pdf", 7);
+
+		StorageRow backups = StorageService.Measure(t.Database, folder).Single(r => r.Name == "Backups");
+
+		Assert.Equal((1, 20L), (backups.Files, backups.Bytes));
+	}
+
+	[Fact]
 	public void UnusedFiles_AreListed_ButNothingARowRefersToIs_NotEvenInRecentlyDeleted()
 	{
 		using TempDatabase t = new TempDatabase();
