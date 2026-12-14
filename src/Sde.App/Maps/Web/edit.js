@@ -12,7 +12,7 @@
   const REACH = 8; // pixels: how close to the shape's outline a press picks it up
   const MOVED = 4; // pixels a press must travel to be a drag
 
-  window.sdeEditor = ({ map, post, getState, suppressClick }) => {
+  window.sdeEditor = ({ map, post, getState, suppressClick, wrapLon }) => {
     let edit = null;
     let selected = null; // the picked corner {part, ring, index}, for Delete
     let selectedFor = null; // the id of the shape it belongs to
@@ -143,7 +143,7 @@
       if (!active() || !edit.snap || probePending) return;
       probePending = true;
       setTimeout(() => { probePending = false; }, 120);
-      post({ type: "editProbe", lat: lngLat.lat, lon: lngLat.lng });
+      post({ type: "editProbe", lat: lngLat.lat, lon: wrapLon(lngLat.lng) });
     };
 
     const showSnap = (lat, lon) => {
@@ -282,11 +282,11 @@
           suppressClick();
         } else if (d.kind === "new") {
           pick({ part: d.ref.part, ring: d.ref.ring, index: d.ref.index + 1 });
-          post({ type: "editInsertVertex", ...d.ref, lat: d.mid.lat, lon: d.mid.lon });
+          post({ type: "editInsertVertex", ...d.ref, lat: d.mid.lat, lon: wrapLon(d.mid.lon) });
           suppressClick();
         }
       } else {
-        const to = { lat: d.at ? d.at[1] : 0, lon: d.at ? d.at[0] : 0 };
+        const to = { lat: d.at ? d.at[1] : 0, lon: d.at ? wrapLon(d.at[0]) : 0 };
         suppressClick();
         if (d.kind === "corner") {
           pick(d.ref);
@@ -297,7 +297,9 @@
         } else {
           const from = map.unproject([d.start.x, d.start.y]);
           const end = map.unproject([pt.x, pt.y]);
-          post({ type: "editMoveShape", fromLat: from.lat, fromLon: from.lng, toLat: end.lat, toLon: end.lng });
+          // Both ends shift by the same whole turns, so the move is the distance dragged.
+          const wrapTurn = wrapLon(from.lng) - from.lng;
+          post({ type: "editMoveShape", fromLat: from.lat, fromLon: from.lng + wrapTurn, toLat: end.lat, toLon: end.lng + wrapTurn });
         }
       }
       snap = null;
@@ -314,7 +316,7 @@
     const click = (e) => {
       if (!active()) return false;
       if (edit.tool === "AddPoint") {
-        post({ type: "editPoint", lat: e.lngLat.lat, lon: e.lngLat.lng });
+        post({ type: "editPoint", lat: e.lngLat.lat, lon: wrapLon(e.lngLat.lng) });
         return true;
       }
       if (edit.tool !== "Change") return true;

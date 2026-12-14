@@ -120,6 +120,22 @@ public class MapWebServerTests
 		}
 	}
 
+	/// <summary>
+	/// On a repeated copy of the world MapLibre gives longitudes past 180, which the app refuses (ValidLatLon), so every
+	/// message the page sends with a longitude wraps it first. A line that posts a longitude must name a wrap.
+	/// </summary>
+	[Fact]
+	public void EveryLongitudeThePageSends_IsWrapped()
+	{
+		string web = Path.Combine(TestPaths.Root, "src", "Sde.App", "Maps", "Web");
+		var unwrapped = new[] { "map.js", "edit.js" }
+			.SelectMany(f => File.ReadAllLines(Path.Combine(web, f)).Select((line, i) => (f, line, i)))
+			.Where(x => x.line.Contains("post(") && System.Text.RegularExpressions.Regex.IsMatch(x.line, @"\blon\b|Lon\b|\.lng\b") && !x.line.Contains("wrap"))
+			.Select(x => $"{x.f}:{x.i + 1}: {x.line.Trim()}")
+			.ToList();
+		Assert.True(unwrapped.Count == 0, "These send a longitude without wrapping it:\n" + string.Join("\n", unwrapped));
+	}
+
 	/// <summary>map.js replaces a private MapLibre method so every label glyph is drawn locally; this is the recheck for an update.</summary>
 	[Fact]
 	public void TheMapLibreGlyphOverride_StillMatchesTheBundledMapLibre()

@@ -9,6 +9,15 @@
     }
   };
 
+  // MapLibre gives longitudes past 180 on a repeated copy of the world, and the app takes only -180 to 180, so each one
+  // the page sends is wrapped. A shape's corners shift together by whole turns, so one drawn across the date line
+  // keeps its shape (the app still refuses it, as it did before).
+  const wrapLon = (lon) => new maplibregl.LngLat(lon, 0).wrap().lng;
+  const wrapPoints = (points) => {
+    const turn = points.length ? wrapLon(points[0][0]) - points[0][0] : 0;
+    return points.map(([lon, lat]) => ({ lat, lon: lon + turn }));
+  };
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const dur = (ms) => (state.reduceMotion || reducedMotion.matches ? 0 : ms);
 
@@ -122,7 +131,7 @@
     suppressNextClick = true;
     setTimeout(() => { suppressNextClick = false; }, 0);
   };
-  const editor = window.sdeEditor({ map, post, getState: () => state, suppressClick });
+  const editor = window.sdeEditor({ map, post, getState: () => state, suppressClick, wrapLon });
 
   const emptyFc = () => ({ type: "FeatureCollection", features: [] });
   const absUrl = (rel) => new URL(rel, window.location.href).href;
@@ -879,7 +888,7 @@
       map.dragPan.enable();
       const rect = mapEl.getBoundingClientRect();
       const ll = map.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
-      post({ type: "markerDragged", id, lat: ll.lat, lon: ll.lng });
+      post({ type: "markerDragged", id, lat: ll.lat, lon: wrapLon(ll.lng) });
       return;
     }
     if (!boxStart) return;
@@ -914,8 +923,8 @@
         .map((m) => m.id);
       const corners = [[bbox[0][0], bbox[1][1]], [bbox[0][0], bbox[0][1]], [bbox[1][0], bbox[0][1]], [bbox[1][0], bbox[1][1]]]
         .map((pt) => map.unproject(pt))
-        .map((ll) => ({ lat: ll.lat, lon: ll.lng }));
-      post({ type: "areaSelected", ids, add: additive, corners });
+        .map((ll) => [ll.lng, ll.lat]);
+      post({ type: "areaSelected", ids, add: additive, corners: wrapPoints(corners) });
     }
   });
 
@@ -928,7 +937,7 @@
     if (state.display === "Clusters" && map.getLayer("sde-cluster-unclustered")) markerLayers.push("sde-cluster-unclustered");
     const hits = markerLayers.length ? map.queryRenderedFeatures(markerQueryBox(e.point), { layers: markerLayers }) : [];
     const id = hits.length > 0 ? hits[0].properties.id : null;
-    const at = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+    const at = { lat: e.lngLat.lat, lon: wrapLon(e.lngLat.lng) };
     const pick = (action) => post({ type: "menuAction", action, id, ...at });
     const items = id
       ? [
@@ -959,7 +968,7 @@
       }
       sketchPoints.push([e.lngLat.lng, e.lngLat.lat]);
       renderSketch();
-      post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished: false });
+      post({ type: "sketchChanged", points: wrapPoints(sketchPoints), finished: false });
       return;
     }
     if (editor.click(e)) return;
@@ -1007,7 +1016,7 @@
       }
     }
 
-    post({ type: "mapClicked", lat: e.lngLat.lat, lon: e.lngLat.lng });
+    post({ type: "mapClicked", lat: e.lngLat.lat, lon: wrapLon(e.lngLat.lng) });
   });
 
   map.on("dblclick", (e) => {
@@ -1025,7 +1034,7 @@
       }
       sketchFinished = true;
       renderSketch();
-      post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished: true });
+      post({ type: "sketchChanged", points: wrapPoints(sketchPoints), finished: true });
     }
   });
 
@@ -1054,7 +1063,7 @@
   });
 
   const postSketch = (finished) =>
-    post({ type: "sketchChanged", points: sketchPoints.map(([lon, lat]) => ({ lat, lon })), finished });
+    post({ type: "sketchChanged", points: wrapPoints(sketchPoints), finished });
 
   // One zoom step per press. MapLibre's keyboard handler also zooms on = + − while the map has focus, which zoomed
   // twice; taking the keys here (capture phase, before the map) gives one step wherever the focus is.
