@@ -1062,6 +1062,16 @@ public sealed class AppServices
 	}
 
 	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
+	/// <summary>
+	/// The window has closed and SDE is quitting: stops the phone form, then closes the database, which removes this
+	/// Mac's marker beside it so another Mac isn't told it is still open here.
+	/// </summary>
+	public void QuitCleanly()
+	{
+		PhoneForm.StopForQuit();
+		Close();
+	}
+
 	public void Close()
 	{
 		Changes.IsActive = false;

@@ -61,4 +61,15 @@ public class OtherMacWarningTests
 		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(other.Store.Database.FilePath);
 		Assert.Equal(other.Store.Database.FilePath, ui.Store.Database.FilePath);
 	}
+
+	[AvaloniaFact]
+	public void Quitting_RemovesThisMacsMarker_SoAnotherMacIsNotWarned()
+	{
+		using UiSession ui = new UiSession();
+		string path = ui.Store.Database.FilePath;
+		string[] Markers() => Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + ".mac-*");
+		Assert.Single(Markers());
+		ui.Services.QuitCleanly();
+		Assert.Empty(Markers());
+	}
 }
