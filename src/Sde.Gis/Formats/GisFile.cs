@@ -64,7 +64,7 @@ public static class GisFile
 			{
 				throw tooBig;
 			}
-			// Counted as written too: .NET writes a stored entry in full whatever size the zip declares for it.
+			// Counted as written too: some .NET runtimes (10.0.13) write a stored entry in full whatever size the zip declares.
 			long written = 0;
 			byte[] buffer = new byte[81920];
 			foreach (ZipArchiveEntry part in parts)
