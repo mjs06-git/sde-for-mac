@@ -67,7 +67,10 @@ public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 		}
 		try
 		{
-			_app.RestoreBackup(chosen.Backup);
+			if (!_app.RestoreBackup(chosen.Backup))
+			{
+				return;
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
