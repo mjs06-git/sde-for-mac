@@ -264,6 +264,32 @@ public class SubmissionFolderTests : IDisposable
 	}
 
 	[Fact]
+	public void LeaveOutOwnerDetails_DropsTheOwnerFromTheComplianceReportAndCaseFiles()
+	{
+		var s = Sample();
+		AddExtras(s.Ranch, s.Office);
+		PropertyRecord p = s.Ranch.Property;
+		string listed = p.OwnerFirstName + " " + p.OwnerLastName;
+		string filed = p.OwnerLastName + ", " + p.OwnerFirstName;
+		SubmissionResult with = SubmissionFolder.Write(Store, Ids(s.Ranch), Out, new SubmissionOptions { GeneratedOn = At, IncludeComplianceReport = true, IncludeCaseFiles = true });
+		Assert.Contains(listed, Poppler.Text(Path.Combine(with.Folder, "Compliance report.pdf")));
+		Assert.Contains(filed, Poppler.Text(Path.Combine(with.Folder, "Case files", "123 River Street.pdf")));
+
+		SubmissionResult without = SubmissionFolder.Write(Store, Ids(s.Ranch), Out, new SubmissionOptions
+		{
+			GeneratedOn = At, IncludeComplianceReport = true, IncludeCaseFiles = true, LeaveOutOwnerDetails = true,
+		});
+		string compliance = Poppler.Text(Path.Combine(without.Folder, "Compliance report.pdf"));
+		Assert.Contains("123 River Street", compliance);
+		Assert.DoesNotContain(listed, compliance);
+		Assert.DoesNotContain("Owner", compliance);
+		string caseFile = Poppler.Text(Path.Combine(without.Folder, "Case files", "123 River Street.pdf"));
+		Assert.Contains("123 River Street", caseFile);
+		Assert.DoesNotContain(filed, caseFile);
+		Assert.DoesNotContain("Owner", caseFile);
+	}
+
+	[Fact]
 	public void AMissingLetterFile_IsAWarning_NotAFailure()
 	{
 		var s = Sample();
