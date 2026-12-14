@@ -396,10 +396,14 @@ internal static class SheetReader
 		}
 		catch (DecoderFallbackException)
 		{
-			// Not UTF-8: Excel on Windows saves CSV in the ANSI code page; Latin-1 is the closest built-in match.
-			text = Encoding.Latin1.GetString(bytes);
+			// Not UTF-8: Excel on Windows saves CSV in the ANSI code page, 1252 (registered above), with its curly quotes and dashes.
+			text = Encoding.GetEncoding(1252).GetString(bytes);
 		}
-		return ParseCsv(text);
+		List<(int, List<string>)> rows = ParseCsv(text);
+		// As in ReadXls: blank lines above the table are dropped, so the first line left is the header.
+		int blank = rows.TakeWhile(r => r.Item2.All(string.IsNullOrWhiteSpace)).Count();
+		rows.RemoveRange(0, blank);
+		return rows;
 	}
 
 	/// <summary>RFC 4180: comma-separated, double-quoted fields may contain commas, quotes ("") and line breaks.</summary>
