@@ -93,5 +93,8 @@ bash tools/packaging/sign_app.sh osx-arm64 osx-x64
 
 - `shasum -a 256 -c SHA256SUMS` in the download folder.
 - `codesign --verify --deep --strict --verbose=2 SDE.app` after unzipping; for a notarized build also
-  `spctl --assess --type execute --verbose SDE.app` (it should say "accepted, source=Notarized Developer ID").
+  `xcrun stapler validate SDE.app` and `spctl --assess --type execute --verbose SDE.app` (it should say "accepted,
+  source=Notarized Developer ID"). The release workflow runs both in its smoke test whenever the notary secrets are
+  set, through `SDE_EXPECT_NOTARIZED=1`; set the same variable when you run `tools/packaging/smoke_app.sh` on a build
+  you notarized yourself.
 - Open the app and import a FEMA `.mdb` database to confirm the bundled mdbtools programs run from inside the app.

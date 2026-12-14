@@ -305,8 +305,8 @@ public static class SubmissionFolder
 					warnings.Add($"{what} wasn't copied: its file isn't a Word letter.");
 					continue;
 				}
-				// Only the file SDE wrote goes in. shortcut: a letter logged before hashes were kept is copied unchecked; drop that once those are rare.
-				if (source != null && l.FileHash != null && File.Exists(source) && !string.Equals(SdeStore.LetterHash(source), l.FileHash, StringComparison.OrdinalIgnoreCase))
+				// Only the file SDE wrote goes in.
+				if (source != null && File.Exists(source) && ChangedSinceWritten(l, source))
 				{
 					warnings.Add($"{what} wasn't copied: the file has changed since SDE wrote it. Write the letter again to include it.");
 					continue;
@@ -315,6 +315,18 @@ public static class SubmissionFolder
 			}
 		}
 	}
+
+	/// <summary>How far past the log time a letter file may be saved and still count as unchanged.</summary>
+	internal static readonly TimeSpan LegacyLetterTolerance = TimeSpan.FromMinutes(2);
+
+	/// <summary>
+	/// True when a letter's file no longer matches what SDE wrote. A logged hash decides; a letter logged before hashes
+	/// were kept (and whose log time is local, like the file's) counts as changed if saved after it was logged.
+	/// </summary>
+	internal static bool ChangedSinceWritten(LetterLogRecord l, string path) =>
+		l.FileHash != null
+			? !string.Equals(SdeStore.LetterHash(path), l.FileHash, StringComparison.OrdinalIgnoreCase)
+			: l.GeneratedOn is DateTime logged && File.GetLastWriteTime(path) > logged + LegacyLetterTolerance;
 
 	/// <summary>
 	/// Copies the documents kept with these structures (those of the structure itself or of an assessment in the

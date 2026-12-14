@@ -295,6 +295,18 @@ public class SubmissionFolderTests : IDisposable
 	}
 
 	[Fact]
+	public void ALetterLoggedWithoutAHash_IsCopiedUnlessSavedAfterItWasLogged()
+	{
+		string path = Path.Combine(_db.Folder, "legacy letter.docx");
+		File.WriteAllText(path, "synthetic letter");
+		DateTime saved = File.GetLastWriteTime(path);
+		Assert.False(SubmissionFolder.ChangedSinceWritten(new LetterLogRecord { GeneratedOn = saved }, path));
+		Assert.False(SubmissionFolder.ChangedSinceWritten(new LetterLogRecord { GeneratedOn = saved.AddMinutes(-1) }, path));   // within the tolerance
+		Assert.True(SubmissionFolder.ChangedSinceWritten(new LetterLogRecord { GeneratedOn = saved.AddHours(-1) }, path));
+		Assert.False(SubmissionFolder.ChangedSinceWritten(new LetterLogRecord(), path));   // no log time, nothing to compare
+	}
+
+	[Fact]
 	public void AStoredLetterPathToAnotherKindOfFile_IsNeverCopied()
 	{
 		var s = Sample();
