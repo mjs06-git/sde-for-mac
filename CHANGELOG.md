@@ -6,7 +6,7 @@ says so.
 
 ## Unreleased
 
-## 4.0.0 (date TBD)
+## 4.0.0 (2026-12-14)
 
 See [What's new in 4.0](docs/WHATS-NEW-4.0.md) and the
 [release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.0).
