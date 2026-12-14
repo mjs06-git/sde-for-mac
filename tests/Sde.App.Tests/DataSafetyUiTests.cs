@@ -244,6 +244,35 @@ public class DataSafetyUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task RestoreBackup_WhileATaskIsRunning_LeavesTheDatabaseAsItIs()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Open(Path.Combine(ui.Folder, "event.sqlite"));
+		await ui.Services.OpeningBackup;
+		Sde.Data.BackupInfo empty = ui.Services.Backups.BackUp("empty");
+		SampleCases.RanchFlood(ui.Store);
+		ManualResetEventSlim release = new ManualResetEventSlim();
+		TaskCompletionSource started = new TaskCompletionSource();
+		Task<JobOutcome<int>> running = ui.Services.Jobs.RunAsync("Importing structures", (p, ct) =>
+		{
+			started.SetResult();
+			release.Wait(TimeSpan.FromSeconds(10));
+			return 1;
+		});
+		await started.Task;
+
+		Assert.False(ui.Services.RestoreBackup(empty));
+		Assert.Equal(1, ui.Store.Counts().Item1);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("Wait for \"Importing structures\" to finish, or stop it"));
+		Assert.DoesNotContain(ui.Services.Backups.List(), b => b.Reason == "before restore");
+
+		release.Set();
+		Assert.True((await running).Completed);
+		Assert.True(ui.Services.RestoreBackup(empty));
+		Assert.Equal(0, ui.Store.Counts().Item1);
+	}
+
+	[AvaloniaFact]
 	public async Task RestoringABackup_KeepsTheAiEditsSwitchAsItIs()
 	{
 		using UiSession ui = new UiSession();
