@@ -6,22 +6,116 @@ says so.
 
 ## Unreleased
 
+## 4.0.0 (date TBD)
+
+See [What's new in 4.0](docs/WHATS-NEW-4.0.md).
+
+- Add malformed-file tests and fix the four reader problems they found, add release checks, log startup timing, and
+  clear three recorded shortcuts ([#120](https://github.com/mjs06-git/sde-for-mac/pull/120)).
+- TODO: item 93 PRs
+- Name a photo or document dragged out to Finder by its caption, not its stored ID
+  ([#119](https://github.com/mjs06-git/sde-for-mac/pull/119)).
+- Open a structure's result, damage and photos in a read-only window of its own
+  ([#118](https://github.com/mjs06-git/sde-for-mac/pull/118)).
+- Queue long tasks, add error details and Report a Problem, replace the walkthrough with a setup checklist, drag files
+  out, and fold the sidebar ([#117](https://github.com/mjs06-git/sde-for-mac/pull/117)).
+- Move through the assessment with Return, repeat a value with Command-D, paste a damage column, see field history,
+  and save building presets ([#116](https://github.com/mjs06-git/sde-for-mac/pull/116)).
+- Group the structure list and change status or team in place, step to the next unreviewed assessment, and close
+  compliance cases together ([#115](https://github.com/mjs06-git/sde-for-mac/pull/115)).
+- Undo the last list action with Command-Z, total the checked structures, and remember table sort on more pages
+  ([#114](https://github.com/mjs06-git/sde-for-mac/pull/114)).
+- Go Back and Forward, print the current page with Command-P, and search settings and help from the palette
+  ([#113](https://github.com/mjs06-git/sde-for-mac/pull/113)).
+- Make the charts interactive with table alternatives, compare two events, zoom and compare photos, and add cues
+  beyond color ([#112](https://github.com/mjs06-git/sde-for-mac/pull/112)).
+- Add loading and error states, table hover and numeric headers, VoiceOver headings, and a Largest text size
+  ([#111](https://github.com/mjs06-git/sde-for-mac/pull/111)).
+- Name the spacing and motion values, keep colors out of C#, and write the high-contrast styles from the tokens
+  ([#110](https://github.com/mjs06-git/sde-for-mac/pull/110)).
+- Edit shapes on the interactive map, save inspection zones, and read scanned elevation certificates
+  ([#109](https://github.com/mjs06-git/sde-for-mac/pull/109)).
+- Open databases, profiles and structure links from Finder, and add recalc, edit and JSON output to the command line
+  ([#108](https://github.com/mjs06-git/sde-for-mac/pull/108)).
+- Choose the Detailed Report's sections and photos per page, and preview reports before saving
+  ([#107](https://github.com/mjs06-git/sde-for-mac/pull/107)).
+- Serve the phone form over HTTPS with a certificate authority limited to private addresses
+  ([#106](https://github.com/mjs06-git/sde-for-mac/pull/106)).
+- Keep the phone's work when the signal drops, show the Mac's checks, navigate to stops and mark the water line
+  ([#105](https://github.com/mjs06-git/sde-for-mac/pull/105)).
+- Bring an edited Excel export back in ([#104](https://github.com/mjs06-git/sde-for-mac/pull/104)).
+- Carry a community's settings between Macs in one file, and move depth tables to and from CSV
+  ([#103](https://github.com/mjs06-git/sde-for-mac/pull/103)).
+- Archive an event as its own database ([#102](https://github.com/mjs06-git/sde-for-mac/pull/102)).
+- Check the database for damage, recover after a crash, keep backups in a second folder, show storage, and warn when
+  another Mac has the database open ([#101](https://github.com/mjs06-git/sde-for-mac/pull/101)).
+- List every batch of changes with Revert, keep photo thumbnails on disk, and download updates checked against
+  SHA256SUMS ([#100](https://github.com/mjs06-git/sde-for-mac/pull/100)).
+- Bring in permit lists and folders of elevation certificates, let imports be stopped, and refresh only the changed
+  list rows ([#99](https://github.com/mjs06-git/sde-for-mac/pull/99)).
+- Catch bad FEMA packages, uncertain geocodes and busy look-ups, and let exports leave out owners
+  ([#98](https://github.com/mjs06-git/sde-for-mac/pull/98)).
+- Judge the cost data and Recalculate previews by the database's threshold, and export the water surface with its mark
+  settings ([#97](https://github.com/mjs06-git/sde-for-mac/pull/97)).
+- Fill in tax factors by damage year, compare inspectors, and pick a sample for second review
+  ([#96](https://github.com/mjs06-git/sde-for-mac/pull/96)).
+- Catch more slips in the numbers, flag misplaced photos, and run the checks in the background
+  ([#95](https://github.com/mjs06-git/sde-for-mac/pull/95)).
+- Look up an event's NGVD 29 to NAVD 88 offset from NOAA instead of typing it
+  ([#89](https://github.com/mjs06-git/sde-for-mac/pull/89)).
+- Shorten field routes and split a set of stops evenly among teams
+  ([#88](https://github.com/mjs06-git/sde-for-mac/pull/88)).
+- Set compliance deadlines from a rule instead of typing each one
+  ([#87](https://github.com/mjs06-git/sde-for-mac/pull/87)).
+- Keep an audit record when an assessment goes Final, and recalculate an event with a preview
+  ([#91](https://github.com/mjs06-git/sde-for-mac/pull/91)).
+- Flag high-water marks that disagree with their neighbors, and export the water surface as a GeoTIFF
+  ([#90](https://github.com/mjs06-git/sde-for-mac/pull/90)).
+- Import a community's cost data and apply it to an event with a preview
+  ([#86](https://github.com/mjs06-git/sde-for-mac/pull/86)).
+- Let each database set a stricter substantial damage threshold and its own quality limits
+  ([#94](https://github.com/mjs06-git/sde-for-mac/pull/94)).
+- Back up a database before updating its tables, allow numbered data migrations, and turn on analyzers
+  ([#93](https://github.com/mjs06-git/sde-for-mac/pull/93)).
+- Keep the margin card short and drop zero counts from What If
+  ([#92](https://github.com/mjs06-git/sde-for-mac/pull/92)).
+- Catch unintended UI changes with image regression tests on macOS
+  ([#83](https://github.com/mjs06-git/sde-for-mac/pull/83)).
+- Add a typed calculation result with missing inputs, explanations, margins and what-ifs
+  ([#84](https://github.com/mjs06-git/sde-for-mac/pull/84)).
+- Add speed baselines, bigger scale tests and a coverage floor for v4.0
+  ([#85](https://github.com/mjs06-git/sde-for-mac/pull/85)).
+- Trim AI writing patterns from the docs ([#82](https://github.com/mjs06-git/sde-for-mac/pull/82)).
+- Fix the flaky phone form test for oversized request bodies
+  ([#80](https://github.com/mjs06-git/sde-for-mac/pull/80)).
+- Bump Avalonia and 14 others ([#78](https://github.com/mjs06-git/sde-for-mac/pull/78)).
+- Leave null values out of MCP results explicitly ([#79](https://github.com/mjs06-git/sde-for-mac/pull/79)).
+- Use American spelling in the app and docs, and bring the changelog up to date
+  ([#76](https://github.com/mjs06-git/sde-for-mac/pull/76)).
+- Keep Microsoft.Data.Sqlite and Microsoft.Extensions on .NET 10 majors
+  ([#77](https://github.com/mjs06-git/sde-for-mac/pull/77)).
+- Bump actions/setup-dotnet from 6.0.0 to 6.1.0 in the actions group
+  ([#72](https://github.com/mjs06-git/sde-for-mac/pull/72)).
+- Smoke test the packaged apps in each release, and record the answer-key run on a Mac
+  ([#71](https://github.com/mjs06-git/sde-for-mac/pull/71)).
 - Step through map structures with the keyboard, import zipped Shapefiles, and add a Larger text setting
   ([#70](https://github.com/mjs06-git/sde-for-mac/pull/70)).
 - Put the community's logo at the top left of every PDF report
   ([#69](https://github.com/mjs06-git/sde-for-mac/pull/69)).
 - Show each layer's symbols in the web map legend, and add a right-click menu to the map
   ([#68](https://github.com/mjs06-git/sde-for-mac/pull/68)).
+- Let the UI tests wait for Review's background read, so they see its rows on a slow CI runner
+  ([#67](https://github.com/mjs06-git/sde-for-mac/pull/67)).
 - Lasso select, palette actions, duplicate photos, a damage chart, an in-app guide, a CLI install and coverage
   ([#66](https://github.com/mjs06-git/sde-for-mac/pull/66)).
-- Switch between markers, clusters and a heat map from the web map's legend card
-  ([#65](https://github.com/mjs06-git/sde-for-mac/pull/65)).
 - Choose how many backups to keep and how long Recently Deleted keeps items
   ([#64](https://github.com/mjs06-git/sde-for-mac/pull/64)).
 - Undo and redo square-footage shapes along with the rest of the assessment
   ([#63](https://github.com/mjs06-git/sde-for-mac/pull/63)).
 - Reopen each database on the page and structure it was left on
   ([#62](https://github.com/mjs06-git/sde-for-mac/pull/62)).
+- Switch between markers, clusters and a heat map from the web map's legend card
+  ([#65](https://github.com/mjs06-git/sde-for-mac/pull/65)).
 - Web map: honor layer and label scale ranges, and stop recounting clusters on every frame
   ([#61](https://github.com/mjs06-git/sde-for-mac/pull/61)).
 - Add new Schema.sql columns to older databases on opening, and tie each logged letter to its file
@@ -32,28 +126,32 @@ says so.
   ([#58](https://github.com/mjs06-git/sde-for-mac/pull/58)).
 - Export diagnostics from Help, and switch Compact density without reopening SDE
   ([#57](https://github.com/mjs06-git/sde-for-mac/pull/57)).
-- Redraw the app icon and add favicons to the phone form and web map export
-  ([#56](https://github.com/mjs06-git/sde-for-mac/pull/56)).
 - Decode report photos smaller, show all palette matches, and search Settings
   ([#55](https://github.com/mjs06-git/sde-for-mac/pull/55)).
-- Add a content policy, nosniff and no stored data to the map's local server
-  ([#54](https://github.com/mjs06-git/sde-for-mac/pull/54)).
 - Sort the Assignments route, open Agenda with ⌘9, and add a vulnerable-package check
   ([#53](https://github.com/mjs06-git/sde-for-mac/pull/53)).
+- Add a content policy, nosniff and no stored data to the map's local server
+  ([#54](https://github.com/mjs06-git/sde-for-mac/pull/54)).
 - Bring the user guide up to date with 3.5 ([#52](https://github.com/mjs06-git/sde-for-mac/pull/52)).
 - Stop backups from rotating out the last good copy of a damaged database
   ([#51](https://github.com/mjs06-git/sde-for-mac/pull/51)).
 - Draw address and layer labels on the interactive map ([#50](https://github.com/mjs06-git/sde-for-mac/pull/50)).
 - Show the Classic map, with a reason, when the interactive map fails
   ([#49](https://github.com/mjs06-git/sde-for-mac/pull/49)).
+- Redraw the app icon and add favicons to the phone form and web map export
+  ([#56](https://github.com/mjs06-git/sde-for-mac/pull/56)).
 - The interactive map: MapLibre GL JS in a native web view, with offline assets, a floating toolbar and a loopback
-  server ([#45](https://github.com/mjs06-git/sde-for-mac/pull/45), [#46](https://github.com/mjs06-git/sde-for-mac/pull/46),
-  [#47](https://github.com/mjs06-git/sde-for-mac/pull/47)).
+  server ([#45](https://github.com/mjs06-git/sde-for-mac/pull/45),
+  [#46](https://github.com/mjs06-git/sde-for-mac/pull/46), [#47](https://github.com/mjs06-git/sde-for-mac/pull/47)).
 - Faster queries, GIS, exports, reports and UI across the solution
   ([#44](https://github.com/mjs06-git/sde-for-mac/pull/44)).
 - Stop the map's tile layers without racing their downloads ([#43](https://github.com/mjs06-git/sde-for-mac/pull/43)).
+- Cut CI wait time by building PR commits once and caching NuGet packages
+  ([#42](https://github.com/mjs06-git/sde-for-mac/pull/42)).
 - Close 19 security audit leads, and make large databases faster
   ([#41](https://github.com/mjs06-git/sde-for-mac/pull/41)).
+- Simplify the README and make its video play ([#40](https://github.com/mjs06-git/sde-for-mac/pull/40)).
+- Add a quick start video to the README ([#39](https://github.com/mjs06-git/sde-for-mac/pull/39)).
 
 ## 3.5.0 (2026-11-12)
 
