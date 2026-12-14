@@ -60,8 +60,9 @@ public class ShapefileTests
 			Assert.Contains("2 Shapefiles", twoYears.Message);
 			Assert.Contains("2024/parcels-stateplane.shp", twoYears.Message);
 
-			// Stored (not compressed) entries that each claim to unpack to 1 byte: .NET writes a stored entry in full, so
-			// the cap counts the bytes written, not what the zip declares.
+			// Stored (not compressed) entries that each claim to unpack to 1 byte. The .NET 10.0.13 runtime writes a stored
+			// entry in full whatever it declares; 10.0.16 stops at the declared size. The cap counts the bytes written, so
+			// either way no more than the cap reaches the disk.
 			string understated = Path.Combine(dir, "understated.zip");
 			using (ZipArchive a = ZipFile.Open(understated, ZipArchiveMode.Create))
 			{
@@ -83,9 +84,25 @@ public class ShapefileTests
 			File.WriteAllBytes(understated, bytes);
 			long cap = 1000;
 			Assert.True(Parts("").Sum(p => new FileInfo(p.Item2).Length) > cap);
-			GisException big = Assert.Throws<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
-			Assert.Contains("more than", big.Message);
-			Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(understated, GisFile.MaxUnzippedBytes), 1e-7);
+			bool writtenInFull;
+			using (ZipArchive probe = ZipFile.OpenRead(understated))
+			using (Stream shp = probe.GetEntry("parcels-stateplane.shp").Open())
+			using (MemoryStream copy = new MemoryStream())
+			{
+				shp.CopyTo(copy);
+				writtenInFull = copy.Length > 1;
+			}
+			if (writtenInFull)
+			{
+				GisException big = Assert.Throws<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
+				Assert.Contains("more than", big.Message);
+				Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(understated, GisFile.MaxUnzippedBytes), 1e-7);
+			}
+			else
+			{
+				// Each part comes out 1 byte long, so the read fails on what it got, without writing past the cap.
+				Assert.ThrowsAny<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
+			}
 		}
 		finally
 		{
