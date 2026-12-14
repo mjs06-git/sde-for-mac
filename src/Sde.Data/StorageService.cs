@@ -24,9 +24,14 @@ public static class StorageService
 		List<string> backups = new List<string>();
 		if (Directory.Exists(backupsFolder))
 		{
-			char s = Path.DirectorySeparatorChar;
+			// Tested inside the backups folder only, so a backups folder under one named "documents" still counts.
+			string s = Path.DirectorySeparatorChar.ToString();
 			backups.AddRange(Directory.EnumerateFiles(backupsFolder, "*", SearchOption.AllDirectories)
-				.Where(f => !f.Contains(s + "attachments" + s) && !f.Contains(s + "documents" + s)));
+				.Where(f =>
+				{
+					string inside = s + Path.GetRelativePath(backupsFolder, f);
+					return !inside.Contains(s + "attachments" + s) && !inside.Contains(s + "documents" + s);
+				}));
 		}
 		return new List<StorageRow>
 		{
