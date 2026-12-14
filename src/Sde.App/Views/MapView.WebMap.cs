@@ -333,8 +333,12 @@ public partial class MapView
 
 	// ───────────── C# → JS State Sync ─────────────
 
+	/// <summary>How many times a push to the interactive map was asked for, web map or not (for tests).</summary>
+	internal int WebPushRequests { get; private set; }
+
 	private void QueueWebPush()
 	{
+		WebPushRequests++;
 		if (!IsWebMapActive || !_webJsReady || _vm == null || _webPushQueued)
 		{
 			return;

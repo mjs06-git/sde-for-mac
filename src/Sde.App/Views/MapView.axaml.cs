@@ -153,6 +153,7 @@ public partial class MapView : UserControl
 		_vm.ClearSketchRequested += OnClearSketchRequested;
 		_vm.ShowViewRequested += ShowView;
 		_vm.MoveAnswered += Surface.ClearPendingMove;
+		_vm.MoveAnswered += QueueWebPush;   // the page drew the dot where it was dropped; a declined move puts it back
 		_vm.PropertyChanged += VmChanged;
 		_vm.AnalysisChanged += UpdateAnalysis;
 		_vm.PrintScene = BuildPrintScene;
@@ -219,6 +220,7 @@ public partial class MapView : UserControl
 		_vm.ClearSketchRequested -= OnClearSketchRequested;
 		_vm.ShowViewRequested -= ShowView;
 		_vm.MoveAnswered -= Surface.ClearPendingMove;
+		_vm.MoveAnswered -= QueueWebPush;
 		_vm.PropertyChanged -= VmChanged;
 		_vm.AnalysisChanged -= UpdateAnalysis;
 		if (_vm.PrintScene == BuildPrintScene)
