@@ -213,6 +213,22 @@ public class SheetTests
 	}
 
 	[AvaloniaFact]
+	public async Task ADatabaseOrLinkFromFinder_WhileASheetIsUp_SaysToCloseTheSheet()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase other = new TempDatabase();
+		string mine = ui.Store.Database.FilePath;
+		_ = ui.Main.Sheets.ShowAsync(new MoveOrCopySheetViewModel("sde.sqlite"));
+		ui.Pump();
+		await ui.Main.OpenExternalAsync(other.Store.Database.FilePath);
+		await ui.Main.OpenExternalAsync("sde://structure/11111111-2222-3333-4444-555555555555");
+		Assert.Equal(mine, ui.Store.Database.FilePath);
+		Assert.Equal(2, ui.Dialogs.Notifications.Count(n => n.Contains("Close the sheet that is open")));
+		Assert.IsType<MoveOrCopySheetViewModel>(ui.Main.Sheets.Current);
+		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+	}
+
+	[AvaloniaFact]
 	public void MoveOrCopy_InDark_KeepsItsChoicesInAGroup()
 	{
 		using UiSession ui = new UiSession(ThemeVariant.Dark);
