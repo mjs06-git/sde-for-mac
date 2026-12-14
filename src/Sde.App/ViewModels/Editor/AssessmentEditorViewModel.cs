@@ -722,7 +722,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		decimal pct = a.PercentDamage ?? 0m;
 		MethodsSettings methods = _methods ??= _app.Store.GetMethods();
 		Determination = a.DamageMessage;
-		WhyLines = ResultExplainer.Explain(Result, a, Reference, methods.SubstantialPercent);
+		WhyLines = ResultExplainer.Explain(Result, a, Reference, methods.SubstantialPercent, methods.ClosePercent);
 		if (a.PhysicalDamage)
 		{
 			State = ResultState.Undetermined;

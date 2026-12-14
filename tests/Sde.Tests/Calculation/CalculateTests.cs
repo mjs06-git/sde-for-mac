@@ -169,6 +169,30 @@ public class CalculateTests(TempDatabase db) : IClassFixture<TempDatabase>
 		Assert.Contains(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference, 80m), l => l.Contains("below the 80% threshold"));
 	}
 
+	[Fact]
+	public void Explanation_UsesTheCloseLineItIsGiven()
+	{
+		AssessmentFile ranch = SampleCases.RanchFlood(db.Store);
+		CalculationResult r = Calc.Calculate(ranch);
+		Assert.Contains(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference, 80m, 70m), l => l.Contains("within 10 points of the threshold"));
+		Assert.DoesNotContain(ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference, 80m, 78m), l => l.Contains("Close"));
+	}
+
+	[Fact]
+	public void Explanation_SaysWhenAResultShownAt50IsBelowTheLine()
+	{
+		AssessmentFile ranch = SampleCases.RanchFlood(db.Store);
+		decimal repair = Calc.Calculate(ranch).RepairCost.Value;
+		ranch.Assessment.ValueOfBuildingID = 391;
+		ranch.Assessment.MarketAppraisal = Math.Round(repair / 0.4998m, 2);   // 49.98% unrounded
+		CalculationResult r = Calc.Calculate(ranch);
+		Assert.Equal((50.0m, Determinations.NotSubstantialMessage), (r.PercentDamage, r.DamageMessage));
+
+		IReadOnlyList<string> why = ResultExplainer.Explain(r, ranch.Assessment, db.Store.Reference);
+		Assert.DoesNotContain(why, l => l.Contains("50.0% is below"));
+		Assert.Contains(why, l => l.Contains("rounded") && l.Contains("Not Substantially Damaged"));
+	}
+
 	[Theory]
 	[MemberData(nameof(Seeds))]
 	public void Margins_AreWhereTheResultCrosses(int seed)

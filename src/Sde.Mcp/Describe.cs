@@ -72,7 +72,7 @@ internal static class Describe
 		return new ResultExplanation(database, a.AssessmentID.ToString(), Address(file.Property, r), status, Result(result.DamageMessage, result.PercentDamage, methods),
 			Determinations.Classify(result.DamageMessage, result.PercentDamage, methods.SubstantialPercent, methods.ClosePercent) == DeterminationClass.Substantial,
 			building, repair, replacement, depreciation, result.ComputedActualCashValue, elements, result.ComputedDamages,
-			ResultExplainer.Explain(result, a, r, methods.SubstantialPercent), note);
+			ResultExplainer.Explain(result, a, r, methods.SubstantialPercent, methods.ClosePercent), note);
 	}
 
 	/// <summary>True when the result has a percentage worth showing (not incomplete or undetermined).</summary>

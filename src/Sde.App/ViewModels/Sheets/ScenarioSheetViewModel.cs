@@ -86,9 +86,9 @@ public sealed partial class ScenarioSheetViewModel : SheetViewModel
 			return;
 		}
 		AssessmentCalculator calculator = _app.Store.Calculator;
-		decimal threshold = _app.Store.GetMethods().SubstantialPercent;
+		MethodsSettings methods = _app.Store.GetMethods();
 		JobOutcome<IReadOnlyList<ScenarioRow>> outcome = await _app.Jobs.RunAsync("Trying the change",
-			(progress, ct) => EventScenario.Run(_app.Store.LoadAssessments(_assessmentIds), change, calculator, threshold), "Couldn't try the change");
+			(progress, ct) => EventScenario.Run(_app.Store.LoadAssessments(_assessmentIds), change, calculator, methods.SubstantialPercent), "Couldn't try the change");
 		if (!outcome.Completed)
 		{
 			return;
@@ -98,7 +98,7 @@ public sealed partial class ScenarioSheetViewModel : SheetViewModel
 		foreach (ScenarioRow row in rows.Where(r => r.Flips))
 		{
 			Flips.Add(new ScenarioFlip(AssessmentEditorViewModel.Address(row.File.Property, _app.Store.Reference, "(no address)"),
-				Describe(row.Before) + " → " + Describe(row.After)));
+				Describe(row.Before, methods) + " → " + Describe(row.After, methods)));
 		}
 		int up = rows.Count(r => r.Flips && r.IsSubstantial);
 		int down = Flips.Count - up;
@@ -112,6 +112,6 @@ public sealed partial class ScenarioSheetViewModel : SheetViewModel
 			: $"{Flips.Count:N0} of {rows.Count:N0} assessments would change: {how}. Nothing was saved.";
 	}
 
-	private static string Describe(CalculationResult r) =>
-		r.PercentDamage.ToString("0.0", Us) + "% " + Determinations.Label(Determinations.Classify(r.DamageMessage, r.PercentDamage));
+	private static string Describe(CalculationResult r, MethodsSettings methods) =>
+		r.PercentDamage.ToString("0.0", Us) + "% " + Determinations.Label(Determinations.Classify(r.DamageMessage, r.PercentDamage, methods.SubstantialPercent, methods.ClosePercent));
 }
