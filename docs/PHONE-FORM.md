@@ -134,10 +134,12 @@ change the Mac refuses (for example a locked assessment) is dropped and its reas
 
 Adding a structure and starting an assessment need the Mac to answer first, so they are not queued; the page says it
 can't reach the Mac. Each queued photo carries an id, so a photo sent twice because the Mac's answer was lost is added
-once. The waiting changes are kept by the browser for that address, and the Mac picks a new port each time the phone
-form starts, so they survive a reload or a closed tab only while the same phone form run is going. If the phone form is
-stopped and started again, pair the phone again and redo anything still waiting. A browser with no storage (some private
-tabs) keeps the queue only while the page stays open.
+once. The waiting changes are kept by the browser for that address and port, so they survive a reload or a closed tab.
+The Mac reuses the same port when the phone form starts again, so changes can also outlast a stop and start. After you
+pair again, the page lists any changes made before the phone form was last started and asks whether to send them to the
+Mac or discard them; nothing from an earlier run is sent until you choose. A queued change replaces the Mac's value for
+that field when it arrives, even if someone edited that field on the Mac in the meantime. A browser with no storage
+(some private tabs) keeps the queue only while the page stays open.
 
 ## Security
 

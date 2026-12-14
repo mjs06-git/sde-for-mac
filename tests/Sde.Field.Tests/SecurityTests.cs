@@ -540,6 +540,24 @@ public class SecurityTests
 	}
 
 	[Fact]
+	public async Task EachRun_HasItsOwnRunId_EvenOnTheSamePort()
+	{
+		// The page keeps its send queue per address and port, so it tells an earlier run's queue apart by this id.
+		await using PhoneSession s = new PhoneSession();
+		string paired = (await PhoneSession.Json(await s.PairAsync())).GetProperty("run").GetString();
+		string session = (await PhoneSession.Json(await s.Client.GetAsync("/api/session", Ct))).GetProperty("run").GetString();
+		Assert.False(string.IsNullOrEmpty(paired));
+		Assert.Equal(paired, session);
+
+		int port = s.Server.BaseAddress.Port;
+		await s.Server.StopAsync();
+		await s.Server.StartAsync(new FieldServerOptions { BindAddress = IPAddress.Loopback, Port = port, TempFolder = Path.Combine(s.Db.Folder, "phone-temp2") });
+		Assert.Equal(port, s.Server.BaseAddress.Port);
+		string next = (await PhoneSession.Json(await s.PairAsync())).GetProperty("run").GetString();
+		Assert.NotEqual(paired, next);
+	}
+
+	[Fact]
 	public async Task WrongPins_SentAtOnce_StillPausePinPairing()
 	{
 		await using PhoneSession s = new PhoneSession();
