@@ -264,7 +264,9 @@ public static class FieldKit
 	/// </summary>
 	private static (byte[] Png, int Width, int Height)? NormalizedWithSize(byte[] picture)
 	{
-		using SKBitmap bitmap = picture is { Length: > 0 } ? SKBitmap.Decode(picture) : null;
+		// SKBitmap.Decode(bytes) throws on a header with nothing readable after it; a codec that can't be made is null instead.
+		using SKCodec codec = picture is { Length: > 0 } ? SKCodec.Create(new MemoryStream(picture)) : null;
+		using SKBitmap bitmap = codec == null ? null : SKBitmap.Decode(codec);
 		if (bitmap == null)
 		{
 			return null;

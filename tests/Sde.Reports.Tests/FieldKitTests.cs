@@ -54,6 +54,11 @@ public class FieldKitTests : IDisposable
 		Assert.Contains("Depth of flood", Poppler.Text(sheets, 2));
 		Assert.Equal(2, Poppler.Images(sheets).Count(i => i.Page == 1));   // the QR code and the map
 
+		// A map picture with a PNG header and nothing readable after it is left out; the worksheet still prints.
+		byte[] broken = FieldKit.QrPng("map stand-in")[..40];
+		FieldKit.WriteWorksheets(team, stops, _db.Store.Reference, new FieldKitOptions { MapSnippet = _ => broken }, sheets);
+		Assert.Single(Poppler.Images(sheets), i => i.Page == 1);   // only the QR code
+
 		Assert.Throws<InvalidOperationException>(() => FieldKit.WriteWorksheets(team, new List<FieldKitStop>(), _db.Store.Reference, null, sheets));
 	}
 }
