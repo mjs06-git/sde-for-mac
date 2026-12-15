@@ -64,17 +64,25 @@ public sealed class DepthTables
 	}
 
 	/// <summary>Saves the table under its name (replacing a table of that name). Returns the name used.</summary>
-	public string Save(DepthDamageTable table)
+	public string Save(DepthDamageTable table) => Save(table, FileMode.Create);
+
+	internal string SaveNew(DepthDamageTable table) => Save(table, FileMode.CreateNew);
+
+	private string Save(DepthDamageTable table, FileMode mode)
 	{
-		string name = ImportProfiles.SafeName(table.Name);
-		if (name == ImportProfiles.DefaultName)
-		{
-			name = DefaultName;
-		}
+		string name = SavedName(table.Name);
 		table.Name = name;
 		Directory.CreateDirectory(Folder);
-		File.WriteAllText(PathFor(name), JsonSerializer.Serialize(table, Json));
+		string json = JsonSerializer.Serialize(table, Json);
+		using StreamWriter writer = new StreamWriter(File.Open(PathFor(name), mode, FileAccess.Write, FileShare.Read));
+		writer.Write(json);
 		return name;
+	}
+
+	internal static string SavedName(string name)
+	{
+		string cleaned = ImportProfiles.SafeName(name);
+		return cleaned == ImportProfiles.DefaultName ? DefaultName : cleaned;
 	}
 
 	public void Delete(string name)
