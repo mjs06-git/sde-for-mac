@@ -60,7 +60,7 @@ public sealed class SiResult
 	/// <summary>The earliest project date counted (the start of the look-back period); null when only this project counts.</summary>
 	public DateTime? WindowStart { get; init; }
 
-	/// <summary>False when there is no market value (or it is zero or negative), so no percentage can be worked out.</summary>
+	/// <summary>True when market value is positive and no eligible project has a negative cost.</summary>
 	public bool CanDetermine { get; init; }
 
 	/// <summary>True when the cost counted equals or exceeds the threshold percentage of market value.</summary>
@@ -109,7 +109,7 @@ public static class ImprovementCalculator
 	/// <summary>
 	/// Works out the SI percentage and determination for <paramref name="currentProject"/>.
 	/// <para>
-	/// The current project always counts (its cost, or 0 when none is entered). An earlier project counts only when
+	/// The current project counts at its cost, or 0 when none is entered. Negative eligible costs require correction. An earlier project counts only when
 	/// the settings include prior projects, the look-back period is more than 0 years, it is marked Included, it has a
 	/// date and a cost, and its date falls on or after the start of the period (the current project's date, or
 	/// <paramref name="asOf"/> or today when it has none, minus the look-back years) and not after the current project.
@@ -138,15 +138,17 @@ public static class ImprovementCalculator
 		List<string> explanation = new();
 		decimal total = 0m;
 
-		decimal currentCost = currentProject.Cost ?? 0m;
+		bool invalidCost = currentProject.Cost < 0m;
+		const string negative = "Negative cost. Correct the project cost before making a determination.";
+		decimal currentCost = invalidCost ? 0m : currentProject.Cost ?? 0m;
 		total += currentCost;
 		lines.Add(new SiProjectLine
 		{
 			Project = currentProject,
 			IsCurrent = true,
-			Counted = true,
+			Counted = !invalidCost,
 			CostCounted = currentCost,
-			Reason = currentProject.Cost is null ? "This project (no cost entered, counted as $0.00)" : "This project",
+			Reason = invalidCost ? negative : currentProject.Cost is null ? "This project (no cost entered, counted as $0.00)" : "This project",
 		});
 		if (currentProject.Cost is null)
 		{
@@ -188,6 +190,12 @@ public static class ImprovementCalculator
 				reason = "Not counted: no cost entered";
 			}
 
+			else if (p.Cost < 0m)
+			{
+				reason = negative;
+				invalidCost = true;
+			}
+
 			bool counted = reason == null;
 			decimal cost = counted ? p.Cost.Value : 0m;
 			total += cost;
@@ -208,7 +216,9 @@ public static class ImprovementCalculator
 		}
 		explanation.Add($"Improvement cost counted: {Money(total)}.");
 
-		bool canDetermine = marketValue is decimal mv && mv > 0m;
+		// Older imports may contain negative permit amounts. Keep them available for audit
+		// and require correction instead of subtracting them or silently treating them as zero.
+		bool canDetermine = !invalidCost && marketValue is decimal mv && mv > 0m;
 		decimal? percent = null;
 		bool isSi = false;
 		if (canDetermine)
@@ -221,6 +231,10 @@ public static class ImprovementCalculator
 			explanation.Add(isSi
 				? $"That equals or exceeds the {Pct(settings.ThresholdPercent)} threshold, so this is a substantial improvement."
 				: $"That is below the {Pct(settings.ThresholdPercent)} threshold, so this is not a substantial improvement.");
+		}
+		else if (invalidCost)
+		{
+			explanation.Add(negative);
 		}
 		else
 		{

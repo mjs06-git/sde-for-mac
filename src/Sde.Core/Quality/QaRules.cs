@@ -451,7 +451,8 @@ public static class QaRules
 		int years = Math.Max(0, ctx.Options.CostDataMaxAgeYears);
 		foreach (AssessmentFile f in ctx.Files)
 		{
-			if (f.Assessment.CostDataDate is DateTime costDate && f.Assessment.DateDamageOccurred is DateTime damaged && costDate.Date < damaged.Date.AddYears(-years))
+			if (f.Assessment.CostDataDate is DateTime costDate && f.Assessment.DateDamageOccurred is DateTime damaged
+				&& damaged.Year > years && costDate.Date < damaged.Date.AddYears(-years))
 			{
 				yield return ForAssessment(QaRuleIds.OldCostData, f, Iso(costDate) + "|" + Iso(damaged),
 					$"The cost data is dated {Day(costDate)}, more than {years} {(years == 1 ? "year" : "years")} before the damage on {Day(damaged)}.",

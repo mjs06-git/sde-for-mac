@@ -413,8 +413,7 @@ public static class FieldCatalog
 				IEnumerable<LookupRecord> lookups = reference.OfType(f.LookupType);
 				if (f.LookupType == LookupTypes.Stories)
 				{
-					bool residential = p.StructureTypeID == 1;
-					lookups = lookups.Where(l => (l.LookupValue1 ?? "").Contains("non", StringComparison.OrdinalIgnoreCase) == !residential);
+					lookups = reference.StoriesFor(p.StructureTypeID);
 				}
 				else if (f.LookupType == LookupTypes.StructureUse)
 				{

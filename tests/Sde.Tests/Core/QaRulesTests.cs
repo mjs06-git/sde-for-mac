@@ -495,6 +495,24 @@ public class QaRulesTests
 	}
 
 	[Fact]
+	public void OldCostData_AllowsDamageDatesTooEarlyForTheLookback()
+	{
+		AssessmentFile early = Clean(assessment: a =>
+		{
+			a.DateDamageOccurred = new DateTime(1, 1, 1);
+			a.CostDataDate = new DateTime(1, 1, 1);
+		});
+		AssessmentFile firstComparable = Clean(assessment: a =>
+		{
+			a.DateDamageOccurred = new DateTime(4, 1, 2);
+			a.CostDataDate = new DateTime(1, 1, 1);
+		});
+
+		QaFinding finding = Assert.Single(Of(Check(new[] { early, firstComparable }), QaRuleIds.OldCostData));
+		Assert.Equal(firstComparable.Assessment.AssessmentID, finding.ObjectId);
+	}
+
+	[Fact]
 	public void PhotoBeforeDamage_ComparesTheStoredDateWithTheDamageDate()
 	{
 		AssessmentFile early = Clean(), onTheDay = Clean(), unknown = Clean();

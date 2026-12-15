@@ -60,17 +60,24 @@ public sealed partial class SdeStore
 		return profile;
 	}
 
+	/// <summary>The last community profile file replacement that committed with the database.</summary>
+	public const string ProfileImportKey = "Profile.FileImport";
+
 	/// <summary>
 	/// Replaces the chosen sections in the database with the profile's, all in one transaction: either every one is
 	/// replaced or none is. A section the profile doesn't have is skipped. Each replaces what was there (nothing is
 	/// merged), so a section with no items empties it. Depth tables and letter templates are not in the database and
 	/// are ignored here. The profile must already have passed <see cref="CommunityProfileFile.Validate"/>.
 	/// </summary>
-	public void ApplyProfile(CommunityProfile profile, IReadOnlyCollection<ProfileSection> sections)
+	public void ApplyProfile(CommunityProfile profile, IReadOnlyCollection<ProfileSection> sections, Guid? fileImportId = null)
 	{
 		ArgumentNullException.ThrowIfNull(profile);
 		Database.InTransaction((c, tx) =>
 		{
+			if (fileImportId is Guid id)
+			{
+				TableMap<MacSettingRecord>.Upsert(c, new MacSettingRecord { Key = ProfileImportKey, Value = JsonConvert.SerializeObject(id) }, tx);
+			}
 			if (sections.Contains(ProfileSection.Methods) && profile.Methods != null)
 			{
 				TableMap<MacSettingRecord>.Upsert(c, new MacSettingRecord { Key = MethodsKey, Value = JsonConvert.SerializeObject(profile.Methods.Checked()) }, tx);

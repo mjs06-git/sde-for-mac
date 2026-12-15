@@ -7,6 +7,7 @@ using Sde.Core.Assessments;
 using Sde.Core.Costs;
 using Sde.Core.Depth;
 using Sde.Core.Quality;
+using Sde.Core.Records;
 
 namespace Sde.Data;
 
@@ -171,7 +172,10 @@ public sealed class CommunityProfile
 }
 
 /// <summary>Thrown when a profile file can't be used. The message says why, in plain English.</summary>
-public sealed class CommunityProfileException(string message) : Exception(message);
+public sealed class CommunityProfileException(string message, ProfileSection? section = null) : Exception(message)
+{
+	public ProfileSection? Section { get; } = section;
+}
 
 /// <summary>
 /// Reads, checks and writes community profile files. A file from another Mac is untrusted: <see cref="Read"/> checks
@@ -246,7 +250,16 @@ public static class CommunityProfileFile
 		try
 		{
 			JObject root = JObject.Parse(text, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-			if (!string.Equals((string)root["format"] ?? (string)root["Format"], CommunityProfile.FormatName, StringComparison.Ordinal))
+			// Conversion matches by name ignoring case. Check that it can't see a second header value.
+			foreach (string key in new[] { nameof(CommunityProfile.Format), nameof(CommunityProfile.FormatVersion) })
+			{
+				if (root.Properties().Count(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) > 1)
+				{
+					throw new CommunityProfileException($"The profile lists {key} more than once.");
+				}
+			}
+			JToken format = root["format"] ?? root["Format"];
+			if (format?.Type != JTokenType.String || !string.Equals((string)format, CommunityProfile.FormatName, StringComparison.Ordinal))
 			{
 				throw new CommunityProfileException("That isn't an SDE community profile.");
 			}
@@ -266,7 +279,7 @@ public static class CommunityProfileFile
 			}
 			profile = root.ToObject<CommunityProfile>(JsonSerializer.Create(Settings));
 		}
-		catch (JsonException ex)
+		catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException)
 		{
 			throw new CommunityProfileException("That file isn't a readable SDE community profile (" + ex.Message.Split('.')[0] + ").");
 		}
@@ -312,7 +325,7 @@ public static class CommunityProfileFile
 	}
 
 	private static CommunityProfileException Problem(ProfileSection section, string text) =>
-		new CommunityProfileException($"{CommunityProfile.Label(section)}: {text}");
+		new CommunityProfileException($"{CommunityProfile.Label(section)}: {text}", section);
 
 	/// <summary>The limits Settings, Methods allows for each value.</summary>
 	private static void CheckMethods(MethodsSettings m)
@@ -428,9 +441,15 @@ public static class CommunityProfileFile
 				{
 					throw Problem(S, $"\"{name}\" has a cost of {r.CostPerSqFt.ToString("0.##", CultureInfo.InvariantCulture)} per sq ft. It must be more than 0 and at most 100,000.");
 				}
-				if (!IsLookup(reference, LookupTypes.ResidenceType, r.ResidenceTypeID) || !IsLookup(reference, LookupTypes.Stories, r.StoriesID) || !IsLookup(reference, LookupTypes.StructureUse, r.StructureUseID))
+				if (!IsLookup(reference, LookupTypes.ResidenceType, r.ResidenceTypeID) || !IsLookup(reference, LookupTypes.StructureUse, r.StructureUseID))
 				{
-					throw Problem(S, $"\"{name}\" has a row with a residence type, number of stories or structure use that SDE doesn't have.");
+					throw Problem(S, $"\"{name}\" has a row with a residence type or structure use that SDE doesn't have.");
+				}
+				IEnumerable<LookupRecord> stories = reference.StoriesFor(r.StructureTypeID);
+				if (r.StoriesID != 0 && !stories.Any(l => l.LookupID == r.StoriesID))
+				{
+					string value = reference.LookupName(r.StoriesID) ?? r.StoriesID.ToString(CultureInfo.InvariantCulture);
+					throw Problem(S, $"\"{name}\" has a row whose structure type doesn't have the stories value \"{value}\". Use {string.Join(", ", stories.Select(l => l.LookupFieldName))} or 0 for any.");
 				}
 				if ((r.ResidenceTypeID != 0 && r.StructureTypeID != 1) || (r.StructureUseID != 0 && r.StructureTypeID != 2))
 				{
