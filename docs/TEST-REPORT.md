@@ -1,5 +1,9 @@
 # Step 4 test report: does the Mac SDE work?
 
+On 2026-12-14 (v4.0.2), 3,059 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
+installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and none failed.
+"v4.0.2" below has the details.
+
 On 2026-12-14 (v4.0.1), 3,042 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
 installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and one list test
 failed intermittently because of how it picked its row, not because of the app; it was fixed before the release.
@@ -372,6 +376,37 @@ to the end, so 2,000 scattered stops take 1.4 s. Above 2,000 the app's 2-second 
 ### Coverage floor
 Merged line coverage on CI's Linux run, after PRs 126 to 132, is 91.49 % (27,691 of 30,268 lines), up from 91.41 % at
 the audit. A full macOS run gives 91.51 %. CI now fails below 91.4 %.
+
+## v4.0.2: fixes after the audit
+4.0.2 fixes problems left over from the 4.0.1 audit and found in checks of the running app (PRs 135 to 137). It
+changes neither the calculation nor the database. The answer-key tests ran again all the same: FEMA's installer
+unpacked by `tools/answer-key/setup.sh` gave the `extracted/`, `decomp/` and `reference/OriginalCalc/` folders, which
+were copied into the checkout's ignored folders for this run and deleted afterwards, and all 34 ran and passed. The run
+was of `main` after PRs 135 to 137 with the version set to 4.0.2, and it included the `Category=Slow` tests.
+
+| Project | Passed | Skipped | Failed |
+|---|---|---|---|
+| Sde.Tests (calculation, data, command line, answer key) | 1,226 | 0 | 0 |
+| Sde.App.Tests (the app, rendered off-screen) | 761 | 0 | 0 |
+| Sde.Interop.Tests | 438 | 0 | 0 |
+| Sde.Gis.Tests | 222 | 1 (needs GDAL) | 0 |
+| Sde.Field.Tests (phone form) | 195 | 0 | 0 |
+| Sde.Reports.Tests | 129 | 0 | 0 |
+| Sde.Mcp.Tests (AI assistant server) | 88 | 0 | 0 |
+
+`DetailLayoutTests.TheDefaultLayout_PrintsWhatPrintedBefore` failed once on CI's Ubuntu run for PR 137 and passed when
+it ran again. It passed in this run, so it is noted here as possibly flaky rather than fixed.
+
+The benchmarks did not run again: none of PRs 135 to 137 touches the calculation, the quality checks, the store's
+loading, depth estimates or route planning.
+
+Three checks in the running app, left to tests in 4.0.1, were made on a packaged build against a scratch database.
+Enter on a Quick Look thumbnail after a Command-click picks that photo. One Delete press on a selected map corner
+removes that corner and keeps the area. Dragging a photo by its handle quit the app (AppKit refused a drag with two
+drag images for one pasteboard item, which had been the case since 4.0.0); PR 136 fixed it, and the drag now hands out
+a temporary copy while the stored photo stays in place. Holding Delete on a corner and the drop end of the handle drag
+(into Finder, and to a new place among the photos) could not be driven by the test tools and are left to a check by
+hand.
 
 ## Not covered
 - **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the

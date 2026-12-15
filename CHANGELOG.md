@@ -6,6 +6,21 @@ says so.
 
 ## Unreleased
 
+## 4.0.2 (2026-12-14)
+
+Fixes for problems left over from the 4.0.1 audit and found in checks of the running app, with no new features and no
+change to the database or FEMA's calculation. See the
+[release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.2).
+
+- Set the version to 4.0.2, with its changelog and test record
+  ([#138](https://github.com/mjs06-git/sde-for-mac/pull/138)).
+- Keep the app open when a photo is dragged by its handle
+  ([#136](https://github.com/mjs06-git/sde-for-mac/pull/136)).
+- Click and drag past the date line, keep numbered street names, take event teams off under All events, and keep Back
+  right after staying on the map ([#137](https://github.com/mjs06-git/sde-for-mac/pull/137)).
+- Don't restore under a running task, keep report logos visible, and check zipped Shapefiles, certificate folders and
+  backup storage ([#135](https://github.com/mjs06-git/sde-for-mac/pull/135)).
+
 ## 4.0.1 (2026-12-14)
 
 Fixes for problems found in an audit of 4.0.0, with no new features and no change to the database or FEMA's
