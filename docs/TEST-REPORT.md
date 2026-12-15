@@ -1,5 +1,9 @@
 # Step 4 test report: does the Mac SDE work?
 
+On 2026-12-15 (v4.0.3), 3,067 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
+installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and none failed.
+"v4.0.3" below has the details.
+
 On 2026-12-14 (v4.0.2), 3,059 automated tests passed on macOS (Apple Silicon, .NET 10.0.402) with the answer key
 installed, and every answer-key test ran and passed. One was skipped (GDAL's GeoPackage validator) and none failed.
 "v4.0.2" below has the details.
@@ -407,6 +411,31 @@ drag images for one pasteboard item, which had been the case since 4.0.0); PR 13
 a temporary copy while the stored photo stays in place. Holding Delete on a corner and the drop end of the handle drag
 (into Finder, and to a new place among the photos) could not be driven by the test tools and are left to a check by
 hand.
+
+## v4.0.3: fixes after 4.0.2
+4.0.3 fixes problems found after 4.0.2 (PRs 139 and 140). It changes neither the calculation nor the database. The
+answer-key tests ran again all the same: FEMA's `extracted/`, `decomp/` and `reference/OriginalCalc/` folders were
+copied into the checkout's ignored folders for this run and deleted afterwards, and all 34 ran and passed. The run was
+of `main` after PRs 139 and 140 with the version set to 4.0.3, and it included the `Category=Slow` tests.
+
+| Project | Passed | Skipped | Failed |
+|---|---|---|---|
+| Sde.Tests (calculation, data, command line, answer key) | 1,230 | 0 | 0 |
+| Sde.App.Tests (the app, rendered off-screen) | 762 | 0 | 0 |
+| Sde.Interop.Tests | 438 | 0 | 0 |
+| Sde.Gis.Tests | 222 | 1 (needs GDAL) | 0 |
+| Sde.Field.Tests (phone form) | 195 | 0 | 0 |
+| Sde.Reports.Tests | 131 | 0 | 0 |
+| Sde.Mcp.Tests (AI assistant server) | 89 | 0 | 0 |
+
+`DetailLayoutTests.TheDefaultLayout_PrintsWhatPrintedBefore`, noted under v4.0.2 as possibly flaky, had found a bug in
+the reports: PDFsharp measures text wrong when two documents render at once, which moves words and line breaks. With 12
+threads rendering the same report, 232 of 240 PDFs had different text from one made alone. PR 140 writes one PDF at a
+time, and the same check gave 0 of 720.
+
+The benchmarks did not run again: neither PR touches the calculation, the quality checks, the store's loading, depth
+estimates or route planning. The changes were not tried by hand in the app. Holding Delete on a map corner and the drop
+end of the photo handle drag are still left to a check by hand.
 
 ## Not covered
 - **3.5 on a Mac, by hand.** The native menus, Increase Contrast and Reduce Motion read from System Settings, and the

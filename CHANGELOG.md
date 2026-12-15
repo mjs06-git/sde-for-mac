@@ -6,6 +6,19 @@ says so.
 
 ## Unreleased
 
+## 4.0.3 (2026-12-15)
+
+Fixes for problems found after 4.0.2, with no new features and no change to the database or FEMA's calculation. See
+the [release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.3).
+
+- Set the version to 4.0.3, with its changelog and test record
+  ([#141](https://github.com/mjs06-git/sde-for-mac/pull/141)).
+- Keep words and line breaks in place when two PDF reports are made at once, import one certificate per structure from
+  a folder, show logos stored before 4.0.2 on reports, and say when the AI assistant's file isn't an SDE database
+  ([#140](https://github.com/mjs06-git/sde-for-mac/pull/140)).
+- Show an error instead of crashing when `sde` can't use a file, and leave other apps' databases unchanged
+  ([#139](https://github.com/mjs06-git/sde-for-mac/pull/139)).
+
 ## 4.0.2 (2026-12-14)
 
 Fixes for problems left over from the 4.0.1 audit and found in checks of the running app, with no new features and no
