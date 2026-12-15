@@ -364,7 +364,13 @@ public class EditorBehaviourTests
 		Assert.Equal(1, created.Property.StructureTypeID);
 		Assert.Null(created.Property.YearOfConstruction);
 		Assert.Null(created.Property.StreetName);
-		Assert.Equal("Editing…", created.SaveState);   // went through the normal setters
+		// Pump can run the autosave timer. Verify the preset dirtied the draft by reading back its saved fields.
+		created.Save();
+		Assert.False(created.IsDraft);
+		Assert.Equal("Saved", created.SaveState);
+		PropertyRecord persisted = ui.Store.LoadAssessment(created.Assessment.AssessmentID).Property;
+		Assert.Equal(foundation, persisted.FoundationTypeID);
+		Assert.Equal(quality, persisted.StructureQualityID);
 
 		// Apply in the editor writes only the preset's fields.
 		created.Property.YearOfConstruction = 1999;
