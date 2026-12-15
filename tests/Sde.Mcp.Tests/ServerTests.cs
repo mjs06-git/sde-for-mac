@@ -83,6 +83,17 @@ public sealed class ServerTests
 	}
 
 	[Fact]
+	public void A_file_that_isnt_an_sde_database_is_refused_for_that_reason()
+	{
+		using TempDatabase db = new TempDatabase();
+		string path = Path.Combine(db.Folder, "empty.sqlite");
+		File.WriteAllBytes(path, Array.Empty<byte>());
+		using SdeMcpContext context = SdeMcpContext.Open(path, "/Applications/SDE.app/Contents/MacOS/SDE");
+		Assert.StartsWith($"{path} isn't an SDE database. Check the path", context.Problem);
+		Assert.Equal(0, new FileInfo(path).Length);
+	}
+
+	[Fact]
 	public async Task Running_from_app_translocation_is_warned_about()
 	{
 		await using McpSession s = await McpSession.StartAsync(processPath: "/private/var/folders/x/AppTranslocation/ABC/d/SDE.app/Contents/MacOS/SDE");

@@ -66,6 +66,10 @@ public sealed class SdeMcpContext : IDisposable
 		{
 			needsUpgrade = SdeDatabase.NeedsUpgrade(full);
 		}
+		catch (InvalidOperationException ex)
+		{
+			return Unavailable(full, ex.Message + " Check the path given after --db in your AI assistant's settings (SDE shows it in Settings › AI assistants).", warning);
+		}
 		catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
 		{
 			return Unavailable(full, $"SDE couldn't read the database at {full} ({ex.Message}). Check that it's an SDE database and that this Mac lets SDE read it.", warning);
