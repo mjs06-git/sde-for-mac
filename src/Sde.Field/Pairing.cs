@@ -30,14 +30,15 @@ public sealed class PairedPhone
 
 	public DateTime LastSeenUtc { get; internal set; }
 
-	private const int MaxRememberedUploads = 200;
+	internal const int MaxRememberedUploads = 200;
+	// Only completed uploads enter the eviction queue. Failed and in-flight uploads cannot evict a completed id.
 	private readonly Queue<string> _uploadOrder = new();
 	// Upload id: false while that photo is being added, true once it was added.
 	private readonly Dictionary<string, bool> _uploads = new();
 
 	/// <summary>
 	/// Starts adding the photo with this upload id: null when it is new (and now reserved), false when the same photo is
-	/// being added right now (a retry after a lost answer), true when it was already added. Only the last 200 are kept.
+	/// being added right now (a retry after a lost answer), true when it was already added. The last 200 additions are kept.
 	/// </summary>
 	internal bool? BeginUpload(string key)
 	{
@@ -48,11 +49,6 @@ public sealed class PairedPhone
 				return done;
 			}
 			_uploads[key] = false;
-			_uploadOrder.Enqueue(key);
-			if (_uploadOrder.Count > MaxRememberedUploads)
-			{
-				_uploads.Remove(_uploadOrder.Dequeue());
-			}
 			return null;
 		}
 	}
@@ -62,13 +58,20 @@ public sealed class PairedPhone
 	{
 		lock (_uploads)
 		{
-			if (added && _uploads.ContainsKey(key))
+			if (!_uploads.TryGetValue(key, out bool done) || done)
 			{
-				_uploads[key] = true;
+				return;
 			}
-			else if (!added)
+			if (!added)
 			{
 				_uploads.Remove(key);
+				return;
+			}
+			_uploads[key] = true;
+			_uploadOrder.Enqueue(key);
+			if (_uploadOrder.Count > MaxRememberedUploads)
+			{
+				_uploads.Remove(_uploadOrder.Dequeue());
 			}
 		}
 	}

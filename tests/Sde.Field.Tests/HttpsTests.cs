@@ -130,7 +130,7 @@ public sealed class HttpsTests : IDisposable
 			Assert.False(again.WasMade);
 			Assert.Equal(fingerprint, again.Fingerprint);
 			using X509Certificate2 leaf = again.MintLeaf(new[] { IPAddress.Loopback }, TimeSpan.FromHours(5));
-			Assert.True(Chains(leaf, new X509Certificate2(again.Der)));
+			Assert.True(Chains(leaf, again.Certificate));
 		}
 		File.WriteAllText(CaPath, "not a certificate");
 		using LocalCertificateAuthority replaced = LocalCertificateAuthority.LoadOrCreate(CaPath);
@@ -153,11 +153,10 @@ public sealed class HttpsTests : IDisposable
 	/// <summary>An HttpClient that trusts the authority and nothing else.</summary>
 	private static HttpClient ClientTrusting(LocalCertificateAuthority ca, Uri baseAddress, CookieContainer cookies)
 	{
-		X509Certificate2 root = new X509Certificate2(ca.Der);
 		HttpClientHandler handler = new HttpClientHandler
 		{
 			CookieContainer = cookies,
-			ServerCertificateCustomValidationCallback = (_, cert, _, _) => cert != null && Chains(new X509Certificate2(cert), root),
+			ServerCertificateCustomValidationCallback = (_, cert, _, _) => cert != null && Chains(cert, ca.Certificate),
 		};
 		return new HttpClient(handler) { BaseAddress = baseAddress };
 	}
@@ -237,6 +236,78 @@ public sealed class HttpsTests : IDisposable
 		using HttpClient client = new HttpClient { BaseAddress = server.BaseAddress };
 		HttpResponseMessage cer = await client.GetAsync("/sde-ca.cer", TestContext.Current.CancellationToken);
 		Assert.Equal(HttpStatusCode.Unauthorized, cer.StatusCode); // an unpaired phone gets nothing but the page
+	}
+
+	[Fact]
+	public async Task FailedProfileBindReleasesTheLeafAndPorts_AndRestartOwnsANewLeaf()
+	{
+		using TempDatabase db = new TempDatabase();
+		using LocalCertificateAuthority ca = LocalCertificateAuthority.LoadOrCreate(CaPath);
+		using TcpListener occupied = new TcpListener(IPAddress.Loopback, 0);
+		occupied.Start();
+		int profilePort = ((IPEndPoint)occupied.LocalEndpoint).Port;
+		int mainPort = NetworkAccess.FreePort(IPAddress.Loopback);
+		FieldServerOptions options = new FieldServerOptions
+		{
+			BindAddress = IPAddress.Loopback.MapToIPv6(),
+			Https = true,
+			Authority = ca,
+			Port = mainPort,
+			ProfilePort = profilePort,
+			TempFolder = Path.Combine(db.Folder, "phone-temp"),
+		};
+		await using FieldServer server = new FieldServer(() => db.Store, new DirectFieldWriter(() => db.Store));
+		X509Certificate2 leaf = null;
+		X509Certificate2 Mint(LocalCertificateAuthority authority, IEnumerable<IPAddress> names, TimeSpan life)
+		{
+			Assert.Equal(IPAddress.Loopback, Assert.Single(names));
+			leaf = authority.MintLeaf(names, life);
+			return leaf;
+		}
+
+		await Assert.ThrowsAsync<IOException>(() => server.StartAsync(options, Mint));
+		Assert.NotNull(leaf);
+		Assert.Equal(IntPtr.Zero, leaf.Handle);
+		Assert.False(server.IsRunning);
+		Assert.Null(server.BaseAddress);
+		Assert.Null(server.ProfileAddress);
+
+		occupied.Stop();
+		await server.StartAsync(options, Mint);
+		Assert.NotEqual(IntPtr.Zero, leaf.Handle);
+		Assert.Equal("127.0.0.1", server.BaseAddress.Host);
+		Assert.Equal(mainPort, server.BaseAddress.Port);
+		Assert.Equal(profilePort, server.ProfileAddress.Port);
+		using HttpClient https = ClientTrusting(ca, server.BaseAddress, new CookieContainer());
+		using HttpResponseMessage response = await https.GetAsync("/pair", TestContext.Current.CancellationToken);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+		await server.StopAsync();
+		Assert.Equal(IntPtr.Zero, leaf.Handle);
+		Assert.False(server.IsRunning);
+		Assert.Null(server.BaseAddress);
+		Assert.Null(server.ProfileAddress);
+		Assert.True(ca.Certificate.HasPrivateKey);  // the authority belongs to the caller
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task NativeIpv6LoopbackIsRejectedBeforeStarting(bool https)
+	{
+		using TempDatabase db = new TempDatabase();
+		using LocalCertificateAuthority ca = https ? LocalCertificateAuthority.LoadOrCreate(CaPath) : null;
+		await using FieldServer server = new FieldServer(() => db.Store, new DirectFieldWriter(() => db.Store));
+		ArgumentException ex = await Assert.ThrowsAsync<ArgumentException>(() => server.StartAsync(new FieldServerOptions
+		{
+			BindAddress = IPAddress.IPv6Loopback,
+			Https = https,
+			Authority = ca,
+		}));
+		Assert.Contains("IPv4", ex.Message);
+		Assert.False(server.IsRunning);
+		Assert.Null(server.BaseAddress);
+		Assert.Null(server.ProfileAddress);
 	}
 
 	[Fact]

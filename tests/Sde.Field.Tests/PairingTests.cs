@@ -25,6 +25,26 @@ public class PairingTests
 	}
 
 	[Fact]
+	public void UploadId_FailedAttemptDoesNotEvictARetry_AndCompletedHistoryIsBounded()
+	{
+		PairedPhone phone = new PairedPhone("Test Inspector", "127.0.0.1", _now);
+		Assert.Null(phone.BeginUpload("retry"));
+		phone.EndUpload("retry", added: false);
+		Assert.Null(phone.BeginUpload("retry"));
+		for (int i = 0; i < PairedPhone.MaxRememberedUploads; i++)
+		{
+			string key = "other-" + i;
+			Assert.Null(phone.BeginUpload(key));
+			phone.EndUpload(key, added: true);
+		}
+		Assert.False(phone.BeginUpload("retry"));
+		phone.EndUpload("retry", added: true);
+		Assert.True(phone.BeginUpload("retry"));
+		Assert.True(phone.BeginUpload("other-1"));
+		Assert.Null(phone.BeginUpload("other-0"));   // oldest completed id aged out
+	}
+
+	[Fact]
 	public void Token_WorksOnce()
 	{
 		PairingManager m = NewManager();

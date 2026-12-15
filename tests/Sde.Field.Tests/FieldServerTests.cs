@@ -1,4 +1,4 @@
-using Sde.Core.Photos;
+using Dapper;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Photos;
 using Sde.Core.Records;
 using Sde.Data;
 using Sde.Field;
@@ -53,13 +54,14 @@ internal sealed class PhoneSession : IAsyncDisposable
 			BindAddress = IPAddress.Loopback,
 			Clock = () => Now,
 			Lifetime = lifetime ?? TimeSpan.FromHours(12),
-			TempFolder = Path.Combine(Db.Folder, "phone-temp"),
+			TempFolder = TempFolder,
 		});
 		Cookies = new CookieContainer();
 		Client = new HttpClient(new HttpClientHandler { CookieContainer = Cookies, UseCookies = true }) { BaseAddress = Server.BaseAddress };
 	}
 
 	public TempDatabase Db { get; }
+	public string TempFolder => Path.Combine(Db.Folder, "phone-temp");
 	public SdeStore Store => Db.Store;
 	public AssessmentFile Assessment { get; }
 	public Guid AssessmentId => Assessment.Assessment.AssessmentID;
@@ -91,11 +93,14 @@ internal sealed class PhoneSession : IAsyncDisposable
 	public Task<HttpResponseMessage> Change(Guid assessmentId, string key, string value) =>
 		Post($"/api/assessments/{assessmentId}/changes", new { changes = new[] { new { key, value } } });
 
-	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null, string markup = null)
+	public Task<HttpResponseMessage> Upload(byte[] bytes, string fileName, string contentType, bool csrf = true, string uploadId = null, string markup = null, Guid? id = null)
 	{
 		MultipartFormDataContent form = new MultipartFormDataContent();
 		ByteArrayContent file = new ByteArrayContent(bytes);
-		file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+		if (contentType != null)
+		{
+			file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+		}
 		form.Add(file, "photo", fileName);
 		form.Add(new StringContent("Front of house"), "description");
 		if (uploadId != null)
@@ -106,7 +111,7 @@ internal sealed class PhoneSession : IAsyncDisposable
 		{
 			form.Add(new StringContent(markup), "markup");
 		}
-		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{AssessmentId}/photos") { Content = form };
+		HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{id ?? AssessmentId}/photos") { Content = form };
 		if (csrf)
 		{
 			req.Headers.Add(FieldServer.CsrfHeader, "1");
@@ -326,6 +331,19 @@ public class FieldServerTests
 		Assert.Equal("Testville", s.Store.GetProperty(s.Assessment.Property.PropertyID).City);
 	}
 
+	[Theory]
+	[InlineData(5)]
+	[InlineData(6)]
+	public async Task BusyOrLockedDatabase_AsksThePhoneToRetry(int errorCode)
+	{
+		await using PhoneSession s = new PhoneSession(writer: _ => new DirectFieldWriter(() =>
+			throw new Microsoft.Data.Sqlite.SqliteException("Database in use", errorCode)));
+		await s.PairAsync();
+		using HttpResponseMessage refusal = await s.Change("Property.City", "Elsewhere");
+		Assert.Equal(HttpStatusCode.ServiceUnavailable, refusal.StatusCode);
+		Assert.Equal("Testville", s.Store.LoadAssessment(s.AssessmentId).Property.City);
+	}
+
 	[Fact]
 	public async Task Photo_IsAdded_WithHistory()
 	{
@@ -368,6 +386,187 @@ public class FieldServerTests
 		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
 		// A different id is a different photo.
 		Assert.Equal(2, (await PhoneSession.Json(await s.Upload(PhoneSession.Jpeg(512), "b.jpg", "image/jpeg", uploadId: "3f2c9a10-aaaa-4bbb-8ccc-0123456789ac"))).GetProperty("photoCount").GetInt32());
+	}
+
+	[Fact]
+	public async Task Photo_LostReplyAfterRestartAndPairing_ReusesTheReceiptOnlyForThatAssessment()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		const string uploadId = "earlier-run-photo";
+		byte[] jpeg = PhoneSession.Jpeg(512);
+		using HttpResponseMessage first = await s.Upload(jpeg, "front.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+		string original = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments).FileName;
+		int port = s.Server.BaseAddress.Port;
+		await s.Server.StopAsync();
+
+		SdeStore reopened = new SdeStore(SdeDatabase.Open(s.Db.Database.FilePath));
+		Assert.True(reopened.HasPhonePhotoReceipt(s.AssessmentId, uploadId));
+		await s.Server.StartAsync(new FieldServerOptions { BindAddress = IPAddress.Loopback, Port = port });
+		await s.PairAsync();
+		using HttpResponseMessage retry = await s.Upload(jpeg, "front.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+		Assert.Equal(1, (await PhoneSession.Json(retry)).GetProperty("photoCount").GetInt32());
+		Assert.Equal(original, Assert.Single(reopened.LoadAssessment(s.AssessmentId).Attachments).FileName);
+		Assert.Single(Directory.GetFiles(reopened.AttachmentsFolder));
+
+		Guid other = reopened.CreateAssessment(s.Assessment.Property.PropertyID, applyDefaults: false).Assessment.AssessmentID;
+		using HttpResponseMessage next = await s.Upload(jpeg, "front.jpg", "image/jpeg", uploadId: uploadId, id: other);
+		Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+		Assert.Single(reopened.LoadAssessment(other).Attachments);
+	}
+
+	[Fact]
+	public async Task Photo_OverlappingPairingsCommitOneAttachmentAndRemoveTheUnusedCopy()
+	{
+		TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		GatedWriter gate = null;
+		await using PhoneSession s = new PhoneSession(writer: inner => gate = new GatedWriter(inner, release.Task));
+		const string uploadId = "simultaneous-photo";
+		Task<HttpResponseMessage> Send() => s.Upload(PhoneSession.Jpeg(512), "front.jpg", "image/jpeg", uploadId: uploadId);
+		await s.PairAsync();
+		Task<HttpResponseMessage> first = Send();
+		Task<HttpResponseMessage> replay;
+		try
+		{
+			await gate.FirstWaiting.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+			await s.PairAsync("Second Inspector");
+			replay = Send();
+			await gate.BothWaiting.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+		}
+		finally
+		{
+			release.TrySetResult();
+		}
+		foreach (HttpResponseMessage response in await Task.WhenAll(first, replay))
+		{
+			Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+			Assert.Equal(1, (await PhoneSession.Json(response)).GetProperty("photoCount").GetInt32());
+		}
+		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.Single(Directory.GetFiles(s.Store.AttachmentsFolder));
+	}
+
+	[Fact]
+	public async Task Photo_StaysOnDiskAndDeduplicates_WhenMarkingVisitedAndReportingTheFailureThrow()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		AssignmentRecord assignment = Assign(s, "Test Team");
+		s.Db.Database.InTransaction((c, tx) => c.Execute("""
+			CREATE TRIGGER FailVisit BEFORE UPDATE OF Status ON Assignment
+			BEGIN SELECT RAISE(ABORT, 'Test visit failure'); END;
+			""", transaction: tx));
+		List<Exception> failures = new();
+		s.Server.Failed += ex =>
+		{
+			failures.Add(ex);
+			throw new InvalidOperationException("Test error reporting failure");
+		};
+
+		const string uploadId = "test-post-commit";
+		byte[] jpeg = PhoneSession.Jpeg(512);
+		using HttpResponseMessage response = await s.Upload(jpeg, "example.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.Equal(1, (await PhoneSession.Json(response)).GetProperty("photoCount").GetInt32());
+		Assert.Equal(AssignmentStatuses.Assigned, StopStatus(s, assignment.AssignmentID));
+		Assert.Contains("Test visit failure", Assert.Single(failures).Message);
+		AttachmentRecord attachment = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.Equal(jpeg, await File.ReadAllBytesAsync(s.Store.PhotoPath(attachment), Ct));
+
+		using HttpResponseMessage retry = await s.Upload(jpeg, "example.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+		Assert.Equal(1, (await PhoneSession.Json(retry)).GetProperty("photoCount").GetInt32());
+		Assert.Equal(attachment.FileName, Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments).FileName);
+		Assert.Single(failures);
+	}
+
+	[Fact]
+	public async Task Photo_WhenAWriterThrowsAfterCommit_NeverDeletesReferencedBytes()
+	{
+		await using PhoneSession s = new PhoneSession(writer: inner => new AfterSaveWriter(inner,
+			() => throw new InvalidOperationException("Failure after commit")));
+		await s.PairAsync();
+		byte[] jpeg = PhoneSession.Jpeg(512);
+		using HttpResponseMessage response = await s.Upload(jpeg, "example.jpg", "image/jpeg");
+		Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+		AttachmentRecord photo = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.Equal(jpeg, await File.ReadAllBytesAsync(s.Store.PhotoPath(photo), Ct));
+	}
+
+	[Fact]
+	public async Task Photo_FailedAttachmentSaveRemovesTheCopyAndLetsTheUploadRetry()
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		s.Db.Database.InTransaction((c, tx) => c.Execute("""
+			CREATE TRIGGER FailPhoto BEFORE INSERT ON Attachment
+			BEGIN SELECT RAISE(ABORT, 'Test attachment failure'); END;
+			""", transaction: tx));
+
+		const string uploadId = "test-pre-commit";
+		byte[] jpeg = PhoneSession.Jpeg(512);
+		using HttpResponseMessage response = await s.Upload(jpeg, "example.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+		Assert.Empty(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.False(s.Store.HasPhonePhotoReceipt(s.AssessmentId, uploadId));
+		Assert.Empty(Directory.EnumerateFiles(s.Store.AttachmentsFolder));
+		Assert.Empty(Directory.EnumerateFiles(s.TempFolder));
+
+		s.Db.Database.InTransaction((c, tx) => c.Execute("DROP TRIGGER FailPhoto", transaction: tx));
+		using HttpResponseMessage retry = await s.Upload(jpeg, "example.jpg", "image/jpeg", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+		Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+	}
+
+	[Theory]
+	[InlineData("application/octet-stream")]
+	[InlineData(null)]
+	public async Task Photo_WithNoBrowserImageType_IsCheckedByContent(string contentType)
+	{
+		await using PhoneSession s = new PhoneSession();
+		await s.PairAsync();
+		using HttpResponseMessage invalid = await s.Upload("synthetic text"u8.ToArray(), "example.jpg", contentType);
+		Assert.Equal(HttpStatusCode.UnsupportedMediaType, invalid.StatusCode);
+		using HttpResponseMessage jpeg = await s.Upload(PhoneSession.Jpeg(512), "example.jpg", contentType);
+		Assert.Equal(HttpStatusCode.OK, jpeg.StatusCode);
+		using HttpResponseMessage heic = await s.Upload(PhoneSession.Heic(512), "example.heic", contentType);
+		Assert.Equal(HttpStatusCode.OK, heic.StatusCode);
+		Assert.Single(s.Converter.Converted);
+		Assert.Equal(2, s.Store.LoadAssessment(s.AssessmentId).Attachments.Count);
+	}
+
+	[Fact]
+	public async Task Photo_CleanupToleratesTheTempFolderHavingBeenRemoved()
+	{
+		string tempFolder = null;
+		await using PhoneSession s = new PhoneSession(writer: inner => new AfterSaveWriter(inner,
+			() => Directory.Delete(tempFolder, recursive: true)));
+		tempFolder = s.TempFolder;
+		await s.PairAsync();
+
+		const string uploadId = "test-temp-cleanup";
+		using HttpResponseMessage response = await s.Upload(PhoneSession.Heic(512), "example.heic", "image/heic", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+		Assert.False(Directory.Exists(tempFolder));
+		AttachmentRecord attached = Assert.Single(s.Store.LoadAssessment(s.AssessmentId).Attachments);
+		Assert.True(File.Exists(s.Store.PhotoPath(attached)));
+		using HttpResponseMessage retry = await s.Upload(PhoneSession.Heic(512), "example.heic", "image/heic", uploadId: uploadId);
+		Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+		Assert.Single(s.Converter.Converted);
+	}
+
+	private sealed class AfterSaveWriter(IFieldWriter inner, Action afterSave) : IFieldWriter
+	{
+		public async Task<AssessmentFile> ApplyAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context)
+		{
+			AssessmentFile saved = await inner.ApplyAsync(assessmentId, change, context);
+			afterSave();
+			return saved;
+		}
+
+		public Task<AssessmentFile> AddAsync(AssessmentFile file, SaveContext context) => inner.AddAsync(file, context);
 	}
 
 	private const string Line = "{\"Version\":1,\"Shapes\":[{\"Kind\":\"WaterLine\",\"X1\":0.1,\"Y1\":0.6,\"X2\":0.9,\"Y2\":0.55,\"Text\":\"Water line 3 ft 2 in\",\"Color\":\"#1565C0\",\"Width\":0.006}]}";
@@ -784,10 +983,13 @@ public class FieldServerTests
 	{
 		private int _waiting;
 
+		public TaskCompletionSource FirstWaiting { get; } = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
 		public TaskCompletionSource BothWaiting { get; } = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		public async Task<AssessmentFile> ApplyAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context)
 		{
+			FirstWaiting.TrySetResult();
 			if (Interlocked.Increment(ref _waiting) == FieldServer.MaxChangesPerPhone)
 			{
 				BothWaiting.TrySetResult();
