@@ -11,7 +11,7 @@ public enum UpdateDownloadOutcome
 	/// <summary>The zip matched its line in SHA256SUMS and is saved (see <see cref="UpdateDownloadResult.Path"/>).</summary>
 	Verified,
 
-	/// <summary>The zip did not match its SHA256SUMS line; it was deleted.</summary>
+	/// <summary>The zip did not match its SHA256SUMS line.</summary>
 	HashMismatch,
 
 	/// <summary>The release has no zip for this Mac, or no SHA256SUMS; nothing was saved.</summary>
@@ -20,10 +20,10 @@ public enum UpdateDownloadOutcome
 	/// <summary>SHA256SUMS has no line for the zip; nothing was saved.</summary>
 	MissingChecksum,
 
-	/// <summary>The person cancelled; the partial file was deleted.</summary>
+	/// <summary>The person cancelled.</summary>
 	Cancelled,
 
-	/// <summary>Something else went wrong (no connection, a file too large, a download from the wrong host); nothing was saved.</summary>
+	/// <summary>Something else went wrong (no connection, a file too large, a download from the wrong host).</summary>
 	Failed,
 }
 
@@ -39,7 +39,7 @@ public sealed record UpdateDownloadResult(UpdateDownloadOutcome Outcome, string 
 /// release's SHA256SUMS first, then the zip to a temporary name in the chosen folder, and compares the zip's SHA-256
 /// with its line. Only a match is kept: it gets the zip's own name (never over an existing file; " 2" is added like
 /// Finder does) and the quarantine mark a browser download has, so macOS's Gatekeeper checks the app when it is
-/// unzipped and opened. Anything else deletes the partial file. It never unzips, installs or opens anything.
+/// unzipped and opened. On failure SDE tries to remove the partial file and reports any cleanup error. It never unzips, installs or opens anything.
 /// Addresses are used only when they are on github.com in SDE's repository (<see cref="UpdateChecker.IsDownloadUrl"/>);
 /// GitHub sends them on to its file host, which must be HTTPS on <see cref="FileHosts"/>.
 /// </summary>
@@ -98,7 +98,36 @@ public sealed class UpdateDownloader
 		}
 
 		string temp = Path.Combine(folder, ".SDE-update-" + Guid.NewGuid().ToString("N") + ".part");
-		bool keep = false;
+		UpdateDownloadResult result = null;
+		Exception cleanupError = null;
+		try
+		{
+			result = await DownloadToFileAsync(zip, sums, zipName, folder, temp, progress, ct).ConfigureAwait(false);
+		}
+		finally
+		{
+			if (result?.Outcome != UpdateDownloadOutcome.Verified)
+			{
+				try
+				{
+					File.Delete(temp);
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+					cleanupError = ex;
+				}
+			}
+		}
+		return cleanupError == null ? result : result with
+		{
+			Message = $"{result.Message} SDE couldn't remove the partial file {Path.GetFileName(temp)}. Delete it before trying again.",
+			Detail = $"{result.Detail} Cleanup failed: {cleanupError.Message}".Trim(),
+		};
+	}
+
+	private async Task<UpdateDownloadResult> DownloadToFileAsync(ReleaseAsset zip, ReleaseAsset sums, string zipName,
+		string folder, string temp, IProgress<double> progress, CancellationToken ct)
+	{
 		try
 		{
 			string expected;
@@ -132,25 +161,24 @@ public sealed class UpdateDownloader
 			if (actual != expected)
 			{
 				return new UpdateDownloadResult(UpdateDownloadOutcome.HashMismatch, null,
-					$"{zipName} did not match the checksum in the release's SHA256SUMS, so SDE deleted it. Try again, or use Open the Download Page.", $"Expected {expected}, got {actual}.");
+					$"{zipName} did not match the checksum in the release's SHA256SUMS. Use Open the Download Page to get a verified copy.", $"Expected {expected}, got {actual}.");
 			}
 
 			// The quarantine mark goes on while the file still has its temporary name, so it never sits unmarked under its real one.
 			if (OperatingSystem.IsMacOS() && !SetQuarantine(temp))
 			{
-				return new UpdateDownloadResult(UpdateDownloadOutcome.Failed, null, "SDE couldn't mark the download for macOS to check, so it deleted it.", "setxattr failed.");
+				return new UpdateDownloadResult(UpdateDownloadOutcome.Failed, null, "SDE couldn't mark the download for macOS to check.", "setxattr failed.");
 			}
 			string final = MoveToFinalName(temp, folder, zipName);
-			keep = true;
 			return new UpdateDownloadResult(UpdateDownloadOutcome.Verified, final, null);
 		}
 		catch (OperationCanceledException)
 		{
-			return new UpdateDownloadResult(UpdateDownloadOutcome.Cancelled, null, "The download was cancelled. Nothing was saved.");
+			return new UpdateDownloadResult(UpdateDownloadOutcome.Cancelled, null, "The download was cancelled.");
 		}
 		catch (SizeLimitException ex)
 		{
-			return new UpdateDownloadResult(UpdateDownloadOutcome.Failed, null, "GitHub sent more than the release says, so SDE stopped and deleted the file.", ex.Message);
+			return new UpdateDownloadResult(UpdateDownloadOutcome.Failed, null, "GitHub sent more than the release says, so SDE stopped the download.", ex.Message);
 		}
 		catch (HttpRequestException ex)
 		{
@@ -159,19 +187,6 @@ public sealed class UpdateDownloader
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
 			return new UpdateDownloadResult(UpdateDownloadOutcome.Failed, null, "SDE couldn't save the file in the Downloads folder.", ex.Message);
-		}
-		finally
-		{
-			if (!keep)
-			{
-				try
-				{
-					File.Delete(temp);
-				}
-				catch (IOException)
-				{
-				}
-			}
 		}
 	}
 

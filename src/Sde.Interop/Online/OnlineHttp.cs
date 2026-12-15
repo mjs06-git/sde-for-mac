@@ -13,25 +13,28 @@ internal static class OnlineHttp
 	/// first retry (null for the default).
 	/// </summary>
 	public static Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes = 0, TimeSpan? retryDelay = null) =>
-		OnlineRetry.RunAsync(() => GetJsonOnceAsync(http, url, serviceName, timeout, ct, maxBytes), ct, retryDelay);
+		OnlineRetry.RunAsync(() => GetJsonOnceAsync(http, url, serviceName, timeout, maxBytes, ct), ct, retryDelay);
 
-	private static async Task<JsonDocument> GetJsonOnceAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes)
+	private static async Task<JsonDocument> GetJsonOnceAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, int maxBytes, CancellationToken ct)
 	{
 		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-		limit.CancelAfter(timeout);
+		// With ResponseHeadersRead, HttpClient.Timeout stops at the headers. Keep it in force for the body too.
+		TimeSpan clientTimeout = http.Timeout;
+		bool clientTimesOutFirst = clientTimeout != Timeout.InfiniteTimeSpan
+			&& (timeout == Timeout.InfiniteTimeSpan || clientTimeout < timeout);
+		limit.CancelAfter(clientTimesOutFirst ? clientTimeout : timeout);
 		byte[] bytes;
 		try
 		{
-			using HttpResponseMessage response = await http.GetAsync(url, limit.Token).ConfigureAwait(false);
+			HttpCompletionOption completion = maxBytes > 0 ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead;
+			using HttpResponseMessage response = await http.GetAsync(url, completion, limit.Token).ConfigureAwait(false);
 			if (maxBytes > 0 && response.Content.Headers.ContentLength is long declared && declared > maxBytes)
 			{
 				throw TooBig(serviceName, url, maxBytes);
 			}
-			bytes = await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
-			if (maxBytes > 0 && bytes.Length > maxBytes)
-			{
-				throw TooBig(serviceName, url, maxBytes);
-			}
+			bytes = maxBytes > 0
+				? await ReadLimitedAsync(response.Content, serviceName, url, maxBytes, limit.Token).ConfigureAwait(false)
+				: await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
 			if (!response.IsSuccessStatusCode)
 			{
 				string body = Encoding.UTF8.GetString(bytes);
@@ -54,14 +57,14 @@ internal static class OnlineHttp
 				Transient = true,
 			};
 		}
-		catch (HttpRequestException ex)
+		catch (Exception ex) when (ex is HttpRequestException or IOException)
 		{
 			throw new OnlineServiceException(
 				$"Couldn't reach the {serviceName}. Check the internet connection and try again.",
 				$"GET {url} failed: {ex.Message}", ex)
 			{
-				// No status means the request never got an answer (DNS, refused or dropped connection). A status (.NET 5+) means it did.
-				Transient = ex.StatusCode == null,
+				// A dropped connection during a body read is transient too.
+				Transient = (ex as HttpRequestException)?.StatusCode == null,
 			};
 		}
 
@@ -75,6 +78,28 @@ internal static class OnlineHttp
 			throw new OnlineServiceException(
 				$"The {serviceName} sent back something SDE couldn't read. Try again later.",
 				$"GET {url} returned invalid JSON: {Truncate(body)}", ex);
+		}
+	}
+
+	private static async Task<byte[]> ReadLimitedAsync(HttpContent content, string serviceName, string url, int maxBytes, CancellationToken ct)
+	{
+		using Stream body = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+		using MemoryStream bytes = new();
+		byte[] chunk = new byte[Math.Min(8192, maxBytes)];
+		while (true)
+		{
+			long remaining = maxBytes - bytes.Length;
+			// Read at most one byte past the cap, enough to distinguish overflow from EOF.
+			int read = await body.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, remaining + 1)), ct).ConfigureAwait(false);
+			if (read == 0)
+			{
+				return bytes.ToArray();
+			}
+			if (read > remaining)
+			{
+				throw TooBig(serviceName, url, maxBytes);
+			}
+			bytes.Write(chunk, 0, read);
 		}
 	}
 
