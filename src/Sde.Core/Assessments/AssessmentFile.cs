@@ -29,6 +29,16 @@ public sealed class AssessmentFile
 		CustomFields = CustomFields,
 	};
 
+	/// <summary>A copy for applying catalog fields and recalculating. Photos and custom fields are shared, read-only.</summary>
+	public AssessmentFile CopyForFieldChanges()
+	{
+		AssessmentFile copy = AssessmentCalculator.CopyForCalculation(this);
+		copy.Property = Property.Copy();
+		copy.Attachments = Attachments;
+		copy.CustomFields = CustomFields;
+		return copy;
+	}
+
 	public bool IsResidential => Property?.StructureTypeID == 1;
 
 	/// <summary>
