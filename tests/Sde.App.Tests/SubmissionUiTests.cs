@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
 
@@ -7,6 +8,33 @@ namespace Sde.App.Tests;
 /// <summary>Export ▾ → Submission folder on the Structures page.</summary>
 public class SubmissionUiTests
 {
+	[AvaloniaFact]
+	public async Task SubmissionDoesNotCrossDatabaseChangesDuringFolderSelection()
+	{
+		using TempDatabase other = new TempDatabase();
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		ui.Main.Structures.OpenSubmissionCommand.Execute(null);
+		ui.Pump();
+		SubmissionViewModel sub = ui.Main.Structures.Submission;
+		Assert.True(sub.IsOpen);
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>(),
+			t => t.Name == "SubmissionPrivacyScope" && t.Text.Contains("FEMA package"));
+		TaskCompletionSource<string> folder = new();
+		ui.Dialogs.Answers.Enqueue(folder.Task);
+		Task writing = sub.WriteCommand.ExecuteAsync(null);
+		Assert.Empty(ui.Dialogs.Answers);
+		Assert.True(ui.Services.Open(other.Database.FilePath));
+		string target = Directory.CreateDirectory(Path.Combine(ui.Folder, "out")).FullName;
+		folder.SetResult(target);
+		await writing;
+		await ui.Services.OpeningBackup;
+		Assert.Empty(Directory.GetFileSystemEntries(target));
+		Assert.Empty(ui.Services.Errors.Shown);
+	}
+
 	[AvaloniaFact]
 	public async Task SubmissionFolder_FromTheStructuresList()
 	{

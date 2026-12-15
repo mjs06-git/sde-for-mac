@@ -31,7 +31,9 @@
         <CheckBox Grid.Row="2" Content="Case files" IsChecked="{Binding Submission.IncludeCaseFiles}" ToolTip.Tip="Each structure's case file, in Case files" />
       </Grid>
       <CheckBox Content="Leave out owner details" IsChecked="{Binding Submission.Privacy.LeaveOutOwnerDetails}" Name="LeaveOutOwnerDetails"
-                ToolTip.Tip="Owner name, mailing address and phone numbers are left out. The structure's own address stays." />
+                ToolTip.Tip="Reports and results.csv omit owner names, mailing addresses and phone numbers. The structure's address stays." />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Name="SubmissionPrivacyScope"
+                 Text="This applies to reports and results.csv. The FEMA package, letters, photos and documents can still contain owner details." />
     </StackPanel>
 
     <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding Submission.ProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

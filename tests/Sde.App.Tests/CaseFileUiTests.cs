@@ -11,6 +11,7 @@ using Sde.App.ViewModels.Sheets;
 using Sde.App.ViewModels.Shell;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Records;
 using Sde.Data;
 using Sde.Reports;
 using Sde.TestSupport;
@@ -356,6 +357,61 @@ public class CaseFileUiTests
 		Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
 		Assert.Contains(path, ui.Dialogs.Opened);
 		Assert.False(ui.Main.Sheets.HasSheet);
+	}
+
+	[AvaloniaFact]
+	public async Task Print_AbortsWhenTheDatabaseChangesDuringSaveAs()
+	{
+		using TempDatabase other = new TempDatabase();
+		(UiSession ui, CaseFileSample sample) = WithSample();
+		using UiSession session = ui;
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		TaskCompletionSource<string> save = new();
+		ui.Dialogs.Answers.Enqueue(save.Task);
+		Task printing = ui.Main.CaseFilePage.PrintCommand.ExecuteAsync(null);
+		ui.Pump();
+		Assert.IsType<PrintCaseFileSheetViewModel>(ui.Main.Sheets.Current).PrintCommand.Execute(null);
+		ui.Pump();
+		Assert.Empty(ui.Dialogs.Answers);
+		Assert.True(ui.Services.Open(other.Database.FilePath));
+		string path = Path.Combine(ui.Folder, "old.pdf");
+		save.SetResult(path);
+		await printing;
+		await ui.Services.OpeningBackup;
+		Assert.False(File.Exists(path));
+		Assert.Empty(ui.Services.Errors.Shown);
+	}
+
+	[AvaloniaFact]
+	public async Task Print_UsesSavedPrivacyAndCommunityThresholdInThePdf()
+	{
+		(UiSession ui, CaseFileSample sample) = WithSample();
+		using UiSession session = ui;
+		PropertyRecord property = ui.Store.GetProperty(sample.PropertyId);
+		property.OwnerLastName = "SyntheticPreviousOwner";
+		ui.Store.SaveProperty(property);
+		property.OwnerLastName = "SyntheticCurrentOwner";
+		property.ParcelNumber = "SYNTHETIC-PARCEL";
+		ui.Store.SaveProperty(property);
+		ui.Store.SetMethods(new MethodsSettings { SubstantialPercent = 40m, ClosePercent = 30m });
+		ui.Store.SetExportsLeaveOutOwnerDetails(true);
+		ui.Main.ShowCaseFile(sample.PropertyId);
+		ui.Pump();
+		string path = Path.Combine(ui.Folder, "redacted-case.pdf");
+		ui.Dialogs.Answers.Enqueue(path);
+		Task printing = ui.Main.CaseFilePage.PrintCommand.ExecuteAsync(null);
+		ui.Pump();
+		PrintCaseFileSheetViewModel sheet = Assert.IsType<PrintCaseFileSheetViewModel>(ui.Main.Sheets.Current);
+		sheet.IncludeEdits = true;
+		sheet.PrintCommand.Execute(null);
+		await printing;
+		string text = Poppler.Text(path);
+		Assert.DoesNotContain("SyntheticPreviousOwner", text);
+		Assert.DoesNotContain("SyntheticCurrentOwner", text);
+		Assert.Contains("SYNTHETIC-PARCEL", text);
+		Assert.Contains("Community threshold: 40%", text);
+		Assert.Contains(path, ui.Dialogs.Opened);
 	}
 
 	[AvaloniaFact]

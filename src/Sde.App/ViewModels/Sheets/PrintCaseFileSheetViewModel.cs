@@ -11,13 +11,15 @@ namespace Sde.App.ViewModels.Sheets;
 /// </summary>
 public sealed partial class PrintCaseFileSheetViewModel : SheetViewModel
 {
-	public PrintCaseFileSheetViewModel(int editCount, decimal substantialPercent = Sde.Core.Assessments.Determinations.DefaultSubstantialPercent) : base("Print case file")
+	public PrintCaseFileSheetViewModel(int editCount, decimal substantialPercent = Sde.Core.Assessments.Determinations.DefaultSubstantialPercent, bool leaveOutOwnerDetails = false) : base("Print case file")
 	{
 		EditCount = editCount;
 		_substantialPercent = substantialPercent;
+		_leaveOutOwnerDetails = leaveOutOwnerDetails;
 	}
 
 	private readonly decimal _substantialPercent;
+	private readonly bool _leaveOutOwnerDetails;
 
 	public override SheetSize Size => SheetSize.Small;
 
@@ -34,5 +36,5 @@ public sealed partial class PrintCaseFileSheetViewModel : SheetViewModel
 	public string EditsLabel => EditCount == 0 ? "Include field changes" : $"Include field changes ({EditCount:N0})";
 
 	[RelayCommand]
-	private void Print() => Close(new CaseFileReportOptions { SubstantialPercent = _substantialPercent, IncludeTimeline = IncludeTimeline, IncludeEdits = IncludeTimeline && IncludeEdits });
+	private void Print() => Close(new CaseFileReportOptions { SubstantialPercent = _substantialPercent, LeaveOutOwnerDetails = _leaveOutOwnerDetails, IncludeTimeline = IncludeTimeline, IncludeEdits = IncludeTimeline && IncludeEdits });
 }

@@ -438,6 +438,24 @@ public class OutputsUiTests
 
 	/// <summary>Settings, Reports and letters keeps a logo in the database for every PDF report, refuses other files, and removes it.</summary>
 	[AvaloniaFact]
+	public void StoredLogoPreview_RejectsOversizedDimensionsAndKeepsTheStoredLogoRemovable()
+	{
+		using UiSession ui = new UiSession();
+		using SkiaSharp.SKBitmap source = new SkiaSharp.SKBitmap(8193, 1);
+		using SkiaSharp.SKData png = source.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+		byte[] oversized = png.ToArray();
+		Assert.True(Sde.Reports.ReportLogo.IsUsable(oversized));
+		ui.Store.SetReportLogo(oversized);
+		OutputSettingsViewModel settings = new OutputSettingsViewModel(ui.Services);
+		Assert.True(settings.HasLogo);
+		Assert.Null(settings.LogoPreview);
+		Assert.Equal(oversized, ui.Store.GetReportLogo());
+		settings.RemoveLogoCommand.Execute(null);
+		Assert.False(settings.HasLogo);
+		Assert.Null(ui.Store.GetReportLogo());
+	}
+
+	[AvaloniaFact]
 	public async Task ReportLogo_IsKeptInTheDatabase_AndUsedForReports_UntilRemoved()
 	{
 		using UiSession ui = new UiSession();

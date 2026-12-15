@@ -509,25 +509,34 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	[RelayCommand]
 	private async Task Print()
 	{
-		if (await _app.Sheets.ShowAsync(new PrintCaseFileSheetViewModel(EditCount, _methods.SubstantialPercent)) is not CaseFileReportOptions options)
+		SdeStore store = _app.Store;
+		Guid propertyId = PropertyId;
+		bool StillCurrent() => !_app.Jobs.IsExclusive && ReferenceEquals(store, _app.Store) && propertyId == PropertyId;
+		if (!StillCurrent() || await _app.Sheets.ShowAsync(new PrintCaseFileSheetViewModel(EditCount, _methods.SubstantialPercent,
+			_app.ExportPrivacy.LeaveOutOwnerDetails)) is not CaseFileReportOptions options || !StillCurrent())
 		{
 			return;
 		}
 		string suggested = string.Concat(("Case file – " + Address + ".pdf").Split(Path.GetInvalidFileNameChars())).Replace(':', '-');
 		string path = await _app.Dialogs.SaveFileAsync("Save the case file", suggested, "PDF document", "pdf");
-		if (path == null)
+		if (path == null || !StillCurrent())
 		{
 			return;
 		}
-		try
+		JobOutcome<bool> outcome = await _app.Jobs.RunAsync("Creating the case file", (_, _) =>
 		{
-			CaseFile file = _app.Store.GetCaseFile(PropertyId);
-			Sde.Core.ReferenceData reference = _app.Store.Reference;
-			await Task.Run(() => CaseFileReport.RenderToFile(file, reference, path, options));
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
+			CaseFile file = store.GetCaseFile(propertyId);
+			CaseFileReport.RenderToFile(file, store.Reference, path, new CaseFileReportOptions
+			{
+				IncludeTimeline = options.IncludeTimeline,
+				IncludeEdits = options.IncludeEdits,
+				SubstantialPercent = store.GetMethods().SubstantialPercent,
+				LeaveOutOwnerDetails = options.LeaveOutOwnerDetails || store.GetExportsLeaveOutOwnerDetails(),
+			});
+			return true;
+		}, "Couldn't create the case file", canStop: false);
+		if (!outcome.Completed)
 		{
-			_app.Errors.Show("Couldn't create the case file", ex);
 			return;
 		}
 		_app.Dialogs.Open(path);

@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.Input;
+using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
+using Sde.Data;
 using Sde.Reports;
 
 namespace Sde.App.ViewModels;
@@ -45,6 +47,10 @@ public sealed partial class MainViewModel
 	/// </summary>
 	private async Task PrintReportAsync(string kind, IReadOnlyList<Guid> assessmentIds)
 	{
+		if (_app.Jobs.IsExclusive)
+		{
+			return;
+		}
 		if (assessmentIds.Count == 0)
 		{
 			_app.Dialogs.Notify("Nothing to print", "There are no assessments in the list. Add a structure, or clear the search.");
@@ -54,48 +60,62 @@ public sealed partial class MainViewModel
 		bool explained = kind.EndsWith("-Explained", StringComparison.Ordinal);
 		ReportKind reportKind = Enum.Parse<ReportKind>(kind.Split('-')[0]);
 
-		string suggested = ReportFileName(reportKind, assessmentIds);
+		SdeStore store = _app.Store;
+		string suggested = ReportFileName(store, reportKind, assessmentIds);
 		// Where the PDF can be shown in the app, render it first and let the preview sheet ask where to save.
 		bool preview = _app.Dialogs.CanPreviewPdf;
 		string path = preview
 			// Its own folder, so the report keeps its real name if it is opened in Preview and printed or saved from there.
 			? Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "SDE preview " + Guid.NewGuid().ToString("N"))).FullName, suggested)
 			: await _app.Dialogs.SaveFileAsync("Save the report", suggested, "PDF document", "pdf");
-		if (path == null)
+		if (path == null || _app.Jobs.IsExclusive)
 		{
 			return;
 		}
 
-		Editor?.Save(); // print what's on screen, not the last autosave
-		try
+		if (!ReferenceEquals(store, _app.Store))
 		{
-			await Task.Run(() =>
-			{
-				// Print in the order the user sees (the store returns them in database order).
-				Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
-				Dictionary<Guid, int> order = assessmentIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
-				List<AssessmentFile> files = _app.Store.LoadAssessments(assessmentIds).OrderBy(f => order[f.Assessment.AssessmentID]).ToList();
-				ReportRequest request = new ReportRequest
-				{
-					Kind = reportKind,
-					Assessments = files,
-					SubstantialPercent = methods.SubstantialPercent,
-					IncludePhotos = !noPhotos,
-					IncludeExplanation = explained,
-					DetailLayout = Sde.Reports.DetailLayout.Load(_app.Store),
-					Methods = methods,
-					LeaveOutOwnerDetails = _app.ExportPrivacy.LeaveOutOwnerDetails,
-					PhotosFolder = _app.Store.AttachmentsFolder,
-					// Photos print with their markup (water lines, arrows, labels); the photo files never change.
-					PhotoMarkups = noPhotos ? null : _app.Store.GetPhotoMarkups(assessmentIds),
-				};
-				ReportGenerator.RenderToFile(request, _app.Store.Reference, path);
-			});
+			_app.Dialogs.Notify("The Database Changed", "Choose Print again in the open database.");
+			return;
 		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
+		if (Editor?.TrySave() == false)
 		{
-			_app.Errors.Show("Couldn't create the report", ex);
-			TryDelete(path, preview);
+			if (preview)
+			{
+				TryDelete(path, withFolder: true);
+			}
+			return;
+		}
+		bool existed = File.Exists(path);
+		JobOutcome<bool> outcome = await _app.Jobs.RunAsync("Creating the report", (_, _) =>
+		{
+			// Print in the order the user sees (the store returns them in database order).
+			Sde.Core.MethodsSettings methods = store.GetMethods();
+			Dictionary<Guid, int> order = assessmentIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
+			List<AssessmentFile> files = store.LoadAssessments(assessmentIds).OrderBy(f => order[f.Assessment.AssessmentID]).ToList();
+			ReportRequest request = new ReportRequest
+			{
+				Kind = reportKind,
+				Assessments = files,
+				SubstantialPercent = methods.SubstantialPercent,
+				IncludePhotos = !noPhotos,
+				IncludeExplanation = explained,
+				DetailLayout = Sde.Reports.DetailLayout.Load(store),
+				Methods = methods,
+				LeaveOutOwnerDetails = store.GetExportsLeaveOutOwnerDetails(),
+				PhotosFolder = store.AttachmentsFolder,
+				// Photos print with their markup (water lines, arrows, labels); the photo files never change.
+				PhotoMarkups = noPhotos ? null : store.GetPhotoMarkups(assessmentIds),
+			};
+			ReportGenerator.RenderToFile(request, store.Reference, path);
+			return true;
+		}, "Couldn't create the report", canStop: false);
+		if (!outcome.Completed)
+		{
+			if (preview || (outcome.Kind == JobOutcomeKind.Failed && !existed))
+			{
+				TryDelete(path, preview);
+			}
 			return;
 		}
 		if (!preview)
@@ -146,7 +166,7 @@ public sealed partial class MainViewModel
 	}
 
 	/// <summary>e.g. "Summary report – 123 Main St.pdf" for one assessment, "Community report – 12 structures.pdf" for many.</summary>
-	private string ReportFileName(ReportKind kind, IReadOnlyList<Guid> ids)
+	private static string ReportFileName(SdeStore store, ReportKind kind, IReadOnlyList<Guid> ids)
 	{
 		string name = kind switch
 		{
@@ -155,7 +175,7 @@ public sealed partial class MainViewModel
 			ReportKind.PercentDamaged => "Percent damaged list",
 			_ => "Community report",
 		};
-		string what = ids.Count == 1 && _app.Store.LoadAssessmentHeader(ids[0]) is AssessmentFile f && AssessmentEditorViewModel.Address(f.Property, _app.Store.Reference, empty: null) is string a
+		string what = ids.Count == 1 && store.LoadAssessmentHeader(ids[0]) is AssessmentFile f && AssessmentEditorViewModel.Address(f.Property, store.Reference, empty: null) is string a
 			? a
 			: $"{ids.Count} assessment{(ids.Count == 1 ? "" : "s")}";
 		string file = $"{name} – {what}.pdf";
