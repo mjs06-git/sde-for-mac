@@ -21,6 +21,15 @@ public class AnalysisTests
 		new Coordinate(x0, y0), new Coordinate(x1, y0), new Coordinate(x1, y1), new Coordinate(x0, y1), new Coordinate(x0, y0),
 	});
 
+	[Theory]
+	[InlineData(1.0)]
+	[InlineData(1.00000000009)]
+	public void AreaAcrossEquatorUsesFiniteEqualAreaLimit(double north)
+	{
+		double area = Measure.Area(Box(-0.001, -1, 0.001, north));
+		Assert.InRange(area, 49_230_000, 49_240_000);
+	}
+
 	[Fact]
 	public void Distance_MatchesTheGeodesicReference()
 	{

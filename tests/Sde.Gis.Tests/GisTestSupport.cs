@@ -136,16 +136,29 @@ internal static class Gdal
 		foreach (string app in QgisApps())
 		{
 			string python = System.IO.Path.Combine(app, "Contents", "MacOS", "python3.12");
-			string script = System.IO.Path.Combine(app, "Contents", "Resources", "python3.12", "site-packages", "osgeo_utils", "samples", "validate_gpkg.py");
-			if (!File.Exists(python) || !File.Exists(script))
+			if (!File.Exists(python))
+			{
+				continue;
+			}
+			string pythonHome = System.IO.Path.Combine(app, "Contents", "Frameworks");
+			string validator = System.IO.Path.Combine("site-packages", "osgeo_utils", "samples", "validate_gpkg.py");
+			// The framework's versioned library path can be a symlink into a differently named resource directory.
+			string pythonLibrary = new[]
+			{
+				System.IO.Path.Combine(pythonHome, "lib", "python3.12"),
+				System.IO.Path.Combine(app, "Contents", "Resources", "python3.12")
+			}.FirstOrDefault(directory => File.Exists(System.IO.Path.Combine(directory, validator)));
+			if (pythonLibrary == null)
 			{
 				continue;
 			}
 			ProcessStartInfo psi = new ProcessStartInfo(python) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
 			SetQgisEnvironment(psi, python);
-			psi.Environment["PYTHONHOME"] = System.IO.Path.Combine(app, "Contents", "Frameworks");
-			psi.Environment["PYTHONPATH"] = System.IO.Path.Combine(app, "Contents", "Resources", "python3.12", "site-packages") + ":" + System.IO.Path.Combine(app, "Contents", "Resources", "python3.12");
-			psi.ArgumentList.Add(script);
+			psi.Environment["PYTHONHOME"] = pythonHome;
+			psi.Environment["PYTHONPATH"] = System.IO.Path.Combine(pythonLibrary, "site-packages") + System.IO.Path.PathSeparator + pythonLibrary;
+			psi.ArgumentList.Add("-B");
+			psi.ArgumentList.Add("-s");
+			psi.ArgumentList.Add(System.IO.Path.Combine(pythonLibrary, validator));
 			psi.ArgumentList.Add(path);
 			using Process p = Process.Start(psi);
 			string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();

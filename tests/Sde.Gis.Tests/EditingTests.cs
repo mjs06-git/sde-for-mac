@@ -102,6 +102,28 @@ public class EditingTests
 	}
 
 	[Fact]
+	public void EmptyPartsAndRings_KeepTheirIndicesWhenScanningAndEditing()
+	{
+		Polygon square = F.CreatePolygon((LinearRing)Square(0, 0, 10).ExteriorRing, new[] { F.CreateLinearRing() });
+		MultiPolygon polygons = F.CreateMultiPolygon(new[] { F.CreatePolygon(), square });
+		VertexRef corner = new VertexRef(1, 0, 0);
+		Assert.Equal(corner, GeometryEdit.Vertices(polygons)[0].Ref);
+		Assert.Equal(4, GeometryEdit.Edges(polygons).Count);
+		Assert.Null(GeometryEdit.VertexAt(polygons, new VertexRef(1, 1, 0)));
+		MultiPolygon moved = Assert.IsType<MultiPolygon>(GeometryEdit.MoveVertex(polygons, corner, new Coordinate(-1, -1)));
+		Assert.True(moved.GetGeometryN(0).IsEmpty);
+		Assert.True(((Polygon)moved.GetGeometryN(1)).GetInteriorRingN(0).IsEmpty);
+		Assert.Equal(new Coordinate(-1, -1), GeometryEdit.VertexAt(moved, corner));
+
+		MultiPoint points = F.CreateMultiPoint(new[] { F.CreatePoint(), F.CreatePoint(new Coordinate(10, 10)) });
+		Assert.Equal(corner, Assert.Single(GeometryEdit.Vertices(points)).Ref);
+		Assert.Null(GeometryEdit.VertexAt(points, new VertexRef(0, 0, 0)));
+		MultiPoint movedPoints = Assert.IsType<MultiPoint>(GeometryEdit.MoveVertex(points, corner, new Coordinate(9, 9)));
+		Assert.True(movedPoints.GetGeometryN(0).IsEmpty);
+		Assert.Equal(new Coordinate(9, 9), GeometryEdit.VertexAt(movedPoints, corner));
+	}
+
+	[Fact]
 	public void Translate_MovesEveryCorner()
 	{
 		Assert.Equal("POLYGON ((2 -1, 12 -1, 12 9, 2 9, 2 -1))", Wkt(GeometryEdit.Translate(Square(0, 0, 10), 2, -1)));
@@ -136,6 +158,30 @@ public class EditingTests
 		Assert.Equal(new Coordinate(103, 98), nearest.At);
 		Assert.Equal(1, nearest.Candidate);
 		Assert.False(Snapping.Snap(new Coordinate(1, 1), new[] { parcel }, 0).Snapped);
+	}
+
+	[Fact]
+	public void Snap_SearchesNestedCollectionsWithEmptyParts()
+	{
+		LineString line = F.CreateLineString(new[] { new Coordinate(0, 0), new Coordinate(100, 0) });
+		MultiLineString lines = F.CreateMultiLineString(new[] { F.CreateLineString(), line });
+		MultiPolygon polygons = F.CreateMultiPolygon(new[] { F.CreatePolygon(), Square(95, 3, 20) });
+		GeometryCollection nested = F.CreateGeometryCollection(new Geometry[] { lines, polygons });
+		GeometryCollection collection = F.CreateGeometryCollection(new Geometry[] { F.CreatePoint(), nested });
+		Geometry[] candidates = { F.CreatePoint(), collection };
+
+		SnapResult edge = Snapping.Snap(new Coordinate(50, -1), candidates, 5);
+		Assert.Equal(SnapKind.Edge, edge.Kind);
+		Assert.Equal(1, edge.Candidate);
+		Assert.Equal(new Coordinate(50, 0), edge.At);
+		Assert.Null(edge.VertexAt(collection));
+
+		SnapResult vertex = Snapping.Snap(new Coordinate(95, -1), candidates, 5);
+		Assert.Equal(SnapKind.Vertex, vertex.Kind);
+		Assert.Equal(1, vertex.Candidate);
+		Assert.Equal(new VertexRef(1, 0, 0), vertex.Vertex);
+		Assert.Equal(new Coordinate(95, 3), vertex.At);
+		Assert.Equal(new Coordinate(105, 23), vertex.VertexAt(GeometryEdit.Translate(collection, 10, 20)));
 	}
 
 	// ───────────── An editing session ─────────────

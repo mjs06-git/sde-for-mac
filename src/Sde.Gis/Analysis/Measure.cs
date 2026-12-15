@@ -173,6 +173,20 @@ public static class Measure
 		double span = Math.Max(e.Height, 1e-6);
 		double sp1 = e.MinY + span / 6.0;
 		double sp2 = e.MaxY - span / 6.0;
+		// Opposite parallels have a zero cone constant. Use the cylindrical equal-area limit
+		// near the equator to avoid subtracting two enormous, nearly equal radii.
+		if (Math.Abs(e.Centre.Y) < 0.001)
+		{
+			double centre = e.Centre.X;
+			return Reproject.Transform(Densifier.Densify(geometry, 0.001), (lon, lat) =>
+			{
+				double eccentricity = Ellipsoid.Wgs84.Eccentricity;
+				double sin = Math.Sin(lat * Math.PI / 180);
+				double es = eccentricity * sin;
+				double q = (1 - eccentricity * eccentricity) * (sin / (1 - es * es) + Math.Atanh(es) / eccentricity);
+				return (A * (lon - centre) * Math.PI / 180, A * q / 2);
+			}).Area;
+		}
 		AlbersEqualArea albers = new AlbersEqualArea(Ellipsoid.Wgs84, e.MinY, e.Centre.X, sp1, Math.Abs(sp2 - sp1) < 1e-9 ? sp1 + 1e-6 : sp2, 0, 0);
 		Geometry projected = Densifier.Densify(geometry, 0.001).Copy();
 		projected.Apply(new AlbersForwardFilter(albers));

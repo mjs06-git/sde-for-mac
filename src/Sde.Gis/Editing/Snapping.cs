@@ -17,12 +17,35 @@ public enum SnapKind
 
 /// <summary>
 /// Where a point ends up after snapping, and what it snapped to: which candidate (its position in the list given) and,
-/// for a corner, which corner, so the caller can take that corner's exact coordinate from another copy of the shape
-/// (the map snaps in Web Mercator metres but keeps longitude and latitude).
+/// for a corner, which corner of the shape or collection child. <see cref="VertexAt"/> gets the exact coordinate from
+/// another copy of the candidate (the map snaps in Web Mercator metres but keeps longitude and latitude).
 /// </summary>
 public readonly record struct SnapResult(Coordinate At, SnapKind Kind, int Candidate = -1, VertexRef? Vertex = null)
 {
+	internal int[] CollectionPath { get; init; }
+
 	public bool Snapped => Kind != SnapKind.None;
+
+	/// <summary>The snapped corner in another copy of the candidate with the same shape, or null for an edge or no snap.</summary>
+	public Coordinate VertexAt(Geometry candidate)
+	{
+		if (Vertex is not VertexRef vertex)
+		{
+			return null;
+		}
+		if (CollectionPath != null)
+		{
+			foreach (int child in CollectionPath)
+			{
+				if (candidate is not GeometryCollection collection || child >= collection.NumGeometries)
+				{
+					return null;
+				}
+				candidate = collection.GetGeometryN(child);
+			}
+		}
+		return GeometryEdit.VertexAt(candidate, vertex);
+	}
 }
 
 /// <summary>
@@ -53,6 +76,8 @@ public static class Snapping
 		double vertexDist2 = double.MaxValue;
 		int vertexCandidate = -1;
 		VertexRef vertexRef = default;
+		int[] vertexPath = null;
+		List<int> collectionPath = null;
 		bool hasEdge = false;
 		double bestEdgeX = 0;
 		double bestEdgeY = 0;
@@ -61,15 +86,42 @@ public static class Snapping
 		int index = -1;
 		foreach (Geometry g in candidates)
 		{
-			index++;
+			Scan(g, ++index);
+		}
+		if (hasVertex)
+		{
+			return new SnapResult(new Coordinate(bestVertexX, bestVertexY), SnapKind.Vertex, vertexCandidate, vertexRef) { CollectionPath = vertexPath };
+		}
+		return hasEdge
+			? new SnapResult(new Coordinate(bestEdgeX, bestEdgeY), SnapKind.Edge, edgeCandidate)
+			: new SnapResult(p, SnapKind.None);
+
+		void Scan(Geometry g, int candidate)
+		{
 			if (g == null || g.IsEmpty)
 			{
-				continue;
+				return;
 			}
 			Envelope near = g.EnvelopeInternal;
 			if (BoxDistanceSquared(near, px, py) > tol2)
 			{
-				continue;
+				return;
+			}
+			switch (g)
+			{
+				case Point or MultiPoint or LineString or MultiLineString or Polygon or MultiPolygon:
+					break;
+				case GeometryCollection collection:
+					collectionPath ??= new List<int>();
+					for (int i = 0; i < collection.NumGeometries; i++)
+					{
+						collectionPath.Add(i);
+						Scan(collection.GetGeometryN(i), candidate);
+						collectionPath.RemoveAt(collectionPath.Count - 1);
+					}
+					return;
+				default:
+					return;
 			}
 			GeometryEdit.ScanVertices(g, (VertexRef v, double x, double y) =>
 			{
@@ -82,14 +134,15 @@ public static class Snapping
 					bestVertexX = x;
 					bestVertexY = y;
 					vertexDist2 = d2;
-					vertexCandidate = index;
+					vertexCandidate = candidate;
 					vertexRef = v;
+					vertexPath = collectionPath?.Count > 0 ? collectionPath.ToArray() : null;
 				}
 			});
 			if (hasVertex)
 			{
 				// Once a corner is within reach, no edge can win; the other shapes may still have a nearer corner.
-				continue;
+				return;
 			}
 			GeometryEdit.ScanEdges(g, (VertexRef _, double ax, double ay, double bx, double by) =>
 			{
@@ -114,17 +167,10 @@ public static class Snapping
 					bestEdgeX = ox;
 					bestEdgeY = oy;
 					edgeDist2 = d2;
-					edgeCandidate = index;
+					edgeCandidate = candidate;
 				}
 			});
 		}
-		if (hasVertex)
-		{
-			return new SnapResult(new Coordinate(bestVertexX, bestVertexY), SnapKind.Vertex, vertexCandidate, vertexRef);
-		}
-		return hasEdge
-			? new SnapResult(new Coordinate(bestEdgeX, bestEdgeY), SnapKind.Edge, edgeCandidate)
-			: new SnapResult(p, SnapKind.None);
 	}
 
 	private static double BoxDistanceSquared(Envelope box, double px, double py)

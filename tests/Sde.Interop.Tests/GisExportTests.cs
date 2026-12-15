@@ -135,14 +135,23 @@ public class GisExportTests : IDisposable
 	[Fact]
 	public void GeoPackage_ReadsBackWithOgrinfo()
 	{
-		string ogr = new[] { "/usr/bin/ogrinfo", "/usr/local/bin/ogrinfo", "/opt/homebrew/bin/ogrinfo" }.FirstOrDefault(File.Exists);
-		if (ogr == null)
-		{
-			return; // GDAL is not installed here.
-		}
+		IEnumerable<string> qgisApps = Directory.Exists("/Applications")
+			? Directory.EnumerateDirectories("/Applications", "QGIS*.app").OrderByDescending(d => d)
+			: Enumerable.Empty<string>();
+		string ogr = new[] { "/usr/bin/ogrinfo", "/usr/local/bin/ogrinfo", "/opt/homebrew/bin/ogrinfo" }
+			.Concat(qgisApps.Select(app => Path.Combine(app, "Contents", "MacOS", "ogrinfo")))
+			.FirstOrDefault(File.Exists);
+		Assert.SkipWhen(ogr == null, "GDAL (ogrinfo) isn't installed here.");
 		string path = Path.Combine(_folder, "ogr.gpkg");
 		GisExport.WriteGeoPackage(path, Sample(), new GisExportOptions());
 		ProcessStartInfo psi = new ProcessStartInfo(ogr) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+		int appEnd = ogr.IndexOf(".app/", StringComparison.Ordinal);
+		if (appEnd >= 0)
+		{
+			string resources = Path.Combine(ogr.Substring(0, appEnd + 4), "Contents", "Resources", "qgis");
+			psi.Environment["PROJ_DATA"] = Path.Combine(resources, "proj");
+			psi.Environment["GDAL_DATA"] = Path.Combine(resources, "gdal");
+		}
 		foreach (string a in new[] { "-al", "-so", path })
 		{
 			psi.ArgumentList.Add(a);

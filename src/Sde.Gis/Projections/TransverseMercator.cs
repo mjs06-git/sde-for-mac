@@ -30,6 +30,10 @@ public sealed class TransverseMercator : MapProjection
 	public TransverseMercator(Ellipsoid ellipsoid, double latitudeOfOrigin, double centralMeridian, double scaleFactor, double falseEasting, double falseNorthing)
 		: base(ellipsoid)
 	{
+		if (!(scaleFactor > 0) || !double.IsFinite(scaleFactor))
+		{
+			throw new ArgumentException("The projection scale factor must be finite and positive.", nameof(scaleFactor));
+		}
 		LatitudeOfOrigin = latitudeOfOrigin;
 		CentralMeridian = centralMeridian;
 		ScaleFactor = scaleFactor;

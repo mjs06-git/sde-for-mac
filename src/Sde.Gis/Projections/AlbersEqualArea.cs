@@ -40,6 +40,10 @@ public sealed class AlbersEqualArea : MapProjection
 		double falseEasting, double falseNorthing)
 		: base(ellipsoid)
 	{
+		if (!(Math.Abs(latitudeOfOrigin) <= 90 && Math.Abs(standardParallel1) <= 90 && Math.Abs(standardParallel2) <= 90))
+		{
+			throw new ArgumentException("The Albers latitudes must lie between -90 and 90 degrees.");
+		}
 		_lon0 = longitudeOfOrigin * DegToRad;
 		_a = ellipsoid.SemiMajorAxis;
 		_e = ellipsoid.Eccentricity;
@@ -62,6 +66,10 @@ public sealed class AlbersEqualArea : MapProjection
 			double m2 = M(phi2);
 			double a2 = Alpha(phi2);
 			_n = (m1 * m1 - m2 * m2) / (a2 - a1);
+		}
+		if (!double.IsFinite(_n) || Math.Abs(_n) < 1e-12)
+		{
+			throw new ArgumentException("The Albers standard parallels define a degenerate cone.");
 		}
 		_c = m1 * m1 + _n * a1;
 		_aOverN = _a / _n;
@@ -96,19 +104,31 @@ public sealed class AlbersEqualArea : MapProjection
 		double rho2 = dx * dx + dy * dy;
 		double theta = Math.Atan2(_sign * dx, _sign * dy);
 		double alpha = _c * _invN - rho2 * _nOverASq;
+		if (!double.IsFinite(alpha) || Math.Abs(alpha) > _qPole * (1.0 + 1e-12))
+		{
+			throw new GisException("These coordinates are outside the Albers projection.");
+		}
 		double beta = Math.Asin(Math.Clamp(alpha * _invQPole, -1.0, 1.0));
 		(double sin2, double cos2) = Math.SinCos(2.0 * beta);
 		double sin4 = 2.0 * sin2 * cos2;
 		double cos4 = 2.0 * cos2 * cos2 - 1.0;
 		double sin6 = sin4 * cos2 + cos4 * sin2;
 		double phi = beta + _b2 * sin2 + _b4 * sin4 + _b6 * sin6;
+		if (Math.Abs(alpha) >= _qPole * (1.0 - 1e-14))
+		{
+			phi = Math.CopySign(Math.PI / 2.0, alpha);
+		}
 		// GN 7-2's series leaves about a millimetre; two Newton steps on α (Snyder eq. 3-16) take it to the micrometre.
-		if (_e > 1e-12)
+		else if (_e > 1e-12)
 		{
 			double alphaScaled = alpha * _invOneMinusE2;
 			for (int i = 0; i < 2; i++)
 			{
 				(double sin, double cos) = Math.SinCos(phi);
+				if (Math.Abs(cos) < 1e-12)
+				{
+					break;
+				}
 				double es = _e * sin;
 				double w = 1.0 - es * es;
 				phi += w * w / (2.0 * cos) * (alphaScaled - sin / w + _inv2E * Math.Log((1.0 - es) / (1.0 + es)));

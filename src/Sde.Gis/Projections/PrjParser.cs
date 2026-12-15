@@ -290,7 +290,14 @@ internal static class PrjParser
 				throw new UnsupportedCoordinateSystemException(Readable(name) + ", which uses the " + Readable(methodName) + " projection",
 					$"Projection method {methodName} isn't implemented.");
 		}
-		return CoordinateSystem.Projected(name, datum, ellipsoid, definition, unit, Authority(projcs), wkt.Trim());
+		try
+		{
+			return CoordinateSystem.Projected(name, datum, ellipsoid, definition, unit, Authority(projcs), wkt.Trim());
+		}
+		catch (ArgumentException ex)
+		{
+			throw new UnsupportedCoordinateSystemException(Readable(name), ex.Message);
+		}
 	}
 
 	private static ProjectionDefinition WebMercatorDefinition(double lon0, double fe, double fn) =>

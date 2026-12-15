@@ -10,6 +10,14 @@ namespace Sde.Gis.Tests;
 public class ShapefileTests
 {
 	[Fact]
+	public void ZipDeclaredSizes_AreCheckedWithoutOverflow()
+	{
+		Assert.True(GisFile.ExceedsLimit(new long[] { long.MaxValue, 1 }, long.MaxValue));
+		Assert.True(GisFile.ExceedsLimit(new long[] { -1 }, 100));
+		Assert.False(GisFile.ExceedsLimit(new long[] { long.MaxValue - 1, 1 }, long.MaxValue));
+	}
+
+	[Fact]
 	public void StatePlaneShapefile_IsConvertedToWgs84()
 	{
 		FeatureLayer layer = ShapefileFormat.Read(Fixtures.Town("parcels-stateplane.shp"));
@@ -47,6 +55,9 @@ public class ShapefileTests
 			FeatureLayer layer = GisFile.Read(good);
 			Assert.Equal("parcels-stateplane", layer.Name);
 			Fixtures.AssertSameParcels(layer, 1e-7);
+			FeatureLayer windows = GisFile.Read(Zip("windows.zip", Parts("County Data\\")));
+			Assert.Equal("parcels-stateplane", windows.Name);
+			Fixtures.AssertSameParcels(windows, 1e-7);
 			string sneaky = Zip("sneaky.zip", Parts("../../"));
 			Fixtures.AssertSameParcels(GisFile.Read(sneaky), 1e-7);
 			Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "..", "parcels-stateplane.shp")));
@@ -59,6 +70,12 @@ public class ShapefileTests
 			GisException twoYears = Assert.Throws<GisException>(() => GisFile.Read(Zip("years.zip", Parts("2023/").Concat(Parts("2024/")).ToArray())));
 			Assert.Contains("2 Shapefiles", twoYears.Message);
 			Assert.Contains("2024/parcels-stateplane.shp", twoYears.Message);
+			string mixed = Zip("mixed.zip", Parts("North/").Concat(Parts("north/")).ToArray());
+			Assert.Contains("2 Shapefiles", Assert.Throws<GisException>(() => GisFile.Read(mixed)).Message);
+			string duplicate = Zip("duplicate.zip", Parts("A/").Append(("A\\parcels-stateplane.DBF", Fixtures.Town("parcels-stateplane.dbf"))).ToArray());
+			Assert.Contains("duplicate parts", Assert.Throws<GisException>(() => GisFile.Read(duplicate)).Message);
+			string inner = Directory.CreateDirectory(Path.Combine(dir, "inner")).FullName;
+			Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(good, temporaryRoot: Path.Combine(inner, "..")), 1e-7);
 
 			// Stored (not compressed) entries that each claim to unpack to 1 byte. The .NET 10.0.13 runtime writes a stored
 			// entry in full whatever it declares; 10.0.16 stops at the declared size. The cap counts the bytes written, so

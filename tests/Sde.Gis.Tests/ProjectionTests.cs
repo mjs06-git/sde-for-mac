@@ -8,6 +8,32 @@ namespace Sde.Gis.Tests;
 /// </summary>
 public class ProjectionTests
 {
+	[Fact]
+	public void DegenerateParameters_AreRejected()
+	{
+		Assert.Throws<ArgumentException>(() => new AlbersEqualArea(Ellipsoid.Wgs84, 0, 0, 30, -30, 0, 0));
+		Assert.Throws<ArgumentException>(() => LambertConformalConic.TwoStandardParallels(Ellipsoid.Wgs84, 0, 0, 30, -30, 0, 0));
+		Assert.Throws<ArgumentException>(() => LambertConformalConic.OneStandardParallel(Ellipsoid.Wgs84, 0, 0, 1, 0, 0));
+		foreach (double scale in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity })
+		{
+			Assert.Throws<ArgumentException>(() => new TransverseMercator(Ellipsoid.Wgs84, 0, 0, scale, 0, 0));
+			Assert.Throws<ArgumentException>(() => LambertConformalConic.OneStandardParallel(Ellipsoid.Wgs84, 30, 0, scale, 0, 0));
+			Assert.Throws<ArgumentException>(() => LambertConformalConic.TwoStandardParallels(Ellipsoid.Wgs84, 30, 0, 30, 40, 0, 0, scale));
+		}
+	}
+
+	[Fact]
+	public void AlbersInverse_AtPoleRemainsFinite()
+	{
+		AlbersEqualArea p = new AlbersEqualArea(Ellipsoid.Wgs84, 23, -96, 29.5, 45.5, 0, 0);
+		(double x, double y) = p.Forward(-96, 90);
+		(double lon, double lat) = p.Inverse(x, y);
+		Assert.True(double.IsFinite(lon) && double.IsFinite(lat));
+		Assert.Equal(90, lat, 1e-5);
+		Assert.Throws<GisException>(() => p.Inverse(100_000_000, 0));
+		Assert.Throws<ArgumentException>(() => LambertConformalConic.OneStandardParallel(Ellipsoid.Wgs84, 90, 0, 1, 0, 0));
+		Assert.Throws<ArgumentException>(() => LambertConformalConic.TwoStandardParallels(Ellipsoid.Wgs84, 0, 0, -91, 20, 0, 0));
+	}
 	private const double UsFoot = 1200.0 / 3937.0;
 
 	private static double Dms(int d, int m, double s) => Math.Sign(d == 0 ? 1 : d) * (Math.Abs(d) + m / 60.0 + s / 3600.0);

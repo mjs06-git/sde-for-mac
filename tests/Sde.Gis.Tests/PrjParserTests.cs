@@ -8,6 +8,19 @@ namespace Sde.Gis.Tests;
 /// </summary>
 public class PrjParserTests
 {
+	[Fact]
+	public void DegenerateProjectionInPrj_IsReportedAsUnsupported()
+	{
+		string tm = Prj("indiana-east-ftus.esri.prj").Replace("0.999966667", "0", StringComparison.Ordinal);
+		Assert.Throws<UnsupportedCoordinateSystemException>(() => PrjParser.Parse(tm));
+		string albers = Prj("conus-albers.esri.prj").Replace("45.5", "-29.5", StringComparison.Ordinal);
+		Assert.Throws<UnsupportedCoordinateSystemException>(() => PrjParser.Parse(albers));
+		string polarLambert = Prj("ohio-south-ftus.esri.prj")
+			.Replace("Lambert_Conformal_Conic", "Lambert_Conformal_Conic_1SP", StringComparison.Ordinal)
+			.Replace("Latitude_Of_Origin\",38.0", "Latitude_Of_Origin\",90.0", StringComparison.Ordinal);
+		Assert.Throws<UnsupportedCoordinateSystemException>(() => PrjParser.Parse(polarLambert));
+	}
+
 	private static string Prj(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "prj", name));
 
 	/// <summary>File, datum, a point (lat, lon) and its NGS northing and easting in the file's unit.</summary>

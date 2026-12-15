@@ -30,6 +30,10 @@ public sealed class LambertConformalConic : MapProjection
 		_sign = n < 0 ? -1.0 : 1.0;
 		_aFk = ellipsoid.SemiMajorAxis * f * k;
 		_invAfk = 1.0 / _aFk;
+		if (!double.IsFinite(_aFk) || !double.IsFinite(_invAfk) || !double.IsFinite(rOrigin))
+		{
+			throw new ArgumentException("The Lambert projection constants are outside the supported range.");
+		}
 		_rOrigin = rOrigin;
 		_fe = fe;
 		_fn = fn;
@@ -50,6 +54,9 @@ public sealed class LambertConformalConic : MapProjection
 	public static LambertConformalConic TwoStandardParallels(Ellipsoid ellipsoid, double latitudeOfFalseOrigin, double longitudeOfFalseOrigin,
 		double standardParallel1, double standardParallel2, double eastingAtFalseOrigin, double northingAtFalseOrigin, double scaleFactor = 1.0)
 	{
+		CheckParallel(standardParallel1);
+		CheckParallel(standardParallel2);
+		CheckScale(scaleFactor);
 		double e = ellipsoid.Eccentricity;
 		double phi1 = standardParallel1 * DegToRad;
 		double phi2 = standardParallel2 * DegToRad;
@@ -66,6 +73,7 @@ public sealed class LambertConformalConic : MapProjection
 			double t2 = T(phi2, e);
 			n = (Math.Log(m1) - Math.Log(m2)) / (Math.Log(t1) - Math.Log(t2));
 		}
+		CheckCone(n);
 		double f = m1 / (n * Math.Pow(t1, n));
 		double rF = ellipsoid.SemiMajorAxis * f * Math.Pow(T(latitudeOfFalseOrigin * DegToRad, e), n) * scaleFactor;
 		return new LambertConformalConic(ellipsoid, "Lambert Conic Conformal (2SP)", longitudeOfFalseOrigin, n, f, rF, scaleFactor,
@@ -82,13 +90,40 @@ public sealed class LambertConformalConic : MapProjection
 	public static LambertConformalConic OneStandardParallel(Ellipsoid ellipsoid, double latitudeOfOrigin, double longitudeOfOrigin,
 		double scaleFactor, double falseEasting, double falseNorthing)
 	{
+		CheckScale(scaleFactor);
 		double e = ellipsoid.Eccentricity;
+		CheckParallel(latitudeOfOrigin);
 		double phi0 = latitudeOfOrigin * DegToRad;
 		double n = Math.Sin(phi0);
+		CheckCone(n);
 		double t0 = T(phi0, e);
 		double f = M(phi0, e) / (n * Math.Pow(t0, n));
 		double r0 = ellipsoid.SemiMajorAxis * f * Math.Pow(t0, n) * scaleFactor;
 		return new LambertConformalConic(ellipsoid, "Lambert Conic Conformal (1SP)", longitudeOfOrigin, n, f, r0, scaleFactor, falseEasting, falseNorthing);
+	}
+
+	private static void CheckParallel(double latitude)
+	{
+		if (!(Math.Abs(latitude) < 90))
+		{
+			throw new ArgumentException("A Lambert standard parallel must lie between the poles.");
+		}
+	}
+
+	private static void CheckScale(double scale)
+	{
+		if (!(scale > 0) || !double.IsFinite(scale))
+		{
+			throw new ArgumentException("The projection scale factor must be finite and positive.");
+		}
+	}
+
+	private static void CheckCone(double n)
+	{
+		if (!double.IsFinite(n) || Math.Abs(n) < 1e-12)
+		{
+			throw new ArgumentException("The Lambert standard parallels define a degenerate cone.");
+		}
 	}
 
 	public override string MethodName { get; }
