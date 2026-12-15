@@ -296,10 +296,35 @@ public class FieldDataInUiTests
 		sheet.Rows[1].SelectedCandidate = river;
 		Assert.True(sheet.Rows[0].IsChecked);
 		Assert.False(sheet.Rows[1].IsChecked);
-		Assert.Equal("Another file in this folder is for the same structure.", sheet.Rows[1].Reason);
+		Assert.Equal("Another file in this folder is for the same structure. Only one can be imported.", sheet.Rows[1].Reason);
 
 		sheet.Rows[1].SelectedCandidate = ambiguous.Candidates[0];
 		Assert.Null(sheet.Rows[1].Reason);
 		Assert.True(sheet.Rows[1].IsChecked);
+	}
+
+	[AvaloniaFact]
+	public async Task CheckingASecondCertificateForAStructure_UnchecksTheFirst_AndImportsOne()
+	{
+		using UiSession ui = WithSamples();
+		string folder = Path.Combine(ui.Folder, "certificates");
+		Directory.CreateDirectory(folder);
+		Dictionary<string, string> values = EcTestForms.FilledValues();
+		values["headerBuildingStreetAddress"] = "123 River Street";
+		values["headerZIP"] = ui.Store.GetProperties().Single(p => p.StreetNumber == "123").ZipCode;
+		string[] pdfs = { Path.Combine(folder, "a.pdf"), Path.Combine(folder, "b.pdf") };
+		foreach (string pdf in pdfs)
+		{
+			File.WriteAllBytes(pdf, EcTestForms.Xfa(EcTestForms.Datasets(values)));
+		}
+		EcFolderSheetViewModel sheet = new EcFolderSheetViewModel(ui.Services, folder, EcFolderImport.Scan(ui.Store, pdfs));
+		Assert.Equal(new[] { true, false }, sheet.Rows.Select(r => r.IsChecked));
+
+		sheet.Rows[1].IsChecked = true;
+		Assert.Equal(new[] { false, true }, sheet.Rows.Select(r => r.IsChecked));
+		Assert.Contains("2 matched to a structure, 0 not. 1 checked.", sheet.Summary);
+
+		await sheet.ImportCommand.ExecuteAsync(null);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Elevation certificates imported: Imported 1 certificate;", StringComparison.Ordinal));
 	}
 }
