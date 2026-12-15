@@ -12,6 +12,7 @@ using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Photos;
+using Sde.Data;
 using SkiaSharp;
 
 namespace Sde.App.Tests;
@@ -80,6 +81,25 @@ public class QuickLookUiTests
 		editor.Photos.Clear();
 		ui.Pump();
 		Assert.False(strip.IsEffectivelyVisible);
+	}
+
+	[AvaloniaFact]
+	public async Task EditorReload_LeavesTheFilmstripUntilQuickLookCloses()
+	{
+		(UiSession ui, AssessmentEditorViewModel editor) = await WithPhotos();
+		using UiSession session = ui;
+		editor.Save();
+		await Task.WhenAll(editor.Photos.Select(p => p.ThumbnailLoaded));
+		QuickLookSheetViewModel sheet = await Open(ui, editor, 0);
+		Bitmap shown = sheet.Current.Thumbnail;
+		ui.Services.Writes.Apply(editor.Assessment.AssessmentID, f => f.Property.City = "Elsewhere", SaveContext.App);
+		Assert.NotSame(editor, ui.Main.Editor);
+		Assert.Same(shown, sheet.Current.Thumbnail);
+		Assert.True(shown.PixelSize.Width > 0);
+		ui.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+		await editor.QuickLookCommand.ExecutionTask;
+		Assert.Empty(editor.Photos);
+		Assert.Throws<ObjectDisposedException>(() => shown.PixelSize);
 	}
 
 	[AvaloniaFact]

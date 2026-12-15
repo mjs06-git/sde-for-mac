@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using Avalonia.Headless.XUnit;
+using SkiaSharp;
 using Sde.App.Services;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
@@ -107,6 +109,97 @@ public class PhoneFormUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task DatabaseSwitchDuringStart_CancelsTheOldListenerBeforePairing()
+	{
+		using UiSession ui = new UiSession();
+		PhoneFormService phone = ui.Services.PhoneForm;
+		TaskCompletionSource entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		phone.Options = new FieldServerOptions
+		{
+			BindAddress = IPAddress.Loopback,
+			Clock = () =>
+			{
+				entered.TrySetResult();
+				if (!release.Wait(TimeSpan.FromSeconds(15)))
+				{
+					throw new TimeoutException("The startup gate didn't open.");
+				}
+				return DateTime.UtcNow;
+			},
+		};
+		Task starting = phone.StartAsync();
+		FieldServer old = phone.Server;
+		try
+		{
+			await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+			Assert.True(phone.IsStarting);
+			Assert.True(ui.Services.Open(Path.Combine(ui.Folder, "next.sqlite")));
+		}
+		finally
+		{
+			release.Set();
+			await starting;
+		}
+
+		ui.Pump();
+		Assert.Empty(ui.Services.Errors.Shown);
+		Assert.False(old.IsRunning);
+		Assert.False(phone.IsRunning);
+		Assert.False(phone.IsStarting);
+		Assert.Null(phone.Address);
+		Assert.Null(phone.Pin);
+		Assert.Contains("Another database was opened", phone.LastStopped);
+		await phone.StartAsync();
+		try
+		{
+			Assert.True(phone.IsRunning);
+			Assert.NotSame(old, phone.Server);
+			Assert.False(old.IsRunning);
+		}
+		finally
+		{
+			await phone.StopAsync();
+			await ui.Services.OpeningBackup;
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task HttpsStart_ReleasesTheSigningKeyOnFailedBindAndWhileRunning()
+	{
+		using UiSession ui = new UiSession();
+		PhoneFormService phone = ui.Services.PhoneForm;
+		phone.UseHttps = true;
+		LocalCertificateAuthority loaded = null;
+		phone.LoadAuthority = path => loaded = LocalCertificateAuthority.LoadOrCreate(path);
+		using TcpListener occupied = new TcpListener(IPAddress.Loopback, 0);
+		occupied.Start();
+		phone.Options = new FieldServerOptions { BindAddress = IPAddress.Loopback, Port = ((IPEndPoint)occupied.LocalEndpoint).Port };
+		await phone.StartAsync();
+		Assert.Single(ui.Services.Errors.Shown);
+		Assert.False(phone.Server.IsRunning);
+		Assert.Null(phone.Address);
+		Assert.Equal(IntPtr.Zero, loaded.Certificate.Handle);
+
+		occupied.Stop();
+		loaded = null;
+		await phone.StartAsync();
+		try
+		{
+			Assert.True(phone.IsRunning);
+			Assert.Equal(IntPtr.Zero, loaded.Certificate.Handle);
+			using HttpClient client = new HttpClient { BaseAddress = phone.Server.ProfileAddress };
+			byte[] profile = await client.GetByteArrayAsync("/sde-ca.cer", TestContext.Current.CancellationToken);
+			Assert.NotEmpty(profile);
+		}
+		finally
+		{
+			await phone.StopAsync();
+		}
+		Assert.Equal(IntPtr.Zero, loaded.Certificate.Handle);
+	}
+
+	[AvaloniaFact]
 	public async Task OpeningAnotherDatabase_StopsThePhoneForm_AndEndsEverySession()
 	{
 		using UiSession ui = new UiSession();
@@ -126,6 +219,68 @@ public class PhoneFormUiTests
 		Assert.False(phone.Server.IsRunning);
 		Assert.False(phone.IsRunning);
 		Assert.Contains("Another database was opened", phone.LastStopped);
+	}
+
+	[AvaloniaFact]
+	public async Task CommittedPhoto_SurvivesFailedEditorAndListRefreshAndRetry()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile file = SampleCases.RanchFlood(ui.Store);
+		Guid id = file.Assessment.AssessmentID;
+		PhoneFormService phone = ui.Services.PhoneForm;
+		phone.Options = new FieldServerOptions { BindAddress = IPAddress.Loopback };
+		await phone.StartAsync();
+		FailingEditor editor = new FailingEditor(id);
+		int notifications = 0;
+		void FailRefresh()
+		{
+			notifications++;
+			throw new InvalidOperationException("List refresh failed");
+		}
+		ui.Services.Writes.Attach(editor);
+		ui.Services.DataChanged += FailRefresh;
+		try
+		{
+			using HttpClient client = new HttpClient { BaseAddress = phone.Server.BaseAddress };
+			client.DefaultRequestHeaders.Add(FieldServer.CsrfHeader, "1");
+			CancellationToken token = TestContext.Current.CancellationToken;
+			using HttpResponseMessage pairing = await client.PostAsJsonAsync("/api/pair",
+				new { token = phone.Server.Pairing.Current.Token, name = "Test Inspector" }, token);
+			Assert.Equal(HttpStatusCode.OK, pairing.StatusCode);
+			byte[] jpeg = FieldPhotos.Jpeg(SKColors.SteelBlue);
+			for (int attempt = 0; attempt < 2; attempt++)
+			{
+				using MultipartFormDataContent upload = new MultipartFormDataContent();
+				upload.Add(new ByteArrayContent(jpeg), "photo", "front.jpg");
+				upload.Add(new StringContent("test-photo-retry"), "uploadId");
+				using HttpResponseMessage response = await client.PostAsync($"/api/assessments/{id}/photos", upload, token);
+				Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+				AttachmentRecord photo = Assert.Single(ui.Store.LoadAssessment(id).Attachments);
+				Assert.Equal(jpeg, await File.ReadAllBytesAsync(ui.Store.PhotoPath(photo), token));
+			}
+			Assert.Equal(1, editor.Refreshes);
+			Assert.Equal(1, notifications);
+		}
+		finally
+		{
+			ui.Services.DataChanged -= FailRefresh;
+			ui.Services.Writes.Attach(ui.Main);
+			await phone.StopAsync();
+		}
+	}
+
+	private sealed class FailingEditor(Guid id) : IEditorHost
+	{
+		public Guid? OpenAssessmentId => id;
+		public Guid? OpenPropertyId => null;
+		public int Refreshes { get; private set; }
+		public void FlushEditor() { }
+
+		public void ReloadEditor()
+		{
+			Refreshes++;
+			throw new InvalidOperationException("Editor refresh failed");
+		}
 	}
 
 	[AvaloniaFact]
