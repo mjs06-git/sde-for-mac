@@ -64,7 +64,6 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 		OnPropertyChanged(nameof(Details));
 		OnPropertyChanged(nameof(Reason));
 		OnPropertyChanged(nameof(IsProblem));
-		IsChecked = CanInclude && ChangeCount > 0;
 	}
 
 	public bool CanInclude => Preview != null;
@@ -73,7 +72,7 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 	public int ChangeCount => Preview?.Changes.Count(c => c.Differs) ?? 0;
 
 	/// <summary>Why the row can't be checked, in plain English; null when it can.</summary>
-	public string Reason => Preview != null ? (Duplicate ? "Another file in this folder is for the same structure." : null) : _entry.Problem;
+	public string Reason => Preview != null ? (Duplicate ? "Another file in this folder is for the same structure. Only one can be imported." : null) : _entry.Problem;
 
 	public bool IsProblem => Reason != null;
 
@@ -110,6 +109,14 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 				if (e.PropertyName == nameof(EcFolderRowViewModel.SelectedCandidate))
 				{
 					MarkDuplicates();
+					r.IsChecked = r.CanInclude && r.ChangeCount > 0 && !SameStructure(r).Any(o => o.IsChecked);
+				}
+				else if (e.PropertyName == nameof(EcFolderRowViewModel.IsChecked) && r.IsChecked)
+				{
+					foreach (EcFolderRowViewModel o in SameStructure(r))
+					{
+						o.IsChecked = false;
+					}
 				}
 				ImportCommand.NotifyCanExecuteChanged();
 				OnPropertyChanged(nameof(Summary));
@@ -117,7 +124,11 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 		}
 	}
 
-	/// <summary>Marks each row whose structure an earlier row already has, so one batch never applies two certificates to it.</summary>
+	/// <summary>The other rows for the same structure. Checking one unchecks these, so one batch never applies two certificates to it.</summary>
+	private IEnumerable<EcFolderRowViewModel> SameStructure(EcFolderRowViewModel row) =>
+		Rows.Where(o => o != row && o.Preview != null && o.Preview.AssessmentID == row.Preview?.AssessmentID);
+
+	/// <summary>Marks, and unchecks, each row whose structure an earlier row already has.</summary>
 	private void MarkDuplicates()
 	{
 		HashSet<Guid> seen = new HashSet<Guid>();

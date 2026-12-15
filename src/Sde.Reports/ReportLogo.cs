@@ -16,6 +16,12 @@ public static class ReportLogo
 	/// <summary>A PNG or JPEG image's bytes, or null.</summary>
 	public static byte[] Image { get; set; }
 
+	/// <summary>
+	/// Sets <see cref="Image"/> from a database's stored logo (or null). One stored before 4.0.2 wasn't re-encoded, so it
+	/// is here; a picture Skia can't read is used as it is.
+	/// </summary>
+	public static void Use(byte[] stored) => Image = Normalized(stored) ?? stored;
+
 	/// <summary>True for a PNG or JPEG file no bigger than <see cref="MaxBytes"/>, the formats the PDF writer reads.</summary>
 	public static bool IsUsable(byte[] bytes) =>
 		bytes != null && bytes.Length is > 8 and <= MaxBytes

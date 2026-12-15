@@ -1,6 +1,5 @@
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Improvements;
@@ -52,9 +51,7 @@ public static class CaseFileReport
 	{
 		ArgumentNullException.ThrowIfNull(pdfOutput);
 		Document doc = Build(caseFile, reference, options ?? new CaseFileReportOptions());
-		PdfDocumentRenderer renderer = new PdfDocumentRenderer { Document = doc };
-		renderer.RenderDocument();
-		renderer.PdfDocument.Save(pdfOutput, false);
+		Kit.WritePdf(doc, pdfOutput);
 	}
 
 	/// <summary>Writes the report to a PDF file (overwriting it). The file is only replaced once rendering succeeded.</summary>

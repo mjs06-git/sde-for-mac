@@ -1,7 +1,6 @@
 using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using QRCoder;
 using Sde.Core;
 using Sde.Core.Assessments;
@@ -265,7 +264,9 @@ public static class FieldKit
 	/// </summary>
 	private static (byte[] Png, int Width, int Height)? NormalizedWithSize(byte[] picture)
 	{
-		using SKBitmap bitmap = picture is { Length: > 0 } ? SKBitmap.Decode(picture) : null;
+		// SKBitmap.Decode(bytes) throws on a header with nothing readable after it; a codec that can't be made is null instead.
+		using SKCodec codec = picture is { Length: > 0 } ? SKCodec.Create(new MemoryStream(picture)) : null;
+		using SKBitmap bitmap = codec == null ? null : SKBitmap.Decode(codec);
 		if (bitmap == null)
 		{
 			return null;
@@ -307,10 +308,8 @@ public static class FieldKit
 		{
 			Directory.CreateDirectory(dir);
 		}
-		PdfDocumentRenderer renderer = new PdfDocumentRenderer { Document = doc };
-		renderer.RenderDocument();
 		using MemoryStream buffer = new MemoryStream();
-		renderer.PdfDocument.Save(buffer, false);
+		Kit.WritePdf(doc, buffer);
 		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
 	}
 }

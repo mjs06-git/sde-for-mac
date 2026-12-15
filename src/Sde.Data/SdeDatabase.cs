@@ -288,12 +288,17 @@ public sealed class SdeDatabase
 
 	/// <summary>
 	/// True when opening <paramref name="path"/> would update its tables first (it was last opened by an older version).
-	/// The AI assistant server checks this and asks for the database to be opened in SDE first instead.
+	/// The AI assistant server checks this and asks for the database to be opened in SDE first instead. Throws, as
+	/// <see cref="Open"/> does, if the file isn't an SDE database.
 	/// </summary>
 	public static bool NeedsUpgrade(string path)
 	{
 		using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.GetFullPath(path), Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
 		c.Open();
+		if (!HasSchemaInfo(c))
+		{
+			throw new InvalidOperationException($"{path} isn't an SDE database.");
+		}
 		return NeedsSchemaUpdate(c);
 	}
 

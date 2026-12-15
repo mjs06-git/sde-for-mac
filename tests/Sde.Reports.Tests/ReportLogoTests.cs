@@ -51,6 +51,26 @@ public sealed class ReportLogoTests
 	}
 
 	[Fact]
+	public void Use_ReencodesAStoredLogo_AndKeepsOneSkiaCantRead()
+	{
+		byte[] gray = File.ReadAllBytes(Fixtures.Asset("logo-1bit-gray.png"));
+		byte[] broken = gray[..40];
+		try
+		{
+			ReportLogo.Use(gray);
+			Assert.Equal(ReportLogo.Normalized(gray), ReportLogo.Image);
+			ReportLogo.Use(broken);
+			Assert.Same(broken, ReportLogo.Image);
+			ReportLogo.Use(null);
+			Assert.Null(ReportLogo.Image);
+		}
+		finally
+		{
+			ReportLogo.Image = null;
+		}
+	}
+
+	[Fact]
 	public void TheLogo_IsDrawnInEveryPagesHeader_OnlyWhenSet()
 	{
 		using TempDatabase db = new TempDatabase();

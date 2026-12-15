@@ -711,7 +711,7 @@ public sealed class AppServices
 		Store = store;
 		ListUndo.Clear();
 		LastEntered.Clear();
-		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
+		Sde.Reports.ReportLogo.Use(store.GetReportLogo());
 		Scope.Restore(store);
 		StartWatching(store);
 		IsSample = store.GetSetting<bool>(SampleDatabase.SettingKey);

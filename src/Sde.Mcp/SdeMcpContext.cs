@@ -26,7 +26,7 @@ public sealed class SdeMcpContext : IDisposable
 		Problem = problem;
 		Warning = warning;
 		// Reports made for an AI assistant carry the database's logo, as the app's do.
-		Sde.Reports.ReportLogo.Image = reader?.GetReportLogo();
+		Sde.Reports.ReportLogo.Use(reader?.GetReportLogo());
 	}
 
 	/// <summary>The database's full path; every result names it.</summary>
@@ -65,6 +65,10 @@ public sealed class SdeMcpContext : IDisposable
 		try
 		{
 			needsUpgrade = SdeDatabase.NeedsUpgrade(full);
+		}
+		catch (InvalidOperationException ex)
+		{
+			return Unavailable(full, ex.Message + " Check the path given after --db in your AI assistant's settings (SDE shows it in Settings › AI assistants).", warning);
 		}
 		catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
 		{

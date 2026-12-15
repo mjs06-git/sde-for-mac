@@ -1,6 +1,5 @@
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using Sde.Reports.Internal;
 using SkiaSharp;
 
@@ -72,10 +71,8 @@ public static class MapPrintReport
 		{
 			Directory.CreateDirectory(dir);
 		}
-		PdfDocumentRenderer renderer = new PdfDocumentRenderer { Document = Build(page) };
-		renderer.RenderDocument();
 		using MemoryStream buffer = new MemoryStream();
-		renderer.PdfDocument.Save(buffer, false);
+		Kit.WritePdf(Build(page), buffer);
 		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
 	}
 
