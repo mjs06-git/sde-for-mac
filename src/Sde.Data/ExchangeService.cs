@@ -212,119 +212,9 @@ public sealed partial class ExchangeService
 	public ImportResult Import(SdeDataset data, string photosFolder, ExistingRecordAction existing, string sourceName = null, SaveContext context = null,
 		CancellationToken ct = default)
 	{
-		ImportResult result = new ImportResult();
-		AssessmentCalculator calculator = _store.Calculator;
 		List<(string From, string To)> photoCopies = new();
-		DatasetIndex index = new DatasetIndex(data);
-
 		SaveContext ctx = context?.AsBatch() ?? SaveContext.Batch(SaveVia.Import, "Imported" + (string.IsNullOrEmpty(sourceName) ? "" : " from " + sourceName));
-		_store.Database.InTransaction((c, tx) =>
-		{
-			// Rows in Recently deleted with the same IDs would make the import skip or overwrite something nobody can
-			// see; they are replaced by what's imported.
-			result.Warnings.AddRange(_store.PurgeTrashedCollisions(c, tx, data.Properties.Select(p => p.PropertyID), data.Assessments.Select(a => a.AssessmentID)));
-			HashSet<Guid> dbProperties = c.Query<Guid>("SELECT PropertyID FROM Property", transaction: tx).ToHashSet();
-			HashSet<Guid> dbAssessments = c.Query<Guid>("SELECT AssessmentID FROM Assessment", transaction: tx).ToHashSet();
-			// One read each, instead of two queries per assessment that is replaced.
-			HashSet<Guid> lockedAssessments = TableMap<AssessmentStatusRecord>.Select(c, tx: tx).Where(x => x.IsLocked).Select(x => x.AssessmentID).ToHashSet();
-			HashSet<Guid> checkedOut = c.Query<Guid>("SELECT AssessmentID FROM CheckOut", transaction: tx).ToHashSet();
-			Dictionary<Guid, PropertyRecord> propertiesById = data.Properties.GroupBy(p => p.PropertyID).ToDictionary(g => g.Key, g => g.First());
-			// Which assessments use each photo name (case-insensitive, like the Mac's disk): an imported photo never
-			// replaces another assessment's file.
-			Dictionary<string, HashSet<Guid>> photoOwners = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
-			foreach (AttachmentRecord used in c.Query<AttachmentRecord>("SELECT AssessmentID, FileName FROM Attachment WHERE FileName IS NOT NULL", transaction: tx))
-			{
-				ClaimPhotoName(photoOwners, Path.GetFileName(used.FileName), used.AssessmentID);
-			}
-
-			foreach (AssessmentRecord orphan in data.Assessments.Where(a => !propertiesById.ContainsKey(a.PropertyID)))
-			{
-				result.Warnings.Add($"Assessment {orphan.AssessmentID} skipped: its structure {orphan.PropertyID} is not in the import.");
-			}
-
-			foreach (PropertyRecord source in propertiesById.Values)
-			{
-				ct.ThrowIfCancellationRequested();
-				Guid sourceId = source.PropertyID;
-				bool propertyExists = dbProperties.Contains(sourceId);
-				List<AssessmentRecord> assessments = index.Assessments[sourceId].ToList();
-				bool copyAll = propertyExists && existing == ExistingRecordAction.Copy;
-
-				// The structure row.
-				PropertyRecord target = Clone(source);
-				if (copyAll)
-				{
-					target.PropertyID = Guid.NewGuid();
-					result.Copied++;
-				}
-				bool writeProperty = !propertyExists || existing != ExistingRecordAction.Skip;
-				if (writeProperty)
-				{
-					TableMap<PropertyRecord>.Upsert(c, target, tx);
-					_store.BumpVersion(c, tx, target.PropertyID, VersionKind.Property);
-					if (!copyAll && propertyExists)
-					{
-						result.PropertiesUpdated++;
-					}
-					else if (!copyAll)
-					{
-						result.PropertiesAdded++;
-					}
-					ReplacePropertyChildren(c, tx, index, sourceId, target.PropertyID);
-				}
-				else
-				{
-					target = TableMap<PropertyRecord>.Get(c, new { PropertyID = sourceId }, tx);
-					if (assessments.Count == 0)
-					{
-						result.Skipped++;
-					}
-				}
-
-				// Its assessments.
-				foreach (AssessmentRecord sourceAssessment in assessments)
-				{
-					bool assessmentExists = dbAssessments.Contains(sourceAssessment.AssessmentID);
-					if (assessmentExists && existing == ExistingRecordAction.Skip)
-					{
-						result.Skipped++;
-						continue;
-					}
-					bool newIds = copyAll || (assessmentExists && existing == ExistingRecordAction.Copy);
-					if (assessmentExists && !newIds && lockedAssessments.Contains(sourceAssessment.AssessmentID))
-					{
-						result.Skipped++;
-						result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is Final or its letter was sent. Reopen it first to import over it.");
-						continue;
-					}
-					if (assessmentExists && !newIds && ctx.Via != SaveVia.WorkPackage && checkedOut.Contains(sourceAssessment.AssessmentID))
-					{
-						result.Skipped++;
-						result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is checked out to another Mac in a work package.");
-						continue;
-					}
-					AssessmentFile file = BuildFile(index, sourceAssessment, target, newIds, photoCopies, photoOwners);
-					if (assessmentExists && !newIds)
-					{
-						result.AssessmentsUpdated++;
-					}
-					else if (newIds && !copyAll)
-					{
-						result.Copied++;
-					}
-					else
-					{
-						result.AssessmentsAdded++;
-					}
-					calculator.Recalculate(file);
-					// Replaces the child rows (attachments get new IDs, so the old ones are removed) and records the import.
-					_store.SaveTracked(c, tx, file, ctx);
-					result.ImportedAssessmentIds.Add(file.Assessment.AssessmentID);
-				}
-			}
-			// Last chance to stop: leaving here commits.
-			ct.ThrowIfCancellationRequested();
-		});
+		ImportResult result = _store.Database.InTransaction((c, tx) => ImportRows(c, tx, data, existing, ctx, photoCopies, ct));
 
 		_store.DeletePendingFiles();
 		// Photos are copied after the transaction commits, so the import has happened whatever goes wrong here: a photo
@@ -362,6 +252,120 @@ public sealed partial class ExchangeService
 				result.Warnings.Add($"Photo {from} couldn't be copied: {ex.Message}");
 			}
 		}
+		return result;
+	}
+
+	/// <summary>Imports the records inside the caller's transaction. Check-in adds the field's audit trail before committing.</summary>
+	internal ImportResult ImportRows(IDbConnection c, IDbTransaction tx, SdeDataset data, ExistingRecordAction existing, SaveContext ctx,
+		List<(string From, string To)> photoCopies, CancellationToken ct = default)
+	{
+		ImportResult result = new ImportResult();
+		AssessmentCalculator calculator = _store.Calculator;
+		DatasetIndex index = new DatasetIndex(data);
+		// Rows in Recently deleted with the same IDs would make the import skip or overwrite something nobody can
+		// see; they are replaced by what's imported.
+		result.Warnings.AddRange(_store.PurgeTrashedCollisions(c, tx, data.Properties.Select(p => p.PropertyID), data.Assessments.Select(a => a.AssessmentID)));
+		HashSet<Guid> dbProperties = c.Query<Guid>("SELECT PropertyID FROM Property", transaction: tx).ToHashSet();
+		HashSet<Guid> dbAssessments = c.Query<Guid>("SELECT AssessmentID FROM Assessment", transaction: tx).ToHashSet();
+		// One read each, instead of two queries per assessment that is replaced.
+		HashSet<Guid> lockedAssessments = TableMap<AssessmentStatusRecord>.Select(c, tx: tx).Where(x => x.IsLocked).Select(x => x.AssessmentID).ToHashSet();
+		HashSet<Guid> checkedOut = c.Query<Guid>("SELECT AssessmentID FROM CheckOut", transaction: tx).ToHashSet();
+		Dictionary<Guid, PropertyRecord> propertiesById = data.Properties.GroupBy(p => p.PropertyID).ToDictionary(g => g.Key, g => g.First());
+		// Which assessments use each photo name (case-insensitive, like the Mac's disk): an imported photo never
+		// replaces another assessment's file.
+		Dictionary<string, HashSet<Guid>> photoOwners = new Dictionary<string, HashSet<Guid>>(StringComparer.OrdinalIgnoreCase);
+		foreach (AttachmentRecord used in c.Query<AttachmentRecord>("SELECT AssessmentID, FileName FROM Attachment WHERE FileName IS NOT NULL", transaction: tx))
+		{
+			ClaimPhotoName(photoOwners, Path.GetFileName(used.FileName), used.AssessmentID);
+		}
+
+		foreach (AssessmentRecord orphan in data.Assessments.Where(a => !propertiesById.ContainsKey(a.PropertyID)))
+		{
+			result.Warnings.Add($"Assessment {orphan.AssessmentID} skipped: its structure {orphan.PropertyID} is not in the import.");
+		}
+
+		foreach (PropertyRecord source in propertiesById.Values)
+		{
+			ct.ThrowIfCancellationRequested();
+			Guid sourceId = source.PropertyID;
+			bool propertyExists = dbProperties.Contains(sourceId);
+			List<AssessmentRecord> assessments = index.Assessments[sourceId].ToList();
+			bool copyAll = propertyExists && existing == ExistingRecordAction.Copy;
+
+			// The structure row.
+			PropertyRecord target = Clone(source);
+			if (copyAll)
+			{
+				target.PropertyID = Guid.NewGuid();
+				result.Copied++;
+			}
+			bool writeProperty = !propertyExists || existing != ExistingRecordAction.Skip;
+			if (writeProperty)
+			{
+				TableMap<PropertyRecord>.Upsert(c, target, tx);
+				_store.BumpVersion(c, tx, target.PropertyID, VersionKind.Property);
+				if (!copyAll && propertyExists)
+				{
+					result.PropertiesUpdated++;
+				}
+				else if (!copyAll)
+				{
+					result.PropertiesAdded++;
+				}
+				ReplacePropertyChildren(c, tx, index, sourceId, target.PropertyID);
+			}
+			else
+			{
+				target = TableMap<PropertyRecord>.Get(c, new { PropertyID = sourceId }, tx);
+				if (assessments.Count == 0)
+				{
+					result.Skipped++;
+				}
+			}
+
+			// Its assessments.
+			foreach (AssessmentRecord sourceAssessment in assessments)
+			{
+				bool assessmentExists = dbAssessments.Contains(sourceAssessment.AssessmentID);
+				if (assessmentExists && existing == ExistingRecordAction.Skip)
+				{
+					result.Skipped++;
+					continue;
+				}
+				bool newIds = copyAll || (assessmentExists && existing == ExistingRecordAction.Copy);
+				if (assessmentExists && !newIds && lockedAssessments.Contains(sourceAssessment.AssessmentID))
+				{
+					result.Skipped++;
+					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is Final or its letter was sent. Reopen it first to import over it.");
+					continue;
+				}
+				if (assessmentExists && !newIds && ctx.Via != SaveVia.WorkPackage && checkedOut.Contains(sourceAssessment.AssessmentID))
+				{
+					result.Skipped++;
+					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is checked out to another Mac in a work package.");
+					continue;
+				}
+				AssessmentFile file = BuildFile(index, sourceAssessment, target, newIds, photoCopies, photoOwners);
+				if (assessmentExists && !newIds)
+				{
+					result.AssessmentsUpdated++;
+				}
+				else if (newIds && !copyAll)
+				{
+					result.Copied++;
+				}
+				else
+				{
+					result.AssessmentsAdded++;
+				}
+				calculator.Recalculate(file);
+				// Replaces the child rows (attachments get new IDs, so the old ones are removed) and records the import.
+				_store.SaveTracked(c, tx, file, ctx);
+				result.ImportedAssessmentIds.Add(file.Assessment.AssessmentID);
+			}
+		}
+		// Last chance to stop before returning to the caller to commit.
+		ct.ThrowIfCancellationRequested();
 		return result;
 	}
 
