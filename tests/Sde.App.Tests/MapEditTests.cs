@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,16 +8,22 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Dapper;
+using Microsoft.Data.Sqlite;
 using NetTopologySuite.Geometries;
 using Sde.App.Maps;
+using Sde.App.Services;
 using Sde.App.ViewModels;
+using Sde.App.ViewModels.Fields;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.Views;
+using Sde.Core.Records;
 using Sde.Data;
 using Sde.Gis;
 using Sde.Gis.Editing;
 using Sde.Gis.Features;
 using Sde.Gis.Formats;
+using Sde.Mcp;
 using Page = Sde.App.ViewModels.Page;
 using Point = Avalonia.Point;
 
@@ -107,6 +114,7 @@ public class MapEditTests
 			Assert.Equal(1, map.Session.ChangeCount);
 			Assert.Equal("1 unsaved change", map.EditStatus);
 			Assert.Equal("Undo move corner", map.UndoEditText);
+			Assert.Equal(northEast, view.Map.SelectedVertex);
 			Point now = view.Map.CornerOnScreen(northEast);
 			Assert.Equal(from.X + 30, now.X, 1);
 			Assert.Equal(from.Y + 20, now.Y, 1);
@@ -121,6 +129,7 @@ public class MapEditTests
 			Assert.True(view.Map.DragOnMap(middle, middle + new Point(0, 25)));
 			Assert.Equal(5, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
 			Assert.Equal("Undo add corner", map.UndoEditText);
+			Assert.Equal(new VertexRef(0, 0, 1), view.Map.SelectedVertex);
 			Point added = view.Map.CornerOnScreen(new VertexRef(0, 0, 1));
 			Assert.True(view.Map.DragOnMap(added, added, KeyModifiers.Alt));
 			Assert.Equal(4, GeometryEdit.Vertices(map.EditFeature.Geometry).Count);
@@ -197,6 +206,29 @@ public class MapEditTests
 			Assert.False(view.Map.Snap);
 			Assert.True(view.Map.DragOnMap(view.Map.CornerOnScreen(new VertexRef(0, 0, 1)), near));
 			Assert.False(GeometryEdit.VertexAt(map.EditFeature.Geometry, new VertexRef(0, 0, 1)).Equals2D(target));
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task SnappingToAVisibleGeometryCollection_UsesTheExactCorner()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel _) = await EditParcels();
+		using (ui)
+		{
+			Coordinate target = new Coordinate(-84.049345678901, 39.620615432109);
+			GeometryFactory factory = GisSetup.Factory;
+			FeatureLayer layer = new FeatureLayer("Mixed survey shapes");
+			layer.AddFeature(factory.CreateGeometryCollection(new Geometry[]
+			{
+				factory.CreateLineString(new[] { new Coordinate(-84.0497, 39.6205), new Coordinate(-84.0495, 39.6206) }),
+				factory.CreateGeometryCollection(new Geometry[] { factory.CreatePoint(target) }),
+			}), 1);
+			MapLayerViewModel mixed = ui.Main.Map.AddOnline(layer, "https://example.test/arcgis/rest/services/Survey/FeatureServer/0", null);
+			ui.Pump();
+			Assert.True(mixed.IsVisible);
+			(double lat, double lon, bool snapped) = view.Map.SnapLatLon(target.Y + 0.000005, target.X);
+			Assert.True(snapped);
+			Assert.Equal((target.Y, target.X), (lat, lon));
 		}
 	}
 
@@ -413,6 +445,329 @@ public class MapEditTests
 		}
 	}
 
+	[AvaloniaTheory]
+	[InlineData("same second")]
+	[InlineData("later")]
+	[InlineData("deleted")]
+	[InlineData("prepared draft")]
+	public async Task AFirstAssessmentWaitsForApprovalBeforeReadingItsStructure(string change)
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			SdeStore other = new SdeStore(SdeDatabase.Open(ui.Store.Database.FilePath));
+			PropertyRecord property = ui.Store.SaveProperty(new PropertyRecord
+			{
+				StructureTypeID = 1, StreetName = "Example", Latitude = 39.1031m, Longitude = -84.5120m,
+			});
+			Guid id = property.PropertyID;
+			ui.Main.Map.Reload();
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			(PropertyRecord original, VersionStamp stamp) = ui.Store.LoadPropertyForDraft(id);
+			if (change == "prepared draft")
+			{
+				Sde.Core.Assessments.AssessmentFile draft = ui.Store.NewDraft(original, false);
+				draft.Assessment.DateofInspection = new DateTime(2025, 1, 2);
+				ui.Main.OpenDraft(draft, stamp);
+			}
+			else
+			{
+				ui.Main.Map.OpenStructure(id);
+			}
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current);
+			if (change == "deleted")
+			{
+				other.DeleteProperty(id);
+			}
+			else
+			{
+				property.StreetName = "Updated";
+				other.SaveProperty(property);
+				DateTime? last = stamp.PropertyLastUpdate?.AddSeconds(change == "later" ? 10 : 0);
+				using SqliteConnection c = other.Database.Connect();
+				c.Execute("UPDATE Property SET LastUpdate = @last WHERE PropertyID = @id", new { last, id });
+			}
+			question.DiscardCommand.Execute(null);
+			ui.Pump();
+			if (change == "deleted")
+			{
+				Assert.Null(ui.Main.Editor);
+				Assert.Null(ui.Store.GetProperty(id));
+				Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("structure no longer exists"));
+				return;
+			}
+			Assert.True(ui.Main.Editor.IsDraft);
+			if (change == "prepared draft")
+			{
+				Assert.Equal(stamp, ui.Main.Editor.Stamp);
+				Assert.Equal(new DateTime(2025, 1, 2), ui.Main.Editor.Assessment.DateofInspection);
+				return;
+			}
+			Assert.Equal("Updated", ui.Main.Editor.Property.StreetName);
+			Assert.Equal(other.GetVersion(id), ui.Main.Editor.Stamp.Property);
+			ui.Main.Editor.Sections.SelectMany(s => s.AllFields).OfType<DateFieldViewModel>()
+				.Single(f => f.Member == "DateofInspection").Date = new DateTime(2025, 1, 3);
+			Assert.True(ui.Main.Editor.TrySave());
+			Assert.Equal("Updated", other.GetProperty(id).StreetName);
+			Assert.Equal(new DateTime(2025, 1, 3), Assert.Single(other.GetAssessmentsForProperty(id)).DateofInspection);
+		}
+	}
+
+	[AvaloniaTheory]
+	[InlineData("assessment")]
+	[InlineData("draft")]
+	[InlineData("case")]
+	public async Task DirectNavigation_AsksBeforeLeavingMap_AndDeactivatesIt(string destination)
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			ScreenTourTests.AddSamples(ui.Store);
+			StructureSummary row = ui.Store.ListStructures().First(r => r.AssessmentID != null);
+			Sde.Core.Assessments.AssessmentFile draft = ui.Store.NewDraft(ui.Store.GetProperty(row.PropertyID), false);
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			void Navigate()
+			{
+				switch (destination)
+				{
+					case "assessment": ui.Main.OpenAssessmentFrom(row.AssessmentID.Value, Page.Structures); break;
+					case "draft": ui.Main.OpenDraft(draft); break;
+					default: ui.Main.ShowCaseFile(row.PropertyID); break;
+				}
+			}
+			Navigate();
+			ui.Pump();
+			Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current).Cancel();
+			ui.Pump();
+			Assert.Equal(Page.Map, ui.Main.ActivePage);
+			Assert.True(ui.Main.Map.IsActive);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+			Navigate();
+			ui.Pump();
+			Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current).DiscardCommand.Execute(null);
+			ui.Pump();
+			Assert.Equal(destination == "case" ? Page.CaseFile : Page.Editor, ui.Main.ActivePage);
+			Assert.False(ui.Main.Map.IsActive);
+		}
+	}
+
+	[AvaloniaTheory]
+	[InlineData("save")]
+	[InlineData("discard")]
+	[InlineData("cancel")]
+	[InlineData("failed save")]
+	public async Task FinderProfileWaitsForTheMapAndKeepsTheNextActivationInOrder(string answer)
+	{
+		(UiSession ui, MapView _, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			MapViewModel map = ui.Main.Map;
+			map.PickEditFeature(Parcel(parcels, "CF-0001"));
+			map.DeleteEditFeatureCommand.Execute(null);
+			string table = parcels.Record.TableName;
+			if (answer == "failed save")
+			{
+				parcels.Record.TableName = "missing_table";
+			}
+			string path = Path.Combine(ui.Folder, "warm.sdeprofile");
+			CommunityProfileFile.Write(path, new CommunityProfile { TaxFactors = new Dictionary<int, decimal> { [2025] = 1.2m } });
+			StartupCoordinator startup = new StartupCoordinator(ui.Main.OpenExternalAsync, _ => Task.CompletedTask,
+				() => Task.CompletedTask, () => Task.CompletedTask);
+			await startup.StartAsync([]);
+			Task opening = startup.Activate(path);
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current);
+			Guid propertyId = ui.Store.ListStructures()[0].PropertyID;
+			if (answer is "save" or "discard")
+			{
+				await startup.Activate($"sde://structure/{propertyId}");
+			}
+			ui.Pump();
+			Assert.Same(question, Assert.Single(ui.Main.Sheets.Open));
+			Assert.False(opening.IsCompleted);
+			switch (answer)
+			{
+				case "cancel": question.Cancel(); break;
+				case "discard": question.DiscardCommand.Execute(null); break;
+				default: question.SaveCommand.Execute(null); break;
+			}
+			if (answer is "cancel" or "failed save")
+			{
+				await opening.WaitAsync(TimeSpan.FromSeconds(10));
+				Assert.True(ui.Main.IsMapPage);
+				Assert.True(map.HasUnsavedEdits);
+				Assert.DoesNotContain(ui.Main.Sheets.Open, s => s is CommunityProfileSheetViewModel);
+				parcels.Record.TableName = table;
+				ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+				return;
+			}
+			for (int i = 0; i < 300 && !ui.Main.Sheets.HasSheet; i++)
+			{
+				await Task.Delay(10);
+			}
+			CommunityProfileSheetViewModel profile = Assert.IsType<CommunityProfileSheetViewModel>(Assert.Single(ui.Main.Sheets.Open));
+			Assert.Equal(Page.ImportExport, ui.Main.ActivePage);
+			Assert.False(map.IsActive);
+			Assert.False(map.HasUnsavedEdits);
+			Assert.Equal(answer == "save" ? 29 : 30, parcels.Data.Features.Count);
+			profile.Cancel();
+			await opening.WaitAsync(TimeSpan.FromSeconds(10));
+			Assert.Equal(Page.CaseFile, ui.Main.ActivePage);
+			Assert.Equal(propertyId, ui.Main.CaseFilePage.PropertyId);
+			Assert.DoesNotContain(ui.Dialogs.Notifications, n => n.Contains("Close the sheet that is open"));
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task ADatabaseSwitchSupersedesAnOutstandingMapQuestionAndRestoresTheNewPage()
+	{
+		(UiSession ui, MapView _, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		using (TempDatabase target = new TempDatabase())
+		{
+			MapViewModel map = ui.Main.Map;
+			map.PickEditFeature(Parcel(parcels, "CF-0001"));
+			map.DeleteEditFeatureCommand.Execute(null);
+			ui.Services.Settings.SetPlace(target.Database.FilePath, new PlaceState { Page = nameof(Page.Settings) });
+			Guid id = ui.Store.ListStructures()[0].PropertyID;
+			Task link = ui.Main.OpenExternalAsync($"sde://structure/{id}");
+			Assert.False(link.IsCompleted);
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current);
+			Assert.True(ui.Services.Open(target.Database.FilePath));
+			Assert.True(question.IsClosed);
+			await link.WaitAsync(TimeSpan.FromSeconds(10));
+			await ui.Services.OpeningBackup;
+			Assert.False(ui.Main.Sheets.HasSheet);
+			Assert.Equal(Page.Settings, ui.Main.ActivePage);
+			Assert.Same(ui.Main.Settings, ui.Main.CurrentPage);
+			Assert.False(map.IsActive);
+			Assert.Null(ui.Main.CaseFilePage);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task AHistoryTargetThatStillExistsButFailsToLoadAfterDiscardDoesNotMoveTheCursor()
+	{
+		(UiSession ui, MapView _, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			Guid id = ui.Store.ListStructures()[0].PropertyID;
+			ui.Main.ShowCaseFile(id);
+			ui.Main.ShowCommand.Execute(Page.Map);
+			ui.Main.Map.PickEditFeature(Parcel(parcels, "CF-0001"));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			ui.Main.GoBackCommand.Execute(null);
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current);
+			using SqliteConnection c = ui.Store.Database.Connect();
+			c.Execute("ALTER TABLE Document RENAME TO HiddenDocument");
+			try
+			{
+				question.DiscardCommand.Execute(null);
+				ui.Pump();
+				Assert.True(ui.Store.GetProperty(id).Active);
+				Assert.Contains(ui.Services.Errors.Shown, error => error.Title == "Couldn't read the case file");
+				Assert.True(ui.Main.IsMapPage);
+				Assert.True(ui.Main.GoBackCommand.CanExecute(null));
+				Assert.False(ui.Main.GoForwardCommand.CanExecute(null));
+			}
+			finally
+			{
+				c.Execute("ALTER TABLE HiddenDocument RENAME TO Document");
+			}
+			ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+			ui.Main.GoBackCommand.Execute(null);
+			Assert.Equal(Page.CaseFile, ui.Main.ActivePage);
+			Assert.Equal(id, ui.Main.CaseFilePage.PropertyId);
+			Assert.True(ui.Main.GoForwardCommand.CanExecute(null));
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task HistoryExit_ReentryAndFailedSave_KeepHistoryUntilDiscarded()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			string table = parcels.Record.TableName;
+			parcels.Record.TableName = "missing_table";
+			ui.Main.GoBackCommand.Execute(null);
+			ui.Pump();
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current);
+			ui.Main.GoBackCommand.Execute(null);
+			Assert.Same(question, ui.Main.Sheets.Current);
+			question.SaveCommand.Execute(null);
+			ui.Pump();
+			Assert.True(ui.Main.IsMapPage);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+			Assert.True(ui.Main.GoBackCommand.CanExecute(null));
+			Assert.False(ui.Main.GoForwardCommand.CanExecute(null));
+			ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+			parcels.Record.TableName = table;
+			ui.Main.GoBackCommand.Execute(null);
+			ui.Pump();
+			Assert.IsType<SaveEditsSheetViewModel>(ui.Main.Sheets.Current).DiscardCommand.Execute(null);
+			ui.Pump();
+			Assert.True(ui.Main.IsStructuresPage);
+			Assert.False(ui.Main.GoBackCommand.CanExecute(null));
+			Assert.True(ui.Main.GoForwardCommand.CanExecute(null));
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task HistoryExit_LogsAnUnexpectedFailure_AndAllowsAnotherBackRequest()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			MainViewModel main = ui.Main;
+			MapViewModel map = main.Map;
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			map.DeleteEditFeatureCommand.Execute(null);
+			Assert.True(map.HasUnsavedEdits);
+			main.GoBackCommand.Execute(null);
+			ui.Pump();
+			SaveEditsSheetViewModel question = Assert.IsType<SaveEditsSheetViewModel>(main.Sheets.Current);
+
+			const string failure = "Synthetic failure after discarding edits during Back.";
+			void FailOnDiscard(object sender, PropertyChangedEventArgs args)
+			{
+				if (args.PropertyName == nameof(MapViewModel.Message))
+				{
+					throw new InvalidOperationException(failure);
+				}
+			}
+
+			map.PropertyChanged += FailOnDiscard;
+			try
+			{
+				question.DiscardCommand.Execute(null);
+				ui.Pump();
+			}
+			finally
+			{
+				map.PropertyChanged -= FailOnDiscard;
+			}
+
+			string log = File.ReadAllText(AppLog.TodayFile);
+			Assert.Contains("Couldn't leave the map" + Environment.NewLine + "System.InvalidOperationException: " + failure, log);
+			Assert.True(main.IsMapPage);
+			Assert.True(map.IsActive);
+			Assert.False(map.HasUnsavedEdits);
+			Assert.True(main.GoBackCommand.CanExecute(null));
+			Assert.False(main.GoForwardCommand.CanExecute(null));
+
+			main.GoBackCommand.Execute(null);
+			ui.Pump();
+			Assert.True(main.IsStructuresPage);
+			Assert.False(map.IsActive);
+			Assert.False(main.GoBackCommand.CanExecute(null));
+			Assert.True(main.GoForwardCommand.CanExecute(null));
+		}
+	}
+
 	[AvaloniaFact]
 	public async Task LeavingWithUnsavedEdits_AsksToSaveThrowAwayOrStay()
 	{
@@ -498,6 +853,193 @@ public class MapEditTests
 			Assert.Null(map.EditLayer);
 			ui.Services.Open(mine);
 			ui.Pump();
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task MovingTheDatabase_CarriesUnsavedMapEditsWithIt()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			string previousLayers = ui.Store.Database.LayersPath;
+			string destination = Path.Combine(ui.Folder, "moved", "event.sqlite");
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+
+			Assert.True(await ui.Services.MoveOrCopyDatabaseAsync(destination, move: true));
+			await ui.Services.OpeningBackup;
+			Assert.Equal(destination, ui.Store.Database.FilePath);
+			Assert.False(File.Exists(previousLayers));
+			Assert.Equal(29, LayersStore.Open(ui.Store.Database.LayersPath, ui.Store.Database.DatabaseId)
+				.ReadTable(parcels.Record.TableName).Features.Count);
+		}
+	}
+
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task RestoringTheDatabase_LeavesTheBackedUpLayersUntouched(bool damagedSettings)
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			Guid databaseId = ui.Store.Database.DatabaseId;
+			AiAssistantSettings.SetAllowEdits(ui.Store, true);
+			BackupInfo backup = new BackupService(ui.Store.Database).BackUp("before map edits");
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+			if (damagedSettings)
+			{
+				using SqliteConnection c = ui.Store.Database.Connect();
+				c.Execute("DROP TABLE MacSetting");
+			}
+			bool? allowedAtOpen = null;
+			ui.Services.DatabaseChanged += () => allowedAtOpen = AiAssistantSettings.AllowEdits(ui.Store);
+
+			Assert.True(ui.Services.RestoreBackup(backup));
+			await ui.Services.OpeningBackup;
+			Assert.Equal(!damagedSettings, allowedAtOpen);
+			Assert.Equal(databaseId, ui.Store.Database.DatabaseId);
+			Assert.False(ui.Main.Map.HasUnsavedEdits);
+			Assert.Equal(30, LayersStore.Open(ui.Store.Database.LayersPath, databaseId)
+				.ReadTable(parcels.Record.TableName).Features.Count);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task FailedRestore_KeepsUnsavedMapEditsAvailable()
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			return;
+		}
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			BackupInfo backup = new BackupService(ui.Store.Database).BackUp("before map edits");
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+
+			using (DatabaseLease other = DatabaseLease.TryShared(ui.Store.Database.LockPath))
+			{
+				Assert.Throws<InvalidOperationException>(() => ui.Services.RestoreBackup(backup));
+				Assert.True(ui.Main.Map.HasUnsavedEdits);
+				Assert.Same(parcels, ui.Main.Map.EditLayer);
+				Assert.NotNull(ui.Services.Watcher);
+			}
+			Assert.True(ui.Main.Map.SaveEditsNow());
+			Assert.Equal(29, LayersStore.Open(ui.Store.Database.LayersPath, ui.Store.Database.DatabaseId)
+				.ReadTable(parcels.Record.TableName).Features.Count);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task ReopeningFailure_RollsBackBeforeResumingTheMapSession()
+	{
+		await CheckFailedRestore("reopen");
+	}
+
+	[AvaloniaTheory]
+	[InlineData("staging")]
+	[InlineData("asset")]
+	[InlineData("schema")]
+	[InlineData("marks")]
+	public async Task FailedRestore_KeepsTheOriginalDatabaseLayersAndWatcherTogether(string failure)
+	{
+		await CheckFailedRestore(failure);
+	}
+
+	private static async Task CheckFailedRestore(string failure)
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			SdeStore original = ui.Store;
+			SdeDatabase db = original.Database;
+			BackupService backups = new BackupService(db);
+			string asset = Path.Combine(db.AttachmentsFolder, "blocked.jpg");
+			File.WriteAllText(asset, "synthetic");
+			BackupInfo backup = backups.BackUp("before changes");
+			File.Delete(asset);
+			original.SetSetting("Generation", "live");
+			AiAssistantSettings.SetAllowEdits(original, true);
+			Assert.True(ui.Main.Map.Session.Delete(Parcel(parcels, "CF-0002").Id));
+			Assert.True(ui.Main.Map.SaveEditsNow());
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			EditSession pending = ui.Main.Map.Session;
+			Assert.True(pending.HasChanges);
+			string staging = db.FilePath + ".restoring";
+			if (failure == "staging")
+			{
+				Directory.CreateDirectory(staging);
+			}
+			else if (failure == "asset")
+			{
+				// The file stages successfully. Its final destination is occupied by a directory.
+				Directory.CreateDirectory(asset);
+			}
+			else
+			{
+				string path = Path.Combine(backup.Folder, "sde.sqlite");
+				using SqliteConnection c = new SqliteConnection($"Data Source={path};Pooling=False");
+				c.Open();
+				c.Execute(failure == "marks" ? "DROP TABLE HighWaterMarkSet" : failure == "schema"
+					? "UPDATE SchemaInfo SET Value = '99' WHERE Key = 'SchemaVersion'"
+					: """
+						CREATE TRIGGER fail_setting BEFORE INSERT ON MacSetting WHEN NEW.Key = 'Mcp.AllowEdits'
+						BEGIN SELECT RAISE(ABORT, 'reopen test'); END;
+						""");
+			}
+
+			Exception error = Record.Exception(() => ui.Services.RestoreBackup(backup));
+			Assert.NotNull(error);
+			if (failure == "reopen")
+			{
+				Assert.Contains("reopen test", error.Message);
+			}
+			Assert.Equal(failure is "reopen" or "asset" or "marks", backups.List().Any(b => b.Reason == "before restore"));
+			Assert.Equal(failure == "staging", Directory.Exists(staging));
+			Assert.False(File.Exists(asset));
+			Assert.False(db.RestorePending);
+			Assert.Same(original, ui.Store);
+			Assert.Equal("live", new SdeStore(SdeDatabase.Open(db.FilePath)).GetSetting<string>("Generation"));
+			Assert.True(AiAssistantSettings.AllowEdits(original));
+			Assert.Same(pending, ui.Main.Map.Session);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+			Assert.NotNull(ui.Services.Watcher);
+			using (SqliteConnection other = db.Connect())
+			{
+				other.Execute("DELETE FROM MacSetting WHERE Key = 'Generation'");
+			}
+			Assert.True(ui.Services.Watcher.Poll()?.Any);
+			LayersStore layers = LayersStore.Open(db.LayersPath, db.DatabaseId);
+			Assert.Equal(29, layers.ReadTable(parcels.Record.TableName).Features.Count);
+			Assert.True(ui.Main.Map.SaveEditsNow());
+			Assert.Equal(28, layers.ReadTable(parcels.Record.TableName).Features.Count);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task FailedMapSave_StopsTheDatabaseFromMoving()
+	{
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await EditParcels();
+		using (ui)
+		{
+			string previousPath = ui.Store.Database.FilePath;
+			string destination = Path.Combine(ui.Folder, "destination", "event.sqlite");
+			view.Map.Click(Middle(view, Parcel(parcels, "CF-0001").Geometry));
+			ui.Main.Map.DeleteEditFeatureCommand.Execute(null);
+			LayersStore.Open(ui.Store.Database.LayersPath, ui.Store.Database.DatabaseId).DeleteTable(parcels.Record.TableName);
+
+			Assert.False(await ui.Services.MoveOrCopyDatabaseAsync(destination, move: true));
+			Assert.Equal(previousPath, ui.Store.Database.FilePath);
+			Assert.True(ui.Main.Map.HasUnsavedEdits);
+			Assert.False(File.Exists(destination));
 		}
 	}
 
