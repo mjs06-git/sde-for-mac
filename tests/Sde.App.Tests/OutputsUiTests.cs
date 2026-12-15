@@ -478,6 +478,13 @@ public class OutputsUiTests
 			Assert.False(settings.HasLogo);
 			Assert.Null(ui.Store.GetReportLogo());
 			Assert.Null(Sde.Reports.ReportLogo.Image);
+
+			// A logo stored before 4.0.2 wasn't re-encoded: opening the database re-encodes the one in use, not the stored one.
+			byte[] gray = File.ReadAllBytes(Path.Combine(TestPaths.Root, "tests", "Sde.Reports.Tests", "Assets", "logo-1bit-gray.png"));
+			ui.Store.SetReportLogo(gray);
+			ui.Services.Open(ui.Store.Database.FilePath);
+			Assert.Equal(Sde.Reports.ReportLogo.Normalized(gray), Sde.Reports.ReportLogo.Image);
+			Assert.Equal(gray, ui.Store.GetReportLogo());
 		}
 		finally
 		{

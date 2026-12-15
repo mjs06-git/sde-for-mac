@@ -125,7 +125,7 @@ public static class Program
 	/// <summary>Reports made by this run carry the database's logo, as the app's do.</summary>
 	private static SdeStore WithLogo(SdeStore store)
 	{
-		Sde.Reports.ReportLogo.Image = store.GetReportLogo();
+		Sde.Reports.ReportLogo.Use(store.GetReportLogo());
 		return store;
 	}
 

@@ -26,7 +26,7 @@ public sealed class SdeMcpContext : IDisposable
 		Problem = problem;
 		Warning = warning;
 		// Reports made for an AI assistant carry the database's logo, as the app's do.
-		Sde.Reports.ReportLogo.Image = reader?.GetReportLogo();
+		Sde.Reports.ReportLogo.Use(reader?.GetReportLogo());
 	}
 
 	/// <summary>The database's full path; every result names it.</summary>
