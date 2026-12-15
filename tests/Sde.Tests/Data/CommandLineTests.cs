@@ -76,4 +76,69 @@ public class CommandLineTests
 			Assert.Contains("Structures:  0", output);
 		});
 	}
+
+	[Theory]
+	[InlineData("empty")]
+	[InlineData("another app's")]
+	public void AFileThatIsNotAnSdeDatabase_IsAnError_AndIsLeftAsItWas(string kind)
+	{
+		InNewFolder(folder =>
+		{
+			Directory.CreateDirectory(folder);
+			string path = Path.Combine(folder, "other.sqlite");
+			File.WriteAllBytes(path, []);
+			if (kind != "empty")
+			{
+				using SqliteConnection c = new SqliteConnection($"Data Source={path};Pooling=False");
+				c.Open();
+				using SqliteCommand create = c.CreateCommand();
+				create.CommandText = "CREATE TABLE Song (Title TEXT)";
+				create.ExecuteNonQuery();
+			}
+			byte[] before = File.ReadAllBytes(path);
+			foreach (string command in new[] { "list", "events", "info" })
+			{
+				(int code, string _, string errors) = Run("--db", path, command);
+				Assert.Equal(2, code);
+				Assert.Equal($"error: {path} isn't an SDE database.", errors.Trim());
+			}
+			Assert.Equal(before, File.ReadAllBytes(path));
+			Assert.Equal([path], Directory.GetFiles(folder));
+		});
+	}
+
+	[Fact]
+	public void AFileSqliteCannotRead_IsAnError()
+	{
+		InNewFolder(folder =>
+		{
+			Directory.CreateDirectory(folder);
+			string path = Path.Combine(folder, "notes.txt");
+			File.WriteAllText(path, new string('x', 2000));
+			(int code, string _, string errors) = Run("--db", path, "list");
+			Assert.Equal(2, code);
+			Assert.StartsWith($"error: SDE couldn't use the database at {path} (", errors);
+		});
+	}
+
+	[Fact]
+	public void ABadCaseFile_AndAFolderItCannotWrite_AreErrors()
+	{
+		InNewFolder(folder =>
+		{
+			string path = Path.Combine(folder, "event.sqlite");
+			Assert.Equal(0, Run("--db", path, "init").Code);
+			string bad = Path.Combine(folder, "bad.json");
+			File.WriteAllText(bad, "{ nope");
+			Assert.Equal(2, Run("--db", path, "add", bad).Code);
+			Assert.Equal(2, Run("--db", path, "lookups", "99999999999999").Code);
+			if (OperatingSystem.IsWindows())
+			{
+				return;
+			}
+			string locked = Path.Combine(folder, "locked");
+			Directory.CreateDirectory(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+			Assert.Equal(2, Run("--db", path, "export", Path.Combine(locked, "out")).Code);
+		});
+	}
 }

@@ -156,12 +156,17 @@ public sealed class SdeDatabase
 		}
 		SdeDatabase db = new SdeDatabase(path);
 		using SqliteConnection c = db.Connect();
-		c.Execute("PRAGMA journal_mode = WAL;");
+		if (!HasSchemaInfo(c))
+		{
+			throw new InvalidOperationException($"{path} isn't an SDE database.");
+		}
 		int version = c.ExecuteScalar<int?>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'SchemaVersion'") ?? 0;
 		if (version > SchemaVersion)
 		{
 			throw new InvalidOperationException($"{path} was created by a newer version of this app (schema {version}).");
 		}
+		// After the checks: this changes the file, which may be another app's.
+		c.Execute("PRAGMA journal_mode = WAL;");
 		EnsureSchema(c, db, beforeUpgrade, migrations);
 		return db;
 	}
@@ -267,11 +272,15 @@ public sealed class SdeDatabase
 	/// <summary>True when <see cref="EnsureSchema"/> would change the database (the AI assistant server refuses to).</summary>
 	private static bool NeedsSchemaUpdate(SqliteConnection c)
 	{
-		bool hasInfo = c.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaInfo'") > 0;
+		bool hasInfo = HasSchemaInfo(c);
 		int mac = hasInfo ? StoredMacSchemaVersion(c, null) : 1;
 		string hash = hasInfo ? c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'") : null;
 		return mac < MacSchemaVersion || (mac == MacSchemaVersion && hash != SchemaHash);
 	}
+
+	/// <summary>False when the file isn't an SDE database: every version of SDE made this table.</summary>
+	private static bool HasSchemaInfo(SqliteConnection c) =>
+		c.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaInfo'") > 0;
 
 	/// <summary>The database's MacSchemaVersion; versions before 2.0 didn't record one, so 1.</summary>
 	private static int StoredMacSchemaVersion(SqliteConnection c, IDbTransaction tx) =>
