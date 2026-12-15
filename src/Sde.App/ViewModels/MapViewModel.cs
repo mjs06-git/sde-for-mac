@@ -5,7 +5,6 @@ using Sde.App.Maps;
 using Sde.App.Services;
 using Sde.Core;
 using Sde.Core.Assessments;
-using Sde.Core.Records;
 using Sde.Data;
 
 namespace Sde.App.ViewModels;
@@ -137,6 +136,7 @@ public sealed partial class MapViewModel : ViewModelBase
 				Reload();
 			}
 		};
+		app.DatabaseClosing += PrepareMapForDatabaseSwitch;
 		app.DatabaseChanged += ResetLayers;
 		app.Scope.Changed += () =>
 		{
@@ -473,9 +473,9 @@ public sealed partial class MapViewModel : ViewModelBase
 		{
 			_main.OpenAssessment(id);
 		}
-		else if (_app.Store.GetProperty(p.Id) is PropertyRecord record)
+		else
 		{
-			_main.OpenDraft(_app.Store.NewDraft(record, _app.Store.GetPreferences().UseDefaults));
+			_main.OpenDraftForStructure(p.Id);
 		}
 	}
 

@@ -33,15 +33,17 @@ public sealed partial class MainViewModel
 	private async Task CheckDatabase()
 	{
 		Editor?.Save();
-		BackupService checker = new BackupService(_app.Store.Database);
+		SdeStore source = _app.Store;
+		BackupService backups = _app.Backups;
+		BackupService checker = backups ?? new BackupService(source.Database);
 		JobOutcome<(List<string> Problems, BackupInfo Good)> result = await _app.Jobs.RunAsync("Checking the database", (progress, ct) =>
 		{
 			List<string> problems = checker.FindProblems();
 			BackupInfo good = problems.Count == 0 ? null
-				: (_app.Backups?.List() ?? new List<BackupInfo>()).FirstOrDefault(b => BackupService.Check(Path.Combine(b.Folder, "sde.sqlite")) == "ok");
+				: backups?.List().FirstOrDefault(backups.CanRestore);
 			return (problems, good);
 		}, "Couldn't check the database", guideSection: "Checking the database");
-		if (!result.Completed)
+		if (!result.Completed || !_app.CanSwitchDatabase("check the database again", source))
 		{
 			return;
 		}
@@ -64,7 +66,7 @@ public sealed partial class MainViewModel
 		}
 		try
 		{
-			if (!_app.RestoreBackup(backup))
+			if (!_app.RestoreBackup(backup, source))
 			{
 				return;
 			}
@@ -82,7 +84,7 @@ public sealed partial class MainViewModel
 	/// shows the page and structure that were open. Otherwise those are shown at once. Also says, once, when the settings
 	/// file couldn't be read. Returns after the sheet closes.
 	/// </summary>
-	public async Task RecoverFromCrashAsync(bool crashed)
+	public async Task RecoverFromCrashAsync(bool crashed, Func<bool> allowRestore = null)
 	{
 		if (_app.Settings.FallbackNotice is string notice)
 		{
@@ -90,10 +92,13 @@ public sealed partial class MainViewModel
 		}
 		if (!crashed)
 		{
-			RestorePlace();
+			if (allowRestore?.Invoke() != false)
+			{
+				RestorePlace();
+			}
 			return;
 		}
-		if (await Sheets.ShowAsync(new CrashRecoverySheetViewModel(() => ExportDiagnosticsCommand.ExecuteAsync(null))) is true)
+		if (await Sheets.ShowAsync(new CrashRecoverySheetViewModel(() => ExportDiagnosticsCommand.ExecuteAsync(null))) is true && allowRestore?.Invoke() != false)
 		{
 			RestorePlace();
 		}
@@ -105,25 +110,27 @@ public sealed partial class MainViewModel
 	{
 		if (await Sheets.ShowAsync(new WhatsNewSheetViewModel()) is WhatsNewTarget target)
 		{
-			OpenWhatsNewTarget(target);
+			await OpenWhatsNewTarget(target);
 		}
 	}
 
 	/// <summary>A What's New "Show me": the page, Settings at the category, or the action.</summary>
-	public void OpenWhatsNewTarget(WhatsNewTarget target)
+	public async Task OpenWhatsNewTarget(WhatsNewTarget target)
 	{
 		if (target.Page is Page page)
 		{
-			Show(page);
+			await ShowPageAsync(page);
 		}
 		else if (target.Settings is SettingsCategory category)
 		{
-			Show(Page.Settings);
-			Settings.Show(category);
+			if (await ShowPageAsync(Page.Settings))
+			{
+				Settings.Show(category);
+			}
 		}
-		else
+		else if (target.Run != null)
 		{
-			target.Run?.Invoke(this);
+			await target.Run(this);
 		}
 	}
 

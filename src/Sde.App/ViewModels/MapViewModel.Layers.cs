@@ -60,6 +60,10 @@ public sealed partial class MapViewModel
 	{
 		get
 		{
+			if (_app.Store.Database.RestorePending)
+			{
+				throw new IOException("A database restore is unfinished. Recover the original files before editing the map.");
+			}
 			if (_layersStore == null)
 			{
 				_layersStore = LayersStore.Open(_app.Store.Database.LayersPath, _app.Store.Database.DatabaseId);
@@ -174,10 +178,10 @@ public sealed partial class MapViewModel
 	/// <summary>Another database was opened: its own layers and basemap.</summary>
 	private void ResetLayers()
 	{
-		SaveEditsBeforeSwitching();
 		EndSession();
 		_editLayer = null;
 		EditFeature = null;
+		EditStateChanged();
 		_layersRead = false;
 		_layersStore = null;
 		_basemapRow = null;

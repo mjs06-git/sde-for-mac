@@ -77,6 +77,10 @@ public sealed partial class MainViewModel
 
 	private void Step(int direction)
 	{
+		if (_leavingMap)
+		{
+			return;
+		}
 		int at = _historyAt + direction;
 		while (at >= 0 && at < _history.Count && !StillThere(_history[at]))
 		{
@@ -95,13 +99,10 @@ public sealed partial class MainViewModel
 			return;
 		}
 		NavPlace place = _history[at];
-		if (ActivePage == Page.Map && place.Page != Page.Map && Map.HasUnsavedEdits)
+		if (place.Page != Page.Map && DeferMapExit(() => Step(direction)))
 		{
-			// The map asks about its edits first, and the place moves only once the page has: staying keeps it.
-			_ = StepOnceTheMapIsLeftAsync(direction);
 			return;
 		}
-		_historyAt = at;
 		_navigatingHistory = true;
 		try
 		{
@@ -117,20 +118,17 @@ public sealed partial class MainViewModel
 					Show(place.Page);
 					break;
 			}
+			if (CurrentPlace() == place)
+			{
+				_historyAt = at;
+			}
 		}
 		finally
 		{
 			_navigatingHistory = false;
+			GoBackCommand.NotifyCanExecuteChanged();
+			GoForwardCommand.NotifyCanExecuteChanged();
 		}
-		GoBackCommand.NotifyCanExecuteChanged();
-		GoForwardCommand.NotifyCanExecuteChanged();
 	}
 
-	private async Task StepOnceTheMapIsLeftAsync(int direction)
-	{
-		if (await Map.ConfirmLeaveEditsAsync())
-		{
-			Step(direction);
-		}
-	}
 }

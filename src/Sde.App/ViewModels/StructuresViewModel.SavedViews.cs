@@ -225,10 +225,10 @@ public sealed partial class StructuresViewModel
 		{
 			_main.OpenAssessment(id);
 		}
-		else if (_app.Store.GetProperty(row.Summary.PropertyID) is Sde.Core.Records.PropertyRecord p)
+		else
 		{
 			// A structure without an assessment (e.g. from Enterprise Import): start its first assessment, saved on the first edit.
-			_main.OpenDraft(_app.Store.NewDraft(p, _app.Store.GetPreferences().UseDefaults));
+			_main.OpenDraftForStructure(row.Summary.PropertyID);
 		}
 	}
 
