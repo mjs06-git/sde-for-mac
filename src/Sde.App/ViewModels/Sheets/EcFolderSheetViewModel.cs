@@ -17,7 +17,6 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 		_store = store;
 		_entry = entry;
 		Preview = entry.Preview;
-		IsChecked = CanInclude && ChangeCount > 0;
 		SelectedCandidate = entry.Candidates.Count == 1 ? entry.Candidates[0] : null;
 	}
 
@@ -30,18 +29,10 @@ public sealed partial class EcFolderRowViewModel : ObservableObject
 
 	public bool IsAmbiguous => _entry.Candidates.Count > 1;
 
-	/// <summary>True when an earlier file in the folder is for the same structure; becoming true unchecks the row.</summary>
+	/// <summary>True when another file is preferred for this structure.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(Reason), nameof(IsProblem))]
 	public partial bool Duplicate { get; set; }
-
-	partial void OnDuplicateChanged(bool value)
-	{
-		if (value)
-		{
-			IsChecked = false;
-		}
-	}
 
 	public EcImportPreview Preview { get; private set; }
 
@@ -104,11 +95,11 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 		MarkDuplicates();
 		foreach (EcFolderRowViewModel r in Rows)
 		{
+			r.IsChecked = r.CanInclude && r.ChangeCount > 0 && !r.Duplicate;
 			r.PropertyChanged += (_, e) =>
 			{
 				if (e.PropertyName == nameof(EcFolderRowViewModel.SelectedCandidate))
 				{
-					MarkDuplicates();
 					r.IsChecked = r.CanInclude && r.ChangeCount > 0 && !SameStructure(r).Any(o => o.IsChecked);
 				}
 				else if (e.PropertyName == nameof(EcFolderRowViewModel.IsChecked) && r.IsChecked)
@@ -118,6 +109,11 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 						o.IsChecked = false;
 					}
 				}
+				else if (e.PropertyName != nameof(EcFolderRowViewModel.IsChecked))
+				{
+					return;
+				}
+				MarkDuplicates();
 				ImportCommand.NotifyCanExecuteChanged();
 				OnPropertyChanged(nameof(Summary));
 			};
@@ -128,13 +124,16 @@ public sealed partial class EcFolderSheetViewModel : SheetViewModel
 	private IEnumerable<EcFolderRowViewModel> SameStructure(EcFolderRowViewModel row) =>
 		Rows.Where(o => o != row && o.Preview != null && o.Preview.AssessmentID == row.Preview?.AssessmentID);
 
-	/// <summary>Marks, and unchecks, each row whose structure an earlier row already has.</summary>
+	/// <summary>Marks the other files for each structure, preferring the checked file or the first when none is checked.</summary>
 	private void MarkDuplicates()
 	{
-		HashSet<Guid> seen = new HashSet<Guid>();
-		foreach (EcFolderRowViewModel r in Rows)
+		foreach (IGrouping<Guid?, EcFolderRowViewModel> group in Rows.GroupBy(r => r.Preview?.AssessmentID))
 		{
-			r.Duplicate = r.Preview != null && !seen.Add(r.Preview.AssessmentID);
+			EcFolderRowViewModel preferred = group.FirstOrDefault(r => r.IsChecked) ?? group.First();
+			foreach (EcFolderRowViewModel r in group)
+			{
+				r.Duplicate = group.Key.HasValue && r != preferred;
+			}
 		}
 	}
 

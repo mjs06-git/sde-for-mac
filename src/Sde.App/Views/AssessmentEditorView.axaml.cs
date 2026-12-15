@@ -37,7 +37,7 @@ public partial class AssessmentEditorView : UserControl
 	}
 
 	/// <summary>What a photo being dragged to a new place carries (only within this window).</summary>
-	private static readonly DataFormat<PhotoViewModel> PhotoFormat = DataFormat.CreateInProcessFormat<PhotoViewModel>("sde-photo");
+	internal static readonly DataFormat<PhotoViewModel> PhotoFormat = DataFormat.CreateInProcessFormat<PhotoViewModel>("sde-photo");
 
 	/// <summary>Starts dragging a photo when its handle is pressed.</summary>
 	private async void OnPhotoHandlePressed(object sender, PointerPressedEventArgs e)
@@ -53,7 +53,7 @@ public partial class AssessmentEditorView : UserControl
 		}
 		// The handle reorders within the window, and the same drag carries the file out to Finder or an email. Reordering
 		// needs Move, and Finder may move what it is given, so it always gets a copy, never the stored photo.
-		await FileDragOut.StartAsync(this, e, new[] { FileDragOut.Named(photo.Path, photo.Description, alwaysCopy: true) },
+		await FileDragOut.StartAsync(this, e, new[] { photo.Path }, photo.Description,
 			DataTransferItem.Create(PhotoFormat, photo), DragDropEffects.Move | DragDropEffects.Copy);
 	}
 
@@ -61,9 +61,11 @@ public partial class AssessmentEditorView : UserControl
 	private static PhotoViewModel PhotoOf(Control c) =>
 		c.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(x => x.Classes.Contains("photoCard"))?.DataContext as PhotoViewModel;
 
-	/// <summary>The photo card under the pointer during a drag, if any.</summary>
-	private static PhotoViewModel PhotoUnder(DragEventArgs e) =>
-		(e.Source as Control)?.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(c => c.Classes.Contains("photoCard"))?.DataContext as PhotoViewModel;
+	/// <summary>The drop position for a photo being reordered in this editor, or -1.</summary>
+	private int ReorderTarget(DragEventArgs e, PhotoViewModel dragged) =>
+		!dragged.IsDefault && e.Source is Control control && PhotoOf(control) is PhotoViewModel target
+			&& target != dragged && Vm is AssessmentEditorViewModel vm && vm.Photos.Contains(dragged)
+			? vm.Photos.IndexOf(target) : -1;
 
 	private AssessmentEditorViewModel Vm => DataContext as AssessmentEditorViewModel;
 
@@ -196,9 +198,15 @@ public partial class AssessmentEditorView : UserControl
 
 	private void OnDragOver(object sender, DragEventArgs e)
 	{
-		if (e.DataTransfer.Contains(PhotoFormat))
+		if (e.DataTransfer.TryGetValue(PhotoFormat) is PhotoViewModel dragged)
 		{
-			e.DragEffects = PhotoUnder(e) != null ? DragDropEffects.Move : DragDropEffects.None;
+			e.DragEffects = ReorderTarget(e, dragged) >= 0 ? DragDropEffects.Move : DragDropEffects.None;
+			e.Handled = true;
+			return;
+		}
+		if (FileDragOut.InProgress)
+		{
+			e.DragEffects = DragDropEffects.None;
 			e.Handled = true;
 			return;
 		}
@@ -214,12 +222,19 @@ public partial class AssessmentEditorView : UserControl
 	{
 		if (e.DataTransfer.TryGetValue(PhotoFormat) is PhotoViewModel dragged)
 		{
+			int target = ReorderTarget(e, dragged);
+			e.DragEffects = target >= 0 ? DragDropEffects.Move : DragDropEffects.None;
 			e.Handled = true;
-			// Dropped on another photo: it takes that photo's place.
-			if (PhotoUnder(e) is PhotoViewModel target && !ReferenceEquals(target, dragged) && Vm != null)
+			if (target >= 0)
 			{
-				Vm.MovePhotoTo(dragged, Vm.Photos.IndexOf(target));
+				Vm.MovePhotoTo(dragged, target);
 			}
+			return;
+		}
+		if (FileDragOut.InProgress)
+		{
+			e.DragEffects = DragDropEffects.None;
+			e.Handled = true;
 			return;
 		}
 		string[] images = DraggedImages(e);

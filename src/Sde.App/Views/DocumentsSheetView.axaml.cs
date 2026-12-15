@@ -24,18 +24,23 @@ public partial class DocumentsSheetView : UserControl
 
 	private void OnDragOver(object sender, DragEventArgs e)
 	{
-		e.DragEffects = e.DataTransfer.TryGetFiles() is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None;
+		e.DragEffects = !FileDragOut.InProgress && e.DataTransfer.TryGetFiles() is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None;
 		e.Handled = true;
 	}
 
 	private void OnDrop(object sender, DragEventArgs e)
 	{
+		e.Handled = true;
+		if (FileDragOut.InProgress)
+		{
+			e.DragEffects = DragDropEffects.None;
+			return;
+		}
 		IStorageItem[] files = e.DataTransfer.TryGetFiles();
 		if (files != null && Vm != null)
 		{
 			Vm.Dropped(files.Select(f => f.TryGetLocalPath()).Where(p => p != null).ToList());
 		}
-		e.Handled = true;
 	}
 
 	/// <summary>A double-click on a row opens the document.</summary>

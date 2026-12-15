@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
@@ -8,6 +9,8 @@ using Sde.Core.Records;
 using Sde.Data;
 using Sde.Interop.ElevationCertificates;
 using Sde.Interop.Tests;
+using ComboBox = Avalonia.Controls.ComboBox;
+using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Sde.App.Tests;
 
@@ -267,8 +270,47 @@ public class FieldDataInUiTests
 		Assert.NotEqual(742.5m, ui.Store.LoadAssessment(id).Property.BFE);
 	}
 
-	[AvaloniaFact]
-	public void PickingAStructureAnotherRowAlreadyHas_UnchecksThePick()
+	[AvaloniaTheory]
+	[InlineData("P-101", "P-102")]
+	[InlineData("P-101", "P-101")]
+	[InlineData(null, null)]
+	public void ScannedCertificate_DistinguishesStructuresAtTheSameAddressInTheChooser(string parcelA, string parcelB)
+	{
+		using UiSession ui = new UiSession();
+		foreach (string parcel in new[] { parcelA, parcelB })
+		{
+			PropertyRecord property = ui.Store.SaveProperty(new PropertyRecord
+			{
+				StructureTypeID = 1, StreetNumber = "123", StreetName = "River Street", ZipCode = "00001", ParcelNumber = parcel,
+			});
+			ui.Store.CreateAssessment(property.PropertyID, applyDefaults: false);
+		}
+		Dictionary<string, string> values = EcTestForms.FilledValues();
+		values["headerBuildingStreetAddress"] = "123 River Street";
+		values["headerZIP"] = "00001";
+		string pdf = Pdf(ui, "river.pdf", EcTestForms.Xfa(EcTestForms.Datasets(values)));
+		EcFolderSheetViewModel sheet = new EcFolderSheetViewModel(ui.Services, ui.Folder, EcFolderImport.Scan(ui.Store, [pdf]));
+		_ = ui.Main.Sheets.ShowAsync(sheet);
+		ui.Pump();
+		EcFolderRowViewModel row = Assert.Single(sheet.Rows);
+		Assert.True(row.IsAmbiguous);
+		ComboBox chooser = ui.Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.DataContext == row);
+		Assert.Equal(2, row.Candidates.Select(c => c.Label).Distinct().Count());
+		foreach (EcCandidate candidate in row.Candidates)
+		{
+			chooser.SelectedItem = candidate;
+			ui.Pump();
+			PropertyRecord property = ui.Store.LoadAssessment(candidate.AssessmentID).Property;
+			Assert.Contains(parcelA == parcelB ? "Structure " + property.PropertyID : "Parcel " + property.ParcelNumber, candidate.Label);
+			Assert.Contains(chooser.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == candidate.Label);
+			Assert.Equal(candidate.AssessmentID, row.Preview.AssessmentID);
+		}
+	}
+
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void PickingAStructureAnotherRowAlreadyHas_KeepsTheCheckedCertificate(bool ambiguousFirst)
 	{
 		using UiSession ui = WithSamples();
 		string folder = Path.Combine(ui.Folder, "certificates");
@@ -281,7 +323,7 @@ public class FieldDataInUiTests
 		EcFolderEntry matched = Assert.Single(EcFolderImport.Scan(ui.Store, new[] { pdf }));
 		EcCandidate river = Assert.Single(matched.Candidates);
 		Guid other = ui.Store.ListStructures().First(s => s.AssessmentID != null && s.AssessmentID != river.AssessmentID).AssessmentID.Value;
-		// A second file whose address matched two structures, one of them the first file's.
+		// One file whose address matched two structures, one of them the other file's.
 		EcFolderEntry ambiguous = new EcFolderEntry
 		{
 			PdfPath = pdf,
@@ -290,17 +332,28 @@ public class FieldDataInUiTests
 			Candidates = new[] { new EcCandidate(other, "Other"), river },
 			Problem = "More than one structure has this address. Choose one, or skip it.",
 		};
-		EcFolderSheetViewModel sheet = new EcFolderSheetViewModel(ui.Services, folder, new[] { matched, ambiguous });
-		Assert.True(sheet.Rows[0].IsChecked);
+		EcFolderEntry[] entries = ambiguousFirst ? new[] { ambiguous, matched } : new[] { matched, ambiguous };
+		EcFolderSheetViewModel sheet = new EcFolderSheetViewModel(ui.Services, folder, entries);
+		EcFolderRowViewModel choice = sheet.Rows.Single(r => r.IsAmbiguous);
+		EcFolderRowViewModel checkedRow = sheet.Rows.Single(r => !r.IsAmbiguous);
+		Assert.True(checkedRow.IsChecked);
 
-		sheet.Rows[1].SelectedCandidate = river;
-		Assert.True(sheet.Rows[0].IsChecked);
-		Assert.False(sheet.Rows[1].IsChecked);
-		Assert.Equal("Another file in this folder is for the same structure. Only one can be imported.", sheet.Rows[1].Reason);
+		choice.SelectedCandidate = river;
+		Assert.True(checkedRow.IsChecked);
+		Assert.Null(checkedRow.Reason);
+		Assert.False(choice.IsChecked);
+		Assert.Equal("Another file in this folder is for the same structure. Only one can be imported.", choice.Reason);
 
-		sheet.Rows[1].SelectedCandidate = ambiguous.Candidates[0];
-		Assert.Null(sheet.Rows[1].Reason);
-		Assert.True(sheet.Rows[1].IsChecked);
+		choice.IsChecked = true;
+		Assert.True(choice.IsChecked);
+		Assert.Null(choice.Reason);
+		Assert.False(checkedRow.IsChecked);
+		Assert.True(checkedRow.Duplicate);
+
+		choice.SelectedCandidate = ambiguous.Candidates[0];
+		Assert.Null(choice.Reason);
+		Assert.Null(checkedRow.Reason);
+		Assert.True(choice.IsChecked);
 	}
 
 	[AvaloniaFact]
