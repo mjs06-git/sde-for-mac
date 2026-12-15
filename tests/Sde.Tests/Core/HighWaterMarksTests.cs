@@ -285,6 +285,57 @@ public class HighWaterMarksTests
 		Assert.False(Assert.Single(check.Rows).CouldEstimate);
 	}
 
+	[Theory]
+	[InlineData("NAVD88", "NAVD 1988", "NGVD29")]
+	[InlineData("Local A", "local-a", "Local B")]
+	public void Check_PicksTheMarksOwnDatum_EvenWhenAnotherDatumIsCloser(string datum, string alias, string otherDatum)
+	{
+		HighWaterMark target = Mark(0, 746m, datum: datum);
+		HighWaterMark closer = Mark(5, 720m, datum: otherDatum);
+		HighWaterMark first = Mark(100, 742m, datum: alias);
+		HighWaterMark second = Mark(200, 742m, datum: datum);
+		HighWaterMark[] marks = { target, closer, first, second };
+
+		HighWaterMarkCheck check = HighWaterMarks.Check(marks);
+		HighWaterMarkCheckRow row = check.Rows[0];
+		Assert.True(row.Disagrees);
+		Assert.Equal(-4m, row.Miss);
+		Assert.Equal(new[] { first, second }, row.Used.Select(u => u.Mark));
+		Assert.False(check.Rows[1].CouldEstimate);
+		Assert.Equal(720m, HighWaterMarks.Index(marks.Skip(1)).Estimate(Lat, Lon).ElevationFt);
+	}
+
+	[Fact]
+	public void Check_CanStillUseANeighborWithAnUnspecifiedDatum()
+	{
+		HighWaterMark known = Mark(0, 742m);
+		HighWaterMark unknown = Mark(100, 744m, datum: null);
+		HighWaterMarkCheck check = HighWaterMarks.Check(new[] { known, unknown });
+		Assert.Equal(2, check.Checked);
+		Assert.Same(unknown, Assert.Single(check.Rows[0].Used).Mark);
+		Assert.Same(known, Assert.Single(check.Rows[1].Used).Mark);
+	}
+
+	[Theory]
+	[InlineData(double.NaN, Lon)]
+	[InlineData(Lat, double.PositiveInfinity)]
+	[InlineData(double.NegativeInfinity, Lon)]
+	[InlineData(90.01, Lon)]
+	[InlineData(Lat, Lon + 360)]
+	public void InvalidMarkCoordinates_AreIgnoredInEstimatesAndChecks(double latitude, double longitude)
+	{
+		HighWaterMark valid = Mark(0, 742m);
+		HighWaterMark invalid = Mark(0, 760m) with { Latitude = latitude, Longitude = longitude };
+		HighWaterMark[] marks = { invalid, valid };
+		HighWaterMarkIndex index = HighWaterMarks.Index(marks);
+
+		Assert.Same(valid, Assert.Single(index.Estimate(Lat, Lon).Marks).Mark);
+		Assert.Same(valid, Assert.Single(HighWaterMarks.Estimate(marks, Lat, Lon).Marks).Mark);
+		Assert.Null(index.Estimate(latitude, longitude).ElevationFt);
+		Assert.Null(HighWaterMarks.Estimate(marks, latitude, longitude).ElevationFt);
+		Assert.Equal(0, HighWaterMarks.Check(marks).Checked);
+	}
+
 	[Fact]
 	public void Check_WithThousandsOfMarks_UsesTheIndexAndIsQuick()
 	{
