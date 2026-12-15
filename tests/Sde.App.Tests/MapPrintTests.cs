@@ -138,13 +138,18 @@ public class MapPrintTests
 		Assert.Equal(-179.9998, WebMercator.FromMetres(scene.CenterX, scene.CenterY).Longitude, 8);
 		MapFeatureLayer zones = Assert.Single(scene.Layers, l => l.Key == "zones");
 		NetTopologySuite.Geometries.Geometry zone = Assert.Single(zones.Data.Features).Geometry;
+		// The usual fake tile has a dark grid line at x=0, exactly where we check for a false seam stroke.
+		using SKBitmap paper = new SKBitmap(256, 256);
+		paper.Erase(FakeTiles.Paper);
+		using SKData encoded = paper.Encode(SKEncodedImageFormat.Png, 100);
+		byte[] tile = encoded.ToArray();
 		System.Collections.Concurrent.ConcurrentBag<(int Z, int X)> requests = new();
 		TileCache cache = new TileCache(Path.Combine(ui.Folder, "print-seam"), (url, _) =>
 		{
 			string[] segments = new Uri(url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 			requests.Add((int.Parse(segments[0], System.Globalization.CultureInfo.InvariantCulture),
 				int.Parse(segments[1], System.Globalization.CultureInfo.InvariantCulture)));
-			return Task.FromResult(FakeTiles.PaperTile());
+			return Task.FromResult(tile);
 		});
 		(double w, double h) = MapPrintReport.MapFrame(landscape: true);
 		MapPrintImage image = await MapPrinter.RenderAsync(scene, cache, w, h, TimeSpan.FromSeconds(5), CancellationToken.None);
@@ -180,6 +185,7 @@ public class MapPrintTests
 		}
 		Assert.True(zonePixels.All(c => FakeTiles.Paper.Blue - c.Blue is >= 35 and <= 65),
 			$"Zone pixels were {string.Join(", ", zonePixels)}.");
+		Assert.InRange(zonePixels.Max(c => c.Blue) - zonePixels.Min(c => c.Blue), 0, 3);
 	}
 
 	[AvaloniaFact]
