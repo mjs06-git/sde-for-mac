@@ -56,6 +56,346 @@ public class ExcelRoundTripTests
 	}
 
 	[Fact]
+	public void SharedStructure_EditsOnDifferentRowsDoNotOverwriteEachOther()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 2);
+		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "Second row" }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.All(preview.Rows, r => Assert.Empty(r.Problems));
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		Assert.Equal(2, result.Changed);
+		Assert.Equal(12m, t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.Single(t.Store.GetBatch(result.BatchId), h => h.Field == "Property.BFE");
+		Assert.Contains(preview.Rows, r => t.Store.LoadAssessment(r.AssessmentID.Value).Assessment.InspectorName == "Second row");
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public void SharedStructure_UndoWaitsForALockedSiblingInEitherWorkbookOrder(bool reverse, bool checkedOut)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		AssessmentFile second = t.Store.CreateAssessment(first.Property.PropertyID, false);
+		Guid id = second.Assessment.AssessmentID;
+		string path = Path.Combine(t.Folder, "reordered.xlsx");
+		ExcelExport.Write(reverse ? new[] { second, first } : new[] { first, second }, t.Store.Reference, path);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, reverse ? 3 : 2);
+		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "Second inspector" }, reverse ? 2 : 3);
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, Preview(t, path), path);
+		Assert.Equal(2, result.Changed);
+		Assert.Equal(first.Assessment.AssessmentID, Assert.Single(t.Store.GetBatch(result.BatchId), h => h.Field == "Property.BFE").AssessmentID);
+		if (checkedOut)
+		{
+			WorkPackages.CheckOut(t.Store, new[] { id }, Path.Combine(t.Folder, "out.sdework"), "Team");
+		}
+		else
+		{
+			t.Store.SetStatus(id, AssessmentStatus.Final);
+		}
+
+		BulkResult blocked = t.Store.RevertBatch(result.BatchId);
+		Assert.Equal(id, Assert.Single(blocked.Locked));
+		Assert.Equal(0, blocked.Changed);
+		Assert.Equal(12m, t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.Equal("Second inspector", t.Store.LoadAssessment(id).Assessment.InspectorName);
+		Assert.False(t.Store.ListBatches().Single(b => b.BatchId == result.BatchId).Reverted);
+		if (checkedOut)
+		{
+			t.Store.TakeBack(id);
+		}
+		else
+		{
+			t.Store.SetStatus(id, AssessmentStatus.Reviewed, "Reopen");
+		}
+		BulkResult retry = t.Store.RevertBatch(result.BatchId);
+		Assert.Empty(retry.Locked);
+		Assert.Equal(0, retry.ChangedSince);
+		Assert.Null(t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.Null(t.Store.LoadAssessment(id).Assessment.InspectorName);
+		Assert.True(t.Store.ListBatches().Single(b => b.BatchId == result.BatchId).Reverted);
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public void SharedStructure_ResolvesCountiesAgainstTheCombinedStateInEitherOrder(bool reverse, bool compatible)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		int stateRow = reverse ? 3 : 2;
+		int countyRow = reverse ? 2 : 3;
+		Edit(path, new Dictionary<string, object> { ["Structure State"] = "Alabama" }, stateRow);
+		Edit(path, new Dictionary<string, object>
+		{
+			["Structure County/Parish"] = compatible ? "Autauga" : "Adams",
+			["Inspector Name"] = "An independent edit",
+		}, countyRow);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal(compatible ? 0 : 2, preview.ProblemCount);
+		Assert.Equal(compatible ? 3 : 1, preview.ChangeCount);
+		if (!compatible)
+		{
+			Assert.Contains(preview.Rows[stateRow - 2].Problems, s => s.Contains("Structure State"));
+			Assert.Contains(preview.Rows[countyRow - 2].Problems, s => s.Contains("Structure County/Parish"));
+		}
+
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		PropertyRecord saved = t.Store.GetProperty(first.Property.PropertyID);
+		Assert.Equal(compatible ? 1 : 36, saved.StateID);
+		Assert.Equal(compatible ? 1 : (int?)null, saved.CountyID);
+		Assert.Equal("An independent edit", t.Store.LoadAssessment(preview.Rows[countyRow - 2].AssessmentID.Value).Assessment.InspectorName);
+		List<EditHistoryRecord> history = t.Store.GetBatch(result.BatchId);
+		Assert.Equal(preview.ChangeCount, history.Count(h => h.Field != null));
+		if (compatible)
+		{
+			Assert.Equal(preview.Rows[stateRow - 2].AssessmentID, Assert.Single(history, h => h.Field == "Property.StateID").AssessmentID);
+			Assert.Equal(preview.Rows[countyRow - 2].AssessmentID, Assert.Single(history, h => h.Field == "Property.CountyID").AssessmentID);
+		}
+	}
+
+	[Fact]
+	public void ParentOnlyEdits_CannotLeaveAnExistingCountyOrMailingCountyInTheWrongState()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		first.Property.MailingStateID = 36;
+		first.Property.CountyID = first.Property.MailingCountyID = t.Store.Reference.CountiesIn(36).First().CountyID;
+		t.Store.SaveAssessment(first);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Structure State"] = "Alabama", ["Mailing State"] = "Alabama" });
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal(2, preview.ProblemCount);
+		Assert.False(preview.CanImport);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void SharedStructure_StoriesAndUseSeeTheCombinedType(bool reverse)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Structure Type"] = "Non-Residential" }, reverse ? 3 : 2);
+		Edit(path, new Dictionary<string, object>
+		{
+			["Number of Stories"] = "1 Story",
+			["Structure Use (Only for Non-Residential Structures)"] = "Restaurants",
+		}, reverse ? 2 : 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.All(preview.Rows, r => Assert.Empty(r.Problems));
+		Assert.Equal(2, ExcelRoundTrip.Import(t.Store, preview, path).Changed);
+		PropertyRecord saved = t.Store.GetProperty(first.Property.PropertyID);
+		Assert.Equal(2, saved.StructureTypeID);
+		Assert.Equal(101, saved.StoryTypeID);
+		Assert.Equal(109, saved.StructureUseID);
+	}
+
+	[Fact]
+	public void ATypeReset_CannotEraseAConflictingStoriesChoice()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Structure Type"] = "Non-Residential", ["Number of Stories"] = "1 Story" }, 2);
+		Edit(path, new Dictionary<string, object> { ["Number of Stories"] = "2 thru 4", ["Structure City"] = "Newtown" }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.All(preview.Rows, r => Assert.Contains(r.Problems, p => p.Contains("Number of Stories")));
+		Assert.Equal("Property.City", Assert.Single(preview.Rows.SelectMany(r => r.Changes)).Key);
+
+		ExcelRoundTrip.Import(t.Store, preview, path);
+		PropertyRecord saved = t.Store.GetProperty(first.Property.PropertyID);
+		Assert.Equal(1, saved.StructureTypeID);
+		Assert.Equal(104, saved.StoryTypeID);
+		Assert.Equal("Newtown", saved.City);
+	}
+
+	[Fact]
+	public void Import_ReplaysOnlyPreviewedEditsOverCurrentAssessmentAndChildren()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		Guid id = f.Assessment.AssessmentID;
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d, ["Base Cost"] = 135d });
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal(2, preview.ChangeCount);
+		t.Store.Apply(id, current =>
+		{
+			current.Assessment.InspectorName = "Later inspector";
+			current.ElementPercentages[0].UserDamage = 81m;
+			current.AdditionalAdjustments[0].AdjustmentName = "Later adjustment";
+			current.Attachments.Add(new AttachmentRecord { FileName = "photo.jpg", Active = true, AttachmentType = "Photo" });
+		});
+
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		AssessmentFile after = t.Store.LoadAssessment(id);
+		Assert.Equal(12m, after.Property.BFE);
+		Assert.Equal(135m, after.Assessment.BaseCost);
+		Assert.Equal("Later inspector", after.Assessment.InspectorName);
+		Assert.Equal(81m, after.ElementPercentages[0].UserDamage);
+		Assert.Equal("Later adjustment", after.AdditionalAdjustments[0].AdjustmentName);
+		Assert.Equal("photo.jpg", Assert.Single(after.Attachments).FileName);
+		Assert.Equal(new[] { "Assessment.BaseCost", "Property.BFE" }, t.Store.GetBatch(result.BatchId).Where(h => h.Field != null).Select(h => h.Field).Order());
+	}
+
+	[Theory]
+	[InlineData("assessment")]
+	[InlineData("structure")]
+	[InlineData("dependent")]
+	public void StalePreview_RefusesTheWholeImportWhenAProposedOrDependentValueChanged(string change)
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		SampleCases.RanchFlood(t.Store);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "First row" }, 2);
+		Edit(path, new Dictionary<string, object>
+		{
+			["Inspector Name"] = "Second row",
+			["Base Flood Elevation"] = 12d,
+			["Cause of Damage"] = t.Store.Reference.LookupName(22),
+		}, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Guid id = preview.Rows[1].AssessmentID.Value;
+		t.Store.Apply(id, f =>
+		{
+			if (change == "assessment")
+			{
+				f.Assessment.InspectorName = "Later";
+			}
+			else if (change == "structure")
+			{
+				f.Property.BFE = 18m;
+			}
+			else
+			{
+				f.Assessment.DurationOfFlood = 40m;
+			}
+		});
+		VersionStamp stamp = t.Store.GetStamp(id);
+		InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => ExcelRoundTrip.Import(t.Store, preview, path));
+		Assert.Contains("preview", error.Message);
+		Assert.Equal(stamp, t.Store.GetStamp(id));
+		Assert.Equal("Inspector A", t.Store.LoadAssessment(preview.Rows[0].AssessmentID.Value).Assessment.InspectorName);
+		Assert.DoesNotContain(t.Store.GetHistory(id), h => h.Via == SaveVia.Import);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Import_RevalidatesChoicesAfterAStateChangeOrLateLock(bool lockStateRow)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		if (lockStateRow)
+		{
+			Edit(path, new Dictionary<string, object> { ["Structure State"] = "Alabama" }, 2);
+		}
+		Edit(path, new Dictionary<string, object> { ["Structure County/Parish"] = lockStateRow ? "Autauga" : "Adams" }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal(0, preview.ProblemCount);
+		if (lockStateRow)
+		{
+			t.Store.SetStatus(preview.Rows[0].AssessmentID.Value, AssessmentStatus.Final);
+		}
+		else
+		{
+			t.Store.Apply(first.Assessment.AssessmentID, f => f.Property.StateID = 1);
+		}
+		Assert.Throws<InvalidOperationException>(() => ExcelRoundTrip.Import(t.Store, preview, path));
+		Assert.Null(t.Store.GetProperty(first.Property.PropertyID).CountyID);
+	}
+
+	[Fact]
+	public void SharedStructure_LockingAnEditedRowAfterPreviewDoesNotApplyItsStructureEdit()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 2);
+		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "Other" }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		t.Store.SetStatus(preview.Rows[0].AssessmentID.Value, AssessmentStatus.Final);
+		PropertyRecord current = t.Store.GetProperty(first.Property.PropertyID);
+		current.City = "Changed after preview";
+		t.Store.SaveProperty(current);
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		Assert.Equal(1, result.Locked);
+		Assert.Equal(1, result.Changed);
+		Assert.Null(t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.Equal("Changed after preview", t.Store.GetProperty(first.Property.PropertyID).City);
+		Assert.Equal("Other", t.Store.LoadAssessment(preview.Rows[1].AssessmentID.Value).Assessment.InspectorName);
+	}
+
+	[Fact]
+	public void SharedStructure_MatchingEditsAreRecordedOnceAndUnchangedRowsStayUnchanged()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 2);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal(RoundTripStatus.Unchanged, preview.Rows[2].Status);
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		Assert.Equal(12m, t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.Single(t.Store.GetBatch(result.BatchId), h => h.Field == "Property.BFE");
+	}
+
+	[Fact]
+	public void SharedStructure_ConflictingEditsAreReportedAndNeitherValueIsImported()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d, ["Inspector Name"] = "First" }, 2);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 15d, ["Inspector Name"] = "Second" }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.All(preview.Rows, r => Assert.Contains(r.Problems, p => p.Contains("Base Flood Elevation")));
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		Assert.Null(t.Store.GetProperty(first.Property.PropertyID).BFE);
+		Assert.DoesNotContain(t.Store.GetBatch(result.BatchId), h => h.Field == "Property.BFE");
+	}
+
+	[Fact]
+	public void SharedStructure_ConflictsDoNotDiscardOtherStructureEdits()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		string path = Export(t);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d, ["Structure City"] = "Newtown" }, 2);
+		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 15d }, 3);
+		RoundTripPreview preview = Preview(t, path);
+		Assert.All(preview.Rows, r => Assert.Contains(r.Problems, p => p.Contains("Base Flood Elevation")));
+		Assert.Equal(RoundTripStatus.Unchanged, preview.Rows[1].Status);
+		ExcelRoundTrip.Import(t.Store, preview, path);
+		PropertyRecord saved = t.Store.GetProperty(first.Property.PropertyID);
+		Assert.Null(saved.BFE);
+		Assert.Equal("Newtown", saved.City);
+	}
+
+	[Fact]
 	public void EveryExportColumn_IsMappedToAnEditableFieldOrLeftOutWithAReason()
 	{
 		IReadOnlyList<ExportColumn> info = ExcelExport.ColumnInfo;
@@ -122,6 +462,31 @@ public class ExcelRoundTripTests
 		Assert.False(preview.CanImport);
 		Assert.Empty(preview.MissingColumns);
 		Assert.False(preview.OwnerDetailsLeftOut);
+	}
+
+	[Theory]
+	[InlineData("\r")]
+	[InlineData("\r\n")]
+	[InlineData("\n")]
+	public void EquivalentWorkbookLineEndings_LeaveOriginalTextAndHistoryIntact(string lineBreak)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile f = SampleCases.RanchFlood(t.Store);
+		string original = "First line" + lineBreak + "Second line";
+		f.Property.StructureInformation = original;
+		f.Assessment.InspectorName = original;
+		t.Store.SaveAssessment(f);
+		string path = Export(t);
+		Assert.Equal(RoundTripStatus.Unchanged, Assert.Single(Preview(t, path).Rows).Status);
+
+		Edit(path, new Dictionary<string, object> { ["Structure City"] = "Newtown" });
+		RoundTripPreview preview = Preview(t, path);
+		Assert.Equal("Property.City", Assert.Single(Assert.Single(preview.Rows).Changes).Key);
+		RoundTripResult result = ExcelRoundTrip.Import(t.Store, preview, path);
+		Assert.Equal("Property.City", Assert.Single(t.Store.GetBatch(result.BatchId), h => h.Field != null).Field);
+		AssessmentFile after = t.Store.LoadAssessment(f.Assessment.AssessmentID);
+		Assert.Equal(original, after.Property.StructureInformation);
+		Assert.Equal(original, after.Assessment.InspectorName);
 	}
 
 	[Fact]
