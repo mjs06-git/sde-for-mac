@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
@@ -86,6 +87,71 @@ public class ChartInteractionTests
 		window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 		Assert.Equal(-1, chart.FocusedRow);
 		Assert.Equal(whole, AutomationProperties.GetName(chart));
+	}
+
+	[AvaloniaFact]
+	public void ShrinkingProgress_ClearsHoverAndFocusBeforeTheNextRender()
+	{
+		ProgressPoint start = new ProgressPoint(new DateTime(2026, 9, 15), 2);
+		ProgressChart chart = new ProgressChart
+		{
+			Points = new[] { start, new ProgressPoint(start.Date.AddDays(1), 5) },
+		};
+		Window window = new Window { Width = 400, Height = 200, Content = chart };
+		try
+		{
+			window.Show();
+			Point kept = new Point(80, 100);
+			Point removed = new Point(320, 100);
+			CaptureChartFrame(window, chart, kept);
+			Assert.Equal(0, chart.RowAt(kept));
+			Assert.Equal(1, chart.RowAt(removed));
+			window.MouseMove(kept);
+			Assert.Equal(chart.Describe(0), ToolTip.GetTip(chart));
+			chart.Focus();
+			window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+			Assert.Equal(1, chart.FocusedRow);
+
+			chart.Points = new[] { start };
+			// Raise events without a headless input helper, which can render before dispatching them.
+			using Pointer pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+			chart.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, chart, pointer, chart, removed, 0,
+				new PointerPointProperties(), KeyModifiers.None));
+			chart.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
+			KeyEventArgs key = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left };
+			chart.RaiseEvent(key);
+			Assert.False(key.Handled);
+			Assert.Equal(-1, chart.RowAt(kept));
+			Assert.Equal(-1, chart.RowAt(removed));
+			Assert.Equal(-1, chart.FocusedRow);
+			Assert.Null(ToolTip.GetTip(chart));
+			Assert.Null(chart.Describe(1));
+			Assert.Null(chart.Describe(-1));
+			Assert.Equal(chart.SpokenText, AutomationProperties.GetName(chart));
+
+			CaptureChartFrame(window, chart, kept);
+			Assert.Equal(0, chart.RowAt(removed)); // the remaining point now owns the whole plot
+			window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+			Assert.Equal(0, chart.FocusedRow);
+		}
+		finally
+		{
+			window.Close();
+		}
+	}
+
+	private static void CaptureChartFrame(Window window, ChartBase chart, Point insidePlot)
+	{
+		// Capture pumps layout and rendering. A frame can be available before the chart has rebuilt its hit targets.
+		for (int attempt = 0; attempt < 3; attempt++)
+		{
+			using WriteableBitmap frame = window.CaptureRenderedFrame();
+			if (frame != null && chart.RowAt(insidePlot) >= 0)
+			{
+				return;
+			}
+		}
+		Assert.Fail("The chart did not build its hit targets after three frame captures.");
 	}
 
 	[AvaloniaFact]

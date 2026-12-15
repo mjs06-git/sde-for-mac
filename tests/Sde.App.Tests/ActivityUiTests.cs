@@ -10,6 +10,31 @@ namespace Sde.App.Tests;
 public class ActivityUiTests
 {
 	[AvaloniaFact]
+	public async Task Revert_AfterUnlockingTheRemainingAssessment_FinishesTheBatch()
+	{
+		using UiSession ui = new UiSession();
+		Guid[] ids = { SampleCases.RanchFlood(ui.Store).Assessment.AssessmentID, SampleCases.RanchFlood(ui.Store).Assessment.AssessmentID };
+		BulkResult edit = ui.Store.ApplyChanges(ids, new[] { new FieldChange("Assessment.InspectorName", "Team B") }, SaveContext.Batch(SaveVia.BulkEdit));
+		ui.Store.SetStatus(ids[1], AssessmentStatus.Final);
+		ui.Main.ShowActivityCommand.Execute(null);
+		ui.Pump();
+		ActivitySheetViewModel sheet = Assert.IsType<ActivitySheetViewModel>(ui.Main.Sheets.Current);
+		sheet.Selected = sheet.Batches.Single(b => b.Batch.BatchId == edit.BatchId);
+		ui.Dialogs.Answers.Enqueue(true);
+		await sheet.RevertCommand.ExecuteAsync(null);
+		Assert.Contains("Final", sheet.ResultText);
+		Assert.True(sheet.RevertCommand.CanExecute(null));
+
+		ui.Store.SetStatus(ids[1], AssessmentStatus.Reviewed, "Finish the undo");
+		ui.Dialogs.Answers.Enqueue(true);
+		await sheet.RevertCommand.ExecuteAsync(null);
+		Assert.Equal("Put back 1.", sheet.ResultText);
+		Assert.Equal("Reverted", sheet.Selected.Status);
+		Assert.False(sheet.RevertCommand.CanExecute(null));
+		Assert.All(ids, id => Assert.Equal("Inspector A", ui.Store.LoadAssessment(id).Assessment.InspectorName));
+	}
+
+	[AvaloniaFact]
 	public async Task Activity_ListsABulkEdit_ShowsItsChanges_AndRevertsItAfterConfirming()
 	{
 		using UiSession ui = new UiSession();

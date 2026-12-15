@@ -179,8 +179,12 @@ public sealed partial class ExcelRoundTripSheetViewModel : SheetViewModel
 		{
 			BulkResult r = _app.Writes.Write(ids, () => _app.Store.RevertBatch(LastBatch));
 			ResultText = $"Put back {r.Changed:N0} assessment{(r.Changed == 1 ? "" : "s")}."
-				+ (r.ChangedSince > 0 ? $" {r.ChangedSince:N0} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "");
-			LastBatch = null;
+				+ (r.ChangedSince > 0 ? $" {r.ChangedSince:N0} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "")
+				+ (r.Locked.Count > 0 ? " Some changes involve locked assessments. Try again after reopening or checking them in." : "");
+			if (r.Locked.Count == 0)
+			{
+				LastBatch = null;
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{

@@ -281,12 +281,13 @@ public sealed partial class ShapeViewModel : ObservableObject
 }
 
 /// <summary>A photo attached to the assessment.</summary>
-public sealed partial class PhotoViewModel : ObservableObject
+public sealed partial class PhotoViewModel : ObservableObject, IDisposable
 {
 	private readonly Action _edited;
 	private readonly Action<PhotoViewModel> _makeDefault;
 	private readonly Action<PhotoViewModel> _remove;
 	private readonly Action<PhotoViewModel> _open;
+	private bool _disposed;
 
 	public PhotoViewModel(AttachmentRecord attachment, string path, Action edited, Action<PhotoViewModel> makeDefault, Action<PhotoViewModel> remove, Action<PhotoViewModel> open, PhotoMarkup markup = null)
 	{
@@ -304,42 +305,58 @@ public sealed partial class PhotoViewModel : ObservableObject
 	/// Loads a small preview off the UI thread (from the on-disk <see cref="ThumbnailCache"/>, or made from the photo and kept), so opening an assessment with many photos is instant. A marked-up
 	/// photo's preview has its marks drawn on.
 	/// </summary>
-	private async Task LoadThumbnailAsync(string path, PhotoMarkup markup)
+	private Task LoadThumbnailAsync(string path, PhotoMarkup markup) => SetThumbnailWhenDecodedAsync(Task.Run(() =>
 	{
-		Bitmap thumbnail = await Task.Run(() =>
+		try
 		{
+			byte[] jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup);
+			if (jpeg == null)
+			{
+				return null;
+			}
 			try
 			{
-				byte[] jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup);
+				using MemoryStream ms = new MemoryStream(jpeg);
+				return new Bitmap(ms);
+			}
+			catch (Exception)
+			{
+				// A damaged cache file: make the preview again from the photo.
+				jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup, rebuild: true);
 				if (jpeg == null)
 				{
 					return null;
 				}
-				try
-				{
-					using MemoryStream ms = new MemoryStream(jpeg);
-					return new Bitmap(ms);
-				}
-				catch (Exception)
-				{
-					// A damaged cache file: make the preview again from the photo.
-					jpeg = ThumbnailCache.Shared.GetOrBuild(path, markup, rebuild: true);
-					if (jpeg == null)
-					{
-						return null;
-					}
-					using MemoryStream ms = new MemoryStream(jpeg);
-					return new Bitmap(ms);
-				}
+				using MemoryStream ms = new MemoryStream(jpeg);
+				return new Bitmap(ms);
 			}
-			catch (Exception)
-			{
-				return null; // not an image the decoder understands; still listed
-			}
-		});
+		}
+		catch (Exception)
+		{
+			return null; // not an image the decoder understands; still listed
+		}
+	}));
+
+	/// <summary>Takes ownership of a decoded thumbnail on the UI thread, even if the photo has since been released.</summary>
+	internal async Task SetThumbnailWhenDecodedAsync(Task<Bitmap> decoding)
+	{
+		Bitmap thumbnail = await decoding;
+		if (_disposed)
+		{
+			thumbnail?.Dispose();
+			return;
+		}
 		Bitmap previous = Thumbnail;
 		Thumbnail = thumbnail;
 		previous?.Dispose();
+	}
+
+	public void Dispose()
+	{
+		_disposed = true;
+		Bitmap thumbnail = Thumbnail;
+		Thumbnail = null;
+		thumbnail?.Dispose();
 	}
 
 	public AttachmentRecord Attachment { get; }
@@ -364,6 +381,10 @@ public sealed partial class PhotoViewModel : ObservableObject
 	/// <summary>After the markup sheet saved: keeps the marks and redraws the preview with them.</summary>
 	public void SetMarkup(PhotoMarkup markup)
 	{
+		if (_disposed)
+		{
+			return;
+		}
 		Markup = markup;
 		ThumbnailLoaded = LoadThumbnailAsync(Path, markup);
 	}

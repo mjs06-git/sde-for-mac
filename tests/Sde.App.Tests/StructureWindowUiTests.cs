@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using Sde.App.Controls;
@@ -57,6 +58,47 @@ public class StructureWindowUiTests
 		ResultHero hero = window.GetVisualDescendants().OfType<ResultHero>().Single(h => h.Name == "StructureHero");
 		Assert.Equal("75.0%", hero.PercentText);
 		Assert.NotNull(window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "StructurePhotos"));
+	}
+
+	[AvaloniaFact]
+	public async Task ClosingTheWindow_ReleasesShownAndLateThumbnails()
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile file = SampleCases.RanchFlood(ui.Store);
+		byte[] jpeg = FieldPhotos.Jpeg(SKColors.SteelBlue);
+		string path = Path.Combine(ui.Folder, "test.jpg");
+		File.WriteAllBytes(path, jpeg);
+		file.Attachments.Add(ui.Store.ImportPhoto(file.Assessment.AssessmentID, path, "Front"));
+		ui.Store.SaveAssessment(file);
+		ui.Main.OpenInNewWindowCommand.Execute(file.Property.PropertyID);
+		ui.Pump();
+		StructureWindow window = Assert.Single(ui.Window.StructureWindows.Windows);
+		StructureWindowViewModel vm = Assert.IsType<StructureWindowViewModel>(window.DataContext);
+		PhotoViewModel photo = Assert.Single(vm.Photos);
+		await photo.ThumbnailLoaded;
+		Bitmap shown = Assert.IsType<Bitmap>(photo.Thumbnail);
+		photo.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName == nameof(PhotoViewModel.Thumbnail))
+			{
+				Assert.Empty(vm.Photos);
+				Assert.Null(photo.Thumbnail);
+			}
+		};
+
+		TaskCompletionSource<Bitmap> pending = new TaskCompletionSource<Bitmap>();
+		Task loaded = photo.SetThumbnailWhenDecodedAsync(pending.Task);
+		window.Close();
+		Assert.Null(photo.Thumbnail);
+		Assert.Throws<ObjectDisposedException>(() => shown.PixelSize);
+
+		using MemoryStream stream = new MemoryStream(jpeg);
+		using Bitmap late = new Bitmap(stream);
+		pending.SetResult(late);
+		await loaded;
+		Assert.Empty(vm.Photos);
+		Assert.Null(photo.Thumbnail);
+		Assert.Throws<ObjectDisposedException>(() => late.PixelSize);
 	}
 
 	[AvaloniaFact]
