@@ -7,13 +7,13 @@ namespace Sde.App.Services;
 /// Where a "Show me" link goes: a page, a Settings category (Settings opens at it), or an action on the main view model.
 /// Set only the one it is.
 /// </summary>
-public sealed record WhatsNewTarget(Page? Page = null, SettingsCategory? Settings = null, Action<MainViewModel> Run = null)
+public sealed record WhatsNewTarget(Page? Page = null, SettingsCategory? Settings = null, Func<MainViewModel, Task> Run = null)
 {
 	public static WhatsNewTarget ToPage(Page page) => new(Page: page);
 
 	public static WhatsNewTarget ToSettings(SettingsCategory category) => new(Settings: category);
 
-	public static WhatsNewTarget ToCommand(Action<MainViewModel> run) => new(Run: run);
+	public static WhatsNewTarget ToCommand(Func<MainViewModel, Task> run) => new(Run: run);
 }
 
 /// <summary>One line of a What's New group: the change in plain English, no full stop, and where "Show me" goes (null for no link).</summary>
@@ -68,8 +68,8 @@ public static class WhatsNew
 		}),
 		new WhatsNewGroup("Safer data and sharing", "History", new WhatsNewItem[]
 		{
-			new("Check Database, and a way back after a crash", WhatsNewTarget.ToCommand(m => m.CheckDatabaseCommand.Execute(null))),
-			new("Activity lists every batch of changes, with Revert", WhatsNewTarget.ToCommand(m => m.ShowActivityCommand.Execute(null))),
+			new("Check Database, and a way back after a crash", WhatsNewTarget.ToCommand(m => m.CheckDatabaseCommand.ExecuteAsync(null))),
+			new("Activity lists every batch of changes, with Revert", WhatsNewTarget.ToCommand(m => m.ShowActivityCommand.ExecuteAsync(null))),
 			new("A second backups folder, and a storage page", WhatsNewTarget.ToSettings(SettingsCategory.Backups)),
 			new("Bring an edited Excel export back in", WhatsNewTarget.ToPage(Page.ImportExport)),
 			new("Carry a community's settings between Macs in one file", WhatsNewTarget.ToPage(Page.ImportExport)),
@@ -81,7 +81,7 @@ public static class WhatsNew
 			"Return moves to the next field, and Command-D repeats a value",
 			"Group the structure list, and change status or team in place",
 			"Open a structure in a window of its own",
-			new("A setup checklist replaces the walkthrough", WhatsNewTarget.ToCommand(m => _ = m.ShowSetupChecklist())),
+			new("A setup checklist replaces the walkthrough", WhatsNewTarget.ToCommand(m => m.ShowSetupChecklist())),
 		}),
 	};
 }

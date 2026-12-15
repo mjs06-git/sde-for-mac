@@ -28,6 +28,9 @@ public sealed class EventScope
 	/// <summary>True when the assessment is in the chosen event (always, for all events). A structure with no assessment is in no event.</summary>
 	public bool Includes(Guid? assessmentId) => _members == null || (assessmentId is Guid id && _members.Contains(id));
 
+	/// <summary>A stable copy of the current members for a background read; null means all events.</summary>
+	internal HashSet<Guid> SnapshotMembers() => _members == null ? null : new HashSet<Guid>(_members);
+
 	/// <summary>Chooses an event (null: all events), remembers it for this database and raises <see cref="Changed"/>.</summary>
 	public void Set(SdeStore store, Guid? eventId)
 	{
@@ -51,6 +54,13 @@ public sealed class EventScope
 	{
 		string saved = store.GetSetting<string>(SettingKey);
 		Load(store, Guid.TryParse(saved, out Guid id) ? id : null);
+	}
+
+	/// <summary>Takes the event and members read while preparing the new database.</summary>
+	internal void TakeFrom(EventScope prepared)
+	{
+		Event = prepared.Event;
+		_members = prepared._members;
 	}
 
 	/// <summary>

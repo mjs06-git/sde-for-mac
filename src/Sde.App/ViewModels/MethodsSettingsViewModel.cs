@@ -21,7 +21,6 @@ public sealed partial class MethodsSettingsViewModel : ObservableObject
 	{
 		_app = app;
 		Load();
-		app.DatabaseChanged += Load;
 	}
 
 	// An empty field is null: nothing is saved until it has a number again, and the stored value stays.

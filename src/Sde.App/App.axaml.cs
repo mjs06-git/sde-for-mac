@@ -64,6 +64,12 @@ public partial class App : Application
 			bool mapEditsSettled = false;
 			window.Closing += (_, e) =>
 			{
+				if (services.Jobs.IsExclusive)
+				{
+					e.Cancel = true;
+					services.CanSwitchDatabase("quit SDE");
+					return;
+				}
 				if (main.Map.HasUnsavedEdits && !mapEditsSettled)
 				{
 					// Unsaved map edits: ask first (save, throw away, or keep the window open), then close again.
@@ -93,42 +99,36 @@ public partial class App : Application
 				services.Settings.EndSession();
 			};
 			desktop.MainWindow = window;
+			StartupCoordinator startup = new StartupCoordinator(main.OpenExternalAsync,
+				allowRestore => main.RecoverFromCrashAsync(crashed, allowRestore), main.ShowWhatsNewIfUpdated, main.ShowSetupChecklistIfEmpty);
 			// Finder: a database or community profile opened with SDE, or an sde:// link clicked.
 			if (this.TryGetFeature<IActivatableLifetime>() is { } activation)
 			{
-				activation.Activated += (_, e) =>
+				activation.Activated += async (_, e) =>
 				{
 					switch (e)
 					{
 						case FileActivatedEventArgs files:
-							foreach (string path in files.Files.Select(f => f.TryGetLocalPath()).Where(p => p != null))
-							{
-								_ = main.OpenExternalAsync(path);
-							}
+							await startup.ActivateBatch(files.Files.Select(f => f.TryGetLocalPath()));
 							break;
 						case ProtocolActivatedEventArgs link:
-							_ = main.OpenExternalAsync(link.Uri.ToString());
+							await startup.Activate(link.Uri.ToString());
 							break;
 					}
 				};
 			}
 			// What's New once after an update (first, as it reads whether the walkthrough was seen), then the setup checklist on an empty database.
-			window.Opened += (_, _) =>
+			window.Opened += async (_, _) =>
 			{
 				AppLog.Write($"Startup: window shown {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after launch (framework ready at {frameworkMs:0} ms, window {windowMs:0} ms, services and database {servicesMs:0} ms, view models {viewModelsMs:0} ms: {main.BuildTimes}, then {Lap():0} ms to open)");
-				foreach (string arg in (desktop.Args ?? []).Where(a => !a.StartsWith('-')))
-				{
-					_ = main.OpenExternalAsync(arg);
-				}
-				_ = main.RecoverFromCrashAsync(crashed);
-				_ = main.ShowWhatsNewIfUpdated();
-				_ = main.ShowSetupChecklistIfEmpty();
+				await startup.StartAsync((desktop.Args ?? []).Where(a => !a.StartsWith('-')));
 			};
 
 			// Anything not caught where it happened: logged and shown in plain English, and the app keeps running.
 			Dispatcher.UIThread.UnhandledException += (_, e) =>
 			{
 				e.Handled = true;
+				AppLog.Write("Unhandled UI exception", e.Exception);
 				services.Errors.Show("Something went wrong", e.Exception);
 			};
 			TaskScheduler.UnobservedTaskException += (_, e) =>

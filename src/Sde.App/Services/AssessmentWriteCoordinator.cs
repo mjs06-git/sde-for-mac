@@ -49,8 +49,12 @@ public sealed class AssessmentWriteCoordinator(AppServices app)
 	/// </summary>
 	public T WriteForStructures<T>(IReadOnlyCollection<Guid> propertyIds, Func<T> write) => Write(Array.Empty<Guid>(), propertyIds, write);
 
-	private T Write<T>(IReadOnlyCollection<Guid> assessmentIds, IReadOnlyCollection<Guid> propertyIds, Func<T> write)
+	private T Write<T>(IReadOnlyCollection<Guid> assessmentIds, IReadOnlyCollection<Guid> propertyIds, Func<T> write, bool fromPhone = false)
 	{
+		if (app.Jobs.IsExclusive)
+		{
+			throw new DatabaseTransitionException();
+		}
 		if (Touches(assessmentIds, propertyIds))
 		{
 			_editor.FlushEditor();
@@ -61,11 +65,27 @@ public sealed class AssessmentWriteCoordinator(AppServices app)
 		}
 		finally
 		{
-			if (Touches(assessmentIds, propertyIds))
+			// A phone cleans up a staged file on failure. Neither notification may turn a committed
+			// write into an apparent failure, or replace the original exception when the write failed.
+			try
 			{
-				_editor.ReloadEditor();
+				if (Touches(assessmentIds, propertyIds))
+				{
+					_editor.ReloadEditor();
+				}
 			}
-			app.RaiseDataChanged();
+			catch (Exception ex) when (fromPhone && ex is not OutOfMemoryException)
+			{
+				AppLog.Write("Couldn't refresh the editor after a phone change", ex);
+			}
+			try
+			{
+				app.RaiseDataChanged();
+			}
+			catch (Exception ex) when (fromPhone && ex is not OutOfMemoryException)
+			{
+				AppLog.Write("Couldn't refresh the lists after a phone change", ex);
+			}
 		}
 	}
 
@@ -117,5 +137,9 @@ public sealed class AssessmentWriteCoordinator(AppServices app)
 
 	/// <summary>The same, from a background thread (the phone form's web server): runs on the UI thread and waits.</summary>
 	public Task<AssessmentFile> ApplyFromBackgroundAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context) =>
-		Dispatcher.UIThread.InvokeAsync(() => Apply(assessmentId, change, context)).GetTask();
+		WriteFromPhoneAsync(assessmentId, () => app.Store.Apply(assessmentId, change, context));
+
+	/// <summary>Waits for the phone's database write on the UI thread. A failed screen refresh is logged separately.</summary>
+	internal Task<T> WriteFromPhoneAsync<T>(Guid? assessmentId, Func<T> write) =>
+		Dispatcher.UIThread.InvokeAsync(() => Write(assessmentId is Guid id ? [id] : Array.Empty<Guid>(), null, write, fromPhone: true)).GetTask();
 }

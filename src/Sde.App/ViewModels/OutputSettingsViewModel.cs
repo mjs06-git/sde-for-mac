@@ -56,6 +56,7 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		SiLookbackYears = si.LookbackYears;
 		SiIncludePrior = si.IncludePriorProjects;
 		_logo = app.Store.GetReportLogo();
+		_previewLogo = ReportLogo.IsUsable(_logo) ? ReportLogo.Normalized(_logo) : null;
 		CumulativeSettings cu = app.Store.GetCumulativeSettings();
 		CumulativeEnabled = cu.Enabled;
 		CumulativeMethodIndex = cu.Method == CumulativeMethod.TotalDamageOverCurrentValue ? 1 : 0;
@@ -282,6 +283,7 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 	// ───────────── Report logo ─────────────
 
 	private byte[] _logo;
+	private byte[] _previewLogo;
 
 	/// <summary>True when this database has a logo for its reports.</summary>
 	public bool HasLogo => _logo != null;
@@ -291,13 +293,13 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 	{
 		get
 		{
-			if (_logo == null)
+			if (_previewLogo == null)
 			{
 				return null;
 			}
 			try
 			{
-				return Avalonia.Media.Imaging.Bitmap.DecodeToHeight(new MemoryStream(_logo), 64);
+				return Avalonia.Media.Imaging.Bitmap.DecodeToHeight(new MemoryStream(_previewLogo), 64);
 			}
 			catch (Exception ex) when (ex is not OutOfMemoryException)
 			{
@@ -320,7 +322,7 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		byte[] logo = Sde.Reports.ReportLogo.IsUsable(bytes) ? Sde.Reports.ReportLogo.Normalized(bytes) : null;
 		if (logo == null || logo.Length > Sde.Reports.ReportLogo.MaxBytes)
 		{
-			_app.Dialogs.Notify("Logo Not Used", "Choose a PNG or JPEG image of 1 MB or less.", isError: true);
+			_app.Dialogs.Notify("Logo Not Used", "Choose a complete PNG or JPEG of 1 MB or less, up to 8,192 pixels per side and 25 megapixels in total.", isError: true);
 			return;
 		}
 		SetLogo(logo);
@@ -334,6 +336,7 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		_app.Store.SetReportLogo(logo);
 		Sde.Reports.ReportLogo.Image = logo;
 		_logo = logo;
+		_previewLogo = logo;
 		OnPropertyChanged(nameof(HasLogo));
 		OnPropertyChanged(nameof(LogoPreview));
 	}

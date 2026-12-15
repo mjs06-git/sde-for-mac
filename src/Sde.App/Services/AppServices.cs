@@ -36,9 +36,26 @@ public interface IDialogs
 	Task CopyTextAsync(string text) => Task.CompletedTask;
 }
 
+/// <summary>Before a database is replaced, while its editor and layers still belong to the open store.</summary>
+internal sealed class DatabaseClosingEventArgs(bool restoring)
+{
+	public bool Restoring { get; } = restoring;
+
+	public bool Cancel { get; set; }
+
+	public Action ResumeMapEdits { get; set; }
+
+	public Action<string> PreserveMapEdits { get; set; }
+}
+
 /// <summary>When a database's backups were last copied to the second folder, and since when the folder hasn't been there.</summary>
 public sealed class SecondBackupState
 {
+	/// <summary>The actual destination, which includes the database name as well as its ID.</summary>
+	public string Destination { get; set; }
+
+	internal long Sequence { get; set; }
+
 	public DateTime? LastCopied { get; set; }
 
 	public DateTime? UnavailableSince { get; set; }
@@ -354,9 +371,9 @@ public sealed class AppSettings
 	/// </summary>
 	public void Save(string path)
 	{
-		byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true });
 		lock (SaveGate)
 		{
+			byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, new JsonSerializerOptions { WriteIndented = true });
 			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 			string temp = path + ".tmp";
 			try
@@ -486,6 +503,7 @@ public sealed class AppServices
 			// Keep everything a test or training session writes next to its database.
 			ImportProfiles = new ImportProfiles(Path.Combine(Path.GetDirectoryName(Store.Database.FilePath)!, ImportProfiles.FolderName));
 			DepthTables = new DepthTables(Path.Combine(Path.GetDirectoryName(Store.Database.FilePath)!, DepthTables.FolderName));
+			RecoverProfileFiles();
 			return;
 		}
 		ImportProfiles = new ImportProfiles(Path.Combine(Path.GetDirectoryName(SdeDatabase.DefaultPath)!, ImportProfiles.FolderName));
@@ -561,32 +579,44 @@ public sealed class AppServices
 		{
 			return false;
 		}
+		SdeStore source = Store;
 		MacPresence other = MacHeartbeat.OtherMac(path);
 		if (other == null)
 		{
 			return true;
 		}
 		bool open = await Dialogs.ConfirmAsync("Another Mac Has This Database Open", MacHeartbeat.Warning(other, DateTime.UtcNow), "Open Anyway");
-		if (open)
+		if (!open || !CanSwitchDatabase(expected: source))
 		{
-			_warnedMacs.Add(Path.GetFullPath(path) + "|" + other.MachineId);
+			return false;
 		}
-		return open;
+		_warnedMacs.Add(Path.GetFullPath(path) + "|" + other.MachineId);
+		return true;
 	}
 
 	/// <summary>
 	/// False, after saying why, while a task is running or waiting: a task reads the open database when it starts, so
 	/// switching under it would send its work to the wrong database.
 	/// </summary>
-	public bool CanSwitchDatabase(string then = "open the database again")
+	public bool CanSwitchDatabase(string then = "open the database again", SdeStore expected = null)
 	{
-		JobViewModel job = Jobs.Current ?? Jobs.Waiting.FirstOrDefault();
-		if (job == null)
+		if (expected != null && !ReferenceEquals(Store, expected))
 		{
-			return true;
+			Dialogs.Notify("The Database Changed", $"The open database changed while you were choosing. Try to {then}.");
+			return false;
 		}
-		Dialogs.Notify("A Task Is Still Running", $"Wait for \"{job.Title}\" to finish, or stop it, then {then}.");
-		return false;
+		JobViewModel job = Jobs.Current ?? Jobs.Waiting.FirstOrDefault();
+		if (job != null)
+		{
+			Dialogs.Notify("A Task Is Still Running", $"Wait for \"{job.Title}\" to finish{(job.CanStop ? ", or stop it" : "")}, then {then}.");
+			return false;
+		}
+		if (Jobs.IsExclusive)
+		{
+			Dialogs.Notify("The Database Is Moving or Copying", $"Wait for it to finish, then {then}.");
+			return false;
+		}
+		return true;
 	}
 
 	private void BeatHeartbeat(bool background)
@@ -664,7 +694,28 @@ public sealed class AppServices
 	public DepthTables DepthTables { get; }
 
 	/// <summary>Community profile export and import over the open database, the depth tables and the letter templates folder (made fresh each time: the database can change).</summary>
-	public CommunityProfileService CommunityProfiles => new CommunityProfileService(Store, DepthTables, ViewModels.LetterTemplateLocation.Folder(this), () => Backups);
+	public CommunityProfileService CommunityProfiles
+	{
+		get
+		{
+			BackupService backups = Backups;
+			return new CommunityProfileService(Store, DepthTables, ViewModels.LetterTemplateLocation.Folder(this), () => backups);
+		}
+	}
+
+	private void RecoverProfileFiles()
+	{
+		try
+		{
+			CommunityProfiles.RecoverFiles();
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AppLog.Write("Couldn't recover a community profile import", ex);
+			Dialogs.Notify("Check the Community Profile", ex is CommunityProfileException ? ex.Message
+				: "SDE couldn't finish recovering a profile import. Check depth tables and letter templates before using them. The Replaced folders hold the originals.", isError: true);
+		}
+	}
 
 	/// <summary>
 	/// The HTTP client the online look-ups (Census geocoder, FEMA flood map) use. Tests replace it with one whose
@@ -686,8 +737,8 @@ public sealed class AppServices
 	/// <summary>Raised after a different database was opened.</summary>
 	public event Action DatabaseChanged;
 
-	/// <summary>Raised just before another database replaces the open one (which is still <see cref="Store"/>).</summary>
-	public event Action DatabaseClosing;
+	/// <summary>Raised before the open database or its files are replaced, while edits still belong to it.</summary>
+	internal event Action<DatabaseClosingEventArgs> DatabaseClosing;
 
 	/// <summary>Raised when structures were added, changed or removed (e.g. by an import), so lists can reload.</summary>
 	public event Action DataChanged;
@@ -695,26 +746,89 @@ public sealed class AppServices
 	/// <summary>Raised with the structure's ID when the editor saved one of its assessments (extra structure windows catch up).</summary>
 	public event Action<Guid> EditorSaved;
 
-	/// <summary>Opens (or creates) a database and makes it the one SDE opens next time. Throws if the file isn't an SDE database.</summary>
-	public void Open(string path)
+	/// <summary>Opens (or creates) a database and remembers it. Returns false if the current database can't be left.</summary>
+	public bool Open(string path) => Open(() => path);
+
+	/// <summary>Prepares the open store before generating a database such as the sample or a work package.</summary>
+	internal bool Open(Func<string> path)
 	{
-		SdeStore store = new SdeStore(SdeDatabase.OpenOrCreate(path, BackUpBeforeUpgrade));
-		Tidy(store);
-		store.UserName = UserName; store.AppVersion = AppVersion.Running;
-		string previous = Store?.Database.FilePath;
-		bool previousWasSample = IsSample;
+		if (!CanSwitchDatabase() || !PrepareDatabaseSwitch(restoring: false, out _))
+		{
+			return false;
+		}
 		if (Store != null)
 		{
-			DatabaseClosing?.Invoke();
 			Optimize(Store.Database);
 		}
+		UseStore(CreateStore(SdeDatabase.OpenOrCreate(path(), BackUpBeforeUpgrade)));
+		return true;
+	}
+
+	private bool PrepareDatabaseSwitch(bool restoring, out Action resumeMapEdits) =>
+		PrepareDatabaseSwitch(restoring, out resumeMapEdits, out _);
+
+	private bool PrepareDatabaseSwitch(bool restoring, out Action resumeMapEdits, out Action<string> preserveMapEdits)
+	{
+		DatabaseClosingEventArgs args = new DatabaseClosingEventArgs(restoring);
+		try
+		{
+			if (Store != null)
+			{
+				DatabaseClosing?.Invoke(args);
+			}
+		}
+		catch
+		{
+			args.ResumeMapEdits?.Invoke();
+			throw;
+		}
+		resumeMapEdits = args.ResumeMapEdits;
+		preserveMapEdits = args.PreserveMapEdits;
+		if (args.Cancel)
+		{
+			resumeMapEdits?.Invoke();
+		}
+		return !args.Cancel;
+	}
+
+	private SdeStore CreateStore(SdeDatabase database) =>
+		new SdeStore(database) { UserName = UserName, AppVersion = AppVersion.Running };
+
+	private SdeStore ReopenStore(string path) => CreateStore(SdeDatabase.Open(path, BackUpBeforeUpgrade));
+
+	private sealed record OpenedStore(SdeStore Store, EventScope Scope, SessionHighWaterMarks Marks, byte[] Logo,
+		bool IsSample, ChangeWatcher Watcher);
+
+	/// <summary>Reads the destination and opens its watcher before a move can remove the source.</summary>
+	private static OpenedStore PrepareStore(SdeStore store, bool tidy = true)
+	{
+		if (tidy)
+		{
+			Tidy(store);
+		}
+		EventScope scope = new EventScope();
+		scope.Restore(store);
+		SessionHighWaterMarks marks = new SessionHighWaterMarks();
+		marks.LoadStored(store, scope.EventId);
+		return new OpenedStore(store, scope, marks, Sde.Reports.ReportLogo.Normalized(store.GetReportLogo()),
+			store.GetSetting<bool>(SampleDatabase.SettingKey), new ChangeWatcher(store.Database));
+	}
+
+	private void UseStore(SdeStore store) => UseStore(PrepareStore(store));
+
+	private void UseStore(OpenedStore opened)
+	{
+		SdeStore store = opened.Store;
+		string previous = Store?.Database.FilePath;
+		bool previousWasSample = IsSample;
 		Store = store;
+		RecoverProfileFiles();
 		ListUndo.Clear();
 		LastEntered.Clear();
-		Sde.Reports.ReportLogo.Use(store.GetReportLogo());
-		Scope.Restore(store);
-		StartWatching(store);
-		IsSample = store.GetSetting<bool>(SampleDatabase.SettingKey);
+		Sde.Reports.ReportLogo.Image = opened.Logo;
+		Scope.TakeFrom(opened.Scope);
+		StartWatching(store, opened.Watcher);
+		IsSample = opened.IsSample;
 		if (IsSample && !previousWasSample)
 		{
 			SampleReturnPath = previous;
@@ -753,13 +867,31 @@ public sealed class AppServices
 			{
 				Settings.RecentDatabases.RemoveRange(AppSettings.MaxRecent, Settings.RecentDatabases.Count - AppSettings.MaxRecent);
 			}
-			Settings.Save();
 		}
 		Undo.Clear();
-		HighWaterMarks.Clear();
-		HighWaterMarks.LoadStored(store, Scope.EventId);
+		HighWaterMarks.Set(opened.Marks.Marks, opened.Marks.Source);
 		ExportPrivacy.Refresh();
+		bool warn = !IsSample && !TrySaveSettings();
 		DatabaseChanged?.Invoke();
+		if (warn)
+		{
+			Dialogs.Notify("Couldn't Remember the Database",
+				$"The database is open at {store.Database.FilePath}. SDE couldn't save its settings. You may need to open this file again next time.", isError: true);
+		}
+	}
+
+	private bool TrySaveSettings()
+	{
+		try
+		{
+			Settings.Save();
+			return true;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't save app settings", ex);
+			return false;
+		}
 	}
 
 	/// <summary>The name for edit history: <see cref="AppSettings.YourName"/>, or the account's full name.</summary>
@@ -831,41 +963,75 @@ public sealed class AppServices
 		return null;
 	}
 
+	private int _secondFolderGeneration;
+	private long _secondCopySequence;
+
 	/// <summary>A backup service with this Mac's folders and Keep count, noting in Settings how copies to the second folder go.</summary>
 	private BackupService NewBackupService(SdeDatabase db)
 	{
-		BackupService service = new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep, secondFolder: Settings.SecondBackupFolder);
-		string id = db.DatabaseId.ToString();
+		int generation = _secondFolderGeneration;
+		string folder = Settings.SecondBackupFolder;
+		bool forCurrent = ReferenceEquals(Store?.Database, db);
+		BackupService service = new BackupService(db, folder: AvailableBackupFolder(), keep: Settings.BackupsToKeep, secondFolder: folder);
 		service.SecondCopied = copied =>
 		{
-			if (!Settings.SecondBackups.TryGetValue(id, out SecondBackupState state))
+			long sequence = Interlocked.Increment(ref _secondCopySequence);
+			DateTime completed = DateTime.Now;
+			// A damaged database may only recover its identity once the restore starts.
+			Guid id = db.DatabaseId;
+			if (id == Guid.Empty)
 			{
-				state = Settings.SecondBackups[id] = new SecondBackupState();
+				return;
 			}
-			if (copied)
+			string destination = service.Second?.BackupsFolder;
+			OnUiThread(() =>
 			{
-				state.LastCopied = DateTime.Now;
-				state.UnavailableSince = null;
-			}
-			else
-			{
-				state.UnavailableSince ??= DateTime.Now;
-			}
-			try
-			{
-				Settings.Save();
-			}
-			catch (IOException)
-			{
-			}
+				// A previous folder may have been selected again, or a copy may share this database's ID.
+				if (generation != _secondFolderGeneration || folder != Settings.SecondBackupFolder
+					|| (forCurrent && !ReferenceEquals(Store?.Database, db)))
+				{
+					return;
+				}
+				RememberSecondCopy(id.ToString(), destination, copied, completed, sequence);
+			});
 		};
 		return service;
+	}
+
+	private void RememberSecondCopy(string id, string destination, bool copied, DateTime completed, long sequence)
+	{
+		Settings.SecondBackups.TryGetValue(id, out SecondBackupState state);
+		if (state != null && state.Sequence >= sequence)
+		{
+			return;
+		}
+		if (state == null || state.Destination != destination)
+		{
+			state = Settings.SecondBackups[id] = new SecondBackupState { Destination = destination };
+		}
+		state.Sequence = sequence;
+		if (copied)
+		{
+			state.LastCopied = completed;
+			state.UnavailableSince = null;
+		}
+		else
+		{
+			state.UnavailableSince ??= completed;
+		}
+		TrySaveSettings();
 	}
 
 	/// <summary>Copies every later backup to <paramref name="folder"/> as well; null stops that.</summary>
 	public void SetSecondBackupFolder(string folder)
 	{
-		Settings.SecondBackupFolder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+		folder = string.IsNullOrWhiteSpace(folder) ? null : folder;
+		if (folder != Settings.SecondBackupFolder)
+		{
+			_secondFolderGeneration++;
+			Settings.SecondBackups.Clear();
+			Settings.SecondBackupFolder = folder;
+		}
 		Settings.Save();
 		if (Backups != null)
 		{
@@ -906,19 +1072,38 @@ public sealed class AppServices
 	public void RunRecheck(BackupService backups)
 	{
 		BackupService.RecheckResult found = backups.Recheck(() => !ReferenceEquals(Backups, backups));
-		Settings.LastBackupCheck = DateTime.Now;
-		Settings.LastBackupCheckResult = found.AllProblems.Count == 0
-			? "All backups checked out."
-			: $"{found.AllProblems.Count} backup{(found.AllProblems.Count == 1 ? "" : "s")} failed: " + string.Join(", ", found.AllProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
-		Settings.Save();
-		if (found.NewProblems.Count > 0)
+		OnUiThread(() =>
 		{
-			string names = string.Join(", ", found.NewProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
-			AppLog.Write("Old backups failed their check: " + names);
-			Avalonia.Threading.Dispatcher.UIThread.Post(() => Dialogs.Notify(
-				"A Backup Is Damaged",
-				$"SDE re-checked its old backups and found a problem in {names}. Don't restore it. Settings ▸ Backups ▸ Restore from Backup… lists the others.",
-				isError: true));
+			if (!ReferenceEquals(Backups, backups))
+			{
+				return;
+			}
+			Settings.LastBackupCheck = DateTime.Now;
+			Settings.LastBackupCheckResult = found.AllProblems.Count == 0
+				? "All backups checked out."
+				: $"{found.AllProblems.Count} backup{(found.AllProblems.Count == 1 ? "" : "s")} failed: " + string.Join(", ", found.AllProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+			TrySaveSettings();
+			if (found.NewProblems.Count > 0)
+			{
+				string names = string.Join(", ", found.NewProblems.Select(p => Path.GetFileName(p.Backup.Folder)));
+				AppLog.Write("Old backups failed their check: " + names);
+				Avalonia.Threading.Dispatcher.UIThread.Post(() => Dialogs.Notify(
+					"A Backup Is Damaged",
+					$"SDE re-checked its old backups and found a problem in {names}. Don't restore it. Settings ▸ Backups ▸ Restore from Backup… lists the others.",
+					isError: true));
+			}
+		});
+	}
+
+	private static void OnUiThread(Action action)
+	{
+		if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+		{
+			action();
+		}
+		else
+		{
+			Avalonia.Threading.Dispatcher.UIThread.Post(action);
 		}
 	}
 
@@ -978,86 +1163,138 @@ public sealed class AppServices
 	/// Replaces the open database with a backup (after backing up the current state) and reopens it. Refused while
 	/// another copy of SDE has the database open. False, after saying why, while a task is running or waiting.
 	/// </summary>
-	public bool RestoreBackup(BackupInfo backup)
+	public bool RestoreBackup(BackupInfo backup) => RestoreBackup(backup, Store);
+
+	internal bool RestoreBackup(BackupInfo backup, SdeStore source)
 	{
-		if (!CanSwitchDatabase("restore the backup"))
+		if (!CanSwitchDatabase("restore the backup", source))
 		{
 			return false;
 		}
-		string path = Store.Database.FilePath;
-		// The AI edits switch is a choice about the database now, not part of its data: a restore keeps it as it is.
-		bool allowEdits = Sde.Mcp.AiAssistantSettings.AllowEdits(Store);
-		OpeningBackup.Wait(TimeSpan.FromSeconds(30));
+		if (!OpeningBackup.Wait(TimeSpan.FromSeconds(30)))
+		{
+			Dialogs.Notify("The Backup Is Still Running", "Wait for the backup to finish, then restore the backup.");
+			return false;
+		}
+		// Keep the current AI edits choice. If the database can't tell us, restore with edits off.
+		bool allowEdits = false;
+		try
+		{
+			allowEdits = Sde.Mcp.AiAssistantSettings.AllowEdits(Store);
+		}
+		catch (Microsoft.Data.Sqlite.SqliteException ex)
+		{
+			AppLog.Write("Couldn't read the AI edits setting before restoring the database", ex);
+		}
+		if (!PrepareDatabaseSwitch(restoring: true, out Action resumeMapEdits, out Action<string> preserveMapEdits))
+		{
+			return false;
+		}
+		SdeDatabase database = source.Database;
+		OpenedStore restored = null;
 		Watcher?.Dispose();
 		Watcher = null;
 		try
 		{
-			NewBackupService(Store.Database).Restore(backup, Lease);
+			NewBackupService(database).Restore(backup, Lease, reopened =>
+			{
+				SdeStore candidate = CreateStore(reopened);
+				if (Sde.Mcp.AiAssistantSettings.AllowEdits(candidate) != allowEdits)
+				{
+					Sde.Mcp.AiAssistantSettings.SetAllowEdits(candidate, allowEdits);
+				}
+				// Read saved scope, marks and settings and open the watcher while rollback is still possible.
+				// Purging expired files must wait until the original database no longer needs them.
+				restored = PrepareStore(candidate, tidy: false);
+			}, preserveMapEdits);
 		}
 		catch
 		{
-			Watcher = new ChangeWatcher(Store.Database);
+			restored?.Watcher.Dispose();
+			if (!database.RestorePending)
+			{
+				resumeMapEdits?.Invoke();
+				Watcher = new ChangeWatcher(database);
+			}
 			throw;
 		}
-		Open(path);
-		if (Sde.Mcp.AiAssistantSettings.AllowEdits(Store) != allowEdits)
-		{
-			Sde.Mcp.AiAssistantSettings.SetAllowEdits(Store, allowEdits);
-		}
+		Tidy(restored.Store);
+		UseStore(restored);
 		return true;
 	}
 
 	/// <summary>
-	/// Moves the open database (with its photos, documents and map layers) to <paramref name="newPath"/>, or copies it
-	/// there, as a job with progress, then opens the new one. A move is refused while another copy of SDE has the
-	/// database open. Returns false when it didn't happen (the job runner has shown why).
+	/// Moves or copies the open database with its photos, documents and map layers, then opens the new path. The task
+	/// queue stays exclusive until the new store is ready. A move requires that no other copy of SDE has it open.
 	/// </summary>
 	public async Task<bool> MoveOrCopyDatabaseAsync(string newPath, bool move)
 	{
-		OpeningBackup.Wait(TimeSpan.FromSeconds(30));
-		SdeDatabase database = Store.Database;
-		DatabaseLease lease = Lease;
-		if (move)
+		if (!CanSwitchDatabase(move ? "move the database" : "copy the database"))
 		{
-			Watcher?.Dispose();
-			Watcher = null;
-		}
-		JobOutcome<bool> outcome = await Jobs.RunAsync(move ? "Moving the database" : "Copying the database", (progress, ct) =>
-		{
-			IProgress<(int Done, int Total)> files = new Progress<(int Done, int Total)>(x => progress.Report(new JobProgress(x.Done, x.Total, "Copying photos and documents")));
-			if (move)
-			{
-				DatabaseFiles.Move(database, newPath, lease, files);
-			}
-			else
-			{
-				DatabaseFiles.Copy(database, newPath, files);
-			}
-			return true;
-		}, move ? "Couldn't move the database" : "Couldn't copy the database", canStop: false);
-		if (!outcome.Completed)
-		{
-			if (Watcher == null && File.Exists(database.FilePath))
-			{
-				Watcher = new ChangeWatcher(database);
-			}
 			return false;
 		}
-		if (move)
+		JobOutcome<bool> outcome = await Jobs.RunWithUiAsync(move ? "Moving the database" : "Copying the database", async (progress, token) =>
 		{
-			Settings.RecentDatabases.RemoveAll(p => string.Equals(p, database.FilePath, StringComparison.Ordinal));
-		}
-		Open(newPath);
-		return true;
+			await OpeningBackup.WaitAsync(TimeSpan.FromSeconds(30));
+			if (!PrepareDatabaseSwitch(restoring: false, out _))
+			{
+				return false;
+			}
+			SdeDatabase database = Store.Database;
+			DatabaseLease lease = Lease;
+			if (move)
+			{
+				Watcher?.Dispose();
+				Watcher = null;
+			}
+			try
+			{
+				OpenedStore destination = await Task.Run(() =>
+				{
+					IProgress<(int Done, int Total)> files = new Progress<(int Done, int Total)>(x =>
+						progress.Report(new JobProgress(x.Done, x.Total, "Copying photos and documents")));
+					if (!move)
+					{
+						DatabaseFiles.Copy(database, newPath, files);
+						return PrepareStore(ReopenStore(newPath));
+					}
+					OpenedStore reopened = null;
+					try
+					{
+						DatabaseFiles.Move(database, newPath, lease, files, () => reopened = PrepareStore(ReopenStore(newPath)));
+						return reopened;
+					}
+					catch
+					{
+						reopened?.Watcher.Dispose();
+						throw;
+					}
+				});
+				if (move)
+				{
+					Settings.RecentDatabases.RemoveAll(p => string.Equals(p, database.FilePath, StringComparison.Ordinal));
+				}
+				UseStore(destination);
+				return true;
+			}
+			finally
+			{
+				if (Watcher == null && File.Exists(Store.Database.FilePath))
+				{
+					Watcher = new ChangeWatcher(Store.Database);
+				}
+			}
+		}, move ? "Couldn't move the database" : "Couldn't copy the database", canStop: false, exclusive: true);
+		return outcome.Completed && outcome.Value;
 	}
 
 	/// <summary>Takes this app's lease on a newly opened database and starts noticing others' saves to it.</summary>
-	private void StartWatching(SdeStore store)
+	private void StartWatching(SdeStore store, ChangeWatcher watcher = null)
 	{
 		Watcher?.Dispose();
 		Lease?.Dispose();
 		Lease = DatabaseLease.TryShared(store.Database.LockPath);
-		Watcher = new ChangeWatcher(store.Database);
+		Watcher = watcher ?? new ChangeWatcher(store.Database);
 		_heartbeat?.Dispose();
 		_heartbeat = new MacHeartbeat(store.Database.FilePath, UserName, AppVersion.Running);
 		BeatHeartbeat(background: false);
