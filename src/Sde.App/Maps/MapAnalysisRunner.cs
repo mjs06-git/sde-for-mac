@@ -49,6 +49,7 @@ public sealed class MapAnalysisRunner
 	private bool _clustersDirty = true;
 	private MapRasterOverlay _heat;
 	private MapSurfaceResult _surface;
+	private MapExtent? _interactiveExtent;
 	private bool _stopped;
 
 	/// <param name="map">The map to draw on.</param>
@@ -108,8 +109,9 @@ public sealed class MapAnalysisRunner
 	}
 
 	/// <summary>The map moved or zoomed: the layers that depend on the view are worked out again once it is still.</summary>
-	public void ViewChanged()
+	public void ViewChanged(MapExtent? interactiveExtent = null)
 	{
+		_interactiveExtent = interactiveExtent;
 		if (_inputs.AnyOn && !_stopped)
 		{
 			Schedule(Debounce);
@@ -218,6 +220,12 @@ public sealed class MapAnalysisRunner
 		double maxX = cx + width / 2 * resolution;
 		double minY = cy - height / 2 * resolution;
 		double maxY = cy + height / 2 * resolution;
+		(double waterWest, double waterSouth, double waterEast, double waterNorth) = (minX, minY, maxX, maxY);
+		if (_interactiveExtent is MapExtent extent)
+		{
+			(waterWest, waterSouth) = WebMercator.ToMetres(extent.MinLongitude, extent.MinLatitude);
+			(waterEast, waterNorth) = WebMercator.ToMetres(extent.MaxLongitude, extent.MaxLatitude);
+		}
 		ColorStop[] ramp = HeatRamp();
 		byte maxAlpha = (byte)Math.Clamp(_resource("MapHeatMaxAlpha") is double a ? a : 205, 0, 255);
 		Color[] classColours = MapAnalysis.SurfaceClassKeys.Select(k => _resource(k) is ISolidColorBrush b ? b.Color : MapColors.MissingHeat).ToArray();
@@ -237,7 +245,7 @@ public sealed class MapAnalysisRunner
 				token.ThrowIfCancellationRequested();
 				MapRasterOverlay heatMap = heat ? MapAnalysis.Heat(inputs.Points, inputs.HeatByDamage, minX, minY, maxX, maxY, width, height, ramp, maxAlpha) : null;
 				token.ThrowIfCancellationRequested();
-				MapSurfaceResult water = surface ? MapAnalysis.Surface(inputs.SurfaceMarks, minX, minY, maxX, maxY, width, height, classColours, surfaceOpacity, inputs.SurfaceOptions) : null;
+				MapSurfaceResult water = surface ? MapAnalysis.Surface(inputs.SurfaceMarks, waterWest, waterSouth, waterEast, waterNorth, width, height, classColours, surfaceOpacity, inputs.SurfaceOptions) : null;
 				token.ThrowIfCancellationRequested();
 				_ui.Post(() => Finish(generation, inputs, cluster ? resolution : double.NaN, clusters, heat, heatMap, surface, water));
 			}

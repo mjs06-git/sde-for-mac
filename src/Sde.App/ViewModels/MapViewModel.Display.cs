@@ -195,7 +195,8 @@ public sealed partial class MapViewModel
 	public async Task ExportWaterSurfaceAsync(HighWaterMarkOptions options = null)
 	{
 		options ??= _app.Store.GetMethods().Marks;
-		IReadOnlyList<HighWaterMark> marks = _app.HighWaterMarks.Marks;
+		IReadOnlyList<HighWaterMark> marks = _app.HighWaterMarks.Marks
+			.Where(m => m != null && Math.Abs(m.Latitude) <= 90 && Math.Abs(m.Longitude) <= 180).ToArray();
 		if (marks.Count == 0)
 		{
 			Message = "Load high-water marks in the Depth tool first.";
@@ -210,7 +211,10 @@ public sealed partial class MapViewModel
 		double cosLat = Math.Max(0.1, Math.Cos(marks.Average(m => m.Latitude) * Math.PI / 180));
 		double padLat = options.RadiusMeters / MetersPerDegree;
 		double padLon = padLat / cosLat;
-		double west = marks.Min(m => m.Longitude) - padLon, east = marks.Max(m => m.Longitude) + padLon;
+		// One regular WGS 84 grid. The bank just east of 180 uses longitudes such as 180.002 for -179.998.
+		(double west, double east) = MapDateLine.LongitudeRange(marks.Select(m => m.Longitude));
+		west -= padLon;
+		east += padLon;
 		double south = marks.Min(m => m.Latitude) - padLat, north = marks.Max(m => m.Latitude) + padLat;
 		int w = (int)Math.Clamp(Math.Ceiling((east - west) * MetersPerDegree * cosLat / 30), 1, 1000);
 		int h = (int)Math.Clamp(Math.Ceiling((north - south) * MetersPerDegree / 30), 1, 1000);

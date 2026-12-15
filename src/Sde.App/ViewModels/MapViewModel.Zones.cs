@@ -135,7 +135,7 @@ public sealed partial class MapViewModel
 	}
 
 	/// <summary>The property ids of the structures inside a zone (the same test as drawing the area).</summary>
-	public List<Guid> StructuresInZone(MapZoneViewModel zone) => StructuresIn(PolygonOf(zone.Corners));
+	public List<Guid> StructuresInZone(MapZoneViewModel zone) => StructuresIn(MapDateLine.SelectionArea(zone.Corners));
 
 	internal void SelectZone(MapZoneViewModel zone) => SelectArea(StructuresInZone(zone), add: false);
 
@@ -218,7 +218,7 @@ public sealed partial class MapViewModel
 		long id = 0;
 		foreach (MapZoneViewModel z in Zones.Where(z => z.IsShown))
 		{
-			data.AddFeature(PolygonOf(z.Corners), ++id)["Name"] = z.Name;
+			data.AddFeature(MapDateLine.SelectionArea(z.Corners), ++id)["Name"] = z.Name;
 		}
 		return _zoneLayer = new MapFeatureLayer
 		{

@@ -34,18 +34,34 @@ public sealed partial class MapCanvas
 	public Point ToScreen(double latitude, double longitude)
 	{
 		(double x, double y) = WebMercator.ToMetres(longitude, latitude);
-		(double sx, double sy) = Viewport.WorldToScreenXY(x, y);
+		(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX(x, Viewport.CenterX), y);
 		return new Point(sx, sy);
 	}
 
 	/// <summary>The latitude and longitude under a point on this control.</summary>
 	public (double Latitude, double Longitude) ToLatLon(Point p)
 	{
+		(double lat, double lon) = ContinuousLatLon(p);
+		return (lat, MapDateLine.Wrap(lon));
+	}
+
+	private (double Latitude, double Longitude) ContinuousLatLon(Point p)
+	{
 		(double x, double y) = Viewport.ScreenToWorldXY(p.X, p.Y);
-		x = Math.Clamp(x, -WebMercator.HalfWorld, WebMercator.HalfWorld);
 		y = Math.Clamp(y, -WebMercator.HalfWorld, WebMercator.HalfWorld);
 		(double lon, double lat) = WebMercator.FromMetres(x, y);
 		return (lat, lon);
+	}
+
+	/// <summary>Queries for a screen rectangle in the canonical spatial indexes, plus the offset back to the screen.</summary>
+	internal static IEnumerable<(Envelope Box, double Shift)> WorldQueries(Envelope visible)
+	{
+		(int first, int last) = WebMercator.Worlds(visible.MinX, visible.MaxX);
+		for (int world = first; world <= last; world++)
+		{
+			double shift = world * WebMercator.WorldWidth;
+			yield return (new Envelope(visible.MinX - shift, visible.MaxX - shift, visible.MinY, visible.MaxY), shift);
+		}
 	}
 
 	/// <summary>The nearest dot within reach of a point (the topmost when two are as close), or null.</summary>
@@ -61,15 +77,18 @@ public sealed partial class MapCanvas
 		double reachSq = reach * reach;
 		int best = -1;
 		double bestDistSq = double.MaxValue;
-		foreach (int i in _markerIndex.Query(new Envelope(x - reach, x + reach, y - reach, y + reach)))
+		foreach ((Envelope box, double shift) in WorldQueries(new Envelope(x - reach, x + reach, y - reach, y + reach)))
 		{
-			double dx = _markerMetres[i].X - x;
-			double dy = _markerMetres[i].Y - y;
-			double dSq = dx * dx + dy * dy;
-			if (dSq <= reachSq && (dSq < bestDistSq || dSq == bestDistSq && i > best))
+			foreach (int i in _markerIndex.Query(box))
 			{
-				best = i;
-				bestDistSq = dSq;
+				double dx = _markerMetres[i].X + shift - x;
+				double dy = _markerMetres[i].Y - y;
+				double dSq = dx * dx + dy * dy;
+				if (dSq <= reachSq && (dSq < bestDistSq || dSq == bestDistSq && i > best))
+				{
+					best = i;
+					bestDistSq = dSq;
+				}
 			}
 		}
 		return best < 0 ? null : _markers[best].Id;
@@ -82,6 +101,7 @@ public sealed partial class MapCanvas
 		{
 			return null;
 		}
+		double reference = Viewport.ScreenToWorldXY(p.X, p.Y).worldX;
 		MapClusterMark best = null;
 		double bestDistSq = double.MaxValue;
 		foreach (MapClusterMark c in _clusters)
@@ -90,7 +110,7 @@ public sealed partial class MapCanvas
 			{
 				continue;
 			}
-			(double sx, double sy) = Viewport.WorldToScreenXY(c.X, c.Y);
+			(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX(c.X, reference), c.Y);
 			double dx = sx - p.X;
 			double dy = sy - p.Y;
 			double dSq = dx * dx + dy * dy;
@@ -107,8 +127,8 @@ public sealed partial class MapCanvas
 	/// <summary>The dots inside a rectangle of the control.</summary>
 	public IReadOnlyList<Guid> MarkersIn(Rect area)
 	{
-		Envelope box = WorldBox(area);
-		return _markerIndex.Query(box).OrderBy(i => i).Where(i => box.Contains(_markerMetres[i].X, _markerMetres[i].Y)).Select(i => _markers[i].Id).ToList();
+		return WorldQueries(WorldBox(area)).SelectMany(q => _markerIndex.Query(q.Box))
+			.Distinct().Order().Select(i => _markers[i].Id).ToList();
 	}
 
 	/// <summary>The topmost feature of a visible layer under a point, with its layer's key, or null.</summary>
@@ -134,9 +154,13 @@ public sealed partial class MapCanvas
 		{
 			return Array.Empty<Feature>();
 		}
-		Envelope box = WorldBox(area);
-		Geometry boxShape = BuiltFeatureLayer.PlanarFactory.ToGeometry(box);
-		return built.Query(box).OrderBy(i => i).Where(i => built.Shapes[i].Intersects(boxShape)).Select(i => built.Features[i]).ToList();
+		List<Feature> hits = new List<Feature>();
+		foreach ((Envelope box, _) in WorldQueries(WorldBox(area)))
+		{
+			Geometry boxShape = BuiltFeatureLayer.PlanarFactory.ToGeometry(box);
+			hits.AddRange(built.FeaturesNear(box).Where(f => f.Metres.Intersects(boxShape)).Select(f => f.Feature).Reverse());
+		}
+		return hits.DistinctBy(f => f.Id).ToList();
 	}
 
 	private Envelope WorldBox(Rect area)

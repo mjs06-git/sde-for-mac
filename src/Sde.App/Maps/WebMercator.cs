@@ -15,6 +15,14 @@ public static class WebMercator
 	/// <summary>Half the width of the world in Web Mercator metres (the map runs from minus this to plus this).</summary>
 	public const double HalfWorld = 20037508.342789244;
 
+	internal const double WorldWidth = 2 * HalfWorld;
+
+	/// <summary>Which copies of a projected interval intersect the visible interval, in metres.</summary>
+	internal static (int First, int Last) Worlds(double west, double east, double minX = -HalfWorld, double maxX = HalfWorld) =>
+		((int)Math.Ceiling((west - maxX) / WorldWidth), (int)Math.Floor((east - minX) / WorldWidth));
+
+	internal static double NearestX(double x, double reference) => x + WorldWidth * Math.Round((reference - x) / WorldWidth);
+
 	/// <summary>Metres per pixel at zoom 0 (the whole world in one 256 px tile).</summary>
 	public const double Zoom0Resolution = 2 * HalfWorld / TileSize;
 

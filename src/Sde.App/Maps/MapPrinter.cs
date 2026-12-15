@@ -190,9 +190,10 @@ public static class MapPrinter
 		int scale = source.HasRetinaTiles ? 2 : 1;
 		int z = (int)Math.Clamp(Math.Round(Math.Log2(WebMercator.Zoom0Resolution / scale / metresPerPixel)), 0, source.MaxZoom);
 		double tileMetres = 2 * WebMercator.HalfWorld / (1L << z);
-		int last = (1 << z) - 1;
-		int x0 = Math.Clamp((int)Math.Floor((minX + WebMercator.HalfWorld) / tileMetres), 0, last);
-		int x1 = Math.Clamp((int)Math.Floor((maxX + WebMercator.HalfWorld) / tileMetres), 0, last);
+		int columns = 1 << z;
+		int last = columns - 1;
+		int x0 = (int)Math.Floor((minX + WebMercator.HalfWorld) / tileMetres);
+		int x1 = (int)Math.Floor((maxX + WebMercator.HalfWorld) / tileMetres);
 		int y0 = Math.Clamp((int)Math.Floor((WebMercator.HalfWorld - maxY) / tileMetres), 0, last);
 		int y1 = Math.Clamp((int)Math.Floor((WebMercator.HalfWorld - minY) / tileMetres), 0, last);
 		List<(int X, int Y, Task<TileFetch> Fetch)> fetches = new List<(int, int, Task<TileFetch>)>();
@@ -200,7 +201,8 @@ public static class MapPrinter
 		{
 			for (int x = x0; x <= x1; x++)
 			{
-				fetches.Add((x, y, cache.FetchAsync(source, z, x, y, scale, cancel)));
+				int column = ((x % columns) + columns) % columns;
+				fetches.Add((x, y, cache.FetchAsync(source, z, column, y, scale, cancel)));
 			}
 		}
 		try
@@ -239,8 +241,8 @@ public static class MapPrinter
 		MapTheme theme = PaperTheme;
 		List<BuiltFeatureLayer> built = new List<BuiltFeatureLayer>();
 		List<IDisposable> ownedLayers = new List<IDisposable>();
-		List<ILayer> layers = new List<ILayer>();
-		List<ILayer> labels = new List<ILayer>();
+		List<MemoryLayer> layers = new List<MemoryLayer>();
+		List<MemoryLayer> labels = new List<MemoryLayer>();
 		try
 		{
 			foreach (MapFeatureLayer spec in scene.Layers.Where(l => l.Visible && (l.Display?.IsVisibleAt(scale) ?? true)))
@@ -268,7 +270,7 @@ public static class MapPrinter
 			List<IFeature> structures = scene.MarkersHidden ? new List<IFeature>()
 				: scene.Clusters != null ? AnalysisLayers.Clusters(scene.Clusters, scene.Markers, theme)
 				: StructureDots.Dots(scene.Markers, theme);
-			MemoryLayer dots = new MemoryLayer("Structures") { Style = null, Features = structures };
+			MemoryLayer dots = new WrappedMemoryLayer("Structures") { Style = null, Features = structures };
 			ownedLayers.Add(dots);
 			layers.Add(dots);
 			if (scene.MarkerLabels != null && !scene.MarkersHidden && scene.Clusters == null && scene.MarkerLabels.IsVisibleAt(scale))
@@ -277,7 +279,7 @@ public static class MapPrinter
 				ownedLayers.Add(markerLabelLayer);
 				layers.Add(markerLabelLayer);
 			}
-			foreach (ILayer layer in layers)
+			foreach (MemoryLayer layer in layers)
 			{
 				layer.Attribution.Enabled = false;
 			}

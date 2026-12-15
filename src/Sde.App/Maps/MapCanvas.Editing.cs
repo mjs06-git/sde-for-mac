@@ -35,6 +35,9 @@ public sealed partial class MapCanvas
 	private MapEditTool _editTool;
 	private Feature _editFeature;
 	private Geometry _editMetres;
+
+	/// <summary>The same paths and handle indices on both maps, before any cuts made for storage.</summary>
+	internal Geometry EditPaths { get; private set; }
 	private VertexRef? _selectedVertex;
 	private EditDrag _drag;
 
@@ -76,16 +79,17 @@ public sealed partial class MapCanvas
 		get => _editFeature;
 		set
 		{
-			if (value == null || _editFeature?.Id != value.Id)
+			if (value == null || _editFeature?.Id != value.Id || !ReferenceEquals(_editFeature.Geometry, value.Geometry))
 			{
 				_selectedVertex = null;
+			}
+			if (_drag != null && _drag.Kind != DragKind.Marker && !ReferenceEquals(_editFeature, value))
+			{
+				_drag = null;
 			}
 			_editFeature = value;
-			_editMetres = value?.Geometry == null || value.Geometry.IsEmpty ? null : BuiltFeatureLayer.ToMetres(value.Geometry);
-			if (_selectedVertex is VertexRef v && GeometryEdit.VertexAt(_editMetres, v) == null)
-			{
-				_selectedVertex = null;
-			}
+			EditPaths = value?.Geometry == null || value.Geometry.IsEmpty ? null : MapDateLine.Continuous(value.Geometry);
+			_editMetres = EditPaths == null ? null : BuiltFeatureLayer.ToMetres(EditPaths);
 			ShowHandles();
 		}
 	}
@@ -124,7 +128,7 @@ public sealed partial class MapCanvas
 		{
 			if (_handles == null)
 			{
-				_handles = new MemoryLayer("Editing") { Style = null };
+				_handles = new WrappedMemoryLayer("Editing") { Style = null };
 				_handles.Attribution.Enabled = false;
 			}
 			return _handles;
@@ -180,7 +184,7 @@ public sealed partial class MapCanvas
 	/// <summary>Takes a corner off the picked shape (the interactive map's Option-click and Delete use this too).</summary>
 	internal void DeleteCorner(VertexRef v)
 	{
-		Geometry fewer = GeometryEdit.DeleteVertex(_editFeature.Geometry, v);
+		Geometry fewer = GeometryEdit.DeleteVertex(EditPaths, v);
 		if (fewer == null)
 		{
 			EditRefused?.Invoke(FeatureLayer.KindOf(_editFeature.Geometry) == GeometryKind.Point
@@ -189,7 +193,52 @@ public sealed partial class MapCanvas
 			return;
 		}
 		_selectedVertex = null;
-		EditShapeChanged?.Invoke(fewer, "Delete corner");
+		CommitCorners(fewer, "Delete corner");
+	}
+
+	/// <summary>Moves or inserts a corner using the position of the handle on the original path.</summary>
+	internal void ChangeCorner(VertexRef at, Coordinate to, bool moving)
+	{
+		if (GeometryEdit.VertexAt(EditPaths, at) is not Coordinate corner)
+		{
+			return;
+		}
+		double start = corner.X;
+		if (!moving)
+		{
+			(VertexRef _, Coordinate a, Coordinate b) = GeometryEdit.Edges(EditPaths).FirstOrDefault(e => e.From == at);
+			if (a == null)
+			{
+				return;
+			}
+			start = (a.X + b.X) / 2;
+		}
+		// An existing wide edge is intentional. Only the handle's own gesture can cross the seam.
+		if (Math.Abs(MapDateLine.Wrap(start) - to.X) > 180)
+		{
+			EditRefused?.Invoke("This corner would cross the date line. Move the whole shape to cross it.");
+			return;
+		}
+		Coordinate local = new Coordinate(MapDateLine.Near(to.X, start), to.Y);
+		Geometry changed = moving ? GeometryEdit.MoveVertex(EditPaths, at, local) : GeometryEdit.InsertVertex(EditPaths, at, local);
+		CommitCorners(changed, moving ? "Move corner" : "Add corner");
+	}
+
+	private void CommitCorners(Geometry changed, string label)
+	{
+		if (!ReferenceEquals(EditPaths, _editFeature.Geometry))
+		{
+			try
+			{
+				changed = MapDateLine.Move(changed, 0, 0);
+			}
+			catch (Exception ex) when (ex is ArgumentException or TopologyException)
+			{
+				EditRefused?.Invoke("Couldn't change this corner. " + ex.Message);
+				return;
+			}
+		}
+		EditShapeChanged?.Invoke(changed, label);
 	}
 
 	// ───────────── Dragging ─────────────
@@ -246,7 +295,7 @@ public sealed partial class MapCanvas
 		(double x, double y) = Viewport.ScreenToWorldXY(at.X, at.Y);
 		if (MarkersDraggable && _editLayer == null && _sketchKind == MapSketch.None && MarkerAt(at) is Guid marker && _markerIndexById.TryGetValue(marker, out int i))
 		{
-			_drag = new EditDrag { Kind = DragKind.Marker, Marker = marker, Start = at, StartX = _markerMetres[i].X, StartY = _markerMetres[i].Y };
+			_drag = new EditDrag { Kind = DragKind.Marker, Marker = marker, Start = at, StartX = WebMercator.NearestX(_markerMetres[i].X, x), StartY = _markerMetres[i].Y };
 			return true;
 		}
 		if (_editLayer == null || _editTool != MapEditTool.Change || _editMetres == null || _sketchKind != MapSketch.None)
@@ -270,7 +319,7 @@ public sealed partial class MapCanvas
 				StartY = y,
 				Base = _editMetres,
 				OwnCorners = OtherCorners(_editMetres, corner),
-				OwnCornersLonLat = OtherCorners(_editFeature.Geometry, corner),
+				OwnCornersLonLat = OtherCorners(EditPaths, corner),
 			};
 			return true;
 		}
@@ -288,7 +337,7 @@ public sealed partial class MapCanvas
 				StartY = middle.Y,
 				Base = withCorner,
 				OwnCorners = OtherCorners(withCorner, added),
-				OwnCornersLonLat = OtherCorners(GeometryEdit.InsertVertex(_editFeature.Geometry, edge, ToLonLat(middle.X, middle.Y)), added),
+				OwnCornersLonLat = OtherCorners(GeometryEdit.InsertVertex(EditPaths, edge, ToLonLat(middle.X, middle.Y)), added),
 				Preview = withCorner,
 				X = middle.X,
 				Y = middle.Y,
@@ -298,10 +347,16 @@ public sealed partial class MapCanvas
 		}
 		// The shape itself: moved as a whole.
 		double reach = FeatureHitRadius * Viewport.Resolution;
-		if (NetTopologySuite.Operation.Distance.DistanceOp.Distance(_editMetres, new NetTopologySuite.Geometries.Point(x, y)) <= reach)
+		Envelope bounds = _editMetres.EnvelopeInternal;
+		(int first, int last) = WebMercator.Worlds(x - reach, x + reach, bounds.MinX, bounds.MaxX);
+		for (int world = first; world <= last; world++)
 		{
-			_drag = new EditDrag { Kind = DragKind.Shape, Start = at, StartX = x, StartY = y, Base = _editMetres };
-			return true;
+			NetTopologySuite.Geometries.Point local = new NetTopologySuite.Geometries.Point(x - world * WebMercator.WorldWidth, y);
+			if (NetTopologySuite.Operation.Distance.DistanceOp.Distance(_editMetres, local) <= reach)
+			{
+				_drag = new EditDrag { Kind = DragKind.Shape, Start = at, StartX = x, StartY = y, Base = _editMetres };
+				return true;
+			}
 		}
 		return false;
 	}
@@ -323,7 +378,8 @@ public sealed partial class MapCanvas
 				d.Y = sy;
 				d.Snapped = snapped;
 				d.LonLat = lonLat;
-				d.Preview = GeometryEdit.MoveVertex(d.Base, d.Vertex, new Coordinate(sx, sy));
+				double start = GeometryEdit.VertexAt(d.Base, d.Vertex).X;
+				d.Preview = GeometryEdit.MoveVertex(d.Base, d.Vertex, new Coordinate(WebMercator.NearestX(sx, start), sy));
 				break;
 			case DragKind.Shape:
 				d.Preview = GeometryEdit.Translate(d.Base, x - d.StartX, y - d.StartY);
@@ -351,7 +407,7 @@ public sealed partial class MapCanvas
 					return;
 				case DragKind.NewCorner:
 					// A middle dot clicked: a corner there.
-					EditShapeChanged?.Invoke(GeometryEdit.InsertVertex(_editFeature.Geometry, new VertexRef(d.Vertex.Part, d.Vertex.Ring, d.Vertex.Index - 1), d.LonLat), "Add corner");
+					ChangeCorner(d.Vertex with { Index = d.Vertex.Index - 1 }, d.LonLat, moving: false);
 					return;
 				default:
 					// A click on the shape or on a dot.
@@ -362,24 +418,37 @@ public sealed partial class MapCanvas
 		}
 		switch (d.Kind)
 		{
-			case DragKind.Corner:
-				_selectedVertex = d.Vertex;
-				EditShapeChanged?.Invoke(GeometryEdit.MoveVertex(_editFeature.Geometry, d.Vertex, d.LonLat), "Move corner");
-				break;
-			case DragKind.NewCorner:
-				_selectedVertex = d.Vertex;
-				Geometry withCorner = GeometryEdit.InsertVertex(_editFeature.Geometry, new VertexRef(d.Vertex.Part, d.Vertex.Ring, d.Vertex.Index - 1), d.LonLat);
-				EditShapeChanged?.Invoke(withCorner, "Add corner");
+			case DragKind.Corner or DragKind.NewCorner:
+				bool moving = d.Kind == DragKind.Corner;
+				ChangeCorner(moving ? d.Vertex : d.Vertex with { Index = d.Vertex.Index - 1 }, d.LonLat, moving);
+				// A successful drag still picks the moved/inserted corner for Delete. Re-check the
+				// resulting handle so a refusal or a topology change cannot select a different one.
+				if (GeometryEdit.VertexAt(EditPaths, d.Vertex) is Coordinate at
+					&& Math.Abs(MapDateLine.Near(at.X, d.LonLat.X) - d.LonLat.X) < 1e-10 && at.Y == d.LonLat.Y)
+				{
+					_selectedVertex = d.Vertex;
+				}
 				break;
 			case DragKind.Shape:
-				EditShapeChanged?.Invoke(BuiltFeatureLayer.ToWgs84(d.Preview), "Move shape");
+				(double x, double y) = Viewport.ScreenToWorldXY(end.X, end.Y);
+				Geometry moved;
+				try
+				{
+					moved = MapDateLine.Move(_editFeature.Geometry, (x - d.StartX) * 360 / WebMercator.WorldWidth, y - d.StartY);
+				}
+				catch (Exception ex) when (ex is ArgumentException or TopologyException)
+				{
+					EditRefused?.Invoke("Couldn't move this shape. " + ex.Message);
+					break;
+				}
+				EditShapeChanged?.Invoke(moved, "Move shape");
 				break;
 			case DragKind.Marker:
 				// The dot's new place stays drawn while the move is asked about.
 				_pendingMove = (d.StartX, d.StartY, d.X, d.Y);
 				ShowHandles();
 				(double lon, double lat) = WebMercator.FromMetres(d.X, d.Y);
-				MarkerDragged?.Invoke(d.Marker, new LatLon(lat, lon));
+				MarkerDragged?.Invoke(d.Marker, new LatLon(lat, MapDateLine.Wrap(lon)));
 				return;
 		}
 		ShowHandles();
@@ -426,7 +495,7 @@ public sealed partial class MapCanvas
 		double bestDistSq = HandleHitRadius * HandleHitRadius;
 		foreach ((VertexRef v, Coordinate c) in GeometryEdit.Vertices(_editMetres))
 		{
-			(double sx, double sy) = Viewport.WorldToScreenXY(c.X, c.Y);
+			(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX(c.X, Viewport.CenterX), c.Y);
 			double dx = sx - at.X;
 			double dy = sy - at.Y;
 			double dSq = dx * dx + dy * dy;
@@ -451,7 +520,7 @@ public sealed partial class MapCanvas
 		{
 			double mx = (a.X + b.X) / 2;
 			double my = (a.Y + b.Y) / 2;
-			(double sx, double sy) = Viewport.WorldToScreenXY(mx, my);
+			(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX(mx, Viewport.CenterX), my);
 			double dx = sx - at.X;
 			double dy = sy - at.Y;
 			if (dx * dx + dy * dy <= maxDistSq)
@@ -466,7 +535,7 @@ public sealed partial class MapCanvas
 	public Point CornerOnScreen(VertexRef v)
 	{
 		Coordinate c = GeometryEdit.VertexAt(_editMetres, v);
-		(double sx, double sy) = Viewport.WorldToScreenXY(c.X, c.Y);
+		(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX(c.X, Viewport.CenterX), c.Y);
 		return new Point(sx, sy);
 	}
 
@@ -474,7 +543,7 @@ public sealed partial class MapCanvas
 	public Point MiddleOnScreen(VertexRef from)
 	{
 		(VertexRef _, Coordinate a, Coordinate b) = GeometryEdit.Edges(_editMetres).First(e => e.From == from);
-		(double sx, double sy) = Viewport.WorldToScreenXY((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+		(double sx, double sy) = Viewport.WorldToScreenXY(WebMercator.NearestX((a.X + b.X) / 2, Viewport.CenterX), (a.Y + b.Y) / 2);
 		return new Point(sx, sy);
 	}
 
@@ -511,7 +580,7 @@ public sealed partial class MapCanvas
 			VertexRef except = corner ?? new VertexRef(-1, -1, -1);
 			skip = _editFeature.Id;
 			own = OtherCorners(_editMetres, except);
-			ownLonLat = OtherCorners(_editFeature.Geometry, except);
+			ownLonLat = OtherCorners(EditPaths, except);
 		}
 		(double _, double _, bool snapped, Coordinate lonLat) = SnapWorld(x, y, skip, own, ownLonLat);
 		return (lonLat.Y, lonLat.X, snapped);
@@ -534,34 +603,50 @@ public sealed partial class MapCanvas
 		Envelope around = new Envelope(x - tolerance, x + tolerance, y - tolerance, y + tolerance);
 		List<Geometry> candidates = new List<Geometry>();
 		List<Geometry> lonLats = new List<Geometry>();
-		foreach (object layer in _layers)
+		// Query both banks, then compare all candidates in the gesture's world. Use actual
+		// paths for split shapes so artificial closing edges and cut points never attract a snap.
+		HashSet<Feature> seen = new HashSet<Feature>(ReferenceEqualityComparer.Instance);
+		foreach ((Envelope box, double shift) in WorldQueries(around))
 		{
-			if (layer is MapFeatureLayer spec && spec.Visible && _built.TryGetValue(spec.Key, out BuiltFeatureLayer built) && built.Layer.Enabled)
+			foreach (object layer in _layers)
 			{
-				foreach ((Feature f, Geometry metres) in built.FeaturesNear(around))
+				if (layer is MapFeatureLayer spec && spec.Visible && _built.TryGetValue(spec.Key, out BuiltFeatureLayer built) && built.Layer.Enabled)
 				{
-					if (!(spec.Key == _editLayer && skip == f.Id))
+					foreach ((Feature f, Geometry metres) in built.FeaturesNear(box))
 					{
-						candidates.Add(metres);
-						lonLats.Add(f.Geometry);
+						if (!(spec.Key == _editLayer && skip == f.Id) && seen.Add(f))
+						{
+							Geometry source = MapDateLine.Continuous(f.Geometry);
+							AddCopies(ReferenceEquals(source, f.Geometry) ? metres : BuiltFeatureLayer.ToMetres(source), source);
+						}
 					}
 				}
+			}
+			foreach (int i in _markerIndex.Query(box))
+			{
+				candidates.Add(BuiltFeatureLayer.PlanarFactory.CreatePoint(new Coordinate(_markerMetres[i].X + shift, _markerMetres[i].Y)));
+				lonLats.Add(GisSetup.Factory.CreatePoint(new Coordinate(_markers[i].Longitude, _markers[i].Latitude)));
 			}
 		}
 		if (own != null)
 		{
-			candidates.Add(own);
-			lonLats.Add(ownLonLat);
+			AddCopies(own, ownLonLat);
 		}
-		GeometryFactory planar = BuiltFeatureLayer.PlanarFactory;
-		foreach (int i in _markerIndex.Query(around))
+
+		void AddCopies(Geometry metres, Geometry original)
 		{
-			candidates.Add(planar.CreatePoint(new Coordinate(_markerMetres[i].X, _markerMetres[i].Y)));
-			lonLats.Add(GisSetup.Factory.CreatePoint(new Coordinate(_markers[i].Longitude, _markers[i].Latitude)));
+			Envelope bounds = metres.EnvelopeInternal;
+			(int first, int last) = WebMercator.Worlds(around.MinX, around.MaxX, bounds.MinX, bounds.MaxX);
+			for (int world = first; world <= last; world++)
+			{
+				candidates.Add(world == 0 ? metres : GeometryEdit.Translate(metres, world * WebMercator.WorldWidth, 0));
+				lonLats.Add(original);
+			}
 		}
+
 		SnapResult r = Snapping.Snap(new Coordinate(x, y), candidates, tolerance);
-		Coordinate lonLat = r.Kind == SnapKind.Vertex && r.Vertex is VertexRef v && lonLats[r.Candidate] is Geometry source && GeometryEdit.VertexAt(source, v) is Coordinate exact
-			? exact
+		Coordinate lonLat = r.Kind == SnapKind.Vertex && r.VertexAt(lonLats[r.Candidate]) is Coordinate exact
+			? new Coordinate(MapDateLine.Wrap(exact.X), exact.Y)
 			: ToLonLat(r.At.X, r.At.Y);
 		return (r.At.X, r.At.Y, r.Snapped, lonLat);
 	}
@@ -569,7 +654,7 @@ public sealed partial class MapCanvas
 	private static Coordinate ToLonLat(double x, double y)
 	{
 		(double lon, double lat) = WebMercator.FromMetres(x, y);
-		return new Coordinate(lon, lat);
+		return new Coordinate(MapDateLine.Wrap(lon), lat);
 	}
 
 	// ───────────── Drawing the handles ─────────────

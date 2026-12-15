@@ -120,7 +120,17 @@ public sealed partial class MapViewModel
 		}
 		_pendingLocation = null;
 		IsPolygonSelect = false;
-		LocationMessage(query, RunLocationQuery(query, new[] { area }));
+		if (query.Relation == SpatialRelation.WithinDistance && area.EnvelopeInternal.Width == 360)
+		{
+			Message = "A distance query from a drawn area can't cross the date line.";
+		}
+		else
+		{
+			IReadOnlyList<Geometry> selectors = query.Relation == SpatialRelation.Intersects
+				? MapDateLine.SelectionIntersections(area).ToList()
+				: new[] { area };
+			LocationMessage(query, RunLocationQuery(query, selectors));
+		}
 		return true;
 	}
 

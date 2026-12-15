@@ -22,7 +22,12 @@ public sealed class SdeTileSource : ILocalTileSource, IDisposable
 		Basemap = basemap;
 		_cache = cache;
 		Scale = scale;
-		Schema = new GlobalSphericalMercator(0, basemap.MaxZoom);
+		// Keep BruTile's origin and resolution. Extra columns let a viewport straddle either side
+		// of the world, and use the canonical column when looking up the tile in the cache.
+		GlobalSphericalMercator schema = new GlobalSphericalMercator(0, basemap.MaxZoom);
+		Extent e = schema.Extent;
+		schema.Extent = new Extent(3 * e.MinX, e.MinY, 3 * e.MaxX, e.MaxY);
+		Schema = schema;
 		// The page shows one attribution line of its own, so the engine is given none.
 		Attribution = new Attribution();
 	}
@@ -48,7 +53,9 @@ public sealed class SdeTileSource : ILocalTileSource, IDisposable
 		{
 			return null;
 		}
-		TileFetch fetch = await _cache.FetchAsync(Basemap, tileInfo.Index.Level, tileInfo.Index.Col, tileInfo.Index.Row, Scale, _stop.Token).ConfigureAwait(false);
+		int width = 1 << tileInfo.Index.Level;
+		int column = ((tileInfo.Index.Col % width) + width) % width;
+		TileFetch fetch = await _cache.FetchAsync(Basemap, tileInfo.Index.Level, column, tileInfo.Index.Row, Scale, _stop.Token).ConfigureAwait(false);
 		if (!_stop.IsCancellationRequested)
 		{
 			_cache.ReportProblem(fetch.Problem);
