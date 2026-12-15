@@ -141,48 +141,62 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 
 	public bool IsBusy => Current != null;
 
+	/// <summary>New jobs are refused while a database is being moved or copied and reopened.</summary>
+	[ObservableProperty]
+	public partial bool IsExclusive { get; private set; }
+
 	/// <summary>
 	/// Runs <paramref name="work"/> on a background thread; when another job is running it waits its turn first (the
 	/// returned task completes when the job really ends). Returns Completed with its value, Stopped when the person
 	/// pressed Stop, or Failed (already shown to the person, titled <paramref name="failureTitle"/>).
 	/// <paramref name="resultPath"/> names the file the value points at, for the finished list's Reveal button.
 	/// </summary>
-	public async Task<JobOutcome<T>> RunAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, T> work,
-		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null)
+	public Task<JobOutcome<T>> RunAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, T> work,
+		string failureTitle = null, bool canStop = true, Func<T, string> resultPath = null, string guideSection = null) =>
+		RunWithUiAsync(title, (progress, token) => Task.Run(() => work(progress, token)), failureTitle, canStop, resultPath, guideSection);
+
+	/// <summary>
+	/// Lets a job arrange its own background work and finish on the UI thread before releasing the queue.
+	/// An exclusive job requires an empty queue and refuses new jobs until both steps finish.
+	/// </summary>
+	internal async Task<JobOutcome<T>> RunWithUiAsync<T>(string title, Func<IProgress<JobProgress>, CancellationToken, Task<T>> work,
+		string failureTitle, bool canStop, Func<T, string> resultPath = null, string guideSection = null, bool exclusive = false, CancellationToken stop = default)
 	{
+		if (IsExclusive || (exclusive && (IsBusy || Waiting.Count > 0)))
+		{
+			return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
+		}
+		if (exclusive)
+		{
+			IsExclusive = true;
+		}
 		JobViewModel job = new JobViewModel(title, canStop);
-		if (Current != null)
-		{
-			job.IsWaiting = true;
-			job.ProgressText = "Waiting";
-			Waiting.Add(job);
-			try
-			{
-				await job.Gate.Task.WaitAsync(job.Token);
-			}
-			catch (OperationCanceledException)
-			{
-				Waiting.Remove(job);
-				job.Finish();
-				Record(title, JobOutcomeKind.Stopped, null);
-				return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
-			}
-		}
-		else
-		{
-			Current = job;
-		}
-		Progress<JobProgress> progress = new Progress<JobProgress>(job.Report);
+		// A sheet with its own Stop button can cancel the same job, even while queued.
+		using CancellationTokenRegistration registration = stop.Register(job.Stop);
+		CancellationToken token = job.Token;
 		JobOutcomeKind kind = JobOutcomeKind.Failed;
 		string path = null;
 		try
 		{
-			T value = await Task.Run(() => work(progress, job.Token), CancellationToken.None);
+			if (Current != null)
+			{
+				job.IsWaiting = true;
+				job.ProgressText = "Waiting";
+				Waiting.Add(job);
+				await job.Gate.Task.WaitAsync(token);
+			}
+			else
+			{
+				Current = job;
+			}
+			token.ThrowIfCancellationRequested();
+			Progress<JobProgress> progress = new Progress<JobProgress>(job.Report);
+			T value = await work(progress, token);
 			kind = JobOutcomeKind.Completed;
 			path = resultPath?.Invoke(value);
 			return new JobOutcome<T>(JobOutcomeKind.Completed, value, null);
 		}
-		catch (OperationCanceledException) when (job.Token.IsCancellationRequested)
+		catch (OperationCanceledException) when (token.IsCancellationRequested)
 		{
 			kind = JobOutcomeKind.Stopped;
 			return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
@@ -194,23 +208,38 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 		}
 		finally
 		{
+			Waiting.Remove(job);
 			Record(title, kind, path);
 			job.Finish();
-			// Hand over in the same step so a job started right now queues behind the next one instead of jumping ahead.
-			if (Waiting.Count > 0)
+			if (ReferenceEquals(Current, job))
 			{
-				JobViewModel next = Waiting[0];
-				Waiting.RemoveAt(0);
-				next.IsWaiting = false;
-				next.ProgressText = "Starting…";
-				Current = next;
-				next.Gate.TrySetResult();
+				AdvanceQueue();
 			}
-			else
+			if (exclusive)
 			{
-				Current = null;
+				IsExclusive = false;
 			}
 		}
+	}
+
+	private void AdvanceQueue()
+	{
+		// Hand over without an idle gap. A cancelled wait may still have its continuation in the dispatcher queue.
+		while (Waiting.Count > 0)
+		{
+			JobViewModel next = Waiting[0];
+			Waiting.RemoveAt(0);
+			if (next.IsStopping)
+			{
+				continue;
+			}
+			next.IsWaiting = false;
+			next.ProgressText = "Starting…";
+			Current = next;
+			next.Gate.TrySetResult();
+			return;
+		}
+		Current = null;
 	}
 
 	/// <summary>Async work (online look-ups); same rules as the synchronous overload.</summary>

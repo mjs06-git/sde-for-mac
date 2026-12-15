@@ -4,6 +4,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Styling;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -43,6 +44,13 @@ public partial class MainWindow : Window, IDialogs
 		Activated += (_, _) => DifferentiateWithoutColor.Refresh();
 		SetUpWindowDrops();
 		SetUpSidebarReorder();
+		AddHandler(KeyDownEvent, (_, e) =>
+		{
+			if (DataContext is MainViewModel { Jobs.IsExclusive: true })
+			{
+				e.Handled = true;
+			}
+		}, RoutingStrategies.Tunnel);
 		// Tab always moves on; a sheet or the palette keeps Tab inside it and gives focus back when it closes.
 		KeyboardFocus.Attach(this, "SheetLayer", "SheetCard", "PaletteLayer");
 		ContentControl pages = this.FindControl<ContentControl>("PageHost");
@@ -66,9 +74,10 @@ public partial class MainWindow : Window, IDialogs
 	private void ShowPageToolbar(object page, Control view)
 	{
 		ContentControl bar = this.FindControl<ContentControl>("PageToolbar");
+		Control toolbar = view is null ? null : PageChrome.GetToolbar(view);
 		bar.Content = null;
-		bar.DataContext = page;
-		bar.Content = view is null ? null : PageChrome.GetToolbar(view);
+		bar.DataContext = toolbar == null ? null : page;
+		bar.Content = toolbar;
 	}
 
 	/// <summary>The structures open in windows of their own (Open in New Window); set once the window has its view model.</summary>
@@ -169,30 +178,15 @@ public partial class MainWindow : Window, IDialogs
 	/// </summary>
 	private void SetUpSidebarReorder()
 	{
-		Point? pressed = null;
-		PointerPressedEventArgs press = null;
-		object row = null;
 		DragDrop.SetAllowDrop(SourceList, true);
 		static object RowUnder(object source) =>
 			(source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext is PinnedRowViewModel or SavedViewRowViewModel ? ((source as Visual).FindAncestorOfType<Button>(includeSelf: true)).DataContext : null;
-		SourceList.AddHandler(PointerPressedEvent, (_, e) =>
+		FileDragOut.AttachDragHandler(SourceList, RowUnder, async (row, press) =>
 		{
-			row = RowUnder(e.Source);
-			pressed = row != null && e.GetCurrentPoint(SourceList).Properties.IsLeftButtonPressed ? e.GetPosition(SourceList) : null;
-			press = e;
-		}, RoutingStrategies.Tunnel, handledEventsToo: true);
-		SourceList.AddHandler(PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Bubble, handledEventsToo: true);
-		SourceList.AddHandler(PointerMovedEvent, async (_, e) =>
-		{
-			if (pressed is not Point start || row == null || Math.Abs(e.GetPosition(SourceList).Y - start.Y) + Math.Abs(e.GetPosition(SourceList).X - start.X) < 8)
-			{
-				return;
-			}
-			pressed = null;
 			DataTransfer data = new DataTransfer();
 			data.Add(DataTransferItem.Create(SidebarRowFormat, row));
 			await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move);
-		}, RoutingStrategies.Bubble, handledEventsToo: true);
+		});
 		SourceList.AddHandler(DragDrop.DragOverEvent, (_, e) =>
 		{
 			if (e.DataTransfer.TryGetValue(SidebarRowFormat) is object dragged)
@@ -216,15 +210,18 @@ public partial class MainWindow : Window, IDialogs
 	private static IReadOnlyList<string> DraggedPaths(DragEventArgs e) =>
 		e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => p != null).ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
 
-	/// <summary>True when window-level drops are ignored: a sheet or the command palette is showing.</summary>
-	private static bool DropsBlocked(MainViewModel main) => main.Sheets.HasSheet || main.Palette.IsOpen;
+	/// <summary>True when a sheet, the command palette or a database transition blocks window-level drops.</summary>
+	private static bool DropsBlocked(MainViewModel main) => main.Sheets.HasSheet || main.Palette.IsOpen || main.Jobs.IsExclusive;
 
 	private void OnWindowDragOver(object sender, DragEventArgs e)
 	{
 		if (FileDragOut.InProgress)
 		{
-			// A file dragged out of SDE is not an import.
-			e.DragEffects = DragDropEffects.None;
+			// Keep the editor's answer when a photo handle is dragged to another card.
+			if (!e.Handled || e.DragEffects != DragDropEffects.Move || !e.DataTransfer.Contains(AssessmentEditorView.PhotoFormat))
+			{
+				e.DragEffects = DragDropEffects.None;
+			}
 			HideDropOverlay();
 			return;
 		}
@@ -327,7 +324,11 @@ public partial class MainWindow : Window, IDialogs
 		{
 			AddPageShortcuts(main);
 			ShowSidebar(main, animate: false);
-			Closed += (_, _) => main.CancelLayoutSave();
+			Closed += (_, _) =>
+			{
+				main.CancelLayoutSave();
+				main.Editor?.Photos.Clear();
+			};
 			// Structure windows share these services; they close with this window and when another database replaces the open one.
 			StructureWindows = new StructureWindowHost(main.Services);
 			main.StructureWindowOpener = id => StructureWindows.Open(id);
@@ -393,7 +394,13 @@ public partial class MainWindow : Window, IDialogs
 	internal static List<NativeMenuItem> RecentItems(MainViewModel main)
 	{
 		List<NativeMenuItem> items = main.RecentDatabases
-			.Select(path => new NativeMenuItem(Path.GetFileName(path)) { Command = main.Settings.OpenRecentCommand, CommandParameter = path, ToolTip = path })
+			.Select(path =>
+			{
+				NativeMenuItem item = new NativeMenuItem(Path.GetFileName(path)) { CommandParameter = path, ToolTip = path };
+				// Imports replace Settings without rebuilding the recent databases menus.
+				item.Bind(NativeMenuItem.CommandProperty, new Binding($"{nameof(MainViewModel.Settings)}.{nameof(SettingsViewModel.OpenRecentCommand)}") { Source = main });
+				return item;
+			})
 			.ToList();
 		if (items.Count == 0)
 		{
