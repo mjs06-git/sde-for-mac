@@ -1,9 +1,13 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using NetTopologySuite.Geometries;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.Views;
+using Sde.Core.Depth;
+using Sde.Core.Records;
+using Sde.Data;
 using Page = Sde.App.ViewModels.Page;
 
 namespace Sde.App.Tests;
@@ -98,6 +102,129 @@ public class MapWebParityTests
 		// Metres per pixel of MapLibre zoom 15 (a 512 pixel world), not of Classic's 256 pixel zoom 15 (twice as much).
 		Assert.Equal(2 * 20037508.342789244 / (512 * Math.Pow(2, 15)), scene.Resolution, 6);
 		Assert.Equal(15, view.Map.Zoom - 1, 6);
+	}
+
+	[AvaloniaFact]
+	public void ViewChanges_PreserveContinuousBoundsAndRejectInvalidValues()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":-179,"zoom":5,"minLon":-181,"minLat":9,"maxLon":-177,"maxLat":11}""");
+		MapExtent extent = ui.Main.Map.ViewExtent;
+		Assert.Equal(-181, extent.MinLongitude);
+		Assert.Equal(-177, extent.MaxLongitude);
+		Assert.Equal(-179, view.Map.CenterLongitude, 6);
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":181,"zoom":5,"minLon":179,"minLat":9,"maxLon":183,"maxLat":11}""");
+		Assert.Equal(extent, ui.Main.Map.ViewExtent);
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":-179,"zoom":1e999,"minLon":-181,"minLat":9,"maxLon":-177,"maxLat":11}""");
+		Assert.Equal(extent, ui.Main.Map.ViewExtent);
+	}
+
+	internal static void SetUpDateLinePlaces(UiSession ui, Basemap basemap = null)
+	{
+		MapTestSupport.SetUpPlaces(ui, basemap);
+		foreach (PropertyRecord p in ui.Store.GetProperties())
+		{
+			p.Latitude = 10;
+			p.Longitude = p.StreetName switch
+			{
+				"River" => 179.9985m,
+				"Mill Creek" => -179.9985m,
+				_ => 0
+			};
+			ui.Store.SaveProperty(p);
+		}
+		ui.Services.RaiseDataChanged();
+	}
+
+	[AvaloniaFact]
+	public async Task CrossingBoxAndPolygonSelectBothSidesAndSaveALocalZone()
+	{
+		using UiSession ui = new UiSession();
+		SetUpDateLinePlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+		map.SetModeCommand.Execute(MapMode.Select);
+		string ids = string.Join(",", map.Visible.Where(p => Math.Abs(p.Longitude) > 179).Select(p => $"\"{p.Id}\""));
+		const string corners = """
+			[{"lat":9.99,"lon":179.99},{"lat":10.01,"lon":179.99},{"lat":10.01,"lon":180.01},{"lat":9.99,"lon":180.01}]
+			""";
+		Send(view, $$"""{"type":"areaSelected","ids":[{{ids}}],"corners":{{corners}}}""");
+		Assert.Equal(2, map.CheckedCount);
+		Assert.NotNull(map.LastArea);
+		Assert.Equal(0.02, map.LastArea.Max(c => c.Longitude) - map.LastArea.Min(c => c.Longitude), 8);
+
+		Task saving = map.SaveZoneCommand.ExecuteAsync(null);
+		ui.Pump();
+		NameSheetViewModel name = Assert.IsType<NameSheetViewModel>(ui.Main.Sheets.Current);
+		name.Name = "Both banks";
+		name.OkCommand.Execute(null);
+		await saving;
+		MapZoneViewModel zone = Assert.Single(map.Zones);
+		Assert.Equal(2, map.StructuresInZone(zone).Count);
+		MapFeatureLayer layer = map.MapLayers().OfType<MapFeatureLayer>().Single(l => l.Key == "zones");
+		MultiPolygon drawn = Assert.IsType<MultiPolygon>(Assert.Single(layer.Data.Features).Geometry);
+		Assert.Equal(2, drawn.NumGeometries);
+		Assert.Equal(0.0004, drawn.Area, 10);
+		Assert.All(Enumerable.Range(0, 2), i => Assert.InRange(drawn.GetGeometryN(i).EnvelopeInternal.Width, 0, 0.011));
+
+		map.ClearCheckedCommand.Execute(null);
+		map.IsPolygonSelect = true;
+		Send(view, $$"""{"type":"sketchChanged","points":{{corners}},"finished":true}""");
+		Assert.Equal(new[] { -179.9985, 179.9985 }, map.Visible.Where(p => map.SelectedStructures().Contains(p.Id)).Select(p => p.Longitude).Order());
+	}
+
+	[AvaloniaFact]
+	public void DateLineViewSavesAndRestoresBookmarkAndSurvivesModeChanges()
+	{
+		using UiSession ui = new UiSession();
+		SetUpDateLinePlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":179.99,"zoom":13,"minLon":179.96,"minLat":9.98,"maxLon":180.02,"maxLat":10.02}""");
+		map.AddBookmarkCommand.Execute(null);
+		MapBookmarkRecord stored = Assert.Single(ui.Store.GetMapBookmarks());
+		Assert.Equal(179.96, stored.MinX);
+		Assert.Equal(180.02, stored.MaxX);
+		Send(view, """{"type":"setMode","mode":"Edit"}""");
+		Assert.True(map.IsEdit);
+		Assert.Equal(179.99, view.Map.CenterLongitude, 8);
+		Assert.Equal(14, view.Map.Zoom, 8);
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":-179.99,"zoom":14,"minLon":-180.02,"minLat":9.99,"maxLon":-179.97,"maxLat":10.01}""");
+		Send(view, """{"type":"setMode","mode":"Browse"}""");
+		Assert.Equal(MapMode.Browse, map.Mode);
+		Assert.Equal(-179.99, view.Map.CenterLongitude, 8);
+		Assert.Equal(15, view.Map.Zoom, 8);
+		Assert.Single(map.Bookmarks).GoCommand.Execute(null);
+		Assert.Equal(179.99, view.Map.CenterLongitude, 8);
+		Assert.InRange(view.Map.Extent.MaxLongitude - view.Map.Extent.MinLongitude, 0.06 - 1e-8, 0.15);
+	}
+
+	[AvaloniaFact]
+	public void WaterSurfaceUsesTheReportedExtentAndMarksAcrossTheDateLine()
+	{
+		using UiSession ui = new UiSession();
+		MapView view = MapTestSupport.ShowMap(ui);
+		ui.Services.HighWaterMarks.Set(new[]
+		{
+			new HighWaterMark { Id = "west", Latitude = 10, Longitude = 179.998, ElevationFt = 10, DatumName = "NAVD88" },
+			new HighWaterMark { Id = "east", Latitude = 10, Longitude = -179.998, ElevationFt = 20, DatumName = "NAVD88" }
+		}, "seam.csv");
+		ui.Main.Map.ShowWaterSurface = true;
+		Send(view, """{"type":"viewChanged","centerLat":10,"centerLon":-179.999,"zoom":15,"minLon":-180.004,"minLat":9.996,"maxLon":-179.985,"maxLat":10.004}""");
+		bool settled = SpinWait.SpinUntil(() =>
+		{
+			ui.Pump();
+			return !view.Analysis.IsBusy;
+		}, TimeSpan.FromSeconds(10));
+		Assert.True(settled);
+		MapSurfaceResult surface = view.Analysis.Surface;
+		Assert.NotNull(surface?.Overlay);
+		Assert.Equal(-180.004, WebMercator.FromMetres(surface.Overlay.MinX, surface.Overlay.MinY).Longitude, 9);
+		Assert.Equal(-179.985, WebMercator.FromMetres(surface.Overlay.MaxX, surface.Overlay.MaxY).Longitude, 9);
+		Assert.InRange(surface.Edges[0], 10, 10.5);
+		Assert.InRange(surface.Edges[^1], 19.5, 20);
 	}
 
 	[AvaloniaFact]
