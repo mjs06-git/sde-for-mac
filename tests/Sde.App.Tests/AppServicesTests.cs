@@ -269,43 +269,61 @@ public class AppServicesTests
 	[AvaloniaFact]
 	public async Task StoppingAWaitingJob_AsTheRunningOneEnds_DoesNotStickTheQueue()
 	{
-		using UiSession ui = new UiSession();
-		JobRunner jobs = ui.Services.Jobs;
-		ManualResetEventSlim release = new ManualResetEventSlim();
-		ManualResetEventSlim returned = new ManualResetEventSlim();
-		TaskCompletionSource started = new TaskCompletionSource();
-		Task<JobOutcome<int>> first = jobs.RunAsync("First", (p, ct) =>
-		{
-			started.SetResult();
-			release.Wait(TimeSpan.FromSeconds(10));
-			returned.Set();
-			return 1;
-		});
-		await started.Task;
+		JobRunner jobs = new JobRunner(new ErrorPresenter(new SheetHost()));
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		SynchronizationContext previous = SynchronizationContext.Current;
+		using JobContinuations continuations = new JobContinuations();
+		Task<JobOutcome<int>> first;
+		Task<JobOutcome<int>> second;
+		Task<JobOutcome<int>> third;
 		bool secondRan = false;
-		Task<JobOutcome<int>> second = jobs.RunAsync("Second", (p, ct) => { secondRan = true; return 2; });
-		JobViewModel waiting = Assert.Single(jobs.Waiting);
-
-		// The first job's end is queued on the window's thread before Stop on the waiting one is handled: nothing here
-		// yields to the dispatcher in between.
+		try
+		{
+			SynchronizationContext.SetSynchronizationContext(continuations);
+			first = jobs.RunAsync("First", (p, ct) =>
+			{
+				Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+				return 1;
+			});
+			second = jobs.RunAsync("Second", (p, ct) => { secondRan = true; return 2; });
+			third = jobs.RunAsync("Third", (p, ct) => 3);
+		}
+		finally
+		{
+			SynchronizationContext.SetSynchronizationContext(previous);
+		}
+		JobViewModel waiting = jobs.Waiting[0];
 		release.Set();
-		Assert.True(returned.Wait(TimeSpan.FromSeconds(10)));
-		Thread.Sleep(200);
-		waiting.StopCommand.Execute(null);
-		// Stop ends a waiting job on the window's thread before it returns, and the hand-over runs on that thread too,
-		// so the hand-over never finds a stopped job still in the queue.
-		Assert.True(second.IsCompleted);
-		Assert.Empty(jobs.Waiting);
-
+		Action finishFirst = continuations.Take();
+		waiting.Stop();
+		Assert.False(second.IsCompleted);
+		// First finishes before the cancelled wait can leave the queue.
+		finishFirst();
+		Assert.Equal("Third", jobs.Current?.Title);
+		continuations.Take().Invoke(); // Second observes cancellation.
+		continuations.Take().Invoke(); // Third starts.
 		Assert.Equal(JobOutcomeKind.Completed, (await first).Kind);
 		Assert.Equal(JobOutcomeKind.Stopped, (await second).Kind);
 		Assert.False(secondRan);
-		ui.Pump();
+		Assert.Equal(3, (await third.WaitAsync(TimeSpan.FromSeconds(10))).Value);
+		Assert.Null(jobs.Current);
 		Assert.False(jobs.IsBusy);
 		Assert.Empty(jobs.Waiting);
-		Task<JobOutcome<int>> later = jobs.RunAsync("Later", (p, ct) => 3);
-		Assert.Same(later, await Task.WhenAny(later, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)));
-		Assert.True((await later).Completed);
+	}
+
+	private sealed class JobContinuations : SynchronizationContext, IDisposable
+	{
+		private readonly System.Collections.Concurrent.BlockingCollection<Action> _posted = new();
+
+		public override void Post(SendOrPostCallback d, object state) => _posted.Add(() => d(state));
+
+		public Action Take()
+		{
+			Assert.True(_posted.TryTake(out Action continuation, TimeSpan.FromSeconds(10)));
+			return continuation;
+		}
+
+		public void Dispose() => _posted.Dispose();
 	}
 
 	[AvaloniaFact]

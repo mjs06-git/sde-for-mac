@@ -61,6 +61,47 @@ public class CrashRecoveryUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task CheckDatabase_AcceptingAfterOpenRecentLeavesTheNewDatabaseAndItsBackupsAlone()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase other = new TempDatabase();
+		SampleCases.RanchFlood(other.Store);
+		Guid otherId = other.Database.DatabaseId;
+		ui.Services.Open(Path.Combine(ui.Folder, "event.sqlite"));
+		await ui.Services.OpeningBackup;
+		using (SqliteConnection c = ui.Store.Database.Connect())
+		{
+			using SqliteCommand cmd = c.CreateCommand();
+			cmd.CommandText = "PRAGMA foreign_keys = OFF; INSERT INTO AssessmentStatus (AssessmentID, Status) VALUES ('missing', 'Draft')";
+			cmd.ExecuteNonQuery();
+		}
+		TaskCompletionSource<bool> confirm = new TaskCompletionSource<bool>();
+		ui.Dialogs.Answers.Enqueue(confirm.Task);
+		Task checking = ui.Main.CheckDatabaseCommand.ExecuteAsync(null);
+		using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+		while (ui.Dialogs.Confirmations.Count == 0 && !checking.IsCompleted)
+		{
+			await Task.Delay(10, timeout.Token);
+		}
+		Assert.StartsWith("Problems found", Assert.Single(ui.Dialogs.Confirmations));
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(other.Database.FilePath);
+		await ui.Services.OpeningBackup;
+		SdeStore opened = ui.Store;
+		Assert.Equal(other.Database.FilePath, opened.Database.FilePath);
+		List<BackupInfo> before = ui.Services.Backups.List();
+
+		confirm.SetResult(true);
+		await checking.WaitAsync(timeout.Token);
+
+		Assert.Same(opened, ui.Store);
+		Assert.Equal(otherId, SdeDatabase.OpenReadOnly(other.Database.FilePath).DatabaseId);
+		Assert.Equal((1, 1), opened.Counts());
+		Assert.Equal(before, ui.Services.Backups.List());
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("The Database Changed"));
+		Assert.DoesNotContain(ui.Dialogs.Notifications, n => n.StartsWith("Backup restored"));
+	}
+
+	[AvaloniaFact]
 	public async Task CheckDatabase_WhenTheChoiceIsNo_RestoresNothing()
 	{
 		using UiSession ui = new UiSession();

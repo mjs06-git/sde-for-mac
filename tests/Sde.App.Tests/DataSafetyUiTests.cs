@@ -359,6 +359,116 @@ public class DataSafetyUiTests
 		}
 	}
 
+	[AvaloniaTheory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void SecondCopy_RejectsOldFolderAndOutOfOrderCompletions(bool oldSuccess)
+	{
+		using UiSession ui = new UiSession();
+		AppServices app = ui.Services;
+		app.Open(Path.Combine(ui.Folder, "source.sqlite"));
+		app.OpeningBackup.GetAwaiter().GetResult();
+		string first = Directory.CreateDirectory(Path.Combine(ui.Folder, "First")).FullName;
+		string next = Directory.CreateDirectory(Path.Combine(ui.Folder, "Next")).FullName;
+		app.SetSecondBackupFolder(first);
+		BackupService old = app.Backups;
+		string id = ui.Store.Database.DatabaseId.ToString();
+		old.SecondCopied(true);
+		Assert.NotNull(app.Settings.SecondBackups[id].LastCopied);
+		Post(old);
+		app.SetSecondBackupFolder(next);
+		Assert.Equal("Nothing copied yet", ui.Main.Settings.SecondBackupStatus);
+		Post(app.Backups);
+		app.Backups.SecondCopied(!oldSuccess);
+		ui.Pump();
+		AssertCurrent();
+
+		// The old registration stays invalid even after choosing its folder again.
+		app.SetSecondBackupFolder(first);
+		old.SecondCopied(oldSuccess);
+		Assert.Empty(app.Settings.SecondBackups);
+		app.Backups.SecondCopied(!oldSuccess);
+		AssertCurrent();
+
+		BackupService source = app.Backups;
+		string copy = Path.Combine(ui.Folder, "copy", "new-name.sqlite");
+		DatabaseFiles.Copy(ui.Store.Database, copy);
+		app.Open(copy);
+		app.OpeningBackup.GetAwaiter().GetResult();
+		ui.Pump();
+		Assert.Equal(id, ui.Store.Database.DatabaseId.ToString());
+		app.Settings.SecondBackups.Clear();
+		app.Backups.SecondCopied(!oldSuccess);
+		Post(source);
+		ui.Pump();
+		AssertCurrent();
+
+		void Post(BackupService service)
+		{
+			Thread worker = new Thread(() => service.SecondCopied(oldSuccess));
+			worker.Start();
+			worker.Join();
+		}
+
+		void AssertCurrent()
+		{
+			SecondBackupState state = app.Settings.SecondBackups[id];
+			Assert.Equal(app.Backups.Second.BackupsFolder, state.Destination);
+			Assert.Equal(!oldSuccess, state.LastCopied.HasValue);
+			Assert.Equal(oldSuccess, state.UnavailableSince.HasValue);
+		}
+	}
+
+	[AvaloniaFact]
+	public void BackupRecheck_WarnsAboutDamageEvenWhenTheSettingsWriteFailsOnTheDispatcher()
+	{
+		using UiSession ui = new UiSession();
+		AppServices app = ui.Services;
+		app.Open(Path.Combine(ui.Folder, "check.sqlite"));
+		app.OpeningBackup.GetAwaiter().GetResult();
+		BackupInfo backup = Assert.Single(app.Backups.List());
+		File.WriteAllText(Path.Combine(backup.Folder, "sde.sqlite"), "damaged");
+		File.WriteAllLines(Path.Combine(backup.Folder, "checked.txt"), new[] { "2001-01-01T00:00:00", "ok" });
+		string block = Directory.CreateDirectory(Path.Combine(ui.Folder, "app-settings.json.tmp")).FullName;
+		try
+		{
+			Thread worker = new Thread(() => app.RunRecheck(app.Backups));
+			worker.Start();
+			worker.Join();
+			ui.Pump();
+			Assert.Contains("1 backup failed", app.Settings.LastBackupCheckResult);
+			Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("A Backup Is Damaged"));
+			Assert.Contains("Couldn't save app settings", File.ReadAllText(AppLog.TodayFile));
+		}
+		finally
+		{
+			Directory.Delete(block);
+		}
+	}
+
+	[AvaloniaFact]
+	public void BackupRecheck_BackgroundResultIsAppliedOnUiThread_AndIgnoredAfterSwitch()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Open(Path.Combine(ui.Folder, "recheck.sqlite"));
+		ui.Services.OpeningBackup.GetAwaiter().GetResult();
+		Sde.Data.BackupService old = ui.Services.Backups;
+		ui.Services.Settings.LastBackupCheck = null;
+		Thread first = new Thread(() => ui.Services.RunRecheck(old));
+		first.Start();
+		first.Join();
+		Assert.Null(ui.Services.Settings.LastBackupCheck);
+		ui.Services.Open(Path.Combine(ui.Folder, "recheck-other.sqlite"));
+		ui.Pump();
+		Assert.Null(ui.Services.Settings.LastBackupCheck);
+		Thread second = new Thread(() => ui.Services.RunRecheck(ui.Services.Backups));
+		second.Start();
+		second.Join();
+		Assert.Null(ui.Services.Settings.LastBackupCheck);
+		ui.Pump();
+		Assert.NotNull(ui.Services.Settings.LastBackupCheck);
+	}
+
 	[AvaloniaFact]
 	public async Task BackupRecheck_RemembersWhatItFound_ForSettings()
 	{
