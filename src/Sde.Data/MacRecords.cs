@@ -15,6 +15,9 @@ public sealed class SaveContext
 	/// <summary>Where the change came from: App, Bulk edit, Import, Phone, Restore, ...</summary>
 	public string Via { get; init; } = SaveVia.App;
 
+	/// <summary>The phone queue's id for a photo. Apply records it in the same transaction as the attachment.</summary>
+	public string PhonePhotoUploadId { get; init; }
+
 	/// <summary>Groups the rows of one bulk edit or import, so they can be listed and reverted together. Never merged.</summary>
 	public string BatchId { get; init; }
 
@@ -44,6 +47,7 @@ public sealed class SaveContext
 	{
 		User = User,
 		Via = Via,
+		PhonePhotoUploadId = PhonePhotoUploadId,
 		BatchId = BatchId,
 		AllowLocked = AllowLocked,
 		Event = Event,
@@ -65,6 +69,7 @@ public sealed class SaveContext
 	{
 		User = User,
 		Via = Via,
+		PhonePhotoUploadId = PhonePhotoUploadId,
 		BatchId = Guid.NewGuid().ToString("N"),
 		AllowLocked = AllowLocked,
 		Event = Event,
@@ -196,6 +201,9 @@ public sealed class EditHistoryRecord
 	public string OldValue { get; set; }
 
 	public string NewValue { get; set; }
+
+	/// <summary>The structure actually edited through an assessment. Unlike PropertyID it never follows a merge.</summary>
+	public Guid? OriginalPropertyID { get; set; }
 
 	[NotMapped] public bool IsEvent => Field == null;
 }
