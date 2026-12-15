@@ -32,11 +32,18 @@ public sealed class DatabaseLease : IDisposable
 	/// <summary>A shared lease, as every copy of SDE takes while a database is open; null while someone has it to themselves (a restore is running).</summary>
 	public static DatabaseLease TryShared(string lockPath) => TryTake(lockPath, exclusive: false);
 
+	/// <summary>Acquires a shared lease and reports file access errors separately from lock contention.</summary>
+	public static DatabaseLease TryShared(string lockPath, out Exception error) => TryTake(lockPath, exclusive: false, out error);
+
 	/// <summary>The lease to itself; null while any other copy of SDE has the database open.</summary>
 	public static DatabaseLease TryExclusive(string lockPath) => TryTake(lockPath, exclusive: true);
 
 	private static DatabaseLease TryTake(string lockPath, bool exclusive)
+		=> TryTake(lockPath, exclusive, out _);
+
+	private static DatabaseLease TryTake(string lockPath, bool exclusive, out Exception error)
 	{
+		error = null;
 		if (OperatingSystem.IsWindows())
 		{
 			return null;
@@ -46,13 +53,20 @@ public sealed class DatabaseLease : IDisposable
 		{
 			file = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
 		}
-		catch (IOException)
+		catch (IOException ex)
 		{
-			// .NET takes a shared lock itself when it opens a file; that fails while someone holds it exclusively.
+			// FileStream takes a shared lock on open. EWOULDBLOCK means someone has
+			// the exclusive lease, just as when the explicit flock below would block.
+			int wouldBlock = OperatingSystem.IsMacOS() ? 35 : 11;
+			if (ex.HResult != wouldBlock)
+			{
+				error = ex;
+			}
 			return null;
 		}
-		catch (UnauthorizedAccessException)
+		catch (UnauthorizedAccessException ex)
 		{
+			error = ex;
 			return null;
 		}
 		DatabaseLease lease = new DatabaseLease(file, exclusive);
