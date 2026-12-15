@@ -22,6 +22,85 @@ public class CommunityProfileUiTests
 		return (CommunityProfileSheetViewModel)ui.Main.Sheets.Current;
 	}
 
+	private static string MethodsFile(UiSession ui)
+	{
+		string path = Path.Combine(ui.Folder, "methods.sdeprofile");
+		CommunityProfileFile.Write(path, new CommunityProfile
+		{
+			Methods = new Sde.Core.MethodsSettings { SubstantialPercent = 43m, ClosePercent = 35m },
+		});
+		return path;
+	}
+
+	[AvaloniaFact]
+	public async Task ApplyAfterOpenRecent_LeavesBothDatabasesAndTheirBackupsAlone()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase other = new TempDatabase();
+		ui.Services.Open(Path.Combine(ui.Folder, "first.sqlite"));
+		await ui.Services.OpeningBackup;
+		SdeStore source = ui.Store;
+		BackupService backups = ui.Services.Backups;
+		Task import = ui.Main.ImportExport.ImportCommunityProfileFrom(MethodsFile(ui));
+		CommunityProfileSheetViewModel sheet = await NextSheet(ui);
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(other.Database.FilePath);
+		await ui.Services.OpeningBackup;
+		Assert.NotSame(source, ui.Store);
+		await sheet.RunCommand.ExecuteAsync(null);
+		await import;
+		Assert.Equal(50m, source.GetMethods().SubstantialPercent);
+		Assert.Equal(50m, ui.Store.GetMethods().SubstantialPercent);
+		Assert.DoesNotContain(backups.List().Concat(ui.Services.Backups.List()), b => b.Reason == "before profile import");
+		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("Database Changed"));
+	}
+
+	[AvaloniaFact]
+	public async Task OnceBackupStarts_CancelAndEscapeCannotSkipRefreshOrAllowASwitch()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase other = new TempDatabase();
+		ui.Services.Open(Path.Combine(ui.Folder, "source.sqlite"));
+		await ui.Services.OpeningBackup;
+		ui.Services.SetSecondBackupFolder(Directory.CreateDirectory(Path.Combine(ui.Folder, "second")).FullName);
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		TaskCompletionSource backup = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		ui.Services.Backups.SecondCopied = _ =>
+		{
+			backup.TrySetResult();
+			release.Wait(TimeSpan.FromSeconds(15));
+		};
+		Task import = ui.Main.ImportExport.ImportCommunityProfileFrom(MethodsFile(ui));
+		CommunityProfileSheetViewModel sheet = await NextSheet(ui);
+		ui.Main.ShowCommand.Execute(Page.Settings);
+		ui.Main.Settings.Show(SettingsCategory.Methods);
+		bool refreshedWhileBusy = false;
+		ui.Services.DataChanged += () => refreshedWhileBusy = ui.Services.Jobs.IsBusy && ui.Main.Settings.Methods.SubstantialPercent == 43m;
+		Task applying = sheet.RunCommand.ExecuteAsync(null);
+		try
+		{
+			await backup.Task.WaitAsync(TimeSpan.FromSeconds(10));
+			sheet.CancelCommand.Execute(null);
+			ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+			Assert.False(sheet.CanCancel);
+			Assert.Same(sheet, ui.Main.Sheets.Current);
+			Assert.False(import.IsCompleted);
+			Assert.False(ui.Services.Open(other.Database.FilePath));
+		}
+		finally
+		{
+			release.Set();
+		}
+		await applying;
+		await import;
+		Assert.True(refreshedWhileBusy);
+		Assert.Equal(43m, ui.Store.GetMethods().SubstantialPercent);
+		Assert.Same(ui.Main.Settings, ui.Main.CurrentPage);
+		Assert.Equal(43m, ui.Main.Settings.Methods.SubstantialPercent);
+		Assert.Single(ui.Dialogs.Notifications, n => n.StartsWith("Community profile imported", StringComparison.Ordinal));
+		Assert.Single(ui.Services.Backups.List(), b => b.Reason == "before profile import");
+		Assert.False(ui.Main.Sheets.HasSheet);
+	}
+
 	[AvaloniaFact]
 	public async Task ExportTheSections_ThenImportOnlySomeOfThem_ReplacingThoseAndLeavingTheRest()
 	{

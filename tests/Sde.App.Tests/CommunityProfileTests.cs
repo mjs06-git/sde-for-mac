@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using Newtonsoft.Json.Linq;
 using Sde.App.Services;
 using Sde.Core;
@@ -103,6 +105,47 @@ public sealed class CommunityProfileTests : IDisposable
 
 	private static CommunityProfile Read(Mac on, string path) => CommunityProfileFile.Read(path, on.Store.Reference);
 
+	[Theory]
+	[InlineData("format", "FORMAT")]
+	[InlineData("FORMAT", "format")]
+	[InlineData("formatVersion", "FORMATVERSION")]
+	[InlineData("FORMATVERSION", "formatVersion")]
+	public void ConflictingHeaderSpellings_AreRejectedInEitherOrder(string first, string second)
+	{
+		Mac mac = NewMac();
+		bool version = first.Length > "format".Length;
+		JObject json = new JObject
+		{
+			[version ? "Format" : "FormatVersion"] = version ? new JValue(CommunityProfile.FormatName) : new JValue(1),
+			[first] = version ? new JValue(1) : new JValue(CommunityProfile.FormatName),
+			[second] = version ? new JValue(2) : new JValue("another format"),
+			["TaxFactors"] = new JObject { ["2025"] = 1.25m },
+		};
+		CommunityProfileException ex = Assert.Throws<CommunityProfileException>(() => CommunityProfileFile.Parse(json.ToString(), mac.Store.Reference));
+		Assert.Contains("more than once", ex.Message);
+	}
+
+	[Fact]
+	public void LegacyCostSet_ExplainsHowToCorrectOrOmitItWithoutChangingTheSavedRow()
+	{
+		Mac mac = NewMac();
+		mac.Store.SaveCostDataSet("Legacy", 2025, "Test", 1m, new List<CostDataRowRecord>
+		{
+			new CostDataRowRecord { StructureTypeID = 1, StoriesID = 101, CostPerSqFt = 115m },
+		});
+		CommunityProfileException ex = Assert.Throws<CommunityProfileException>(() => ExportAll(mac));
+		Assert.Contains("Legacy", ex.Message);
+		Assert.Contains("corrected CSV", ex.Message);
+		Assert.Contains("uncheck Cost data sets", ex.Message);
+		string path = Path.Combine(_folder, "remaining.sdeprofile");
+		mac.Service.Export(path, CommunityProfileService.AllSections.Where(s => s != ProfileSection.CostData).ToList());
+		CommunityProfile remaining = Read(mac, path);
+		Assert.Null(remaining.CostDataSets);
+		Assert.Equal(5, remaining.Sections.Count);
+		StoredCostData saved = mac.Store.GetCostDataSet(Assert.Single(mac.Store.GetCostDataSets()).SetID);
+		Assert.Equal(101, Assert.Single(saved.Rows).StoriesID);
+	}
+
 	[Fact]
 	public void ExportThenImport_IntoAFreshDatabase_ReproducesEverySection()
 	{
@@ -202,6 +245,236 @@ public sealed class CommunityProfileTests : IDisposable
 	}
 
 	[Fact]
+	public void RepeatedImportsInTheSameSecond_KeepBothSetsOfReplacedFiles()
+	{
+		Mac target = NewMac();
+		Directory.CreateDirectory(target.Templates);
+		string templateName = "Letter.docx";
+		string current = Path.Combine(target.Templates, templateName);
+		File.WriteAllBytes(current, Docx("original"));
+		BackupService backup = new BackupService(target.Db.Database, clock: () => new DateTime(2026, 9, 14, 12, 0, 0));
+		CommunityProfileService service = new CommunityProfileService(target.Store, target.Tables, target.Templates, () => backup);
+		CommunityProfile first = new CommunityProfile { LetterTemplates = new List<ProfileLetterTemplate> { new() { Name = templateName, Content = Docx("first") } } };
+		CommunityProfile second = new CommunityProfile { LetterTemplates = new List<ProfileLetterTemplate> { new() { Name = templateName, Content = Docx("second") } } };
+
+		ProfileApplyResult firstResult = service.Apply(first, CommunityProfileService.AllSections);
+		ProfileApplyResult secondResult = service.Apply(second, CommunityProfileService.AllSections);
+
+		string[] archives = Directory.GetDirectories(target.Templates, "Replaced 2026-09-14 120000*");
+		Assert.Equal(2, archives.Length);
+		Assert.Contains(archives, path => firstResult.ReplacedFolderNote.Contains(path, StringComparison.Ordinal) && File.ReadAllBytes(Path.Combine(path, templateName)).SequenceEqual(Docx("original")));
+		Assert.Contains(archives, path => secondResult.ReplacedFolderNote.Contains(path, StringComparison.Ordinal) && File.ReadAllBytes(Path.Combine(path, templateName)).SequenceEqual(Docx("first")));
+		Assert.Equal(Docx("second"), File.ReadAllBytes(current));
+	}
+
+	[Fact]
+	public void AStagingFailure_LeavesLiveFilesAndTheDatabaseUnchanged()
+	{
+		Mac target = NewMac();
+		target.Store.SaveView("Mine", "{}");
+		target.Tables.Save(Table(target, "Mine"));
+		File.WriteAllText(target.Templates, "This path is a file.");
+		CommunityProfile profile = Read(target, ExportAll(FullMac()));
+
+		Assert.ThrowsAny<IOException>(() => target.Service.Apply(profile, CommunityProfileService.AllSections));
+
+		Assert.Equal("Mine", Assert.Single(target.Store.GetSavedViews()).Name);
+		Assert.Equal(new[] { "Mine" }, target.Tables.Names());
+		Assert.Empty(Directory.GetDirectories(target.Tables.Folder));
+		Assert.Equal("This path is a file.", File.ReadAllText(target.Templates));
+	}
+
+	[Fact]
+	public void AFileReplacementFailure_RestoresBothFoldersAndLeavesTheDatabaseUnchanged()
+	{
+		Mac target = NewMac();
+		target.Store.SaveView("Mine", "{}");
+		target.Tables.Save(Table(target, "Mine"));
+		string oldTable = File.ReadAllText(target.Tables.PathFor("Mine"));
+		string oldTemplate = Path.Combine(target.Templates, "Mine.docx");
+		string blocked = Path.Combine(target.Templates, "Not damaged.docx");
+		Directory.CreateDirectory(blocked);
+		File.WriteAllBytes(oldTemplate, Docx("mine"));
+		CommunityProfile profile = Read(target, ExportAll(FullMac()));
+
+		Exception error = Record.Exception(() => target.Service.Apply(profile, CommunityProfileService.AllSections));
+
+		Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+		Assert.Equal("Mine", Assert.Single(target.Store.GetSavedViews()).Name);
+		Assert.Equal(50m, target.Store.GetMethods().SubstantialPercent);
+		Assert.Empty(target.Store.GetCostDataSets());
+		Assert.Empty(target.Store.GetTaxFactors());
+		Assert.Equal(new[] { "Mine" }, target.Tables.Names());
+		Assert.Equal(oldTable, File.ReadAllText(target.Tables.PathFor("Mine")));
+		Assert.Equal(oldTemplate, Assert.Single(Directory.GetFiles(target.Templates, "*.docx")));
+		Assert.Equal(Docx("mine"), File.ReadAllBytes(oldTemplate));
+		Assert.Equal(blocked, Assert.Single(Directory.GetDirectories(target.Templates)));
+		Assert.Empty(Directory.GetDirectories(target.Tables.Folder));
+
+		Directory.Delete(blocked);
+		target.Service.Apply(profile, CommunityProfileService.AllSections);
+		Assert.Equal(45m, target.Store.GetMethods().SubstantialPercent);
+		Assert.Equal(Docx("two"), File.ReadAllBytes(blocked));
+	}
+
+	[Fact]
+	public async Task AnInterruptedImportRecoversItsFilesWhenTheDatabaseDidNotCommit()
+	{
+		// Run the same test alone in a scratch process. Exit during SQLite's insert, bypassing catch and finally.
+		const string worker = "SDE_TEST_PROFILE_WORKER";
+		if (Environment.GetEnvironmentVariable(worker) is string token)
+		{
+			Assert.True(Guid.TryParseExact(token, "N", out _));
+			string folder = Path.Combine(Path.GetTempPath(), "sde-test-" + token);
+			Directory.Delete(_folder);
+			SdeStore store = new SdeStore(SdeDatabase.Open(Path.Combine(folder, "sde.sqlite")));
+			CommunityProfileService service = new CommunityProfileService(store, new DepthTables(Path.Combine(folder, "Depth Tables")),
+				Path.Combine(folder, "Letter Templates"), () => null);
+			CommunityProfile profile = CommunityProfileFile.Read(Path.Combine(folder, "incoming.sdeprofile"), store.Reference);
+			store.Clock = () =>
+			{
+				Environment.Exit(79);
+				return DateTime.Now;
+			};
+			service.Apply(profile, CommunityProfileService.AllSections);
+			Assert.Fail("The worker did not reach the insert.");
+		}
+
+		Mac target = NewMac();
+		target.Store.SaveView("Mine", "{}");
+		target.Tables.Save(Table(target, "Mine"));
+		Directory.CreateDirectory(target.Templates);
+		string template = Path.Combine(target.Templates, "Not damaged.docx");
+		File.WriteAllBytes(template, Docx("original"));
+		FullMac().Service.Export(Path.Combine(target.Db.Folder, "incoming.sdeprofile"), CommunityProfileService.AllSections);
+		ProcessStartInfo start = new ProcessStartInfo("dotnet")
+		{
+			ArgumentList =
+			{
+				typeof(CommunityProfileTests).Assembly.Location, "-method",
+				typeof(CommunityProfileTests).FullName + "." + nameof(AnInterruptedImportRecoversItsFilesWhenTheDatabaseDidNotCommit),
+			},
+			RedirectStandardOutput = true,
+			RedirectStandardError = true,
+		};
+		start.Environment[worker] = Path.GetFileName(target.Db.Folder)["sde-test-".Length..];
+		using Process process = Process.Start(start);
+		CancellationToken cancellation = TestContext.Current.CancellationToken;
+		Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation);
+		Task<string> error = process.StandardError.ReadToEndAsync(cancellation);
+		try
+		{
+			await process.WaitForExitAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(30), cancellation);
+			Assert.True(process.ExitCode == 79, await output + await error);
+		}
+		finally
+		{
+			if (!process.HasExited)
+			{
+				process.Kill();
+			}
+		}
+		Assert.Equal(Docx("two"), File.ReadAllBytes(template));
+		Assert.DoesNotContain("Mine", target.Tables.Names());
+		Assert.Equal("Mine", Assert.Single(target.Store.GetSavedViews()).Name);
+		Assert.Equal(50m, target.Store.GetMethods().SubstantialPercent);
+
+		Mac other = NewMac();
+		CommunityProfileService wrong = new CommunityProfileService(other.Store, target.Tables, target.Templates, () => null);
+		Assert.Throws<CommunityProfileException>(wrong.RecoverFiles);
+		ProfileFileJournal journal = new ProfileFileJournal(target.Store, target.Tables.Folder, target.Templates);
+		using (journal.TakeLock())
+		{
+			Assert.Throws<IOException>(target.Service.RecoverFiles);
+		}
+		Assert.Equal(Docx("two"), File.ReadAllBytes(template));
+		target.Service.RecoverFiles();
+		target.Service.RecoverFiles();
+		Assert.Equal(Docx("original"), File.ReadAllBytes(template));
+		Assert.Equal("Mine", Assert.Single(target.Tables.Names()));
+		Assert.Single(Directory.GetFiles(target.Templates, "*.docx"));
+	}
+
+	[Fact]
+	public void ACommittedImportWithAPendingJournalKeepsTheNewFiles()
+	{
+		Mac target = NewMac();
+		Guid id = Guid.NewGuid();
+		string staged = Directory.CreateDirectory(Path.Combine(target.Templates, ProfileFileJournal.StageName(id))).FullName;
+		Directory.CreateDirectory(Path.Combine(target.Templates, "Replaced test"));
+		string live = Path.Combine(target.Templates, "Letter.docx");
+		File.WriteAllBytes(live, Docx("before"));
+		File.WriteAllBytes(Path.Combine(staged, "Letter.docx"), Docx("after"));
+		ProfileFileJournal journal = new ProfileFileJournal(target.Store, target.Tables.Folder, target.Templates);
+		List<ProfileFileJournal.Replacement> plan = new()
+		{
+			ProfileFileJournal.Describe(".docx", "Replaced test", new[] { live }, staged),
+		};
+		journal.Begin(id, plan);
+		journal.Publish(id, plan);
+		CommunityProfile profile = new CommunityProfile { TaxFactors = new Dictionary<int, decimal> { [2026] = 1.2m } };
+		target.Store.ApplyProfile(profile, CommunityProfileService.AllSections, id);
+		target.Service.RecoverFiles();
+		Assert.False(journal.Pending);
+		Assert.Equal(Docx("after"), File.ReadAllBytes(live));
+		Assert.Equal(1.2m, target.Store.GetTaxFactors()[2026]);
+		Assert.Equal(Docx("before"), File.ReadAllBytes(Path.Combine(target.Templates, "Replaced test", "Letter.docx")));
+	}
+
+	[Fact]
+	public void AFailedRollbackKeepsTheOriginalAndDoesNotOverwriteANewerFile()
+	{
+		Mac target = NewMac();
+		Directory.CreateDirectory(target.Templates);
+		string live = Path.Combine(target.Templates, "Not damaged.docx");
+		File.WriteAllBytes(live, Docx("before"));
+		CommunityProfile profile = Read(target, ExportAll(FullMac()));
+		target.Store.Clock = () =>
+		{
+			File.WriteAllBytes(live, Docx("edited outside SDE"));
+			throw new IOException("Synthetic database failure");
+		};
+		CommunityProfileException failure = Assert.Throws<CommunityProfileException>(() => target.Service.Apply(profile, CommunityProfileService.AllSections));
+		Assert.Contains("Replaced folders", failure.Message);
+		Assert.Equal(Docx("edited outside SDE"), File.ReadAllBytes(live));
+		string archive = Assert.Single(Directory.GetDirectories(target.Templates, "Replaced *"));
+		Assert.Equal(Docx("before"), File.ReadAllBytes(Path.Combine(archive, "Not damaged.docx")));
+		Assert.Throws<IOException>(target.Service.RecoverFiles);
+		File.WriteAllBytes(live, Docx("two"));
+		target.Service.RecoverFiles();
+		Assert.Equal(Docx("before"), File.ReadAllBytes(live));
+		Assert.Equal(50m, target.Store.GetMethods().SubstantialPercent);
+	}
+
+	[Fact]
+	public void ADatabaseFailure_RollsBackPublishedFilesInBothFolders()
+	{
+		Mac target = NewMac();
+		target.Store.SaveView("Mine", "{}");
+		target.Tables.Save(Table(target, "Mine"));
+		Directory.CreateDirectory(target.Templates);
+		string oldTemplate = Path.Combine(target.Templates, "Mine.docx");
+		File.WriteAllBytes(oldTemplate, Docx("mine"));
+		CommunityProfile profile = Read(target, ExportAll(FullMac()));
+		using (SqliteConnection c = target.Db.Database.Connect())
+		{
+			using SqliteCommand command = c.CreateCommand();
+			command.CommandText = "CREATE TRIGGER fail_profile BEFORE INSERT ON SavedView BEGIN SELECT RAISE(ABORT, 'test write failure'); END";
+			command.ExecuteNonQuery();
+		}
+
+		Assert.Throws<SqliteException>(() => target.Service.Apply(profile, CommunityProfileService.AllSections));
+
+		Assert.Equal("Mine", Assert.Single(target.Store.GetSavedViews()).Name);
+		Assert.Equal(50m, target.Store.GetMethods().SubstantialPercent);
+		Assert.Equal(new[] { "Mine" }, target.Tables.Names());
+		Assert.Equal(oldTemplate, Assert.Single(Directory.GetFiles(target.Templates, "*.docx")));
+		Assert.Equal(Docx("mine"), File.ReadAllBytes(oldTemplate));
+		Assert.Empty(Directory.GetDirectories(target.Tables.Folder));
+		Assert.Empty(Directory.GetDirectories(target.Templates));
+	}
+
+	[Fact]
 	public void ASectionThatIsEmptyInTheFile_EmptiesTheCurrentOne()
 	{
 		Mac source = NewMac();
@@ -248,8 +521,10 @@ public sealed class CommunityProfileTests : IDisposable
 		Assert.Empty(target.Tables.Names());
 	}
 
-	[Fact]
-	public void TwoTablesThatWouldShareAFileName_AreRefusedBeforeAnythingChanges()
+	[Theory]
+	[InlineData("Riverside A:B", "Riverside A-B")]
+	[InlineData("Import", "Depth table")]
+	public void TwoTablesThatWouldShareAFileName_AreRefusedBeforeAnythingChanges(string firstName, string secondName)
 	{
 		Mac source = FullMac();
 		string path = ExportAll(source);
@@ -257,8 +532,8 @@ public sealed class CommunityProfileTests : IDisposable
 		target.Store.SaveView("Mine", "{\"Search\":\"mine\"}");
 		CommunityProfile profile = Read(target, path);
 		DepthDamageTable first = profile.DepthTables[0];
-		first.Name = "Riverside A:B";
-		profile.DepthTables.Add(new DepthDamageTable { Name = "Riverside A-B", BuildingType = first.BuildingType, Rows = first.Rows });
+		first.Name = firstName;
+		profile.DepthTables.Add(new DepthDamageTable { Name = secondName, BuildingType = first.BuildingType, Rows = first.Rows });
 		bool backedUp = false;
 		CommunityProfileService service = new CommunityProfileService(target.Store, target.Tables, target.Templates, () =>
 		{
@@ -314,6 +589,19 @@ public sealed class CommunityProfileTests : IDisposable
 	}
 
 	[Theory]
+	[InlineData("[]", "1", "isn't an SDE community profile")]
+	[InlineData("{}", "1", "isn't an SDE community profile")]
+	[InlineData("\"SDE community profile\"", "9999999999999999999999999", "isn't a readable SDE community profile")]
+	[InlineData("\"SDE community profile\"", "\"1\"", "which version")]
+	public void MalformedProfileHeaders_ReturnAProfileError(string format, string version, string expected)
+	{
+		Mac mac = NewMac();
+		string path = Path.Combine(_folder, "bad-header.sdeprofile");
+		File.WriteAllText(path, $$"""{"format":{{format}},"formatVersion":{{version}},"SavedViews":[]}""");
+		Assert.Contains(expected, Assert.Throws<CommunityProfileException>(() => Read(mac, path)).Message);
+	}
+
+	[Theory]
 	[InlineData("Methods", "SubstantialPercent", 80, "substantial-damage threshold")]
 	[InlineData("TaxFactors", "2030", 0, "factor for 2030")]
 	[InlineData("TaxFactors", "1500", 1.5, "1500 isn't a damage year")]
@@ -361,6 +649,29 @@ public sealed class CommunityProfileTests : IDisposable
 		Refused(r => r["LetterTemplates"][0]["Name"] = "../evil.docx", "usable template name");
 		Refused(r => r["LetterTemplates"][0]["Name"] = "letter.exe", "usable template name");
 		Refused(r => r["LetterTemplates"][0]["Content"] = Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5 }), "isn't a Word document");
+	}
+
+	[Fact]
+	public void CostSetStoriesMustMatchTheStructureType()
+	{
+		Mac mac = FullMac();
+		JObject root = JObject.Parse(File.ReadAllText(ExportAll(mac)));
+		JToken residential = root["CostDataSets"][0]["Rows"][0];
+		JToken nonResidential = root["CostDataSets"][0]["Rows"][1];
+		residential["StoriesID"] = 101;
+		CommunityProfileException wrongResidential = Assert.Throws<CommunityProfileException>(() => CommunityProfileFile.Parse(root.ToString(), mac.Store.Reference));
+		Assert.Contains("\"1 Story\"", wrongResidential.Message);
+		Assert.Contains("One Story (Standard)", wrongResidential.Message);
+		residential["StoriesID"] = 104;
+
+		nonResidential["StoriesID"] = 104;
+		CommunityProfileException wrongNonResidential = Assert.Throws<CommunityProfileException>(() => CommunityProfileFile.Parse(root.ToString(), mac.Store.Reference));
+		Assert.Contains("\"One Story (Standard)\"", wrongNonResidential.Message);
+		Assert.Contains("1 Story", wrongNonResidential.Message);
+		nonResidential["StoriesID"] = 101;
+
+		CommunityProfile accepted = CommunityProfileFile.Parse(root.ToString(), mac.Store.Reference);
+		Assert.Equal(new[] { 104, 101 }, accepted.CostDataSets[0].Rows.Select(r => r.StoriesID));
 	}
 
 	[Fact]

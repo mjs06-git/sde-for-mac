@@ -1,9 +1,19 @@
+using System.ComponentModel;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Sde.App.Services;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
+using Sde.App.ViewModels.Sheets;
 using Sde.App.Views;
 using Sde.Core;
+using Sde.Data;
 using Page = Sde.App.ViewModels.Page;
 
 namespace Sde.App.Tests;
@@ -18,6 +28,149 @@ public class MethodsSettingsTests
 		ui.Main.Settings.Show(SettingsCategory.Methods);
 		ui.Pump();
 		return ui.Main.Settings.Methods;
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	private static WeakReference ReplaceSettings(UiSession ui, int index)
+	{
+		MethodsSettingsViewModel methods = ui.Main.Settings.Methods;
+		WeakReference previous = new WeakReference(methods);
+		ui.Services.Open(Path.Combine(ui.Folder, $"switch-{index}.sqlite"));
+		return previous;
+	}
+
+	[AvaloniaFact]
+	public void OldMethodsPanels_AreCollectibleAfterDatabaseSwitches()
+	{
+		using UiSession ui = new UiSession();
+		List<WeakReference> previous = new List<WeakReference>();
+		for (int i = 0; i < 3; i++)
+		{
+			previous.Add(ReplaceSettings(ui, i));
+		}
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+		GC.Collect();
+		Assert.All(previous, reference => Assert.False(reference.IsAlive));
+	}
+
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ImportingAProfile_RefreshesMethodsAndReleasesOldSettings(bool settingsVisibleWhenApplied)
+	{
+		using UiSession ui = new UiSession();
+		// Open normally so the live File and Dock menus have a recent database command.
+		ui.Services.Open(Path.Combine(ui.Folder, "profile.sqlite"));
+		await ui.Services.OpeningBackup;
+		SdeStore store = ui.Store;
+		int handlerCount = DatabaseChangedHandlerCount(ui.Services);
+		List<(WeakReference Settings, WeakReference Methods)> previous = new();
+		for (int i = 0; i < 4; i++)
+		{
+			decimal threshold = 46m - i;
+			string path = Path.Combine(ui.Folder, $"methods-{i}.sdeprofile");
+			CommunityProfileFile.Write(path, new CommunityProfile
+			{
+				Methods = new MethodsSettings { SubstantialPercent = threshold, ClosePercent = 35m },
+			});
+			previous.Add(CaptureSettings(ui));
+			await ImportProfile(ui, path, settingsVisibleWhenApplied);
+			Assert.Same(store, ui.Store);
+			Assert.Equal(threshold, store.GetMethods().SubstantialPercent);
+			Assert.Equal(settingsVisibleWhenApplied ? Page.Settings : Page.ImportExport, ui.Main.ActivePage);
+			AssertRecentMenusUseCurrentSettings(ui, store.Database.FilePath);
+			Assert.Equal(handlerCount, DatabaseChangedHandlerCount(ui.Services));
+
+			// The import and its sheet have finished. Give bindings and layout a dispatcher turn with the window still open.
+			await Dispatcher.UIThread.InvokeAsync(ui.Pump, DispatcherPriority.ApplicationIdle);
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+			GC.Collect();
+			Assert.All(previous, old =>
+			{
+				Assert.False(old.Settings.IsAlive, "Old Settings view model is still reachable.");
+				Assert.False(old.Methods.IsAlive, "Old Methods view model is still reachable.");
+			});
+
+			if (!settingsVisibleWhenApplied)
+			{
+				ShowPanel(ui);
+			}
+			AssertCurrentMethods(ui, threshold);
+			Assert.Equal(handlerCount, DatabaseChangedHandlerCount(ui.Services));
+		}
+		GC.KeepAlive(ui.Window);
+	}
+
+	private static int DatabaseChangedHandlerCount(AppServices services)
+	{
+		FieldInfo changed = typeof(AppServices).GetField(nameof(AppServices.DatabaseChanged), BindingFlags.Instance | BindingFlags.NonPublic)!;
+		return ((Action)changed.GetValue(services))?.GetInvocationList().Length ?? 0;
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	private static void AssertRecentMenusUseCurrentSettings(UiSession ui, string path)
+	{
+		NativeMenu file = NativeMenu.GetMenu(ui.Window).Items.OfType<NativeMenuItem>().Single(item => item.Header == "File").Menu;
+		NativeMenu recent = file.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Open Recent").Menu;
+		foreach (NativeMenu menu in new[] { recent, NativeDock.GetMenu(Application.Current) })
+		{
+			NativeMenuItem item = Assert.Single(menu.Items.OfType<NativeMenuItem>(), item => Equals(item.CommandParameter, path));
+			Assert.Same(ui.Main.Settings.OpenRecentCommand, item.Command);
+		}
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	private static (WeakReference Settings, WeakReference Methods) CaptureSettings(UiSession ui)
+	{
+		MethodsSettingsViewModel methods = ShowPanel(ui);
+		return (new WeakReference(ui.Main.Settings), new WeakReference(methods));
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	private static void AssertCurrentMethods(UiSession ui, decimal threshold)
+	{
+		Assert.Same(ui.Main.Settings, ui.Main.CurrentPage);
+		Assert.Null(ui.Window.FindControl<ContentControl>("PageToolbar").DataContext);
+		MethodsPanel panel = ui.Window.GetVisualDescendants().OfType<MethodsPanel>().Single();
+		Assert.True(panel.IsEffectivelyVisible);
+		Assert.Same(ui.Main.Settings.Methods, panel.DataContext);
+		NumericUpDown input = Assert.Single(panel.GetVisualDescendants().OfType<NumericUpDown>(),
+			control => AutomationProperties.GetName(control) == "Substantially damaged at or above (percent)");
+		Assert.Equal(threshold, input.Value);
+	}
+
+	private static async Task ImportProfile(UiSession ui, string path, bool settingsVisibleWhenApplied)
+	{
+		SheetHost sheets = ui.Main.Sheets;
+		TaskCompletionSource<CommunityProfileSheetViewModel> opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		void WatchSheet(object sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName == nameof(SheetHost.Current) && sheets.Current is CommunityProfileSheetViewModel sheet)
+			{
+				opened.TrySetResult(sheet);
+			}
+		}
+		sheets.PropertyChanged += WatchSheet;
+		Task import = ui.Main.OpenExternalAsync(path);
+		try
+		{
+			Assert.Same(opened.Task, await Task.WhenAny(opened.Task, import));
+		}
+		finally
+		{
+			sheets.PropertyChanged -= WatchSheet;
+		}
+		if (settingsVisibleWhenApplied)
+		{
+			ShowPanel(ui);
+		}
+		ui.Pump();
+		await (await opened.Task).RunCommand.ExecuteAsync(null);
+		Assert.Null(sheets.Current);
+		await import;
+		ui.Pump();
 	}
 
 	[AvaloniaFact]
