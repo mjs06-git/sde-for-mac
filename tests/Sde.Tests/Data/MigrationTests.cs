@@ -65,7 +65,7 @@ public class MigrationTests
 		Assert.Equal(1, runs);
 		Assert.Equal("3", versionInCallback);
 		using SqliteConnection c = db.Connect();
-		Assert.Equal("4", c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
+		Assert.Equal(SdeDatabase.MacSchemaVersion.ToString(), c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
 		Assert.Equal(SdeDatabase.SchemaHash, c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'"));
 		Assert.True(c.ExecuteScalar<int>(MarkerSql) > 0);
 
@@ -123,7 +123,7 @@ public class MigrationTests
 	public void AMigrationNotAboveTheStoredVersion_IsSkipped()
 	{
 		using TempDatabase t = new TempDatabase();
-		MakeOlder(t, "4"); // same version, different hash: the schema reruns, but step 4 already ran
+		MakeOlder(t, SdeDatabase.MacSchemaVersion.ToString()); // same version, different hash: the schema reruns, but step 4 already ran
 		int runs = 0;
 
 		SdeDatabase db = SdeDatabase.Open(t.Database.FilePath, null, new[] { Mark(4, onRun: () => runs++) });

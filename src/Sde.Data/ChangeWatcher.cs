@@ -37,16 +37,28 @@ public sealed class ChangeWatcher : IDisposable
 	{
 		_database = database;
 		_connection = database.Connect();
-		_dataVersion = DataVersion();
-		_lastSeq = _connection.ExecuteScalar<long?>("SELECT MAX(Seq) FROM RowVersion") ?? 0;
-		_commits = database.CommitCount;
+		try
+		{
+			_dataVersion = DataVersion();
+			_lastSeq = _connection.ExecuteScalar<long?>("SELECT MAX(Seq) FROM RowVersion") ?? 0;
+			_commits = database.CommitCount;
+		}
+		catch
+		{
+			_connection.Dispose();
+			throw;
+		}
 	}
 
 	/// <summary>What others saved since the last call, or null when nothing did (this copy's own saves don't count).</summary>
-	public ExternalChanges Poll()
+	public ExternalChanges Poll() => Poll(out _);
+
+	/// <summary>Also reports commits with no row versions, including event membership changes.</summary>
+	public ExternalChanges Poll(out bool committed)
 	{
 		long version = DataVersion();
-		if (version == _dataVersion)
+		committed = version != _dataVersion;
+		if (!committed)
 		{
 			return null;
 		}

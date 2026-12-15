@@ -87,7 +87,7 @@ public class ReviewFixTests
 
 		Assert.Throws<AssessmentLockedException>(() => t.Store.Restore("P:p.jpg"));
 		Assert.Empty(t.Store.LoadAssessment(f.Assessment.AssessmentID).Attachments);
-		Assert.Contains(t.Store.GetDeletedItems(), d => d.ItemKey == "P:p.jpg");
+		Assert.Contains(t.Store.GetDeletedItems(), d => d.FileName == "p.jpg");
 	}
 
 	[Fact]

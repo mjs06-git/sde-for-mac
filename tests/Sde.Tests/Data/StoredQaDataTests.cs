@@ -69,7 +69,7 @@ public class StoredQaDataTests
 		SdeDatabase reopened = SdeDatabase.Open(t.Database.FilePath);
 		using SqliteConnection again = reopened.Connect();
 		Assert.Equal(3, CountTables(again));
-		Assert.Equal("4", again.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
+		Assert.Equal(SdeDatabase.MacSchemaVersion.ToString(), again.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
 		Assert.False(SdeDatabase.NeedsUpgrade(t.Database.FilePath));
 	}
 
@@ -83,7 +83,7 @@ public class StoredQaDataTests
 		t.Store.SetTags(f.Property.PropertyID, new[] { tag.TagID });
 		using (SqliteConnection c = t.Database.Connect())
 		{
-			c.Execute(DropNewTables + "UPDATE SchemaInfo SET Value = 'an earlier v3.5 schema' WHERE Key = 'MacSchemaHash';");
+			c.Execute(DropNewTables + "UPDATE SchemaInfo SET Value = '4' WHERE Key = 'MacSchemaVersion'; UPDATE SchemaInfo SET Value = 'an earlier v3.5 schema' WHERE Key = 'MacSchemaHash';");
 			Assert.Equal("4", c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
 			Assert.Equal(0, CountTables(c));
 		}
