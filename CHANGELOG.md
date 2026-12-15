@@ -12,6 +12,8 @@ Fixes for problems left over from the 4.0.1 audit and found in checks of the run
 change to the database or FEMA's calculation. See the
 [release](https://github.com/mjs06-git/sde-for-mac/releases/tag/v4.0.2).
 
+- Set the version to 4.0.2, with its changelog and test record
+  ([#138](https://github.com/mjs06-git/sde-for-mac/pull/138)).
 - Keep the app open when a photo is dragged by its handle
   ([#136](https://github.com/mjs06-git/sde-for-mac/pull/136)).
 - Click and drag past the date line, keep numbered street names, take event teams off under All events, and keep Back
