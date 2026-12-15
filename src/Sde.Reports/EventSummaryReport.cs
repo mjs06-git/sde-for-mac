@@ -311,11 +311,18 @@ public static class EventSummaryReport
 		}
 	}
 
-	/// <summary>Re-encodes any image Skia can read as PNG (PDFsharp is happiest with PNG and JPEG), or null.</summary>
+	/// <summary>Re-encodes a complete image as a 32-bit PNG for PDFsharp, or returns null when it cannot be read.</summary>
 	private static (byte[] Png, int Width, int Height)? PngBytes(string path)
 	{
-		using SKBitmap bmp = SKBitmap.Decode(path);
-		if (bmp == null)
+		using SKCodec codec = SKCodec.Create(path);
+		if (codec == null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
+		{
+			return null;
+		}
+		SKImageInfo info = codec.Info.WithColorType(SKColorType.Rgba8888);
+		using SKBitmap bmp = new SKBitmap();
+		// Decode into RGBA for PDFsharp. Check the codec's result because SKBitmap.Decode can return partial pixels.
+		if (!bmp.TryAllocPixels(info) || codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success)
 		{
 			return null;
 		}

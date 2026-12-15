@@ -112,6 +112,7 @@ internal sealed class AssessmentView
 	{
 		Determination.Substantial => Determinations.SubstantialMessage,
 		Determination.NotSubstantial => Determinations.NotSubstantialMessage,
+		_ when DamageMessage == Determinations.NotSubstantialMessage => "Undetermined (missing damage percentage)",
 		_ => DamageMessage,
 	};
 

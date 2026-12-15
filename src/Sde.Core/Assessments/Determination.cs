@@ -65,6 +65,12 @@ public static class Determinations
 		{
 			return DeterminationClass.Undetermined;
 		}
+		// A stored FEMA positive establishes the lower community threshold even if a legacy
+		// record lacks the percentage. Never infer a percentage for the gauge.
+		if (percentDamage == null && substantialPercent < DefaultSubstantialPercent)
+		{
+			return damageMessage == SubstantialMessage ? DeterminationClass.Substantial : DeterminationClass.Undetermined;
+		}
 		if (substantialPercent == DefaultSubstantialPercent ? damageMessage == SubstantialMessage : percentDamage >= substantialPercent)
 		{
 			return DeterminationClass.Substantial;

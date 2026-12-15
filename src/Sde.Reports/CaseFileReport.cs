@@ -25,7 +25,7 @@ public sealed class CaseFileReportOptions
 	/// <summary>The database's substantial-damage threshold (<c>SdeStore.GetMethods()</c>); the NFIP's 50 by default.</summary>
 	public decimal SubstantialPercent { get; init; } = Determinations.DefaultSubstantialPercent;
 
-	/// <summary>Leave out the owner's name.</summary>
+	/// <summary>Leave out the owner's name and edits to owner details.</summary>
 	public bool LeaveOutOwnerDetails { get; init; }
 }
 
@@ -102,7 +102,7 @@ public static class CaseFileReport
 				new Field("Year of Construction", v.P.YearOfConstruction?.ToString()),
 			}, 1.25, 2.25));
 
-		Assessments(sec, cf);
+		Assessments(sec, cf, reference, options.SubstantialPercent);
 		Compliance(sec, cf);
 		Dictionary<Guid, CaseFileAssessment> assessmentsById = (cf.Letters.Count > 0 || cf.Appeals.Count > 0)
 			? cf.Assessments.ToDictionary(a => a.Assessment.AssessmentID)
@@ -113,7 +113,7 @@ public static class CaseFileReport
 		Documents(sec, cf);
 		if (options.IncludeTimeline)
 		{
-			Timeline(sec, cf, options.IncludeEdits);
+			Timeline(sec, cf, options.IncludeEdits, options.LeaveOutOwnerDetails);
 		}
 		return doc;
 	}
@@ -163,13 +163,19 @@ public static class CaseFileReport
 		pct.Format.Font.Size = percent is null ? 14 : 24;
 		pct.Format.Font.Bold = true;
 		pct.Format.Font.Color = ink;
-		Paragraph msg = d.AddParagraph(latest == null ? "Nothing has been assessed yet" : string.IsNullOrEmpty(v.DamageMessage) ? "Not calculated" : v.DamageMessage);
+		Paragraph msg = d.AddParagraph(latest == null ? "Nothing has been assessed yet" : string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
 		msg.Format.Font.Size = 9;
 		msg.Format.Font.Bold = true;
 		msg.Format.Font.Color = ink;
+		if (latest != null && v.ThresholdNote.Length > 0)
+		{
+			Paragraph note = d.AddParagraph(v.ThresholdNote);
+			note.Format.Font.Size = 7;
+			note.Format.Font.Color = ink;
+		}
 		if (latest != null && tone != Determination.Other && percent is decimal gauge)
 		{
-			StaffGauge.Add(d, gauge, 50m, 190, 5);
+			StaffGauge.Add(d, gauge, v.SubstantialPercent, 190, 5);
 		}
 		if (latest != null)
 		{
@@ -198,7 +204,7 @@ public static class CaseFileReport
 		}
 	}
 
-	private static void Assessments(Section sec, CaseFile cf)
+	private static void Assessments(Section sec, CaseFile cf, ReferenceData reference, decimal substantialPercent)
 	{
 		if (cf.Assessments.Count == 0)
 		{
@@ -214,14 +220,18 @@ public static class CaseFileReport
 			new Column("Determination", 1.6),
 		};
 		Kit.Gap(sec, 4);
-		Kit.Data(sec, AssessmentsTitle, columns, cf.Assessments.Select(a => new[]
+		Kit.Data(sec, AssessmentsTitle, columns, cf.Assessments.Select(a =>
 		{
-			a.Event?.Label ?? "No event",
-			Fmt.Date(a.Assessment.DateofInspection),
-			a.Assessment.InspectorName ?? "",
-			a.IsTrashed ? "In Recently deleted" : AssessmentStatuses.Label(a.Status.Value),
-			Fmt.Percent1(a.Assessment.PercentDamage),
-			a.Assessment.DamageMessage ?? "",
+			AssessmentView v = new AssessmentView(new AssessmentFile { Property = cf.Property, Assessment = a.Assessment }, reference, substantialPercent);
+			return new[]
+			{
+				a.Event?.Label ?? "No event",
+				Fmt.Date(a.Assessment.DateofInspection),
+				a.Assessment.InspectorName ?? "",
+				a.IsTrashed ? "In Recently deleted" : AssessmentStatuses.Label(a.Status.Value),
+				Fmt.Percent1(a.Assessment.PercentDamage),
+				v.DeterminationText,
+			};
 		}));
 	}
 
@@ -387,9 +397,9 @@ public static class CaseFileReport
 		}));
 	}
 
-	private static void Timeline(Section sec, CaseFile cf, bool includeEdits)
+	private static void Timeline(Section sec, CaseFile cf, bool includeEdits, bool leaveOutOwner)
 	{
-		List<CaseFileEntry> entries = cf.Timeline.Where(e => includeEdits || !e.IsEdit).ToList();
+		List<CaseFileEntry> entries = cf.Timeline.Where(e => !e.IsEdit || (includeEdits && (!leaveOutOwner || !e.IsOwnerEdit))).ToList();
 		if (entries.Count == 0)
 		{
 			return;

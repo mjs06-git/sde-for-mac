@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
-namespace Sde.Reports.Tests;
+namespace Sde.TestSupport;
 
 /// <summary>Reads rendered PDFs back with poppler's command-line tools (brew install poppler).</summary>
-internal static class Poppler
+public static class Poppler
 {
 	private static string Tool(string name)
 	{
@@ -73,6 +73,14 @@ internal static class Poppler
 			}
 		}
 		return list;
+	}
+
+	/// <summary>Extracts the report's JPEG images in their original encoding.</summary>
+	public static byte[][] Jpegs(string pdf, string outputFolder)
+	{
+		Directory.CreateDirectory(outputFolder);
+		Run("pdfimages", "-j", pdf, Path.Combine(outputFolder, "image"));
+		return Directory.GetFiles(outputFolder, "image-*.jpg").Order(StringComparer.Ordinal).Select(File.ReadAllBytes).ToArray();
 	}
 
 	/// <summary>Renders one page to PNG (pdftoppm) and returns the PNG path.</summary>

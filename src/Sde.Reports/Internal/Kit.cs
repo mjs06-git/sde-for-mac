@@ -79,8 +79,16 @@ internal static class Kit
 		if (ReportLogo.Image is byte[] logo)
 		{
 			Image image = h.AddImage("base64:" + Convert.ToBase64String(logo));
-			image.Height = Unit.FromInch(0.26);
+			using SkiaSharp.SKCodec codec = SkiaSharp.SKCodec.Create(new MemoryStream(logo));
 			image.LockAspectRatio = true;
+			if (codec != null && 0.26 * codec.Info.Width > 1.5 * codec.Info.Height)
+			{
+				image.Width = Unit.FromInch(1.5);
+			}
+			else
+			{
+				image.Height = Unit.FromInch(0.26);
+			}
 			h.AddSpace(2);
 		}
 		FormattedText brand = h.AddFormattedText("Substantial Damage Estimator");

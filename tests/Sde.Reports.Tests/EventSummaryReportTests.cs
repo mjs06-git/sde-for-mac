@@ -91,6 +91,62 @@ public class EventSummaryReportTests : IDisposable
 	}
 
 	[Fact]
+	public void OneBitMapImage_IsEmbeddedInThePdf()
+	{
+		EventSummary s = EventSummary.Build(new[] { Make("Oak Street", 75m, 40m, -90m) });
+		string pdf = Render(s, new EventSummaryOptions { MapImagePath = Fixtures.Asset("logo-1bit-gray.png") });
+		Assert.Contains("Map", Poppler.Text(pdf));
+		Assert.Equal((1, 64, 32), Assert.Single(Poppler.Images(pdf)));
+	}
+
+	[Theory]
+	[InlineData("iVBORw0KGgoAAAANSUhEUgAAAAAAAAABCAMAAADHCV+FAAAABlBMVEX/AAAAAP9sof2OAAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII=")]
+	[InlineData("iVBORw0KGgoAAAANSUhEUgAAAAIAAAAACAMAAAAIoFwdAAAABlBMVEX/AAAAAP9sof2OAAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII=")]
+	public void ZeroDimensionMap_IsSkippedWithoutLosingTheReport(string png)
+	{
+		string map = Path.Combine(_folder, "zero.png");
+		File.WriteAllBytes(map, Convert.FromBase64String(png));
+		EventSummary s = EventSummary.Build(new[] { Make("Oak Street", 75m, 40m, -90m) });
+		string pdf = Render(s, new EventSummaryOptions { MapImagePath = map });
+		Assert.Contains("Oak Street", Poppler.Text(pdf));
+		Assert.DoesNotContain("Map", Poppler.Text(pdf));
+		Assert.Empty(Poppler.Images(pdf));
+	}
+
+	[Fact]
+	public void IndexedPaletteMap_IsEmbeddedInThePdf()
+	{
+		// A 2 by 1, 8-bit indexed PNG with red and blue palette entries.
+		string map = Path.Combine(_folder, "palette.png");
+		File.WriteAllBytes(map, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABlBMVEX/AAAAAP9sof2OAAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII="));
+		using (SKBitmap decoded = SKBitmap.Decode(map))
+		{
+			Assert.NotNull(decoded);
+			Assert.Equal(SKColors.Red, decoded.GetPixel(0, 0));
+			Assert.Equal(SKColors.Blue, decoded.GetPixel(1, 0));
+		}
+		EventSummary s = EventSummary.Build(new[] { Make("Oak Street", 75m, 40m, -90m) });
+		string pdf = Render(s, new EventSummaryOptions { MapImagePath = map });
+		Assert.Contains("Map", Poppler.Text(pdf));
+		Assert.Equal((1, 2, 1), Assert.Single(Poppler.Images(pdf)));
+	}
+
+	[Theory]
+	[InlineData(40)] // Header without image data.
+	[InlineData(55)] // Part of the compressed pixel data is present.
+	public void TruncatedMapImage_IsSkippedWithoutLosingTheReport(int length)
+	{
+		string map = Path.Combine(_folder, "truncated.png");
+		File.WriteAllBytes(map, File.ReadAllBytes(Fixtures.Asset("logo-1bit-gray.png"))[..length]);
+		EventSummary s = EventSummary.Build(new[] { Make("Oak Street", 75m, 40m, -90m) });
+		string pdf = Render(s, new EventSummaryOptions { MapImagePath = map });
+		string text = Poppler.Text(pdf);
+		Assert.Contains("Oak Street", text);
+		Assert.DoesNotContain("Map", text);
+		Assert.Empty(Poppler.Images(pdf));
+	}
+
+	[Fact]
 	public void ManyStreets_StillOnePage_AndSaysHowManyAreHidden()
 	{
 		List<AssessmentFile> files = Enumerable.Range(0, 30).Select(i => Make("Street " + i, 60m, 40m + i * 0.001m, -90m)).ToList();
