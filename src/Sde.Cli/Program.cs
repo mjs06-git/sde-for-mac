@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ModelContextProtocol;
@@ -94,7 +95,13 @@ public static class Program
 				_ => throw new ArgumentException($"Unknown command '{command}'. Run 'sde help'."),
 			};
 		}
-		catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or InvalidDataException or InvalidOperationException or FormatException or IOException or McpException)
+		catch (SqliteException ex)
+		{
+			Console.Error.WriteLine($"error: SDE couldn't use the database at {dbPath} ({ex.Message}).");
+			return 2;
+		}
+		catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or InvalidDataException or InvalidOperationException or FormatException or OverflowException
+			or IOException or UnauthorizedAccessException or JsonException or McpException)
 		{
 			Console.Error.WriteLine("error: " + ex.Message);
 			return 2;
