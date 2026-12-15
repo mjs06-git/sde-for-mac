@@ -44,6 +44,24 @@ public sealed class DetailLayoutTests : IDisposable
 	}
 
 	[Fact]
+	public void ReportsMadeAtTheSameTime_PrintTheSameAsOneMadeAlone()
+	{
+		AssessmentFile ranch = Fixtures.Ranch(_db.Store);
+		string alone = Poppler.Text(Render(ranch, new DetailLayout()));
+		string[] together = new string[8];
+		using Barrier start = new Barrier(together.Length);
+		Thread[] threads = Enumerable.Range(0, together.Length).Select(i => new Thread(() =>
+		{
+			start.SignalAndWait();
+			together[i] = Render(ranch, new DetailLayout());
+		})).ToArray();
+		Array.ForEach(threads, t => t.Start());
+		Array.ForEach(threads, t => t.Join());
+
+		Assert.All(together, pdf => Assert.Equal(alone, Poppler.Text(pdf)));
+	}
+
+	[Fact]
 	public void Sections_CanBeLeftOut_AndMoved()
 	{
 		AssessmentFile ranch = Fixtures.Ranch(_db.Store);

@@ -1,6 +1,7 @@
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Shapes;
 using MigraDoc.DocumentObjectModel.Tables;
+using MigraDoc.Rendering;
 
 namespace Sde.Reports.Internal;
 
@@ -28,6 +29,22 @@ internal static class Kit
 
 	private const double CellPadX = 3;           // points
 	private const double CellPadY = 1.5;
+
+	private static readonly object RenderGate = new object();
+
+	/// <summary>
+	/// Lays the document out and writes it as PDF to <paramref name="output"/> (left open). One at a time in the whole
+	/// process: PDFsharp measures text wrong when two documents render at once, which moves words and line breaks.
+	/// </summary>
+	public static void WritePdf(Document doc, Stream output)
+	{
+		lock (RenderGate)
+		{
+			PdfDocumentRenderer renderer = new PdfDocumentRenderer { Document = doc };
+			renderer.RenderDocument();
+			renderer.PdfDocument.Save(output, false);
+		}
+	}
 
 	// ───────── Pages ─────────
 

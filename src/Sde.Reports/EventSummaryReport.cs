@@ -1,7 +1,6 @@
 using System.Globalization;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
-using MigraDoc.Rendering;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Depth;
@@ -54,10 +53,8 @@ public static class EventSummaryReport
 			Directory.CreateDirectory(dir);
 		}
 		Document doc = Build(summary, options);
-		PdfDocumentRenderer renderer = new PdfDocumentRenderer { Document = doc };
-		renderer.RenderDocument();
 		using MemoryStream buffer = new MemoryStream();
-		renderer.PdfDocument.Save(buffer, false);
+		Kit.WritePdf(doc, buffer);
 		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
 	}
 
