@@ -27,6 +27,10 @@ public sealed class GeoTiffRaster : IDisposable
 	};
 
 	private const int MaxCachedBlocks = 64;
+	private const int MaxBlockCells = MaxCacheBytes / sizeof(double);
+	private const int MaxEncodedBytes = 32 * 1024 * 1024;
+	private const int MaxBlockBytes = 16 * 1024 * 1024;
+	private const int MaxCacheBytes = 64 * 1024 * 1024;
 
 	private readonly record struct BlockEntry(int Key, double[] Data);
 
@@ -37,6 +41,8 @@ public sealed class GeoTiffRaster : IDisposable
 	private readonly int _blockHeight;
 	private readonly int _tilesAcross;
 	private readonly int _blockByteSize;
+	private readonly int _encodedLimit;
+	private readonly int _cacheBlocks;
 	private readonly int _bytesPerSample;
 	private readonly SampleFormat _format;
 	private readonly bool _hasNoData;
@@ -46,6 +52,7 @@ public sealed class GeoTiffRaster : IDisposable
 	private readonly double[] _forward;
 	private readonly double[] _inverse;
 	private readonly bool _pixelIsPoint;
+	private readonly double? _longitudeCentre;
 	private readonly Dictionary<int, LinkedListNode<BlockEntry>> _blocks = new Dictionary<int, LinkedListNode<BlockEntry>>(MaxCachedBlocks);
 	private readonly LinkedList<BlockEntry> _recent = new LinkedList<BlockEntry>();
 	private byte[] _readBuffer;
@@ -53,9 +60,10 @@ public sealed class GeoTiffRaster : IDisposable
 	private double[] _lastBlock;
 
 	private GeoTiffRaster(Tiff tiff, string path, int width, int height, CoordinateSystem cs, double? noData, int bits, SampleFormat format,
-		bool tiled, int blockWidth, int blockHeight, double[] forward, bool pixelIsPoint)
+		bool tiled, int blockWidth, int blockHeight, double[] forward, bool pixelIsPoint, int encodedLimit)
 	{
 		_tiff = tiff;
+		_encodedLimit = encodedLimit;
 		_path = path;
 		Width = width;
 		Height = height;
@@ -71,10 +79,23 @@ public sealed class GeoTiffRaster : IDisposable
 		_tiled = tiled;
 		_blockWidth = blockWidth;
 		_blockHeight = blockHeight;
-		_tilesAcross = tiled ? (width + blockWidth - 1) / blockWidth : 1;
-		_blockByteSize = tiled ? tiff.TileSize() : tiff.StripSize();
+		_tilesAcross = tiled ? (int)(((long)width + blockWidth - 1) / blockWidth) : 1;
+		_blockByteSize = tiled ? tiff.TileSize() : blockWidth * blockHeight * _bytesPerSample;
+		if (_blockByteSize <= 0 || _blockByteSize > MaxBlockBytes || _blockByteSize < (long)blockWidth * blockHeight * _bytesPerSample)
+		{
+			throw new GisException("This GeoTIFF has an invalid or oversized block. Save it as a tiled grid in QGIS first.", path);
+		}
+		_cacheBlocks = Math.Min(MaxCachedBlocks, Math.Max(1, MaxCacheBytes / (blockWidth * blockHeight * sizeof(double))));
 		_forward = forward;
 		_pixelIsPoint = pixelIsPoint;
+		if (cs.IsGeographic)
+		{
+			Envelope bounds = Extent;
+			if (bounds.Width < 360 && (bounds.MinX <= -180 || bounds.MaxX >= 180))
+			{
+				_longitudeCentre = bounds.Centre.X;
+			}
+		}
 		double det = forward[0] * forward[4] - forward[1] * forward[3];
 		if (Math.Abs(det) < 1e-300)
 		{
@@ -143,7 +164,9 @@ public sealed class GeoTiffRaster : IDisposable
 	/// a plain-English reason, such as an unsupported compression), and <see cref="UnsupportedCoordinateSystemException"/>
 	/// for coordinate systems it can't convert.
 	/// </summary>
-	public static GeoTiffRaster Open(string path)
+	public static GeoTiffRaster Open(string path) => Open(path, MaxEncodedBytes);
+
+	internal static GeoTiffRaster Open(string path, int encodedLimit)
 	{
 		GeoTiffTags.EnsureRegistered();
 		if (!File.Exists(path))
@@ -151,23 +174,28 @@ public sealed class GeoTiffRaster : IDisposable
 			throw new GisException("The GeoTIFF file couldn't be found.", path);
 		}
 		GeoTiffTags.ClearErrors();
-		Tiff tiff = Tiff.Open(path, "r");
-		if (tiff == null)
-		{
-			throw new GisException("This file isn't a TIFF SDE can read.", $"{path}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
-		}
+		FileStream input = File.OpenRead(path);
+		Tiff tiff = null;
 		try
 		{
-			return Create(tiff, path);
+			TiffDirectoryLimits.Check(input, path);
+			// Disable automatic strip chopping. It sizes new offset arrays from the encoded byte count.
+			tiff = Tiff.ClientOpen(path, "rc", input, new TiffStream());
+			if (tiff == null)
+			{
+				throw new GisException("This file isn't a TIFF SDE can read.", $"{path}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
+			}
+			return Create(tiff, path, encodedLimit);
 		}
 		catch
 		{
-			tiff.Dispose();
+			tiff?.Dispose();
+			input.Dispose();
 			throw;
 		}
 	}
 
-	private static GeoTiffRaster Create(Tiff tiff, string path)
+	private static GeoTiffRaster Create(Tiff tiff, string path, int encodedLimit)
 	{
 		int compression = Int(tiff, TiffTag.COMPRESSION) ?? 1;
 		if (UnsupportedCompressions.TryGetValue(compression, out string name))
@@ -204,7 +232,15 @@ public sealed class GeoTiffRaster : IDisposable
 
 		bool tiled = tiff.IsTiled();
 		int blockWidth = tiled ? Int(tiff, TiffTag.TILEWIDTH) ?? width : width;
-		int blockHeight = tiled ? Int(tiff, TiffTag.TILELENGTH) ?? height : Math.Min(height, Int(tiff, TiffTag.ROWSPERSTRIP) ?? height);
+		uint rows = unchecked((uint)(Int(tiff, TiffTag.ROWSPERSTRIP) ?? height));
+		int blockHeight = tiled ? Int(tiff, TiffTag.TILELENGTH) ?? 0 : (int)Math.Min((uint)height, rows);
+		long cells = (long)blockWidth * blockHeight;
+		long across = blockWidth > 0 ? ((long)width + blockWidth - 1) / blockWidth : 0;
+		long down = blockHeight > 0 ? ((long)height + blockHeight - 1) / blockHeight : 0;
+		if (blockWidth <= 0 || blockHeight <= 0 || cells > MaxBlockCells || cells * (bits / 8) > MaxBlockBytes || across * down > int.MaxValue)
+		{
+			throw new GisException("This GeoTIFF has an invalid or oversized block. Save it as a tiled grid in QGIS first.", path);
+		}
 
 		GeoKeys keys = GeoKeys.Read(tiff);
 		double[] forward = Georeference(tiff, path);
@@ -223,13 +259,19 @@ public sealed class GeoTiffRaster : IDisposable
 				noData = double.NaN;
 			}
 		}
-		return new GeoTiffRaster(tiff, path, width, height, cs, noData, bits, format, tiled, blockWidth, blockHeight, forward, keys.PixelIsPoint);
+		return new GeoTiffRaster(tiff, path, width, height, cs, noData, bits, format, tiled, blockWidth, blockHeight, forward, keys.PixelIsPoint, encodedLimit);
 	}
 
 	/// <summary>The value at a WGS 84 point by bilinear interpolation of the four nearest cell centres, or null outside the grid or on no-data.</summary>
 	public double? Sample(double longitude, double latitude)
 	{
 		(double x, double y) = CoordinateSystem.FromWgs84(longitude, latitude);
+		// A local geographic grid may continue through 180 degrees. A structure on
+		// its eastern half still has the canonical negative longitude (and vice versa).
+		if (_longitudeCentre is double centre)
+		{
+			x += 360 * Math.Round((centre - x) / 360);
+		}
 		return SampleModel(x, y);
 	}
 
@@ -334,18 +376,26 @@ public sealed class GeoTiffRaster : IDisposable
 			_lastBlock = node.Value.Data;
 			return _lastBlock;
 		}
+		// LibTiff reads the compressed data into a separate buffer before decoding.
+		long encoded = _tiled ? _tiff.RawTileSize(key) : _tiff.RawStripSize(key);
+		if (encoded <= 0 || encoded > _encodedLimit)
+		{
+			throw new GisException("This GeoTIFF has an invalid or oversized encoded block. Save it as a tiled grid in QGIS first.", _path);
+		}
 		int size = _blockByteSize;
 		byte[] buffer = _readBuffer ??= new byte[size];
 		GeoTiffTags.ClearErrors();
 		int read = _tiled ? _tiff.ReadEncodedTile(key, buffer, 0, size) : _tiff.ReadEncodedStrip(key, buffer, 0, size);
-		if (read < 0)
+		int rowsInBlock = _tiled ? _blockHeight : Math.Min(_blockHeight, Height - key * _blockHeight);
+		int required = rowsInBlock * _blockWidth * _bytesPerSample;
+		if (read < required || read > buffer.Length)
 		{
 			throw new GisException("Part of this GeoTIFF couldn't be read. The file may be damaged.", $"{_path}: block {key}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
 		}
 		int count = _blockWidth * _blockHeight;
 		double[] values;
 		LinkedListNode<BlockEntry> targetNode;
-		if (_recent.Count >= MaxCachedBlocks)
+		if (_recent.Count >= _cacheBlocks)
 		{
 			targetNode = _recent.Last;
 			_blocks.Remove(targetNode.Value.Key);
