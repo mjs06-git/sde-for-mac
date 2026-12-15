@@ -1,6 +1,7 @@
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Gis.Formats;
 using Sde.TestSupport;
 
 namespace Sde.Tests.Data;
@@ -142,6 +143,113 @@ public class EventArchiveTests
 		Assert.Null(archive.LoadAssessment(t.Visit.Assessment.AssessmentID));   // the other event's visit is not copied
 		Assert.NotNull(t.Office.Store.GetProperty(shared));
 		Assert.NotNull(t.Office.Store.LoadAssessment(t.Visit.Assessment.AssessmentID));
+	}
+
+	[Fact]
+	public void Archive_KeepsOnlyTheEventsAssignmentsAndAllEventAssignments()
+	{
+		using Setup t = new Setup();
+		SdeStore s = t.Office.Store;
+		Guid shared = t.Ranch.Property.PropertyID;
+		TeamRecord team = s.SaveTeam(new TeamRecord { Name = "Team" });
+		AssignmentRecord flood = Assert.Single(s.AssignToTeam(new[] { shared }, team.TeamID, eventId: t.Flood.EventID));
+		AssignmentRecord storm = Assert.Single(s.AssignToTeam(new[] { shared }, team.TeamID, eventId: t.Storm.EventID));
+		AssignmentRecord all = Assert.Single(s.AssignToTeam(new[] { shared }, team.TeamID));
+
+		EventArchive.Write(s, t.Flood.EventID, t.Target);
+
+		SdeStore archive = new SdeStore(SdeDatabase.Open(t.Target));
+		Assert.Null(archive.GetAssignment(storm.AssignmentID));
+		Assert.Equal(t.Flood.EventID, archive.GetAssignment(flood.AssignmentID).EventID);
+		Assert.Null(archive.GetAssignment(all.AssignmentID).EventID);
+		Assert.Equal(t.Storm.EventID, s.GetAssignment(storm.AssignmentID).EventID);
+	}
+
+	[Fact]
+	public void Archive_OwnsADistinctIdentityForLayersAndBackups()
+	{
+		using Setup t = new Setup();
+		SdeDatabase source = t.Office.Database;
+		Guid sourceId = source.DatabaseId;
+		LayersStore liveLayers = LayersStore.Open(source.LayersPath, sourceId);
+		liveLayers.SetMetadata("label", "Test map");
+		string path = Path.Combine(Path.GetDirectoryName(t.Target)!, Path.GetFileName(source.FilePath));
+
+		EventArchive.Write(t.Office.Store, t.Flood.EventID, path);
+
+		SdeDatabase archive = SdeDatabase.Open(path);
+		Guid archiveId = archive.DatabaseId;
+		Assert.NotEqual(Guid.Empty, archiveId);
+		Assert.NotEqual(sourceId, archiveId);
+		Assert.Equal(sourceId, SdeDatabase.Open(source.FilePath).DatabaseId);
+		string backups = Path.Combine(t.Office.Folder, "backups");
+		Assert.NotEqual(new BackupService(source, folder: backups).BackupsFolder, new BackupService(archive, folder: backups).BackupsFolder);
+		LayersStore layers = LayersStore.Open(archive.LayersPath, archiveId);
+		Assert.Equal(archiveId, layers.StoredDatabaseId);
+		Assert.Equal("Test map", layers.GetMetadata("label"));
+		Assert.Equal(sourceId.ToString("D"), liveLayers.GetMetadata(LayersStore.DatabaseIdKey));
+	}
+
+	[Fact]
+	public void Archive_DropsCrossEventUiSettings()
+	{
+		using Setup t = new Setup();
+		SdeStore s = t.Office.Store;
+		Guid[] pins = { t.Ranch.Property.PropertyID, t.Other.Property.PropertyID };
+		s.SetSetting("Ui.Event", t.Storm.EventID.ToString("D"));
+		s.SetSetting("Ui.EventScope", t.Storm.EventID.ToString("D"));
+		s.SetSetting("Ui.RevertedAiChanges", new[] { "other-event-batch" });
+		s.SetSetting("Pinned.Structures", pins);
+		s.SetSetting("Ui.PinnedStructures", pins);
+
+		EventArchive.Write(s, t.Flood.EventID, t.Target);
+
+		SdeStore archive = new SdeStore(SdeDatabase.Open(t.Target));
+		Assert.Equal(0, Count(archive, """
+			SELECT COUNT(*) FROM MacSetting WHERE Key IN ('Ui.Event', 'Ui.EventScope',
+			'Ui.RevertedAiChanges', 'Pinned.Structures', 'Ui.PinnedStructures')
+			"""));
+		Assert.Equal(pins, s.GetSetting<Guid[]>("Pinned.Structures"));
+		Assert.Equal(t.Storm.EventID.ToString("D"), s.GetSetting<string>("Ui.Event"));
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Archive_RefusesTheLiveDatabaseFolder(bool alias)
+	{
+		if (alias && OperatingSystem.IsWindows())
+		{
+			return;
+		}
+		using Setup t = new Setup();
+		string folder = t.Office.Folder;
+		if (alias)
+		{
+			folder = Path.Combine(folder, "alias");
+			Directory.CreateSymbolicLink(folder, t.Office.Folder);
+		}
+		string path = Path.Combine(folder, "archive.sqlite");
+
+		IOException ex = Assert.Throws<IOException>(() => EventArchive.Write(t.Office.Store, t.Flood.EventID, path));
+
+		Assert.Contains("own folder", ex.Message);
+		Assert.False(File.Exists(path));
+		Assert.False(File.Exists(path + ".partial"));
+		Assert.Equal(2, t.Office.Store.AssessmentsInEvent(t.Flood.EventID).Count);
+	}
+
+	[Fact]
+	public void Archive_RefusesAFolderAlreadyUsedByAnotherDatabase()
+	{
+		using Setup t = new Setup();
+		SdeDatabase other = SdeDatabase.Create(Path.Combine(Path.GetDirectoryName(t.Target)!, "other.sqlite"));
+
+		IOException ex = Assert.Throws<IOException>(() => EventArchive.Write(t.Office.Store, t.Flood.EventID, t.Target));
+
+		Assert.Contains("own folder", ex.Message);
+		Assert.False(File.Exists(t.Target));
+		Assert.Empty(Directory.GetFiles(other.AttachmentsFolder));
 	}
 
 	[Fact]

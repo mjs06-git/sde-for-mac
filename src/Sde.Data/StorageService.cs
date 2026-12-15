@@ -1,5 +1,3 @@
-using Dapper;
-
 namespace Sde.Data;
 
 /// <summary>One line of the storage page: what it is, how many files, how many bytes.</summary>
@@ -52,26 +50,13 @@ public static class StorageService
 	}
 
 	/// <summary>
-	/// Every file name a row of this database refers to: photos (also those in Recently Deleted, and the details and
-	/// markup kept by file name), documents and letters, plus files an import is about to delete. A name counts for
-	/// both folders, so a file is never listed because it sits in the other one.
+	/// File names used by this database or its neighbours, including Recently Deleted and photo details and markup,
+	/// plus files an import is about to delete. A name counts for both folders. Null if a database could not be read.
 	/// </summary>
 	public static HashSet<string> ReferencedNames(SdeStore store)
 	{
-		string[] tables = { "Attachment", "DeletedItem", "PhotoInfo", "PhotoMarkup", "Document", "LetterLog" };
-		HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-		store.Database.Read(c =>
-		{
-			foreach (string table in tables)
-			{
-				foreach (string f in c.Query<string>($"SELECT FileName FROM {table} WHERE FileName IS NOT NULL"))
-				{
-					names.Add(Path.GetFileName(f));
-				}
-			}
-			return 0;
-		});
-		names.UnionWith(store.PendingFileNames().Select(Path.GetFileName));
+		HashSet<string> names = SharedFileReferences.Read(store.Database, includeCurrentPhotoDetails: true);
+		names?.UnionWith(store.PendingFileNames().Select(Path.GetFileName));
 		return names;
 	}
 
@@ -79,6 +64,10 @@ public static class StorageService
 	public static List<UnusedFile> FindUnused(SdeStore store)
 	{
 		HashSet<string> referenced = ReferencedNames(store);
+		if (referenced == null)
+		{
+			return [];
+		}
 		return Files(store.Database.AttachmentsFolder).Concat(Files(store.Database.DocumentsFolder))
 			.Where(f => !referenced.Contains(Path.GetFileName(f)) && Path.GetFileName(f) != ".DS_Store")
 			.Select(f => new UnusedFile(f, new FileInfo(f).Length))
@@ -92,6 +81,10 @@ public static class StorageService
 	public static List<UnusedFile> RemoveUnused(SdeStore store, IEnumerable<UnusedFile> listed, Action<string> move)
 	{
 		HashSet<string> referenced = ReferencedNames(store);
+		if (referenced == null)
+		{
+			return [];
+		}
 		string[] folders = { Path.GetFullPath(store.Database.AttachmentsFolder), Path.GetFullPath(store.Database.DocumentsFolder) };
 		List<UnusedFile> moved = new List<UnusedFile>();
 		foreach (UnusedFile f in listed)
