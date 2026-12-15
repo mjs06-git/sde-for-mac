@@ -1,7 +1,12 @@
 using Sde.Cli;
+using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Photos;
+using Sde.Core.Records;
 using Sde.Data;
+using Sde.Reports;
 using Sde.TestSupport;
+using SkiaSharp;
 
 namespace Sde.Tests.Data;
 
@@ -270,6 +275,54 @@ public class ReviewCommandTests : IDisposable
 		Assert.Equal(0, code);
 		Assert.Contains(file, output);
 		Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(file), 0, 4));
+	}
+
+	[Fact]
+	public void ReportStructure_UsesTheDatabasesPrivacyLayoutAndMethods()
+	{
+		AssessmentFile f = SampleCases.RanchFlood(_t.Store);
+		f.Property.MailingStreetName = "OwnerMailingStreet";
+		_t.Store.SaveProperty(f.Property);
+		_t.Store.SetExportsLeaveOutOwnerDetails(true);
+		_t.Store.SetMethods(new MethodsSettings { SubstantialPercent = 35m, ClosePercent = 28m });
+		new DetailLayout { LeftOut = [DetailSection.SquareFootage, DetailSection.WhyThisNumber] }.Save(_t.Store);
+		string path = Path.Combine(_t.Folder, "redacted.pdf");
+
+		Assert.Equal(0, Run("report", "structure", f.Assessment.AssessmentID.ToString(), path, "--kind", "detail", "--no-photos").Code);
+		string text = Poppler.Text(path);
+		Assert.Contains("123 River Street", text);
+		Assert.DoesNotContain("Example, Pat", text);
+		Assert.DoesNotContain("OwnerMailingStreet", text);
+		Assert.Contains("Community threshold: 35%", text);
+		Assert.DoesNotContain("Square Footage", text);
+		Assert.Contains("28% (changed)", text);
+	}
+
+	[Fact]
+	public void ReportStructure_DrawsSavedMarkupOnThePrintedPhoto()
+	{
+		AssessmentFile f = SampleCases.RanchFlood(_t.Store);
+		string folder = _t.Store.AttachmentsFolder;
+		Directory.CreateDirectory(folder);
+		using SKBitmap bitmap = new SKBitmap(128, 80);
+		bitmap.Erase(SKColors.LightGray);
+		using SKData jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 85);
+		File.WriteAllBytes(Path.Combine(folder, "front.jpg"), jpeg.ToArray());
+		f.Attachments.Add(new AttachmentRecord { FileName = "front.jpg", Active = true, DefaultImage = true, AttachmentType = "Photo" });
+		_t.Store.SaveAssessment(f);
+		string id = f.Assessment.AssessmentID.ToString();
+		string plain = Path.Combine(_t.Folder, "plain.pdf");
+		Assert.Equal(0, Run("report", "structure", id, plain).Code);
+		byte[] before = Assert.Single(Poppler.Jpegs(plain, Path.Combine(_t.Folder, "plain")));
+
+		_t.Store.SavePhotoMarkup("front.jpg", new PhotoMarkup
+		{
+			Shapes = { new MarkupShape { Kind = MarkupKinds.Arrow, X1 = 0.1, Y1 = 0.1, X2 = 0.9, Y2 = 0.9 } },
+		}.ToJson());
+		string marked = Path.Combine(_t.Folder, "marked.pdf");
+		Assert.Equal(0, Run("report", "structure", id, marked).Code);
+		byte[] after = Assert.Single(Poppler.Jpegs(marked, Path.Combine(_t.Folder, "marked")));
+		Assert.False(before.AsSpan().SequenceEqual(after));
 	}
 
 	[Fact]

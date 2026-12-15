@@ -78,16 +78,16 @@ public static class Program
 			{
 				"init" => Init(dbPath),
 				"info" => Info(dbPath),
-				"list" => List(Store(dbPath), json),
+				"list" => List(ReadStore(dbPath), json),
 				"add" => Add(Store(dbPath), Arg(rest, 0, "CASE.json")),
-				"show" => Show(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
-				"validate" => Validate(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
+				"show" => Show(ReadStore(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
+				"validate" => Validate(ReadStore(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), json),
 				"calc" => WorkCommands.Calc(Arg(rest, 0, "INPUT.json"), json),
 				"recalc" => Recalc(dbPath, rest, json),
 				"edit" => WorkCommands.Edit(Store(dbPath), Guid.Parse(Arg(rest, 0, "ASSESSMENT-ID")), rest.Skip(1).ToList(), json),
-				"export" => Export(Store(dbPath), Arg(rest, 0, "FOLDER"), rest.Skip(1)),
+				"export" => Export(ReadStore(dbPath), Arg(rest, 0, "FOLDER"), rest.Skip(1)),
 				"import" => Import(Store(dbPath), rest),
-				"lookups" => Lookups(Store(dbPath), rest.Count > 0 ? int.Parse(rest[0], CultureInfo.InvariantCulture) : null),
+				"lookups" => Lookups(ReadStore(dbPath), rest.Count > 0 ? int.Parse(rest[0], CultureInfo.InvariantCulture) : null),
 				"events" => ReviewCommands.Events(ReadStore(dbPath), json),
 				"qa" => Qa(dbPath, rest, json),
 				"compliance" => Compliance(dbPath, rest),
@@ -239,7 +239,7 @@ public static class Program
 
 	private static int Info(string dbPath)
 	{
-		SdeStore s = Store(dbPath);
+		SdeStore s = ReadStore(dbPath);
 		(int props, int assessments) = s.Counts();
 		Console.WriteLine($"Database:    {s.Database.FilePath}");
 		Console.WriteLine($"Photos:      {s.AttachmentsFolder}");

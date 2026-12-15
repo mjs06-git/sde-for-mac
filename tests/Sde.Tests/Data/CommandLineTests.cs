@@ -1,5 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Sde.Cli;
+using Sde.Core.Assessments;
+using Sde.Data;
+using Sde.TestSupport;
 
 namespace Sde.Tests.Data;
 
@@ -61,6 +64,48 @@ public class CommandLineTests
 			Assert.False(File.Exists(typo));
 			Assert.False(Directory.Exists(folder));
 		});
+	}
+
+	[Fact]
+	public void AReadCommandRejectsANewerSchema()
+	{
+		using TempDatabase db = new TempDatabase();
+		db.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c, "UPDATE SchemaInfo SET Value = '999' WHERE Key = 'SchemaVersion'", transaction: tx));
+		string path = db.Database.FilePath;
+		Assert.Throws<InvalidOperationException>(() => SdeDatabase.OpenReadOnly(path));
+		(int code, string _, string errors) = Run("--db", path, "info");
+		Assert.NotEqual(0, code);
+		Assert.Contains("newer version", errors);
+	}
+
+	[Fact]
+	public void ReadCommandsWorkOnAReadOnlyDatabaseWithoutChangingIt()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		AssessmentFile file = SampleCases.RanchFlood(db.Store);
+		string path = db.Database.FilePath;
+		using (SqliteConnection c = new SqliteConnection($"Data Source={path};Pooling=False"))
+		{
+			c.Open();
+			using SqliteCommand command = c.CreateCommand();
+			command.CommandText = "PRAGMA journal_mode=DELETE";
+			command.ExecuteNonQuery();
+		}
+		byte[] before = File.ReadAllBytes(path);
+		File.SetUnixFileMode(path, UnixFileMode.UserRead);
+		try
+		{
+			string id = file.Assessment.AssessmentID.ToString();
+			string[][] commands = [["info"], ["list"], ["show", id], ["validate", id], ["export", Path.Combine(db.Folder, "out")], ["lookups"]];
+			foreach (string[] command in commands)
+			{
+				(int code, string _, string errors) = Run(new[] { "--db", path }.Concat(command).ToArray());
+				Assert.True(code != 2, $"{command[0]}: {errors}");
+			}
+			Assert.Equal(before, File.ReadAllBytes(path));
+		}
+		finally { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
 	}
 
 	[Fact]

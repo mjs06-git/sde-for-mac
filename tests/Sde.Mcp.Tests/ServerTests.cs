@@ -72,6 +72,108 @@ public sealed class ServerTests
 	}
 
 	[Fact]
+	public void Read_only_database_keeps_a_lease_and_refuses_edits()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		string path = db.Database.FilePath;
+		File.SetUnixFileMode(path, UnixFileMode.UserRead);
+		try
+		{
+			using SdeMcpContext context = SdeMcpContext.Open(path, null);
+			Assert.Null(context.Problem);
+			Assert.NotNull(context.Reader);
+			Assert.Equal((0, 0), context.Reader.Counts());
+			Assert.Null(context.Writer);
+			Assert.False(context.EditsAllowed);
+			Assert.Contains("read-only", Assert.Throws<ModelContextProtocol.McpException>(() => context.RequireEditsAllowed()).Message);
+			Assert.Contains("read-only", context.Instructions);
+			Assert.Null(DatabaseLease.TryExclusive(path + ".lock"));
+		}
+		finally { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+	}
+
+	[Fact]
+	public async Task Read_only_database_serves_read_tools_and_refuses_edit_tools()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		Sde.Core.Assessments.AssessmentFile file = SampleCases.RanchFlood(db.Store);
+		AiAssistantSettings.SetAllowEdits(db.Store, true);
+		string path = db.Database.FilePath;
+		File.SetUnixFileMode(path, UnixFileMode.UserRead);
+		try
+		{
+			await using McpSession s = await McpSession.StartAsync(db);
+			JsonElement found = await s.CallOkAsync("find_structures", new { query = "River" });
+			Assert.True(found.Int("total") > 0);
+			string error = await s.CallErrorAsync("set_status", new { assessmentId = file.Assessment.AssessmentID.ToString(), status = "Reviewed" });
+			Assert.Contains("read-only", error);
+			Assert.Null(s.Context.Backup);
+		}
+		finally { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+	}
+
+	[Fact]
+	public void ExclusiveLeaseAsksForRetryInsteadOfPermissionChanges()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		using DatabaseLease lease = DatabaseLease.TryExclusive(db.Database.LockPath);
+		Assert.NotNull(lease);
+		using SdeMcpContext context = SdeMcpContext.Open(db.Database.FilePath, null);
+		Assert.Null(context.Reader);
+		Assert.Contains("restoring", context.Problem);
+		Assert.DoesNotContain("permissions", context.Problem);
+	}
+
+	[Fact]
+	public void ReadOnlyFallbackRefusesFutureSchemas()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		db.Database.InTransaction((c, tx) => c.Execute("UPDATE SchemaInfo SET Value = '999' WHERE Key = 'SchemaVersion'", transaction: tx));
+		string path = db.Database.FilePath;
+		File.SetUnixFileMode(path, UnixFileMode.UserRead);
+		try
+		{
+			using SdeMcpContext context = SdeMcpContext.Open(path, null);
+			Assert.Null(context.Reader);
+			Assert.Contains("newer version", context.Problem);
+		}
+		finally { File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+	}
+
+	[Fact]
+	public void An_inaccessible_lock_is_reported_as_a_lock_error()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		Directory.CreateDirectory(db.Database.LockPath);
+		using SdeMcpContext context = SdeMcpContext.Open(db.Database.FilePath, null);
+		Assert.NotNull(context.Problem);
+		Assert.Contains("lock", context.Problem, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("permissions", context.Problem, StringComparison.OrdinalIgnoreCase);
+		Assert.Null(context.Reader);
+	}
+
+	[Fact]
+	public void A_lease_permission_failure_is_not_reported_as_a_restore()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		using TempDatabase db = new TempDatabase();
+		File.SetUnixFileMode(db.Folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+		try
+		{
+			using SdeMcpContext context = SdeMcpContext.Open(db.Database.FilePath, null);
+			Assert.NotNull(context.Problem);
+			Assert.DoesNotContain("restoring", context.Problem);
+			Assert.Contains("read", context.Problem, StringComparison.OrdinalIgnoreCase);
+		}
+		finally { File.SetUnixFileMode(db.Folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+	}
+
+	[Fact]
 	public void A_missing_database_is_named_in_the_refusal()
 	{
 		using TempDatabase db = new TempDatabase();

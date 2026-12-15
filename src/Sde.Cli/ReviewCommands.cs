@@ -183,13 +183,18 @@ public static class ReviewCommands
 			_ => throw new ArgumentException($"Unknown report kind '{kindText}'. Use summary or detail."),
 		};
 		AssessmentFile file = s.LoadAssessment(assessmentId) ?? throw new ArgumentException("No assessment " + assessmentId);
+		MethodsSettings methods = s.GetMethods();
 		ReportRequest request = new ReportRequest
 		{
 			Kind = kind,
 			Assessments = new[] { file },
-			SubstantialPercent = s.GetMethods().SubstantialPercent,
+			SubstantialPercent = methods.SubstantialPercent,
+			Methods = methods,
+			DetailLayout = kind == ReportKind.Detail ? DetailLayout.Load(s) : null,
+			LeaveOutOwnerDetails = s.GetExportsLeaveOutOwnerDetails(),
 			IncludePhotos = includePhotos,
 			PhotosFolder = s.AttachmentsFolder,
+			PhotoMarkups = includePhotos ? s.GetPhotoMarkups(assessmentId) : null,
 		};
 		ReportGenerator.RenderToFile(request, s.Reference, path);
 		Console.WriteLine($"Wrote the {kind.ToString().ToLowerInvariant()} report to {path}");

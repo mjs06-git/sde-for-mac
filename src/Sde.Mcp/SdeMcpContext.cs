@@ -35,7 +35,7 @@ public sealed class SdeMcpContext : IDisposable
 	/// <summary>Reads only (its connections are read-only). Null when <see cref="Problem"/> is set.</summary>
 	public SdeStore Reader { get; }
 
-	/// <summary>Writes, for the edit tools and the edits switch. Null when <see cref="Problem"/> is set.</summary>
+	/// <summary>Writes for edit tools. Null when unavailable or the database is read-only.</summary>
 	public SdeStore Writer { get; }
 
 	/// <summary>Why this database can't be served, in words for the person; null when all is well.</summary>
@@ -61,39 +61,48 @@ public sealed class SdeMcpContext : IDisposable
 		{
 			return Unavailable(full, $"There's no SDE database at {full}. Check the path given after --db in your AI assistant's settings (SDE shows it in Settings › AI assistants).", warning);
 		}
-		bool needsUpgrade;
-		try
-		{
-			needsUpgrade = SdeDatabase.NeedsUpgrade(full);
-		}
-		catch (InvalidOperationException ex)
-		{
-			return Unavailable(full, ex.Message + " Check the path given after --db in your AI assistant's settings (SDE shows it in Settings › AI assistants).", warning);
-		}
-		catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
-		{
-			return Unavailable(full, $"SDE couldn't read the database at {full} ({ex.Message}). Check that it's an SDE database and that this Mac lets SDE read it.", warning);
-		}
-		if (needsUpgrade)
-		{
-			return Unavailable(full, "This database was last opened by an older version of SDE, so it needs updating, which only SDE itself does. Open this database in SDE once first, then reconnect.", warning);
-		}
-		DatabaseLease lease = DatabaseLease.TryShared(full + ".lock");
+		DatabaseLease lease = DatabaseLease.TryShared(full + ".lock", out Exception leaseError);
 		if (lease == null && !OperatingSystem.IsWindows())
 		{
+			if (leaseError != null)
+			{
+				return Unavailable(full, $"SDE couldn't acquire the database lock ({leaseError.Message}). Check read and write permissions for the lock file and its folder.", warning);
+			}
 			return Unavailable(full, "SDE is restoring a backup of this database or moving it right now. Reconnect when it has finished.", warning);
 		}
 		try
 		{
-			SdeDatabase writeDb = SdeDatabase.Open(full);
+			// Hold the lease while checking the schema so a restore cannot replace the
+			// database between validation and opening the writer.
+			if (SdeDatabase.NeedsUpgrade(full))
+			{
+				lease?.Dispose();
+				return Unavailable(full, "This database was last opened by an older version of SDE, so it needs updating, which only SDE itself does. Open this database in SDE once first, then reconnect.", warning);
+			}
 			SdeDatabase readDb = SdeDatabase.OpenReadOnly(full);
-			return new SdeMcpContext(full, new SdeStore(readDb), new SdeStore(writeDb), lease, null, warning);
+			SdeStore reader = new SdeStore(readDb);
+			SdeStore writer;
+			try
+			{
+				// SQLite may silently open a read-only file even when read-write was requested.
+				using (File.Open(full, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { }
+				writer = new SdeStore(SdeDatabase.Open(full));
+			}
+			catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
+			{
+				writer = null;
+			}
+			return new SdeMcpContext(full, reader, writer, lease, null, warning);
 		}
 		catch (InvalidOperationException ex)
 		{
-			// A database made by a newer version of SDE.
 			lease?.Dispose();
-			return Unavailable(full, ex.Message + " Update SDE, then reconnect.", warning);
+			return Unavailable(full, ex.Message + " Check the path given after --db in your AI assistant's settings. If the database is newer, update SDE and reconnect.", warning);
+		}
+		catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
+		{
+			lease?.Dispose();
+			return Unavailable(full, $"SDE couldn't read the database at {full} ({ex.Message}). Check the database and its permissions.", warning);
 		}
 		catch
 		{
@@ -123,12 +132,16 @@ public sealed class SdeMcpContext : IDisposable
 	}
 
 	/// <summary>True when the database's edits switch is on. Read again every time, so turning it off in SDE takes effect at once.</summary>
-	public bool EditsAllowed => Problem == null && AiAssistantSettings.AllowEdits(Writer);
+	public bool EditsAllowed => Problem == null && Writer != null && AiAssistantSettings.AllowEdits(Reader);
 
 	/// <summary>Throws a clear refusal unless edits are allowed right now.</summary>
 	public void RequireEditsAllowed()
 	{
 		RequireDatabase();
+		if (Writer == null)
+		{
+			throw new McpException("This database is read-only, so nothing was changed. Check its permissions before editing.");
+		}
 		if (!EditsAllowed)
 		{
 			throw new McpException("Edits by AI assistants are turned off for this database, so nothing was changed. Someone at this Mac can turn them on in SDE: Settings › AI assistants. Reading, checking and reports still work.");
@@ -180,7 +193,8 @@ public sealed class SdeMcpContext : IDisposable
 			}
 			else
 			{
-				lines.Add(EditsAllowed
+				lines.Add(Writer == null ? "This database is read-only, so AI edits are unavailable. Reading and checks still work."
+					: EditsAllowed
 					? "AI edits are turned on (checked again on every call). Each call of an edit tool (update_fields, set_status, create_structure, add_review_comment, assign_to_team, create_event) is recorded as an AI assistant's change, and SDE can revert it."
 					: "AI edits are turned off (checked again on every call), so the edit tools (update_fields, set_status, create_structure, add_review_comment, assign_to_team, create_event) are refused until someone turns them on in SDE: Settings › AI assistants. Reading, checks and outputs still work.");
 				lines.Add("Final and Letter sent assessments can't be changed, only a person can make an assessment Final, and nothing can be deleted.");

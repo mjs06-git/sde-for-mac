@@ -233,9 +233,13 @@ public sealed partial class ReadTools
 		try
 		{
 			Dictionary<string, string> fields = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-			return fields == null || fields.Count == 0 ? null
-				: fields.Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).OrderBy(kv => kv.Key, StringComparer.Ordinal)
-					.ToDictionary(kv => Describe.Shorten(kv.Key, 40), kv => Describe.Shorten(kv.Value.Trim(), 200));
+			if (fields == null || fields.Count == 0) return null;
+			Dictionary<string, string> result = new Dictionary<string, string>();
+			foreach (KeyValuePair<string, string> field in fields.Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).OrderBy(kv => kv.Key, StringComparer.Ordinal))
+			{
+				result.TryAdd(Describe.Shorten(field.Key, 40), Describe.Shorten(field.Value.Trim(), 200));
+			}
+			return result;
 		}
 		catch (JsonException)
 		{

@@ -69,6 +69,95 @@ public class WorkCommandTests : IDisposable
 		Assert.Contains(_t.Store.GetHistory(draft.Assessment.AssessmentID), h => h.Via == SaveVia.BulkEdit && h.BatchId != null);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void RecalcReportsOnlyTheChangesCommittedAfterACompetingRecalculation(bool mixed)
+	{
+		Guid first = SampleCases.RanchFlood(_t.Store).Assessment.AssessmentID;
+		Guid second = TestCase(_t.Store).Assessment.AssessmentID;
+		MakeStale(first);
+		MakeStale(second);
+		TextWriter oldOut = Console.Out;
+		using StringWriter output = new StringWriter();
+		Console.SetOut(output);
+		try
+		{
+			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { first.ToString(), second.ToString() }, true, true, () =>
+			{
+				_t.Store.ApplyRecalculation(mixed ? new[] { first } : new[] { first, second }, SaveContext.App);
+				if (mixed)
+				{
+					_t.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c,
+						"UPDATE Assessment SET PercentDamage = 11 WHERE AssessmentID = @id", new { id = second.ToString() }, tx));
+				}
+			}));
+		}
+		finally { Console.SetOut(oldOut); }
+		JObject result = JObject.Parse(output.ToString());
+		Assert.Equal(mixed, result["saved"].Value<bool>());
+		Assert.Empty(result["skipped"]);
+		if (mixed)
+		{
+			JToken change = Assert.Single(result["changes"]);
+			Assert.Equal(second.ToString(), change["assessmentId"].Value<string>());
+			Assert.Equal(11m, change["oldPercent"].Value<decimal>());
+		}
+		else
+		{
+			Assert.Empty(result["changes"]);
+			Assert.Equal(JTokenType.Null, result["batchId"].Type);
+		}
+	}
+
+	[Fact]
+	public void Recalc_ReportsAnAssessmentLockedAfterPreviewOnlyAsSkipped()
+	{
+		AssessmentFile draft = SampleCases.RanchFlood(_t.Store);
+		Guid id = draft.Assessment.AssessmentID;
+		MakeStale(id);
+		TextWriter oldOut = Console.Out;
+		StringWriter output = new StringWriter();
+		Console.SetOut(output);
+		try
+		{
+			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { id.ToString() }, true, true,
+				() => _t.Store.SetStatus(id, AssessmentStatus.Final)));
+		}
+		finally { Console.SetOut(oldOut); }
+		JObject result = JObject.Parse(output.ToString());
+		Assert.False(result["saved"].Value<bool>());
+		Assert.Equal(JTokenType.Null, result["batchId"].Type);
+		Assert.Empty(result["changes"]);
+		Assert.Equal(id.ToString(), Assert.Single(result["skipped"]).Value<string>());
+		Assert.Equal(10m, _t.Store.LoadAssessment(id).Assessment.PercentDamage);
+	}
+
+	[Fact]
+	public void Recalc_ReportsOnlySavedAssessmentsWhenSomeBecomeLocked()
+	{
+		AssessmentFile first = SampleCases.RanchFlood(_t.Store);
+		AssessmentFile second = TestCase(_t.Store);
+		Guid locked = first.Assessment.AssessmentID;
+		Guid saved = second.Assessment.AssessmentID;
+		MakeStale(locked);
+		MakeStale(saved);
+		TextWriter oldOut = Console.Out;
+		StringWriter output = new StringWriter();
+		Console.SetOut(output);
+		try
+		{
+			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { locked.ToString(), saved.ToString() }, true, true,
+				() => _t.Store.SetStatus(locked, AssessmentStatus.Final)));
+		}
+		finally { Console.SetOut(oldOut); }
+		JObject result = JObject.Parse(output.ToString());
+		Assert.True(result["saved"].Value<bool>());
+		Assert.NotEqual(JTokenType.Null, result["batchId"].Type);
+		Assert.Equal(locked.ToString(), Assert.Single(result["skipped"]).Value<string>());
+		Assert.Equal(saved.ToString(), Assert.Single(result["changes"])["assessmentId"].Value<string>());
+	}
+
 	[Fact]
 	public void Edit_ChangesFieldsInOneBatch_AndRefusesBadValuesAndFinal()
 	{
@@ -124,6 +213,62 @@ public class WorkCommandTests : IDisposable
 		Assert.Contains("1 rows", text);
 		Assert.Equal(75m, JObject.Parse(Run("--json", "show", draft.Assessment.AssessmentID.ToString()).Output)["assessment"]["PercentDamage"].Value<decimal>());
 		Assert.Equal(0, JObject.Parse(Run("--json", "qa").Output)["required"].Value<int>());
+	}
+
+	[Fact]
+	public void Calc_EmptyCsvIsACommandError()
+	{
+		string path = Path.Combine(_folder, "empty.csv");
+		File.WriteAllText(path, "");
+		(int code, string output, string errors) = Run("calc", path);
+		Assert.Equal(2, code);
+		Assert.Empty(output);
+		Assert.Contains("The CSV file is empty.", errors);
+	}
+
+	[Theory]
+	[InlineData("SquareFeet")]
+	[InlineData("SquareFeet\n\n  \n")]
+	public void Calc_HeaderWithNoRowsEndsAtEof(string csv)
+	{
+		string path = Path.Combine(_folder, "header.csv");
+		File.WriteAllText(path, csv);
+		(int code, string output, string errors) = Run("calc", path);
+		Assert.Equal(0, code);
+		Assert.Empty(output);
+		Assert.Empty(errors);
+	}
+
+	[Fact]
+	public void Calc_LastCsvRowWithoutNewlineIsProcessed()
+	{
+		string path = Path.Combine(_folder, "last.csv");
+		File.WriteAllText(path, "SquareFeet\n123");
+		(int code, string output, string errors) = Run("calc", path);
+		Assert.Equal(0, code);
+		Assert.StartsWith("row 2:", output);
+		Assert.Empty(errors);
+	}
+
+	[Fact]
+	public void Calc_BadCsvHeaderIsACommandError()
+	{
+		string path = Path.Combine(_folder, "bad-header.csv");
+		File.WriteAllText(path, "\"unterminated\n");
+		(int code, string _, string errors) = Run("calc", path);
+		Assert.Equal(2, code);
+		Assert.Contains("error:", errors);
+	}
+
+	[Fact]
+	public void Calc_OverflowDoesNotStopLaterCsvRows()
+	{
+		string path = Path.Combine(_folder, "overflow.csv");
+		File.WriteAllText(path, "SquareFeet\n999999999999999999999999999999999999999999999999999\n123\n");
+		(int code, string output, string _) = Run("calc", path);
+		Assert.Equal(1, code);
+		Assert.Contains("row 2: error:", output);
+		Assert.Contains("row 3:", output);
 	}
 
 	[Fact]
