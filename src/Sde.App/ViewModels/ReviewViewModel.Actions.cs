@@ -40,7 +40,7 @@ public sealed partial class ReviewViewModel
 	[RelayCommand]
 	private void NextUnreviewed()
 	{
-		if (Rows.Count == 0 && !IsActive)
+		if (_stale || (Rows.Count == 0 && !IsActive))
 		{
 			Reload();
 		}

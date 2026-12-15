@@ -409,30 +409,36 @@ public sealed partial class SourceImportViewModel : ViewModelBase
 	[RelayCommand]
 	private void Close()
 	{
-		_previewTimer.Stop();
-		_previewCancel?.Cancel();
+		ClearPreview();
 		FilePath = null;
 		_raw = null;
 		_shaped = null;
-		_preview = null;
 		SheetNames = Array.Empty<string>();
 		RawColumns = new[] { None };
 		FieldColumnChoices = new[] { SourceFieldRowViewModel.NotImported };
+		FilterValues.Clear();
+		TableSummary = null;
+	}
+
+	private void ClearPreview()
+	{
+		CancelPreview();
+		IsBusy = false;
 		PreviewRows.Clear();
 		PreviewGroups.Clear();
 		MissingSplitStructures.Clear();
 		OnPropertyChanged(nameof(HasMissingSplitStructures));
 		OnPropertyChanged(nameof(HasIssues));
 		Values.Clear();
-		FilterValues.Clear();
-		MappingProblems = PreviewSummary = ShapeNotes = TableSummary = BuildingValueQuestion = null;
-		CanImport = false;
+		MappingProblems = PreviewSummary = ShapeNotes = ValuesSummary = BuildingValueQuestion = null;
+		UpdateImportText();
 		OnPropertyChanged(nameof(HasValues));
 	}
 
 	/// <summary>A different database was opened: the preview (what's new, what's linked) must be worked out again.</summary>
 	public void DatabaseChanged()
 	{
+		ClearPreview();
 		LastResult = null;
 		LastImportIds = null;
 		if (HasFile)

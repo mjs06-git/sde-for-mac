@@ -340,6 +340,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	{
 		_app = app;
 		_main = main;
+		app.DatabaseChanged += Invalidate;
+		app.Scope.Changed += Invalidate;
 	}
 
 	/// <summary>Set by the window while this is the page showing (it then reloads when the data changes).</summary>
@@ -514,14 +516,53 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>Tests set this to run (or fail) first inside the background read.</summary>
 	internal Action BeforeRead { get; set; }
 
+	/// <summary>Tests can hold a completed read before it returns to the UI thread.</summary>
+	internal Action AfterRead { get; set; }
+
 	private int _loadId;
+	private bool _stale = true;
+
+	/// <summary>Forget pending reads but keep filters and selection for the next reload.</summary>
+	internal void MarkStale()
+	{
+		_loadId++;
+		_stale = true;
+		IsLoading = false;
+		LoadFailed = false;
+	}
+
+	internal void Invalidate()
+	{
+		MarkStale();
+		foreach (ReviewRowViewModel row in _all)
+		{
+			row.PropertyChanged -= OnRowChanged;
+		}
+		_all.Clear();
+		_findings.Clear();
+		_addresses.Clear();
+		_samples.Clear();
+		_only = null;
+		OnlyLabel = null;
+		Selected = null;
+		SelectedFindings.Clear();
+		NotChecked.Clear();
+		HasSample = false;
+		SampleOnly = false;
+		WaitingCount = 0;
+		OpenFindingCount = 0;
+		ErrorCount = 0;
+		OpenCommentCount = 0;
+		FillRows();
+		FillGroups();
+		RefreshChecked();
+	}
 
 	/// <summary>Reads the assessments in scope and runs the quality checks. Touches no page state, so it can run off the UI thread.</summary>
-	private ReviewData Read()
+	private ReviewData Read(SdeStore store, HashSet<Guid> members, QaResult cached, (int Version, long Commits) stamp, int id)
 	{
 		BeforeRead?.Invoke();
-		(int Version, long Commits) stamp = _app.Quality.Stamp;
-		List<StructureSummary> list = _app.Store.ListStructures().Where(s => s.AssessmentID != null && _app.Scope.Includes(s.AssessmentID)).ToList();
+		List<StructureSummary> list = store.ListStructures().Where(s => s.AssessmentID is Guid assessmentId && (members == null || members.Contains(assessmentId))).ToList();
 		List<Guid> ids = list.Select(s => s.AssessmentID!.Value).ToList();
 		List<QaFinding> findings;
 		List<QaNotChecked> notChecked;
@@ -529,9 +570,15 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		{
 			// The background run's findings when nothing changed since it began; otherwise one read for both what the
 			// checks found and which could not run, kept for the sidebar's count.
-			QaResult result = _app.Quality.IsCurrent ? _app.Quality.Latest
-				: ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(_app.Store.LoadQaInput(ids));
-			Dispatcher.UIThread.Post(() => _app.Quality.Publish(result, stamp));
+			QaResult result = cached != null ? cached
+				: ids.Count == 0 ? new QaResult(new List<QaFinding>(), new List<QaNotChecked>()) : QaRules.CheckWithStatus(store.LoadQaInput(ids));
+			Dispatcher.UIThread.Post(() =>
+			{
+				if (id == _loadId && ReferenceEquals(store, _app.Store) && stamp == _app.Quality.Stamp)
+				{
+					_app.Quality.Publish(result, stamp);
+				}
+			});
 			findings = result.Findings.ToList();
 			notChecked = result.NotChecked.ToList();
 		}
@@ -541,16 +588,21 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			findings = new List<QaFinding>();
 			notChecked = new List<QaNotChecked>();
 		}
-		return new ReviewData(list, findings, notChecked, _app.Store.OpenCommentCounts(), _app.Store.ActiveAssessmentStatuses(), _app.Store.GetReviewSamples());
+		ReviewData data = new ReviewData(list, findings, notChecked, store.OpenCommentCounts(), store.ActiveAssessmentStatuses(), store.GetReviewSamples());
+		AfterRead?.Invoke();
+		return data;
 	}
 
 	/// <summary>Reads the assessments in scope, runs the quality checks and counts the comments again.</summary>
 	public void Reload()
 	{
-		_loadId++;
+		int id = ++_loadId;
 		IsLoading = false;
 		LoadFailed = false;
-		Apply(Read());
+		SdeStore store = _app.Store;
+		ReviewData data = Read(store, _app.Scope.SnapshotMembers(), _app.Quality.IsCurrent ? _app.Quality.Latest : null, _app.Quality.Stamp, id);
+		Apply(data);
+		_stale = false;
 	}
 
 	/// <summary>
@@ -562,26 +614,41 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		int id = ++_loadId;
 		IsLoading = true;
 		LoadFailed = false;
+		SdeStore store = _app.Store;
+		HashSet<Guid> members = _app.Scope.SnapshotMembers();
+		QaResult cached = _app.Quality.IsCurrent ? _app.Quality.Latest : null;
+		(int Version, long Commits) stamp = _app.Quality.Stamp;
 		ReviewData data;
 		try
 		{
-			data = await Task.Run(Read);
+			data = await Task.Run(() => Read(store, members, cached, stamp, id));
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			AppLog.Write("Couldn't read the review queue", ex);
-			if (id == _loadId)
+			data = null;
+		}
+		if (id != _loadId || !ReferenceEquals(store, _app.Store))
+		{
+			return;
+		}
+		IsLoading = false;
+		if (stamp != _app.Quality.Stamp)
+		{
+			_stale = true;
+			if (IsActive)
 			{
-				IsLoading = false;
-				LoadFailed = true;
+				await ReloadAsync();
 			}
 			return;
 		}
-		if (id == _loadId)
+		if (data == null)
 		{
-			IsLoading = false;
-			Apply(data);
+			LoadFailed = true;
+			return;
 		}
+		Apply(data);
+		_stale = false;
 	}
 
 	/// <summary>The error state's Try Again.</summary>
