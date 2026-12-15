@@ -32,13 +32,30 @@ public partial class MapView
 			using JsonDocument doc = JsonDocument.Parse(json);
 			JsonElement root = doc.RootElement;
 			string type = root.TryGetProperty("type", out JsonElement t) ? t.GetString() : null;
+			// The native page can already have posted input when the window disables itself for a move.
+			// Keep lifecycle notifications flowing, but do not mutate the outgoing session after its flush.
+			if (_vm?.Shell.Jobs.IsExclusive == true && type is not ("ready" or "failed" or "jsError" or "snapshot"))
+			{
+				return;
+			}
+			if ((type?.StartsWith("edit", StringComparison.Ordinal) == true || type == "sketchChanged" && _vm?.IsEdit == true
+				|| root.TryGetProperty("editSession", out _)) && !CurrentEditMessage(type, root))
+			{
+				QueueWebPush();
+				return;
+			}
 			switch (type)
 			{
 				case "ready":
 					_webJsReady = true;
 					_snapshotInFlight = false;
 					PushStateToWebMap();
-					if (_vm != null && _vm.Visible.Any(p => p.HasLocation))
+					if (_restoreWebViewport)
+					{
+						_restoreWebViewport = false;
+						SyncWebMapViewportFromSurface();
+					}
+					else if (_vm != null && _vm.Visible.Any(p => p.HasLocation))
 					{
 						WebFitToMarkers();
 					}
@@ -54,10 +71,18 @@ public partial class MapView
 						double minLat = root.GetProperty("minLat").GetDouble();
 						double maxLon = root.GetProperty("maxLon").GetDouble();
 						double maxLat = root.GetProperty("maxLat").GetDouble();
-						_vm.ViewExtent = new MapExtent(minLon, minLat, maxLon, maxLat);
+						// Bounds may straddle the date line, but must remain a finite, continuous rectangle.
+						if (!ValidLatLon(cLat, cLon) || !double.IsFinite(zoom) || zoom < 0 || zoom > 24
+							|| !double.IsFinite(minLon) || !double.IsFinite(maxLon) || minLon >= maxLon
+							|| minLon < cLon - 360 || maxLon > cLon + 360 || cLon < minLon || cLon > maxLon
+							|| !ValidLatLon(minLat, cLon) || !ValidLatLon(maxLat, cLon) || minLat >= maxLat || cLat < minLat || cLat > maxLat)
+						{
+							break;
+						}
 						// Keep hidden MapCanvas synced so Print Map… (200-DPI MapPrinter) and Edit mode match exactly.
 						Surface.SetView(cLat, cLon, zoom + MapLibreZoomOffset);
-						_analysis.ViewChanged();
+						_vm.ViewExtent = new MapExtent(minLon, minLat, maxLon, maxLat);
+						_analysis.ViewChanged(_vm.ViewExtent);
 						RequestSnapshot();
 					}
 					break;
@@ -104,9 +129,16 @@ public partial class MapView
 						}
 						bool add = root.TryGetProperty("add", out JsonElement a) && a.GetBoolean();
 						_vm.SelectArea(ids, add);
-						if (root.TryGetProperty("corners", out JsonElement corners) && TryLatLons(corners, out List<LatLon> area))
+						if (root.TryGetProperty("corners", out JsonElement corners))
 						{
-							_vm.NoteArea(area);
+							if (TryLatLons(corners, out List<LatLon> area, continuous: true))
+							{
+								_vm.NoteArea(area);
+							}
+							else
+							{
+								_vm.Message = "This box can't be saved as a zone. Draw a smaller area on the map.";
+							}
 						}
 					}
 					break;
@@ -141,11 +173,26 @@ public partial class MapView
 					break;
 
 				case "sketchChanged":
-					if (_vm != null && TryLatLons(root.GetProperty("points"), out List<LatLon> pts))
+					if (_vm != null)
 					{
 						bool finished = root.TryGetProperty("finished", out JsonElement f) && f.GetBoolean();
-						_vm.SketchChanged(_vm.IsEdit && finished ? SnapSketch(pts) : pts, finished);
-						QueueWebPush();
+						bool selecting = _vm.IsSelect && _vm.IsPolygonSelect;
+						if (TryLatLons(root.GetProperty("points"), out List<LatLon> pts, continuous: selecting))
+						{
+							_vm.SketchChanged(_vm.IsEdit && finished ? SnapSketch(pts) : pts, finished);
+							QueueWebPush();
+						}
+						else if (finished && selecting)
+						{
+							_vm.Message = "Draw a smaller area on the map.";
+							OnClearSketchRequested();
+							QueueWebPush();
+						}
+						else if (finished)
+						{
+							_vm.Message = "This drawing must stay within one side of the date line.";
+							QueueWebPush();
+						}
 					}
 					break;
 
@@ -314,24 +361,38 @@ public partial class MapView
 		double.IsFinite(lat) && double.IsFinite(lon) && Math.Abs(lat) <= 90 && Math.Abs(lon) <= 180;
 
 	/// <summary>The element's position (its "lat" and "lon", or the names given), when it is a valid one.</summary>
-	private static bool TryLatLon(JsonElement el, out LatLon at, string lat = "lat", string lon = "lon")
+	private static bool TryLatLon(JsonElement el, out LatLon at, string lat = "lat", string lon = "lon", bool continuous = false)
 	{
 		at = new LatLon(el.GetProperty(lat).GetDouble(), el.GetProperty(lon).GetDouble());
-		return ValidLatLon(at.Latitude, at.Longitude);
+		return double.IsFinite(at.Latitude) && Math.Abs(at.Latitude) <= 90 && double.IsFinite(at.Longitude)
+			&& (continuous || Math.Abs(at.Longitude) <= 180);
 	}
 
 	/// <summary>Every position in the array, or false when any of them isn't valid.</summary>
-	private static bool TryLatLons(JsonElement array, out List<LatLon> points)
+	private static bool TryLatLons(JsonElement array, out List<LatLon> points, bool continuous = false)
 	{
 		points = new List<LatLon>();
 		foreach (JsonElement el in array.EnumerateArray())
 		{
-			if (!TryLatLon(el, out LatLon at))
+			if (!TryLatLon(el, out LatLon at, continuous: continuous))
 			{
 				return false;
 			}
 			points.Add(at);
 		}
+		if (!continuous || points.Count == 0)
+		{
+			return true;
+		}
+		double west = points.Min(p => p.Longitude);
+		double width = points.Max(p => p.Longitude) - west;
+		if (width >= 360)
+		{
+			return false;
+		}
+		double middle = west + width / 2;
+		double canonical = MapDateLine.Wrap(middle);
+		points = points.Select(p => p with { Longitude = canonical + (p.Longitude - middle) }).ToList();
 		return true;
 	}
 

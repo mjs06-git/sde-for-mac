@@ -15,11 +15,13 @@
   window.sdeEditor = ({ map, post, getState, suppressClick, wrapLon }) => {
     let edit = null;
     let selected = null; // the picked corner {part, ring, index}, for Delete
-    let selectedFor = null; // the id of the shape it belongs to
+    let current = null; // session, layer, tool, revision and picked feature
+    let selectionInvalidated = false;
     let drag = null;
     let preview = null; // the shape as the drag would leave it (paths, see pathsOf)
     let snap = null; // [lon, lat] of the ring that shows where a new position would snap to
-    let probePending = false;
+    let probePending = null;
+    let nextProbe = 0;
     let styleKey = "";
 
     const active = () => getState().mode === "Edit" && !!edit && !!edit.layerKey;
@@ -53,12 +55,24 @@
       }
       return [...parts.values()]
         .filter((rings) => rings[0] && rings[0].length >= 4)
-        .map((rings) => feature({ type: "Polygon", coordinates: rings.filter(Boolean) }, { k: "shape" }));
+        .flatMap((rings) => {
+          const coordinates = rings.filter(Boolean);
+          // Stroke only the original closed paths, including holes. Tile clipping may close the fill.
+          return [
+            feature({ type: "Polygon", coordinates }, { k: "shape" }),
+            feature({ type: "MultiLineString", coordinates }, { k: "shape" }),
+          ];
+        });
+    };
+
+    const identity = () => {
+      const e = getState().edit;
+      return e && JSON.stringify([e.session, e.layerKey, e.tool, e.revision, e.shape?.id]);
     };
 
     const selectedCorner = () => {
       const shape = shapeOf();
-      return shape && selectedFor === shape.id && shape.vertices.some((v) => same(v, selected)) ? selected : null;
+      return shape && current === identity() && shape.vertices.some((v) => same(v, selected)) ? selected : null;
     };
 
     const render = () => {
@@ -91,7 +105,7 @@
       const kind = (k) => ["==", ["get", "k"], k];
       const geometry = (g) => ["==", ["geometry-type"], g];
       map.addLayer({ id: "sde-edit-fill", type: "fill", source: SOURCE, filter: ["all", kind("shape"), geometry("Polygon")], paint: { "fill-color": accent, "fill-opacity": 0.16 } });
-      map.addLayer({ id: "sde-edit-line", type: "line", source: SOURCE, filter: ["all", kind("shape"), ["!=", ["geometry-type"], "Point"]], paint: { "line-color": accent, "line-width": 2.5 } });
+      map.addLayer({ id: "sde-edit-line", type: "line", source: SOURCE, filter: ["all", kind("shape"), geometry("LineString")], paint: { "line-color": accent, "line-width": 2.5 } });
       map.addLayer({ id: "sde-edit-point", type: "circle", source: SOURCE, filter: ["all", kind("shape"), geometry("Point")], paint: { "circle-radius": 10, "circle-color": "transparent", "circle-stroke-width": 2.5, "circle-stroke-color": accent } });
       map.addLayer({ id: "sde-edit-mid", type: "circle", source: SOURCE, filter: kind("mid"), paint: { "circle-radius": 3.5, "circle-color": accent, "circle-opacity": 0.7, "circle-stroke-width": 1.5, "circle-stroke-color": card } });
       map.addLayer({
@@ -121,15 +135,30 @@
       map.setPaintProperty("sde-edit-snap", "circle-stroke-color", accent);
     };
 
+    const clearSnap = () => {
+      snap = null;
+      probePending = null;
+    };
+
+    const cancel = () => {
+      if (drag) map.dragPan.enable();
+      drag = null;
+      preview = null;
+      clearSnap();
+    };
+
     const sync = () => {
       edit = getState().edit || null;
-      if (!active()) snap = null;
-      if (!shapeOf()) {
+      const next = identity();
+      if (current !== next || !active()) {
+        // Delete after a reindex must not fall through from an old corner to the whole shape.
+        selectionInvalidated = !!selected || !!drag;
         selected = null;
-        if (!drag) preview = null;
-      } else if (selectedFor !== edit.shape.id) {
-        selected = null;
+        cancel();
+        current = next;
       }
+      if (!edit?.snap) clearSnap();
+      if (!drag) preview = null;
       const key = `${getState().accent}|${getState().theme}`;
       if (key !== styleKey && map.getLayer("sde-edit-snap")) {
         styleKey = key;
@@ -141,25 +170,28 @@
     // The app is asked where a position would snap to, at most one question at a time (it answers with showSnap).
     const probe = (lngLat) => {
       if (!active() || !edit.snap || probePending) return;
-      probePending = true;
-      setTimeout(() => { probePending = false; }, 120);
-      post({ type: "editProbe", lat: lngLat.lat, lon: wrapLon(lngLat.lng) });
+      const request = ++nextProbe;
+      probePending = request;
+      setTimeout(() => { if (probePending === request) probePending = null; }, 120);
+      post({ type: "editProbe", lat: lngLat.lat, lon: wrapLon(lngLat.lng), probe: request });
     };
 
-    const showSnap = (lat, lon) => {
-      probePending = false;
+    const showSnap = (lat, lon, request) => {
+      if (request !== probePending || !active() || !edit.snap) return;
+      probePending = null;
       snap = lat == null ? null : [lon, lat];
       render();
     };
 
     // ───────────── Finding corners, middle dots and the shape under a press (pixels) ─────────────
 
-    const px = (lon, lat) => map.project([lon, lat]);
+    const worldTurn = (lon, reference) => 360 * Math.round((reference - lon) / 360);
     const nearest = (items, pt) => {
       let best = null;
       let bestD = HIT;
+      const reference = map.unproject([pt.x, pt.y]).lng;
       for (const it of items) {
-        const p = px(it.lon, it.lat);
+        const p = map.project([it.lon + worldTurn(it.lon, reference), it.lat]);
         const d = Math.hypot(p.x - pt.x, p.y - pt.y);
         if (d <= bestD) {
           best = it;
@@ -176,8 +208,26 @@
       return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
     };
 
+    // A ring and its holes must all be projected onto the same copy.
+    const projectedPaths = (shape, reference) => {
+      const turns = new Map();
+      return pathsOf(shape).map((p) => {
+        if (!turns.has(p.part)) {
+          // A long stored edge can put its other endpoint more than half a world from the first.
+          let west = Infinity, east = -Infinity;
+          for (const [lon] of p.pts) {
+            west = Math.min(west, lon);
+            east = Math.max(east, lon);
+          }
+          turns.set(p.part, worldTurn((west + east) / 2, reference));
+        }
+        const turn = turns.get(p.part);
+        return { ...p, pts: p.pts.map(([lon, lat]) => map.project([lon + turn, lat])) };
+      });
+    };
+
     const onShape = (shape, pt) => {
-      const paths = pathsOf(shape).map((p) => p.pts.map((c) => px(c[0], c[1])));
+      const paths = projectedPaths(shape, map.unproject([pt.x, pt.y]).lng).map((p) => p.pts);
       if (shape.kind === "Point") return paths.some((p) => Math.hypot(p[0].x - pt.x, p[0].y - pt.y) <= REACH + 2);
       const closed = shape.kind === "Polygon";
       let inside = false;
@@ -196,7 +246,8 @@
     // ───────────── Gestures ─────────────
 
     const begin = (d, ev) => {
-      drag = Object.assign({ moved: false, at: null }, d);
+      selectionInvalidated = false;
+      drag = Object.assign({ moved: false, at: null, target: current }, d);
       map.dragPan.disable();
       ev.preventDefault();
       return true;
@@ -205,7 +256,7 @@
     // A press in the page's map: true when it started a drag of a corner, a middle dot or the shape.
     const mousedown = (ev, pt) => {
       const shape = shapeOf();
-      if (ev.button !== 0 || !shape) return false;
+      if (ev.button !== 0 || !shape || current !== identity()) return false;
       const corner = nearest(shape.vertices, pt);
       if (corner) {
         const ref = { part: corner.part, ring: corner.ring, index: corner.index };
@@ -226,33 +277,49 @@
 
     const previewOf = (d, pt) => {
       const shape = shapeOf();
+      if (!shape) return null;
       const paths = pathsOf(shape).map((p) => ({ ...p, pts: p.pts.slice() }));
       const path = paths.find((p) => p.part === d.ref?.part && p.ring === d.ref?.ring);
+      if (d.kind !== "shape" && !path?.pts[d.ref.index]) return null;
       const at = map.unproject([pt.x, pt.y]);
       d.at = [at.lng, at.lat];
       if (d.kind === "corner") {
-        path.pts[d.ref.index] = d.at;
+        const reference = path.pts[d.ref.index][0];
+        path.pts[d.ref.index] = [at.lng + worldTurn(at.lng, reference), at.lat];
       } else if (d.kind === "new") {
-        path.pts.splice(d.ref.index + 1, 0, d.at);
+        path.pts.splice(d.ref.index + 1, 0, [at.lng + worldTurn(at.lng, d.mid.lon), at.lat]);
       } else {
         const dx = pt.x - d.start.x;
         const dy = pt.y - d.start.y;
-        for (const p of paths) {
-          p.pts = p.pts.map((c) => {
-            const q = px(c[0], c[1]);
+        const from = map.unproject([d.start.x, d.start.y]).lng;
+        const end = map.unproject([pt.x, pt.y]).lng;
+        const turn = worldTurn(end, wrapLon(end));
+        return projectedPaths(shape, from).map((p) => ({
+          ...p,
+          pts: p.pts.map((q) => {
             const ll = map.unproject([q.x + dx, q.y + dy]);
-            return [ll.lng, ll.lat];
-          });
-        }
+            return [ll.lng + turn, ll.lat];
+          }),
+        }));
       }
       return paths;
     };
 
     const mousemove = (pt) => {
       if (!drag) return false;
+      if (!shapeOf() || drag.target !== identity()) {
+        cancel();
+        render();
+        return false;
+      }
       if (!drag.moved && Math.hypot(pt.x - drag.start.x, pt.y - drag.start.y) < MOVED) return true;
       drag.moved = true;
       preview = previewOf(drag, pt);
+      if (!preview) {
+        cancel();
+        render();
+        return false;
+      }
       render();
       if (drag.kind !== "shape") probe({ lat: drag.at[1], lng: drag.at[0] });
       return true;
@@ -260,6 +327,11 @@
 
     const mouseup = (pt) => {
       if (!drag) return false;
+      if (!shapeOf() || drag.target !== identity()) {
+        cancel();
+        render();
+        return false;
+      }
       const d = drag;
       drag = null;
       map.dragPan.enable();
@@ -269,11 +341,7 @@
       } else {
         preview = null;
       }
-      const shape = shapeOf();
-      const pick = (ref) => {
-        selected = ref;
-        selectedFor = shape ? shape.id : null;
-      };
+      const pick = (ref) => { selected = ref; };
       if (!d.moved) {
         // A corner pressed and let go is picked (for Delete); a middle dot clicked adds a corner there. A press on the
         // shape itself is a click, which picks the shape under it.
@@ -302,7 +370,7 @@
           post({ type: "editMoveShape", fromLat: from.lat, fromLon: from.lng + wrapTurn, toLat: end.lat, toLon: end.lng + wrapTurn });
         }
       }
-      snap = null;
+      clearSnap();
       render();
       return true;
     };
@@ -315,6 +383,7 @@
     // A click picks the shape under it (or none), or with Add points adds a point; true when the page handled it.
     const click = (e) => {
       if (!active()) return false;
+      selectionInvalidated = false;
       if (edit.tool === "AddPoint") {
         post({ type: "editPoint", lat: e.lngLat.lat, lon: wrapLon(e.lngLat.lng) });
         return true;
@@ -332,7 +401,7 @@
       if (!shapeOf() || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || "")) return false;
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();
-        if (e.repeat) return true;   // holding the key would take the corner, then the whole shape
+        if (e.repeat || current !== identity() || selectionInvalidated) return true;   // holding the key would take the corner, then the whole shape
         const v = selectedCorner();
         if (v) {
           selected = null;

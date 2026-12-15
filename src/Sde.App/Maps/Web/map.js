@@ -3,15 +3,17 @@
 
   const post = (payload) => {
     try {
+      if (state.edit && (payload.type.startsWith("edit") || ["sketchChanged", "shortcut", "setMode"].includes(payload.type))) {
+        const { session, layerKey, revision, shape } = state.edit;
+        payload = { editSession: session, editLayer: layerKey, editFeature: shape?.id, editRevision: revision, ...payload };
+      }
       window.webkit?.messageHandlers?.sde?.postMessage(JSON.stringify(payload));
     } catch (_) {
       // Ignore bridge errors during teardown.
     }
   };
 
-  // MapLibre gives longitudes past 180 on a repeated copy of the world, and the app takes only -180 to 180, so each one
-  // the page sends is wrapped. A shape's corners shift together by whole turns, so one drawn across the date line
-  // keeps its shape (the app still refuses it, as it did before).
+  // Single positions are canonical. A box or sketch shifts all its corners by the same turn to keep the area local.
   const wrapLon = (lon) => new maplibregl.LngLat(lon, 0).wrap().lng;
   const wrapPoints = (points) => {
     const turn = points.length ? wrapLon(points[0][0]) - points[0][0] : 0;
@@ -473,7 +475,7 @@
           id: lineId,
           type: "line",
           source: sid,
-          filter: ["!=", ["geometry-type"], "Point"],
+          filter: ["all", ["!=", ["geometry-type"], "Point"], ["!", ["has", "_fillOnly"]]],
           paint: {
             "line-color": ["case", ["==", ["get", "_selected"], true], accent, ["get", "_stroke"]],
             "line-width": ["case", ["==", ["get", "_selected"], true], ["+", ["get", "_strokeWidth"], 1.5], ["get", "_strokeWidth"]],
@@ -716,15 +718,16 @@
   const reportView = () => {
     const b = map.getBounds();
     const c = map.getCenter();
+    const turn = wrapLon(c.lng) - c.lng;
     document.getElementById("reset-north").hidden = Math.abs(map.getBearing()) < 0.5;
     post({
       type: "viewChanged",
       centerLat: c.lat,
-      centerLon: c.lng,
+      centerLon: wrapLon(c.lng),
       zoom: map.getZoom(),
-      minLon: b.getWest(),
+      minLon: b.getWest() + turn,
       minLat: b.getSouth(),
-      maxLon: b.getEast(),
+      maxLon: b.getEast() + turn,
       maxLat: b.getNorth(),
     });
   };
@@ -915,10 +918,14 @@
       post({ type: "featuresSelected", layerKey: state.selectLayer, featureIds: ids, add: additive });
     } else {
       // Test in screen space, so a rotated map selects what the drawn box covers; works across Markers, Clusters, and Heatmap.
+      const center = map.unproject([(bbox[0][0] + bbox[1][0]) / 2, (bbox[0][1] + bbox[1][1]) / 2]).lng;
       const ids = (state.markers || [])
         .filter((m) => {
-          const p = map.project([m.lon, m.lat]);
-          return p.x >= bbox[0][0] && p.x <= bbox[1][0] && p.y >= bbox[0][1] && p.y <= bbox[1][1];
+          const turn = 360 * Math.round((center - m.lon) / 360);
+          return [-360, 0, 360].some((offset) => {
+            const p = map.project([m.lon + turn + offset, m.lat]);
+            return p.x >= bbox[0][0] && p.x <= bbox[1][0] && p.y >= bbox[0][1] && p.y <= bbox[1][1];
+          });
         })
         .map((m) => m.id);
       const corners = [[bbox[0][0], bbox[1][1]], [bbox[0][0], bbox[0][1]], [bbox[1][0], bbox[0][1]], [bbox[1][0], bbox[1][1]]]
@@ -1123,6 +1130,7 @@
   window.sdeMap = {
     applyState(next) {
       const prevSketch = state.sketch;
+      const prevSession = state.edit?.session;
       const prevHighlight = state.highlightedId;
       const draggedPos = draggingMarkerId ? (state.markers || []).find((m) => m.id === draggingMarkerId) : null;
       state = Object.assign({}, state, next);
@@ -1134,7 +1142,7 @@
         }
       }
       if (state.sketch !== "Polygon") lasso = false;
-      if (prevSketch !== state.sketch) {
+      if (prevSketch !== state.sketch || prevSession !== state.edit?.session) {
         sketchPoints.length = 0;
         sketchFinished = false;
       }
@@ -1178,8 +1186,8 @@
       map.jumpTo({ center: [lon, lat], zoom });
     },
 
-    showSnap(lat, lon) {
-      editor.showSnap(lat, lon);
+    showSnap(lat, lon, probe) {
+      editor.showSnap(lat, lon, probe);
     },
 
     clearSketch() {
