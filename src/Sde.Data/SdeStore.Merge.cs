@@ -354,6 +354,7 @@ public sealed partial class SdeStore
 			{
 				WriteEvent(c, tx, merge, aid, "Moved back from " + undo.KeepLabel + " (merge undone)", ctx);
 			}
+			MarkReverted(c, tx, batchId, ctx.BatchId);
 			TableMap<MacSettingRecord>.Delete(c, "Key = @Key", new { stored.Key }, tx);
 			return new MergeUndoResult(ctx.BatchId, keep, merge, undo.MovedAssessments.Count);
 		});

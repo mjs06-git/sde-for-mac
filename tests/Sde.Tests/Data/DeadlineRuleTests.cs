@@ -52,6 +52,98 @@ public class DeadlineRuleTests
 		Assert.Equal(Today.AddDays(1 + 45), db.Store.GetComplianceCase(second.CaseID).Deadline);
 	}
 
+	[Theory]
+	[InlineData("snapshot")]
+	[InlineData("history")]
+	[InlineData("legacy")]
+	public void FinalDeadline_UsesFinalDateAfterLetterSent_WithLegacyFallbacks(string source)
+	{
+		using TempDatabase db = NewDb();
+		AssessmentFile f = SampleCases.RanchFlood(db.Store);
+		Guid id = f.Assessment.AssessmentID;
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.Clock = () => Today.AddDays(20);
+		db.Store.MarkLetterSent(id);
+		using (Microsoft.Data.Sqlite.SqliteConnection c = db.Database.Connect())
+		{
+			if (source != "snapshot")
+				Dapper.SqlMapper.Execute(c, "DELETE FROM FinalSnapshot WHERE AssessmentID = @id", new { id = id.ToString("D") });
+			if (source == "legacy")
+				Dapper.SqlMapper.Execute(c, "DELETE FROM EditHistory WHERE AssessmentID = @id AND Field = 'Status' AND NewValue = 'Final'", new { id = id.ToString("D") });
+		}
+		db.Store.SetDeadlineRules(new[] { Rule(DeadlineTriggers.AssessmentFinal, 30) });
+		ComplianceCaseRecord cc = db.Store.OpenComplianceCase(id);
+		Assert.Equal((source == "legacy" ? Today.AddDays(20) : Today).AddDays(30), cc.Deadline);
+	}
+
+	[Fact]
+	public void RecalculateFinalDeadline_UsesFinalDateAfterLetterSent()
+	{
+		using TempDatabase db = NewDb();
+		Guid id = SampleCases.RanchFlood(db.Store).Assessment.AssessmentID;
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.Clock = () => Today.AddDays(20);
+		db.Store.MarkLetterSent(id);
+		ComplianceCaseRecord cc = db.Store.OpenComplianceCase(id);
+		db.Store.SetDeadlineRules(new[] { Rule(DeadlineTriggers.AssessmentFinal, 30) });
+		Assert.Equal(1, db.Store.RecalculateDeadlines());
+		Assert.Equal(Today.AddDays(30), db.Store.GetComplianceCase(cc.CaseID).Deadline);
+	}
+
+	[Fact]
+	public void FinalDeadline_DoesNotUseOldSnapshotAfterReopening_AndUsesLatestFinal()
+	{
+		using TempDatabase db = NewDb();
+		Guid id = SampleCases.RanchFlood(db.Store).Assessment.AssessmentID;
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.SetStatus(id, AssessmentStatus.Reviewed, "Reopened");
+		db.Store.SetDeadlineRules(new[] { Rule(DeadlineTriggers.AssessmentFinal) });
+		ComplianceCaseRecord cc = db.Store.OpenComplianceCase(id);
+		Assert.Null(cc.Deadline);
+		db.Store.Clock = () => Today.AddDays(5);
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		Assert.Equal(Today.AddDays(35), db.Store.GetComplianceCase(cc.CaseID).Deadline);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void LetterAfterReopening_UsesOnlyACurrentFinalOrTheNextRule(bool finalizedAgain)
+	{
+		using TempDatabase db = NewDb();
+		Guid id = SampleCases.RanchFlood(db.Store).Assessment.AssessmentID;
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.Clock = () => Today.AddDays(5);
+		db.Store.SetStatus(id, AssessmentStatus.Reviewed, "New inspection");
+		if (finalizedAgain)
+		{
+			db.Store.Clock = () => Today.AddDays(14);
+			db.Store.SetStatus(id, AssessmentStatus.Final);
+		}
+		db.Store.Clock = () => Today.AddDays(20);
+		db.Store.MarkLetterSent(id);
+		db.Store.SetDeadlineRules(new[] { Rule(DeadlineTriggers.AssessmentFinal), Rule(DeadlineTriggers.CaseOpened, 7) });
+		ComplianceCaseRecord cc = db.Store.OpenComplianceCase(id);
+		Assert.Equal(Today.AddDays(finalizedAgain ? 44 : 27), cc.Deadline);
+	}
+
+	[Fact]
+	public void LetterWithMissingFinalHistory_UsesOnlyASnapshotFromTheNewCycle()
+	{
+		using TempDatabase db = NewDb();
+		Guid id = SampleCases.RanchFlood(db.Store).Assessment.AssessmentID;
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.Clock = () => Today.AddDays(5);
+		db.Store.SetStatus(id, AssessmentStatus.Reviewed, "New inspection");
+		db.Store.Clock = () => Today.AddDays(14);
+		db.Store.SetStatus(id, AssessmentStatus.Final);
+		db.Store.Clock = () => Today.AddDays(20);
+		db.Store.MarkLetterSent(id);
+		db.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c, "DELETE FROM EditHistory WHERE Field = 'Status' AND NewValue = 'Final'", transaction: tx));
+		db.Store.SetDeadlineRules(new[] { Rule(DeadlineTriggers.AssessmentFinal) });
+		Assert.Equal(Today.AddDays(44), db.Store.OpenComplianceCase(id).Deadline);
+	}
+
 	[Fact]
 	public void ATypedDeadline_IsNeverChanged()
 	{
