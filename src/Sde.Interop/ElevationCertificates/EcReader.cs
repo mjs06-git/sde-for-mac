@@ -95,41 +95,48 @@ public static class EcReader
 		{
 			return new EcReadResult { Source = EcSource.Unreadable, Message = "SDE couldn't read this PDF. It may be damaged, or not a PDF.", Detail = ex.GetType().Name + ": " + ex.Message };
 		}
-		using (doc)
+		try
 		{
-			PdfDictionary acroForm = doc.Internals.Catalog.Elements.GetDictionary("/AcroForm");
-			(byte[] datasets, byte[] template) = acroForm == null ? (null, null) : XfaPackets(acroForm);
-			if (datasets != null)
+			using (doc)
 			{
-				Dictionary<string, string> fields;
-				try
+				PdfDictionary acroForm = doc.Internals.Catalog.Elements.GetDictionary("/AcroForm");
+				(byte[] datasets, byte[] template) = acroForm == null ? (null, null) : XfaPackets(acroForm);
+				if (datasets != null)
 				{
-					fields = XfaFields(datasets);
-				}
-				catch (XmlException ex)
-				{
-					return new EcReadResult { Source = EcSource.Unreadable, Message = "This PDF's form data is damaged, so SDE couldn't read it. Enter the values by hand.", Detail = ex.Message };
-				}
-				if (IsElevationCertificate(fields.Keys))
-				{
-					// Unticked check boxes hold "0" (or "2", the neutral state): they aren't values anyone entered.
-					HashSet<string> checkBoxes = XfaCheckBoxes(template);
-					foreach (string box in fields.Where(kv => kv.Value is "0" or "2" && checkBoxes.Contains(kv.Key)).Select(kv => kv.Key).ToList())
+					Dictionary<string, string> fields;
+					try
 					{
-						fields.Remove(box);
+						fields = XfaFields(datasets);
 					}
-					return Result(EcSource.XfaForm, fields);
+					catch (XmlException ex)
+					{
+						return new EcReadResult { Source = EcSource.Unreadable, Message = "This PDF's form data is damaged, so SDE couldn't read it. Enter the values by hand.", Detail = ex.Message };
+					}
+					if (IsElevationCertificate(fields.Keys))
+					{
+						// Unticked check boxes hold "0" (or "2", the neutral state): they aren't values anyone entered.
+						HashSet<string> checkBoxes = XfaCheckBoxes(template);
+						foreach (string box in fields.Where(kv => kv.Value is "0" or "2" && checkBoxes.Contains(kv.Key)).Select(kv => kv.Key).ToList())
+						{
+							fields.Remove(box);
+						}
+						return Result(EcSource.XfaForm, fields);
+					}
+					return NotAnEc();
 				}
-				return NotAnEc();
+				if (acroForm != null && Resolve(acroForm.Elements["/Fields"]) is PdfArray list && list.Elements.Count > 0)
+				{
+					Dictionary<string, string> byFullName = new Dictionary<string, string>(StringComparer.Ordinal);
+					CollectAcroFields(list, null, byFullName, depth: 0);
+					Dictionary<string, string> fields = MatchNames(byFullName);
+					return fields.Count > 0 && IsElevationCertificate(fields.Keys) ? Result(EcSource.AcroForm, fields) : NotAnEc();
+				}
+				return new EcReadResult { Source = EcSource.NoFormData, Message = NoDataMessage };
 			}
-			if (acroForm != null && Resolve(acroForm.Elements["/Fields"]) is PdfArray list && list.Elements.Count > 0)
-			{
-				Dictionary<string, string> byFullName = new Dictionary<string, string>(StringComparer.Ordinal);
-				CollectAcroFields(list, null, byFullName, depth: 0);
-				Dictionary<string, string> fields = MatchNames(byFullName);
-				return fields.Count > 0 && IsElevationCertificate(fields.Keys) ? Result(EcSource.AcroForm, fields) : NotAnEc();
-			}
-			return new EcReadResult { Source = EcSource.NoFormData, Message = NoDataMessage };
+		}
+		catch (Exception ex) when (ex is XmlException or InvalidDataException or PdfReaderException or NotImplementedException or InvalidOperationException)
+		{
+			return new EcReadResult { Source = EcSource.Unreadable, Message = "This PDF's form data is damaged, so SDE couldn't read it. Enter the values by hand.", Detail = ex.GetType().Name + ": " + ex.Message };
 		}
 	}
 

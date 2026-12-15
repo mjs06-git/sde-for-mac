@@ -99,6 +99,25 @@ internal static class EcTestForms
 		return Save(doc);
 	}
 
+	/// <summary>A single XDP stream, optionally marked as a corrupt Flate stream.</summary>
+	public static byte[] WholeXdp(string text, bool corruptFlate = false)
+	{
+		using PdfDocument doc = new PdfDocument();
+		doc.AddPage();
+		PdfDictionary stream = new PdfDictionary(doc);
+		stream.CreateStream(Encoding.UTF8.GetBytes(text));
+		if (corruptFlate)
+		{
+			stream.Elements.SetName("/Filter", "/FlateDecode");
+		}
+		doc.Internals.AddObject(stream);
+		PdfDictionary acro = new PdfDictionary(doc);
+		acro.Elements["/Fields"] = new PdfArray(doc);
+		acro.Elements["/XFA"] = stream.Reference;
+		doc.Internals.Catalog.Elements["/AcroForm"] = acro;
+		return Save(doc);
+	}
+
 	/// <summary>An ordinary PDF form (AcroForm) with fields named as a converted XFA form names them ("form1[0].ec_form_sections_A_B[0].A5Latitude[0]").</summary>
 	public static byte[] AcroForm(IReadOnlyDictionary<string, string> values)
 	{

@@ -5,7 +5,11 @@ using Sde.Data;
 namespace Sde.Interop.ElevationCertificates;
 
 /// <summary>A structure a certificate could belong to: its latest assessment and its address.</summary>
-public sealed record EcCandidate(Guid AssessmentID, string Address);
+public sealed record EcCandidate(Guid AssessmentID, string Address)
+{
+	/// <summary>Identifies this structure in the chooser even when several share the same address.</summary>
+	public string Label { get; init; } = Address;
+}
 
 /// <summary>
 /// One PDF from a folder: what was read, the structures its address matches, and (when exactly one matches) what
@@ -86,8 +90,8 @@ public static class EcFolderImport
 				entries.Add(new EcFolderEntry { PdfPath = pdfs[i], Read = read, Problem = read.Message ?? "SDE couldn't read this PDF." });
 				continue;
 			}
-			List<EcCandidate> candidates = index.Find(matcher.KeyFor(null, address, null, read.Values.ZipCode))
-				.Select(s => new EcCandidate(s.AssessmentID.Value, s.Address)).ToList();
+			IReadOnlyList<StructureSummary> matches = index.Find(matcher.KeyFor(null, address, null, read.Values.ZipCode));
+			List<EcCandidate> candidates = Candidates(matches);
 			entries.Add(new EcFolderEntry
 			{
 				PdfPath = pdfs[i],
@@ -103,6 +107,23 @@ public static class EcFolderImport
 		}
 		report?.Invoke(pdfs.Count, pdfs.Count, "Done");
 		return entries;
+	}
+
+	private static List<EcCandidate> Candidates(IReadOnlyList<StructureSummary> matches)
+	{
+		// Put the distinguishing part first so it stays visible in a narrow chooser. Some parcels
+		// have more than one building, and some records don't have a parcel number yet.
+		ILookup<string, StructureSummary> parcels = matches.ToLookup(s => s.ParcelNumber?.Trim(), StringComparer.OrdinalIgnoreCase);
+		return matches.Select(s =>
+		{
+			string parcel = s.ParcelNumber?.Trim();
+			string label = string.IsNullOrEmpty(parcel) ? "" : "Parcel " + parcel;
+			if (label.Length == 0 || parcels[parcel].Count() > 1)
+			{
+				label = "Structure " + s.PropertyID + (label.Length == 0 ? "" : " · " + label);
+			}
+			return new EcCandidate(s.AssessmentID.Value, s.Address) { Label = label + " · " + s.Address };
+		}).ToList();
 	}
 
 	/// <summary>

@@ -27,6 +27,19 @@ public class EcFolderImportTests
 	}
 
 	[Fact]
+	public void Scan_ContinuesAfterMalformedWholeXdp()
+	{
+		using TempDatabase t = new TempDatabase();
+		AddStructure(t, "123", "Example");
+		string good = WriteCertificate(t, "b.pdf", "123 Example Road");
+		string bad = Path.Combine(t.Folder, "certs", "a.pdf");
+		File.WriteAllBytes(bad, EcTestForms.WholeXdp("<broken>"));
+		List<EcFolderEntry> entries = EcFolderImport.Scan(t.Store, new[] { bad, good });
+		Assert.NotNull(entries[0].Problem);
+		Assert.NotNull(entries[1].Preview);
+	}
+
+	[Fact]
 	public void Certificates_AreMatchedByAddress_OneNoneOrSeveral_AndUnreadableFilesAreListed()
 	{
 		using TempDatabase t = new TempDatabase();
