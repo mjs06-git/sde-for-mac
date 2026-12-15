@@ -6,6 +6,32 @@ says so.
 
 ## Unreleased
 
+- Save each event archive in its own folder. Archives keep the selected event's assignments, and storage cleanup
+  protects photos and documents still in use by another database in the same folder.
+- Find backups made before upgrading an older database, and restore backups over damaged database or map files.
+  Database moves carry saved map edits with them.
+- Check backup ownership, map layers and referenced files before retiring older backups. If restoring fails, keep
+  the original database and layers together for recovery.
+- Keep edits made on separate Excel rows for the same structure. The import flags conflicting values, and undoing a
+  batch recalculates assessments that share the restored structure details.
+- Keep tasks moving when a queued task is stopped, open links and files in the right place at startup, and keep
+  Next Unreviewed in the current database and event.
+- Use the community threshold in Case File results and gauges. Case Files omit owner changes when **Leave out owner
+  details** is on, and the CLI and AI assistant use the database's report and privacy settings.
+- Bring Final snapshots made in the field back with a work package. Deadlines based on finalization use the Final
+  date even after a letter is sent, and Activity marks a merge reverted only when it was undone.
+- Keep work package check-in retryable when a file cannot be copied. Preserve the original structure of an edit
+  through a merge and leave blocked reversals available to retry after unlocking.
+- Show damage gauge labels on the phone, keep newer edits visible while earlier ones sync, and preserve uploaded
+  photos when visit tracking fails. Retrying an acknowledged photo after restarting the phone form keeps one copy.
+- Keep map selections, bookmarks, shape edits, Water Surface and printing local across the date line. Pick the
+  current version of edited shapes, and get a save prompt when opening an assessment or Case File from Map.
+- Open read-only databases with the CLI's read commands and the AI assistant. Leave negative permit costs blank,
+  flag story values that do not match the structure type, and keep scanning after a damaged elevation certificate.
+- Flag negative permit costs already on file. Affected improvement determinations wait for a corrected amount.
+- Keep a previously selected elevation certificate when resolving another file for the same structure, and keep
+  every file in a multi-file drag out of SDE.
+
 ## 4.0.3 (2026-12-15)
 
 Fixes for problems found after 4.0.2, with no new features and no change to the database or FEMA's calculation. See

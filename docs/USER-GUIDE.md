@@ -268,8 +268,9 @@ also holds the reference data, thresholds, methods, cost data and tax factors, s
 results. Open it with **File > Open Database…** like any other.
 
 A structure that also has assessments outside the event is copied into the archive and stays in this database. Photos
-and documents are copied into the **attachments** and **documents** folders beside the archive file, so keep them
-together.
+and documents are copied into the **attachments** and **documents** folders beside the archive file. Save each archive
+in a new folder of its own and keep these files together. SDE refuses a folder that already holds a database. The
+archive keeps assignments for this event and assignments that apply to all events.
 
 SDE writes the archive under a temporary name, checks it, compares what is in it with what the event holds, and gives it
 its real name only when everything matches. The notice afterward lists how many assessments, structures, photos,
@@ -664,7 +665,8 @@ Every time an assessment is made Final, SDE also keeps a **Final snapshot**: the
 result with each step of the calculation, the app version, and a fingerprint of FEMA's cost tables. History shows
 "Final snapshot kept" with its time. If you reopen the assessment and make it Final again, a second snapshot is added;
 earlier ones are never replaced. **Save Snapshot As…** in the History sheet writes the latest one as a JSON file for an
-auditor. Snapshots stay with the assessment in Recently Deleted, and are not sent out in work packages.
+auditor. Snapshots stay with the assessment in Recently Deleted. Earlier snapshots stay at the office during
+checkout. Check-in brings back snapshots created in the field and keeps the office's audit history.
 
 ### Activity
 **Edit > Activity…** (or ⌘K, then "Activity") lists every batch of changes, newest first: bulk edits, imports, depth
@@ -832,7 +834,8 @@ A work package takes assessments to a Mac in the field and brings the work back.
 
 **Back at the office**
 1. On **Import & Export > Field Work**, under **Work packages**, click **Check In a Work Package…** and choose the file. The field's
-   work replaces the copies here, and History shows each change as the field made it.
+   work replaces the copies here, and History shows each change as the field made it. If an assessment was made
+   Final in the field, its Final snapshot is available in History after check-in.
 2. An assessment someone changed here meanwhile, or took back early, isn't checked in; SDE lists it.
 
 **Taking back early.** If the package won't come back, click **Take It Back…** in the editor, or **Take Back…** on
@@ -937,6 +940,11 @@ time the depth tool opens for that event, the kept marks are loaded already, wit
 **Remove Stored Marks** forgets them. Kept marks are also what the Review page's high-water mark check and the map's
 water surface use. They stay on your Mac and are never exported.
 
+The map uses one vertical datum for the entire grid. A structure can use a different local set of compatible
+marks, so the two estimates can differ if the event has marks in more than one datum. Check the datums before
+using the depths. If SDE reports oversized blocks in a GeoTIFF, export the single band you need as a tiled GeoTIFF
+in QGIS. Tiles of 256 by 256 pixels keep each read small.
+
 **Check the marks** tries each mark against the others nearby and says how far off its estimate is on average. It lists
 the marks that miss their neighbors by more than 1 ft, with the size of the miss.
 
@@ -1039,6 +1047,13 @@ be edited; ArcGIS layers and FEMA's flood zones can't.
 
 Layer edits aren't written until you click **Save**. If you leave the Map page, choose another layer or quit with
 unsaved edits, SDE asks whether to save them. Opening another database saves them first.
+
+Near the international date line, you can select structures on both sides, save the selection as a zone and move
+a whole shape across the line. SDE saves a crossing line or polygon in parts. It can rejoin those parts when
+you move the shape back, provided the saved geometry still matches the original split. Keep new drawings,
+individual corner edits, measurements and drawn distance queries on one side. SDE stops a split that would lose
+elevation or measure values. An exported water-surface grid may continue past 180° longitude to keep both banks
+on one grid.
 
 While editing a layer, you can type in its attribute table. SDE rejects values that don't fit the field, such as
 letters in a number field, and explains why.
@@ -1248,11 +1263,14 @@ SDE submission 2026-10-08 1430/
 ### Leaving out owner details
 Tick **Leave out owner details** in the Reports and Export menus on Structures, on the Submission Folder panel, or beside
 **Export to Excel…** on Import & Export. The choice applies to the PDF reports, the Excel export, the list exports and the
-submission folder's results.csv, compliance report and case files, and SDE remembers it for the database. The owner's name, the mailing address and the
-phone numbers are left out (blank cells in Excel, no owner column in the lists, no owner lines in the reports), and the
-structure's own address stays. Owner letters, the FEMA package and the GIS files are not affected (GIS files have their own
-**Include Owner Names** choice). The Compliance page's own report and CSV, and a case file printed from its page, still show
-the owner.
+submission folder's results.csv, compliance report and case files. SDE remembers it for the database. It leaves out the
+owner's name, mailing address and phone numbers. The structure's own address stays. Case Files also omit owner field
+changes from their edit timeline, including when printed from the Case File page. The
+`sde report structure` command and the AI assistant's `make_report` tool use the database's saved choice.
+
+Owner letters, FEMA packages and the Compliance page's own report and CSV can still include owner details. SDE copies
+selected photos and documents unchanged. Review those files before sharing a submission folder. For GIS files,
+use the separate **Include Owner Names** choice.
 
 ### Other exports
 - **Excel**: **Export ▾ > Excel…** on Structures, or **Import & Export > Export > Excel > Export to Excel…**: every assessment
@@ -1283,10 +1301,12 @@ Everything else is listed as "not imported", each with its reason:
 - Photos, total square footage (it comes from the shapes) and the two ID columns.
 
 Only cells you changed are read. Numbers that Excel shows rounded (money to the cent) are never written back as rounded.
+When several rows show the same structure, a change to a shared field applies to that structure. If you enter
+different values for the same shared field, the preview flags the conflicting cells and keeps the stored value.
 
 If you exported with **Leave out owner details**, the owner and mailing columns are blank and the file is marked as
-exported without them. A blank owner cell in that file changes nothing, so no owner is erased, and a name you type into
-one changes that row only. A file exported by SDE 4.0.0 has no mark: SDE leaves its owner columns out of the import only
+exported without them. A blank owner cell in that file changes nothing, and a name you type into one updates the
+structure's owner. A file exported by SDE 4.0.0 has no mark: SDE leaves its owner columns out of the import only
 when the whole group is blank. In a normal export, clearing an owner cell is a change like any other and the preview
 shows it.
 
@@ -1346,8 +1366,9 @@ ICC claims.
 
 **Deadline rules.** Under **Settings > Reports & letters > Compliance deadlines**, turn on a rule to have SDE set a case's
 deadline for you: a number of days or months after the substantial damage letter is written, after the assessment becomes
-Final, or after the case is opened. It only fills a blank deadline, and a deadline you typed is never changed. The case's
-timeline says when a rule set the deadline. **Recalculate Deadlines** applies the rules to open cases that have none, and the
+Final, or after the case is opened. A rule based on Final uses the finalization date even after the letter is sent.
+Rules fill blank deadlines and preserve deadlines you entered. The case's timeline says when a rule set the deadline.
+**Recalculate Deadlines** applies the rules to open cases that have none, and the
 line above it says how many that is. The deadlines show on the Agenda like any other.
 
 ![The Compliance page](screenshots/113-compliance.png)
@@ -1390,10 +1411,13 @@ If your permit system can export a list, you don't have to type each project.
    to find its structure. SDE remembers your choices for this database, so the next list needs no setup.
 3. Check the preview. Each permit is **Matched** to a structure, **Unmatched**, or already there. SDE looks for the
    parcel number first, then the address. A permit that fits no structure, or more than one, is left out. SDE never
-   guesses. A cost or date it can't read is left blank, and the preview says so.
+   guesses. A negative cost or an unreadable cost or date is left blank, and the preview says so.
 4. Click **Add Permits**. Each one becomes a project on its structure, with the cost marked as coming from the permit
    list. A structure that already has a project with the same permit number is skipped, so importing the same list
    twice adds nothing.
+
+If an older project has a negative cost, SDE keeps that entry for review. When it falls within the calculation,
+SDE leaves the determination open until you correct the amount in **⋯ > Improvements and SI…**.
 
 Edit history lists each added project under one import. It can't undo the batch. To remove a project, delete it in
 **⋯ > Improvements and SI…**.
@@ -1567,6 +1591,10 @@ smaller is left as it is. PNG and other non-JPEG files are never changed (SDE al
 2. Pick the backup by its date and time. With a second folder, each backup says which folder it is in.
 3. SDE first backs up the current state (labeled *before restore*), so you can undo the restore. It then reopens the
    database.
+
+SDE checks the backup's database ID when available. If the backup belongs to another database, open the right
+database before restoring. For backups with no known owner, old event archives or a restore interrupted by a
+shutdown, see [Recovering older archives and backups](STORAGE-RECOVERY.md).
 
 ### Saving a copy
 Use **File > Save a Copy of the Database…** to save a copy wherever you like, for example before a large import or to
