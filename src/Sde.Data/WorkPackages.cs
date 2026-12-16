@@ -167,7 +167,8 @@ public static class WorkPackages
 			SaveContext build = SaveContext.Batch(SaveVia.WorkPackage, "Checked out" + (manifest.CheckedOutTo == null ? "" : " to " + manifest.CheckedOutTo));
 			ImportResult imported = new ExchangeService(package).Import(data, office.AttachmentsFolder, ExistingRecordAction.Overwrite, context: build);
 			manifest.CreationBatchId = build.BatchId;
-			CopyMacRows(office.Database, package.Database, manifest.Items.Select(i => i.AssessmentID).ToList());
+			package.Database.InTransactionWithAttached(office.Database.FilePath, "src", (c, tx) =>
+				CopyMacRows(c, tx, manifest.Items.Select(i => i.AssessmentID).ToList(), includeFinalSnapshots: false));
 			CopyFiles(package, office.Database.DocumentsFolder, package.Database.DocumentsFolder, "Document");
 			package.SetSetting(ManifestKey, manifest);
 			string clean = Path.Combine(staging, "out");
@@ -235,92 +236,15 @@ public static class WorkPackages
 				throw new InvalidOperationException($"This package belongs to another database ({manifest.SourceDatabaseName}). Open that database to check it in.");
 			}
 			SdeStore package = new SdeStore(SdeDatabase.Open(Path.Combine(staging, DatabaseFile)));
-			CheckInResult result = new CheckInResult();
-			Dictionary<Guid, CheckOutRecord> checkedOut = office.GetCheckOuts().Where(r => r.PackageID == manifest.PackageId).ToDictionary(r => r.AssessmentID);
-			// Which structure each assessment belongs to, here and in the package: a package may change only the structures it
-			// was given, plus structures new to this database.
-			Dictionary<Guid, Guid> structureHere = office.Database.Read(c => c.Query<AssessmentRecord>("SELECT AssessmentID, PropertyID FROM Assessment")
-				.ToDictionary(a => a.AssessmentID, a => a.PropertyID));
-			List<AssessmentRecord> packageRows = package.Database.Read(c => c.Query<AssessmentRecord>("SELECT AssessmentID, PropertyID, Active FROM Assessment").ToList());
-			Dictionary<Guid, Guid> structureThere = packageRows.ToDictionary(a => a.AssessmentID, a => a.PropertyID);
-			Dictionary<Guid, VersionStamp> currentStamps = office.GetStamps(manifest.Items.Where(i => checkedOut.ContainsKey(i.AssessmentID)).Select(i => i.AssessmentID));
-			List<Guid> accepted = new List<Guid>();
-			foreach (WorkPackageItem item in manifest.Items)
+			using CheckInFiles files = new CheckInFiles();
+			CheckInResult result = null;
+			office.Database.InTransactionWithAttached(package.Database.FilePath, "src", (c, tx) =>
 			{
-				if (!checkedOut.TryGetValue(item.AssessmentID, out CheckOutRecord r))
-				{
-					result.Refused.Add($"{item.Address}: already checked in, or taken back early.");
-					continue;
-				}
-				currentStamps.TryGetValue(item.AssessmentID, out VersionStamp now);
-				if (now == null)
-				{
-					result.Refused.Add($"{item.Address}: deleted here while it was out.");
-					continue;
-				}
-				if (now.Assessment != r.Version || now.Property != r.PropertyVersion
-					|| (item.LastUpdate != null && now.AssessmentLastUpdate != item.LastUpdate)
-					|| (item.PropertyLastUpdate != null && now.PropertyLastUpdate != item.PropertyLastUpdate))
-				{
-					result.Refused.Add($"{item.Address}: changed here while it was out. Take it back and copy the field's values over one by one.");
-					continue;
-				}
-				if (!structureThere.TryGetValue(item.AssessmentID, out Guid there) || there != structureHere[item.AssessmentID])
-				{
-					result.Refused.Add($"{item.Address}: the package moved it to another structure.");
-					continue;
-				}
-				accepted.Add(item.AssessmentID);
-			}
-			HashSet<Guid> manifestIds = manifest.Items.Select(i => i.AssessmentID).ToHashSet();
-			HashSet<Guid> given = accepted.Select(id => structureHere[id]).ToHashSet();
-			HashSet<Guid> structuresHere = office.Database.Read(c => c.Query<Guid>("SELECT PropertyID FROM Property").ToHashSet());
-			List<Guid> added = new List<Guid>();
-			foreach (AssessmentRecord a in packageRows.Where(a => a.Active && !manifestIds.Contains(a.AssessmentID) && !structureHere.ContainsKey(a.AssessmentID)))
-			{
-				// A new visit counts only for a structure this package was given; a new structure only for a package checked out here.
-				if (checkedOut.Count == 0 || (structuresHere.Contains(a.PropertyID) && !given.Contains(a.PropertyID)))
-				{
-					result.Refused.Add($"{Address(package.LoadAssessment(a.AssessmentID))}: added in the field for a structure this package didn't hold, so it wasn't brought in.");
-					continue;
-				}
-				added.Add(a.AssessmentID);
-			}
-			List<Guid> bringing = accepted.Concat(added).ToList();
-			if (bringing.Count == 0)
-			{
-				return result;
-			}
-
-			SaveContext ctx = (context ?? SaveContext.Batch(SaveVia.WorkPackage, "Checked in from a work package")).AsBatch();
-			ctx = new SaveContext { User = ctx.User, Via = SaveVia.WorkPackage, BatchId = ctx.BatchId, Event = ctx.Event ?? "Checked in from a work package" };
-			result.BatchId = ctx.BatchId;
-			SdeDataset data = new ExchangeService(package).ReadDataset(bringing);
-			ImportResult imported = new ExchangeService(office).Import(data, package.AttachmentsFolder, ExistingRecordAction.Overwrite, context: ctx);
-			result.Warnings.AddRange(imported.Warnings);
-			CopyMacRows(package.Database, office.Database, bringing);
-			CopyFiles(office, package.Database.DocumentsFolder, office.Database.DocumentsFolder, "Document");
-			office.Database.InTransaction((c, tx) =>
-			{
-				// The field's own history replaces the rows the import wrote, so each change keeps who made it and when.
-				// (IDs are passed as text: Dapper's list expansion doesn't use the GUID type handler.)
-				c.Execute("DELETE FROM EditHistory WHERE BatchId = @BatchId AND Field IS NOT NULL", new { ctx.BatchId }, tx);
-				foreach (EditHistoryRecord h in package.Database.Read(p => TableMap<EditHistoryRecord>.Select(p,
-					"(BatchId IS NULL OR BatchId <> @creation) AND (AssessmentID IN @ids OR (AssessmentID IS NULL AND PropertyID IN (SELECT PropertyID FROM Assessment WHERE AssessmentID IN @ids)))",
-					new { creation = manifest.CreationBatchId ?? "", ids = bringing.Select(g => g.ToString("D")).ToList() }, orderBy: "HistoryID").ToList()))
-				{
-					h.HistoryID = 0;
-					h.BatchId = ctx.BatchId;
-					TableMap<EditHistoryRecord>.Insert(c, h, tx);
-				}
-				foreach (Guid id in accepted)
-				{
-					TableMap<CheckOutRecord>.Delete(c, "AssessmentID = @id", new { id }, tx);
-					office.BumpVersion(c, tx, id, VersionKind.Assessment);
-				}
+				result = CheckInRows(office, package, manifest, context, files, c, tx);
+				files.Publish();
 			});
-			result.CheckedIn = accepted.Count;
-			result.Added = added.Count;
+			files.Committed = true;
+			office.DeletePendingFiles();
 			return result;
 		}
 		finally
@@ -328,6 +252,122 @@ public static class WorkPackages
 			SqliteConnection.ClearAllPools();
 			TryDelete(staging);
 		}
+	}
+
+	/// <summary>Checks ownership and versions under the same write lock as the import and check-out release.</summary>
+	private static CheckInResult CheckInRows(SdeStore office, SdeStore package, WorkPackageManifest manifest, SaveContext context,
+		CheckInFiles files, IDbConnection c, IDbTransaction tx)
+	{
+		CheckInResult result = new CheckInResult();
+		Dictionary<Guid, CheckOutRecord> checkedOut = TableMap<CheckOutRecord>.Select(c, "PackageID = @PackageId", new { manifest.PackageId }, tx).ToDictionary(r => r.AssessmentID);
+		// Which structure each assessment belongs to, here and in the package: a package may change only the structures it
+		// was given, plus structures new to this database.
+		Dictionary<Guid, Guid> structureHere = c.Query<AssessmentRecord>("SELECT AssessmentID, PropertyID FROM Assessment", transaction: tx)
+			.ToDictionary(a => a.AssessmentID, a => a.PropertyID);
+		List<AssessmentRecord> packageRows = package.Database.Read(p => p.Query<AssessmentRecord>("SELECT AssessmentID, PropertyID, Active FROM Assessment").ToList());
+		Dictionary<Guid, Guid> structureThere = packageRows.ToDictionary(a => a.AssessmentID, a => a.PropertyID);
+		Dictionary<Guid, VersionStamp> currentStamps = SdeStore.GetStamps(c, tx, manifest.Items.Where(i => checkedOut.ContainsKey(i.AssessmentID)).Select(i => i.AssessmentID));
+		List<Guid> accepted = new List<Guid>();
+		foreach (WorkPackageItem item in manifest.Items)
+		{
+			if (!checkedOut.TryGetValue(item.AssessmentID, out CheckOutRecord r))
+			{
+				result.Refused.Add($"{item.Address}: already checked in, or taken back early.");
+				continue;
+			}
+			currentStamps.TryGetValue(item.AssessmentID, out VersionStamp now);
+			if (now == null)
+			{
+				result.Refused.Add($"{item.Address}: deleted here while it was out.");
+				continue;
+			}
+			if (now.Assessment != r.Version || now.Property != r.PropertyVersion
+				|| (item.LastUpdate != null && now.AssessmentLastUpdate != item.LastUpdate)
+				|| (item.PropertyLastUpdate != null && now.PropertyLastUpdate != item.PropertyLastUpdate))
+			{
+				result.Refused.Add($"{item.Address}: changed here while it was out. Take it back and copy the field's values over one by one.");
+				continue;
+			}
+			if (!structureThere.TryGetValue(item.AssessmentID, out Guid there) || there != structureHere[item.AssessmentID])
+			{
+				result.Refused.Add($"{item.Address}: the package moved it to another structure.");
+				continue;
+			}
+			accepted.Add(item.AssessmentID);
+		}
+		HashSet<Guid> manifestIds = manifest.Items.Select(i => i.AssessmentID).ToHashSet();
+		HashSet<Guid> given = accepted.Select(id => structureHere[id]).ToHashSet();
+		HashSet<Guid> structuresHere = c.Query<Guid>("SELECT PropertyID FROM Property", transaction: tx).ToHashSet();
+		List<Guid> added = new List<Guid>();
+		foreach (AssessmentRecord a in packageRows.Where(a => a.Active && !manifestIds.Contains(a.AssessmentID) && !structureHere.ContainsKey(a.AssessmentID)))
+		{
+			// A new visit counts only for a structure this package was given; a new structure only for a package checked out here.
+			if (checkedOut.Count == 0 || (structuresHere.Contains(a.PropertyID) && !given.Contains(a.PropertyID)))
+			{
+				result.Refused.Add($"{Address(package.LoadAssessment(a.AssessmentID))}: added in the field for a structure this package didn't hold, so it wasn't brought in.");
+				continue;
+			}
+			added.Add(a.AssessmentID);
+		}
+		List<Guid> bringing = accepted.Concat(added).ToList();
+		if (bringing.Count == 0)
+		{
+			return result;
+		}
+
+		SaveContext ctx = (context ?? SaveContext.Batch(SaveVia.WorkPackage, "Checked in from a work package")).AsBatch();
+		ctx = new SaveContext { User = ctx.User, Via = SaveVia.WorkPackage, BatchId = ctx.BatchId, Event = ctx.Event ?? "Checked in from a work package" };
+		result.BatchId = ctx.BatchId;
+		SdeDataset data = new ExchangeService(package).ReadDataset(bringing);
+		List<(string From, string To)> photos = new();
+		ImportResult imported = new ExchangeService(office).ImportRows(c, tx, data, ExistingRecordAction.Overwrite, ctx, photos);
+		if (!bringing.ToHashSet().SetEquals(imported.ImportedAssessmentIds))
+		{
+			throw new InvalidOperationException("Some assessments could not be imported. No changes were saved.");
+		}
+		result.Warnings.AddRange(imported.Warnings);
+		HashSet<Guid> changedCases = c.Query<Guid>("""
+			SELECT cc.AssessmentID FROM main.ComplianceCase cc
+			LEFT JOIN main.AssessmentStatus here ON here.AssessmentID = cc.AssessmentID
+			LEFT JOIN src.AssessmentStatus there ON there.AssessmentID = cc.AssessmentID
+			WHERE cc.Deadline IS NULL AND COALESCE(here.Status, 'Draft') <> COALESCE(there.Status, 'Draft')
+			""", transaction: tx).ToHashSet();
+		CopyMacRows(c, tx, bringing, includeFinalSnapshots: true);
+		foreach ((string from, string to) in photos.Distinct())
+		{
+			files.Stage(package.AttachmentsFolder, from, office.AttachmentsFolder, to, replace: true);
+		}
+		foreach (string name in c.Query<string>("""
+			SELECT DISTINCT FileName FROM main.Document WHERE FileName IS NOT NULL AND PropertyID IN
+				(SELECT PropertyID FROM main.Assessment WHERE AssessmentID IN (SELECT id FROM moving))
+			""", transaction: tx))
+		{
+			files.Stage(package.Database.DocumentsFolder, name, office.Database.DocumentsFolder, name, replace: false);
+		}
+
+		// The field's own history replaces the rows the import wrote, so each change keeps who made it and when.
+		// (IDs are passed as text: Dapper's list expansion doesn't use the GUID type handler.)
+		c.Execute("DELETE FROM EditHistory WHERE BatchId = @BatchId AND Field IS NOT NULL", new { ctx.BatchId }, tx);
+		foreach (EditHistoryRecord h in package.Database.Read(p => TableMap<EditHistoryRecord>.Select(p,
+			"(BatchId IS NULL OR BatchId <> @creation) AND (AssessmentID IN @ids OR (AssessmentID IS NULL AND PropertyID IN (SELECT PropertyID FROM Assessment WHERE AssessmentID IN @ids)))",
+			new { creation = manifest.CreationBatchId ?? "", ids = bringing.Select(g => g.ToString("D")).ToList() }, orderBy: "HistoryID").ToList()))
+		{
+			h.HistoryID = 0;
+			h.BatchId = ctx.BatchId;
+			TableMap<EditHistoryRecord>.Insert(c, h, tx);
+		}
+		foreach (Guid id in accepted)
+		{
+			if (changedCases.Contains(id))
+			{
+				office.ApplyDeadlineRuleForAssessment(c, tx, id, ctx);
+			}
+			TableMap<CheckOutRecord>.Delete(c, "AssessmentID = @id", new { id }, tx);
+			office.BumpVersion(c, tx, id, VersionKind.Assessment);
+		}
+		result.CheckedIn = accepted.Count;
+		result.Added = added.Count;
+		return result;
 	}
 
 	/// <summary>
@@ -446,70 +486,94 @@ public static class WorkPackages
 	/// <summary>
 	/// Replaces the Mac-only rows of these assessments (status, suggestions, photo details and markup, comments, event,
 	/// links, their structures' documents, tags and flood lookups, and their events' high-water marks) in
-	/// <paramref name="to"/> with those in <paramref name="from"/>. Columns are matched by name, so
-	/// packages made by another version of the app still work.
+	/// the main database with those in the attached source database. Check-in also adds the field's new final snapshots.
+	/// Columns are matched by name, so packages made by another version of the app still work.
 	/// </summary>
-	private static void CopyMacRows(SdeDatabase from, SdeDatabase to, IReadOnlyList<Guid> assessmentIds)
+	private static void CopyMacRows(IDbConnection c, IDbTransaction tx, IReadOnlyList<Guid> assessmentIds, bool includeFinalSnapshots)
 	{
-		to.InTransactionWithAttached(from.FilePath, "src", (c, tx) =>
+		c.Execute("CREATE TEMP TABLE IF NOT EXISTS moving (id TEXT PRIMARY KEY); DELETE FROM moving;", transaction: tx);
+		foreach (Guid id in assessmentIds)
 		{
-			c.Execute("CREATE TEMP TABLE IF NOT EXISTS moving (id TEXT PRIMARY KEY); DELETE FROM moving;", transaction: tx);
-			foreach (Guid id in assessmentIds)
-			{
-				c.Execute("INSERT OR IGNORE INTO moving (id) VALUES (@id)", new { id }, tx);
-			}
-			// Events first: memberships refer to them.
-			string eventColumns = SharedColumns(c, tx, "Event");
-			c.Execute($"INSERT OR IGNORE INTO main.Event ({eventColumns}) SELECT {eventColumns} FROM src.Event WHERE EventID IN (SELECT EventID FROM src.EventAssessment WHERE AssessmentID IN (SELECT id FROM moving))", transaction: tx);
-			// The high-water marks kept with those events (and the set for every event) go with them, where the other side
-			// has no set of its own for that event: a set loaded there is never replaced.
-			string setColumns = SharedColumns(c, tx, "HighWaterMarkSet");
-			string markColumns = SharedColumns(c, tx, "HighWaterMarkRow");
-			c.Execute($"""
-				CREATE TEMP TABLE IF NOT EXISTS movingSets (id TEXT PRIMARY KEY); DELETE FROM movingSets;
-				INSERT INTO movingSets (id)
-				SELECT s.SetID FROM src.HighWaterMarkSet s
-				WHERE (s.EventID IS NULL OR s.EventID IN (SELECT EventID FROM src.EventAssessment WHERE AssessmentID IN (SELECT id FROM moving)))
-				  AND NOT EXISTS (SELECT 1 FROM main.HighWaterMarkSet m WHERE m.EventID IS s.EventID);
-				INSERT INTO main.HighWaterMarkSet ({setColumns}) SELECT {setColumns} FROM src.HighWaterMarkSet WHERE SetID IN (SELECT id FROM movingSets);
-				INSERT INTO main.HighWaterMarkRow ({markColumns}) SELECT {markColumns} FROM src.HighWaterMarkRow WHERE SetID IN (SELECT id FROM movingSets) ORDER BY SetID, Seq;
-				""", transaction: tx);
-			foreach (string table in AssessmentTables)
-			{
-				string columns = SharedColumns(c, tx, table);
-				c.Execute($"DELETE FROM main.{table} WHERE AssessmentID IN (SELECT id FROM moving)", transaction: tx);
-				c.Execute($"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM src.{table} WHERE AssessmentID IN (SELECT id FROM moving) ORDER BY rowid", transaction: tx);
-			}
-			// Documents belong to the structure (an elevation certificate), so they travel with its assessments.
-			string documentColumns = SharedColumns(c, tx, "Document");
-			const string properties = "SELECT PropertyID FROM main.Assessment WHERE AssessmentID IN (SELECT id FROM moving)";
-			c.Execute($"DELETE FROM main.Document WHERE PropertyID IN ({properties})", transaction: tx);
-			c.Execute($"INSERT INTO main.Document ({documentColumns}) SELECT {documentColumns} FROM src.Document WHERE PropertyID IN ({properties})", transaction: tx);
-			// So do the structure's tags. Tags are matched by name (ignoring case), since each database numbers its own:
-			// a tag missing here is added with its colour.
-			c.Execute($"""
-				INSERT INTO main.Tag (Name, Colour, SortOrder)
-				SELECT t.Name, t.Colour, t.SortOrder FROM src.Tag t
-				WHERE t.TagID IN (SELECT TagID FROM src.PropertyTag WHERE PropertyID IN ({properties}))
-				  AND NOT EXISTS (SELECT 1 FROM main.Tag m WHERE m.Name = t.Name)
-				ORDER BY t.TagID;
-				DELETE FROM main.PropertyTag WHERE PropertyID IN ({properties});
-				INSERT OR IGNORE INTO main.PropertyTag (PropertyID, TagID)
-				SELECT pt.PropertyID, m.TagID FROM src.PropertyTag pt JOIN src.Tag t ON t.TagID = pt.TagID JOIN main.Tag m ON m.Name = t.Name
-				WHERE pt.PropertyID IN ({properties});
-				""", transaction: tx);
-			// And the structure's stored flood lookup, unless this side has one at least as new.
-			string lookupColumns = SharedColumns(c, tx, "FloodLookup");
-			c.Execute($"""
-				INSERT OR REPLACE INTO main.FloodLookup ({lookupColumns})
-				SELECT {lookupColumns} FROM src.FloodLookup s
-				WHERE s.PropertyID IN ({properties})
-				  AND NOT EXISTS (SELECT 1 FROM main.FloodLookup m WHERE m.PropertyID = s.PropertyID AND m.RetrievedOn >= s.RetrievedOn);
-				""", transaction: tx);
-			// And the markup of the photos that moved.
-			string markupColumns = SharedColumns(c, tx, "PhotoMarkup");
-			c.Execute($"INSERT OR REPLACE INTO main.PhotoMarkup ({markupColumns}) SELECT {markupColumns} FROM src.PhotoMarkup WHERE FileName IN (SELECT FileName FROM main.Attachment WHERE AssessmentID IN (SELECT id FROM moving))", transaction: tx);
-		});
+			c.Execute("INSERT OR IGNORE INTO moving (id) VALUES (@id)", new { id }, tx);
+		}
+		// Events first: memberships refer to them.
+		string eventColumns = SharedColumns(c, tx, "Event");
+		c.Execute($"INSERT OR IGNORE INTO main.Event ({eventColumns}) SELECT {eventColumns} FROM src.Event WHERE EventID IN (SELECT EventID FROM src.EventAssessment WHERE AssessmentID IN (SELECT id FROM moving))", transaction: tx);
+		// The high-water marks kept with those events (and the set for every event) go with them, where the other side
+		// has no set of its own for that event: a set loaded there is never replaced.
+		string setColumns = SharedColumns(c, tx, "HighWaterMarkSet");
+		string markColumns = SharedColumns(c, tx, "HighWaterMarkRow");
+		c.Execute($"""
+			CREATE TEMP TABLE IF NOT EXISTS movingSets (id TEXT PRIMARY KEY); DELETE FROM movingSets;
+			INSERT INTO movingSets (id)
+			SELECT s.SetID FROM src.HighWaterMarkSet s
+			WHERE (s.EventID IS NULL OR s.EventID IN (SELECT EventID FROM src.EventAssessment WHERE AssessmentID IN (SELECT id FROM moving)))
+			  AND NOT EXISTS (SELECT 1 FROM main.HighWaterMarkSet m WHERE m.EventID IS s.EventID);
+			INSERT INTO main.HighWaterMarkSet ({setColumns}) SELECT {setColumns} FROM src.HighWaterMarkSet WHERE SetID IN (SELECT id FROM movingSets);
+			INSERT INTO main.HighWaterMarkRow ({markColumns}) SELECT {markColumns} FROM src.HighWaterMarkRow WHERE SetID IN (SELECT id FROM movingSets) ORDER BY SetID, Seq;
+			""", transaction: tx);
+		foreach (string table in AssessmentTables)
+		{
+			string columns = SharedColumns(c, tx, table);
+			c.Execute($"DELETE FROM main.{table} WHERE AssessmentID IN (SELECT id FROM moving)", transaction: tx);
+			c.Execute($"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM src.{table} WHERE AssessmentID IN (SELECT id FROM moving) ORDER BY rowid", transaction: tx);
+		}
+		if (includeFinalSnapshots)
+		{
+			CopyFinalSnapshots(c, tx);
+		}
+		// Documents belong to the structure (an elevation certificate), so they travel with its assessments.
+		string documentColumns = SharedColumns(c, tx, "Document");
+		const string properties = "SELECT PropertyID FROM main.Assessment WHERE AssessmentID IN (SELECT id FROM moving)";
+		c.Execute($"DELETE FROM main.Document WHERE PropertyID IN ({properties})", transaction: tx);
+		c.Execute($"INSERT INTO main.Document ({documentColumns}) SELECT {documentColumns} FROM src.Document WHERE PropertyID IN ({properties})", transaction: tx);
+		// So do the structure's tags. Tags are matched by name (ignoring case), since each database numbers its own:
+		// a tag missing here is added with its colour.
+		c.Execute($"""
+			INSERT INTO main.Tag (Name, Colour, SortOrder)
+			SELECT t.Name, t.Colour, t.SortOrder FROM src.Tag t
+			WHERE t.TagID IN (SELECT TagID FROM src.PropertyTag WHERE PropertyID IN ({properties}))
+			  AND NOT EXISTS (SELECT 1 FROM main.Tag m WHERE m.Name = t.Name)
+			ORDER BY t.TagID;
+			DELETE FROM main.PropertyTag WHERE PropertyID IN ({properties});
+			INSERT OR IGNORE INTO main.PropertyTag (PropertyID, TagID)
+			SELECT pt.PropertyID, m.TagID FROM src.PropertyTag pt JOIN src.Tag t ON t.TagID = pt.TagID JOIN main.Tag m ON m.Name = t.Name
+			WHERE pt.PropertyID IN ({properties});
+			""", transaction: tx);
+		// And the structure's stored flood lookup, unless this side has one at least as new.
+		string lookupColumns = SharedColumns(c, tx, "FloodLookup");
+		c.Execute($"""
+			INSERT OR REPLACE INTO main.FloodLookup ({lookupColumns})
+			SELECT {lookupColumns} FROM src.FloodLookup s
+			WHERE s.PropertyID IN ({properties})
+			  AND NOT EXISTS (SELECT 1 FROM main.FloodLookup m WHERE m.PropertyID = s.PropertyID AND m.RetrievedOn >= s.RetrievedOn);
+			""", transaction: tx);
+		// And the markup of the photos that moved.
+		string markupColumns = SharedColumns(c, tx, "PhotoMarkup");
+		c.Execute($"INSERT OR REPLACE INTO main.PhotoMarkup ({markupColumns}) SELECT {markupColumns} FROM src.PhotoMarkup WHERE FileName IN (SELECT FileName FROM main.Attachment WHERE AssessmentID IN (SELECT id FROM moving))", transaction: tx);
+	}
+
+	/// <summary>Adds the snapshot occurrences the office lacks, assigning local IDs and preserving existing rows.</summary>
+	private static void CopyFinalSnapshots(IDbConnection c, IDbTransaction tx)
+	{
+		// Match the full contents so copies of office snapshots in older packages are counted only once.
+		// Counting occurrences also keeps multiple finalizations with identical contents and timestamps.
+		const string snapshotColumns = "AssessmentID, CreatedOn, CreatedBy, AppVersion, TablesHash, Input, StoredResult, Result, ResultsAgree";
+		c.Execute($"""
+			CREATE TEMP TABLE IF NOT EXISTS movingSnapshots (id INTEGER PRIMARY KEY); DELETE FROM movingSnapshots;
+			INSERT INTO movingSnapshots (id)
+			SELECT s.SnapshotID FROM (
+				SELECT *, ROW_NUMBER() OVER (PARTITION BY {snapshotColumns} ORDER BY SnapshotID) AS occurrence
+				FROM src.FinalSnapshot WHERE AssessmentID IN (SELECT id FROM moving)
+			) s WHERE s.occurrence > (
+				SELECT COUNT(*) FROM main.FinalSnapshot m WHERE m.AssessmentID IS s.AssessmentID
+				AND m.CreatedOn IS s.CreatedOn AND m.CreatedBy IS s.CreatedBy AND m.AppVersion IS s.AppVersion
+				AND m.TablesHash IS s.TablesHash AND m.Input IS s.Input AND m.StoredResult IS s.StoredResult
+				AND m.Result IS s.Result AND m.ResultsAgree IS s.ResultsAgree
+			);
+			INSERT INTO main.FinalSnapshot ({snapshotColumns})
+			SELECT {snapshotColumns} FROM src.FinalSnapshot WHERE SnapshotID IN (SELECT id FROM movingSnapshots) ORDER BY SnapshotID;
+			""", transaction: tx);
 	}
 
 	/// <summary>The columns a table has in both the main and the attached database, quoted and comma-separated.</summary>
@@ -518,6 +582,89 @@ public static class WorkPackages
 		HashSet<string> main = c.Query<string>($"SELECT name FROM pragma_table_info('{table}', 'main')", transaction: tx).ToHashSet(StringComparer.OrdinalIgnoreCase);
 		List<string> both = c.Query<string>($"SELECT name FROM pragma_table_info('{table}', 'src')", transaction: tx).Where(main.Contains).ToList();
 		return string.Join(", ", both.Select(n => "\"" + n + "\""));
+	}
+
+	/// <summary>
+	/// Copies to the destination volume first. Publish by rename only after all the database work succeeds.
+	/// Keep the original of a replaced photo until commit, so a failed move or commit can be retried.
+	/// </summary>
+	private sealed class CheckInFiles : IDisposable
+	{
+		private readonly List<(string Temp, string Target, bool Replace)> _staged = new();
+		private readonly Stack<(string Target, string Backup)> _published = new();
+
+		public bool Committed { get; set; }
+
+		public void Stage(string fromFolder, string from, string toFolder, string to, bool replace)
+		{
+			string source = Path.Combine(fromFolder, Path.GetFileName(from));
+			string target = Path.Combine(toFolder, Path.GetFileName(to));
+			if (File.Exists(target) && (!replace || !File.Exists(source)))
+			{
+				return;
+			}
+			if (File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint) || File.GetAttributes(fromFolder).HasFlag(FileAttributes.ReparsePoint))
+			{
+				throw new IOException("A file in the work package is a link and can't be copied.");
+			}
+			Directory.CreateDirectory(toFolder);
+			string temp = Path.Combine(toFolder, ".checkin-" + Guid.NewGuid().ToString("N"));
+			_staged.Add((temp, target, replace));
+			File.Copy(source, temp);
+		}
+
+		public void Publish()
+		{
+			foreach ((string temp, string target, bool replace) in _staged)
+			{
+				string backup = null;
+				if (replace && File.Exists(target))
+				{
+					backup = temp + ".original";
+					File.Replace(temp, target, backup);
+				}
+				else
+				{
+					File.Move(temp, target);
+				}
+				_published.Push((target, backup));
+			}
+		}
+
+		public void Dispose()
+		{
+			foreach ((string target, string backup) in _published)
+			{
+				if (!Committed && backup != null)
+				{
+					File.Move(backup, target, overwrite: true);
+				}
+				else if (!Committed)
+				{
+					File.Delete(target);
+				}
+				else if (backup != null)
+				{
+					TryRemove(backup);
+				}
+			}
+			foreach ((string temp, _, _) in _staged)
+			{
+				TryRemove(temp);
+			}
+		}
+
+		private static void TryRemove(string path)
+		{
+			try
+			{
+				File.Delete(path);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				// A leftover staging file must not make a successful check-in look like it failed.
+			}
+		}
 	}
 
 	/// <summary>Copies the stored files a table names (FileName column) from one folder to another, when missing.</summary>

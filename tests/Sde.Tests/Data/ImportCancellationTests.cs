@@ -49,14 +49,35 @@ public class ImportCancellationTests
 		using TempDatabase t = new TempDatabase();
 		AssessmentFile f = SampleCases.RanchFlood(t.Store);
 		ExchangeService x = new ExchangeService(t.Store);
-		SdeDataset data = Copies(x.ReadDataset(), 1500);
+		SdeDataset data = Copies(x.ReadDataset(), 2);
+		SaveContext context = SaveContext.Batch(SaveVia.Import);
+		long commits = t.Database.CommitCount;
 		using CancellationTokenSource cancel = new CancellationTokenSource();
-		// 1,500 structures take several seconds to save, so this lands well inside the transaction.
-		cancel.CancelAfter(100);
+		int clockCalls = 0;
+		Func<DateTime> clock = t.Store.Clock;
+		t.Store.Clock = () =>
+		{
+			// The first two timestamps are for the new structure and assessment versions.
+			// The third is for their import history, after both rows and versions have been written.
+			if (++clockCalls == 3)
+			{
+				cancel.Cancel();
+			}
+			return clock();
+		};
 
-		Assert.Throws<OperationCanceledException>(() => x.Import(data, null, ExistingRecordAction.Skip, ct: cancel.Token));
+		OperationCanceledException error = Assert.Throws<OperationCanceledException>(() =>
+			x.Import(data, null, ExistingRecordAction.Skip, context: context, ct: cancel.Token));
 
+		Assert.Equal(cancel.Token, error.CancellationToken);
+		Assert.Equal(3, clockCalls);
 		Assert.Equal((1, 1), t.Store.Counts());
+		Assert.Null(t.Store.GetProperty(data.Properties[0].PropertyID));
+		Assert.Null(t.Store.LoadAssessment(data.Assessments[0].AssessmentID));
+		Assert.Equal(0, t.Store.GetVersion(data.Properties[0].PropertyID));
+		Assert.Equal(0, t.Store.GetVersion(data.Assessments[0].AssessmentID));
+		Assert.Empty(t.Store.GetBatch(context.BatchId));
+		Assert.Equal(commits, t.Database.CommitCount);
 		Assert.Equal("Inspector A", t.Store.LoadAssessment(f.Assessment.AssessmentID).Assessment.InspectorName);
 	}
 

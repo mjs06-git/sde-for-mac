@@ -1,3 +1,5 @@
+using Dapper;
+using Microsoft.Data.Sqlite;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
@@ -39,7 +41,17 @@ public class WorkPackageTests
 
 		public string BackPath { get; }
 
-		/// <summary>Opens the package on the "field Mac", changes the inspector name, adds a reply, and sends it back.</summary>
+		public FinalSnapshotRecord CheckOutAfterReopening()
+		{
+			Office.Store.Clock = () => new DateTime(2026, 1, 1);
+			Office.Store.SetStatus(Id, AssessmentStatus.Final);
+			FinalSnapshotRecord snapshot = Assert.Single(Office.Store.GetFinalSnapshots(Id));
+			Office.Store.SetStatus(Id, AssessmentStatus.Reviewed, "More work");
+			WorkPackages.CheckOut(Office.Store, new[] { Id }, OutPath, "Team 1");
+			return snapshot;
+		}
+
+		/// <summary>Opens the package on the "field Mac", changes the inspector name, and sends it back.</summary>
 		public SdeStore WorkInTheField(Action<SdeStore> also = null)
 		{
 			SdeStore field = new SdeStore(SdeDatabase.Open(WorkPackages.Open(OutPath, Field))) { UserName = "Field tech" };
@@ -89,6 +101,7 @@ public class WorkPackageTests
 			field.AddReviewComment(trip.Id, "Basement checked: 3 ft of water");
 			AssessmentFile visit = field.CreateAssessment(trip.File.Property.PropertyID, applyDefaults: false);
 			added = visit.Assessment.AssessmentID;
+			field.SetStatus(added, AssessmentStatus.Final);
 		});
 
 		CheckInResult result = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
@@ -98,6 +111,7 @@ public class WorkPackageTests
 		Assert.Equal(1, result.Added);
 		Assert.Equal("Field tech", trip.Office.Store.LoadAssessment(trip.Id).Assessment.InspectorName);
 		Assert.NotNull(trip.Office.Store.LoadAssessment(added));
+		Assert.Equal("Field tech", Assert.Single(trip.Office.Store.GetFinalSnapshots(added)).CreatedBy);
 		Assert.Null(trip.Office.Store.GetCheckOut(trip.Id));
 		Assert.Equal(2, trip.Office.Store.GetReviewComments(trip.Id).Count);
 		EditHistoryRecord change = Assert.Single(trip.Office.Store.GetBatch(result.BatchId), h => h.Field == "Assessment.InspectorName");
@@ -110,6 +124,217 @@ public class WorkPackageTests
 		CheckInResult again = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
 		Assert.Equal(0, again.CheckedIn);
 		Assert.Contains(again.Refused, r => r.Contains("already checked in"));
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void CheckingIn_AFileOrHistoryFailureLeavesTheWholePackageRetryable(bool failHistory)
+	{
+		using Trip trip = new Trip();
+		SdeStore office = trip.Office.Store;
+		Guid propertyId = trip.File.Property.PropertyID;
+		WorkPackages.CheckOut(office, new[] { trip.Id }, trip.OutPath, "Team 1");
+		VersionStamp original = office.GetStamp(trip.Id);
+		string permit = Path.Combine(trip.Office.Folder, "permit.txt");
+		File.WriteAllText(permit, "Field permit");
+		DocumentRecord document = null;
+		trip.WorkInTheField(field =>
+		{
+			File.WriteAllText(Path.Combine(field.AttachmentsFolder, "front.jpg"), "Updated photo");
+			File.WriteAllText(Path.Combine(field.AttachmentsFolder, "back.jpg"), "New photo");
+			field.Apply(trip.Id, f => f.Attachments.Add(new AttachmentRecord { FileName = "back.jpg", Active = true, AttachmentType = "Photo" }));
+			document = field.AddDocument(propertyId, permit, DocumentKinds.Permit, assessmentId: trip.Id);
+			field.SetStatus(trip.Id, AssessmentStatus.Final);
+		});
+		string destination = office.DocumentPath(document);
+		if (failHistory)
+		{
+			office.Database.InTransaction((c, tx) => c.Execute("""
+				CREATE TRIGGER fail_history BEFORE INSERT ON EditHistory WHEN NEW.NewValue = 'Final'
+				BEGIN SELECT RAISE(ABORT, 'history failed'); END
+				""", transaction: tx));
+			Assert.Throws<SqliteException>(() => WorkPackages.CheckIn(office, trip.BackPath));
+			office.Database.InTransaction((c, tx) => c.Execute("DROP TRIGGER fail_history", transaction: tx));
+		}
+		else
+		{
+			Directory.CreateDirectory(destination);
+			Assert.ThrowsAny<IOException>(() => WorkPackages.CheckIn(office, trip.BackPath));
+			Directory.Delete(destination);
+		}
+
+		Assert.Equal(original, office.GetStamp(trip.Id));
+		Assert.NotNull(office.GetCheckOut(trip.Id));
+		Assert.Equal(AssessmentStatus.Reviewed, office.GetStatus(trip.Id).Value);
+		Assert.Equal("Inspector A", office.LoadAssessment(trip.Id).Assessment.InspectorName);
+		Assert.Empty(office.GetFinalSnapshots(trip.Id));
+		Assert.DoesNotContain(office.GetHistory(trip.Id), h => h.Field == "Status" && h.NewValue == "Final");
+		Assert.Empty(office.GetDocuments(propertyId));
+		Assert.False(File.Exists(destination));
+		Assert.Equal("photo", File.ReadAllText(Assert.Single(Directory.GetFiles(office.AttachmentsFolder))));
+
+		CheckInResult result = WorkPackages.CheckIn(office, trip.BackPath);
+		Assert.Empty(result.Refused);
+		Assert.Equal(1, result.CheckedIn);
+		Assert.Null(office.GetCheckOut(trip.Id));
+		Assert.True(office.GetStamp(trip.Id).Assessment > original.Assessment);
+		Assert.Equal(AssessmentStatus.Final, office.GetStatus(trip.Id).Value);
+		Assert.Single(office.GetFinalSnapshots(trip.Id));
+		Assert.Single(office.GetBatch(result.BatchId), h => h.Field == "Status" && h.NewValue == "Final" && h.ChangedBy == "Field tech");
+		Assert.Equal("Field permit", File.ReadAllText(office.DocumentPath(Assert.Single(office.GetDocuments(propertyId)))));
+		Assert.Equal("Updated photo", File.ReadAllText(Path.Combine(office.AttachmentsFolder, "front.jpg")));
+		Assert.Equal("New photo", File.ReadAllText(Path.Combine(office.AttachmentsFolder, "back.jpg")));
+	}
+
+	[Fact]
+	public void CheckingOut_LeavesHistoricalFinalSnapshotsAtTheOffice()
+	{
+		using Trip trip = new Trip();
+		FinalSnapshotRecord original = trip.CheckOutAfterReopening();
+
+		SdeStore field = new SdeStore(SdeDatabase.OpenReadOnly(WorkPackages.Open(trip.OutPath, trip.Field)));
+		Assert.Equal(AssessmentStatus.Reviewed, field.GetStatus(trip.Id).Value);
+		Assert.Equal(0, field.Database.Read(c => c.ExecuteScalar<int>("SELECT COUNT(*) FROM FinalSnapshot")));
+		Assert.Equivalent(original, Assert.Single(trip.Office.Store.GetFinalSnapshots(trip.Id)), strict: true);
+	}
+
+	[Fact]
+	public void CheckingIn_PreservesOfficeSnapshotsAndCopiesFieldSnapshotsOnce()
+	{
+		using Trip trip = new Trip();
+		FinalSnapshotRecord original = trip.CheckOutAfterReopening();
+		SdeStore field = trip.WorkInTheField(store =>
+		{
+			store.Clock = () => original.CreatedOn.AddDays(1);
+			store.SetStatus(trip.Id, AssessmentStatus.Final);
+		});
+		FinalSnapshotRecord finalized = Assert.Single(field.GetFinalSnapshots(trip.Id));
+		Assert.Equal(original.SnapshotID, finalized.SnapshotID);
+
+		CheckInResult result = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
+
+		Assert.Equal(1, result.CheckedIn);
+		Assert.Empty(result.Refused);
+		List<FinalSnapshotRecord> snapshots = trip.Office.Store.GetFinalSnapshots(trip.Id);
+		Assert.Equal(2, snapshots.Count);
+		Assert.Equivalent(original, snapshots[0], strict: true);
+		Assert.NotEqual(finalized.SnapshotID, snapshots[1].SnapshotID);
+		Assert.Equal(finalized.ToAuditJson(), snapshots[1].ToAuditJson());
+		Assert.Equal(AssessmentStatus.Final, trip.Office.Store.GetStatus(trip.Id).Value);
+
+		CheckInResult again = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
+		Assert.Equal(0, again.CheckedIn);
+		Assert.Contains(again.Refused, r => r.Contains("already checked in"));
+		Assert.Equivalent(snapshots, trip.Office.Store.GetFinalSnapshots(trip.Id), strict: true);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void CheckingIn_AFinalFillsOnlyABlankOfficeDeadline(bool typed)
+	{
+		using Trip trip = new Trip();
+		SdeStore office = trip.Office.Store;
+		ComplianceCaseRecord cc = office.OpenComplianceCase(trip.Id);
+		DateTime start = new DateTime(2026, 1, 15);
+		if (typed)
+		{
+			cc.Deadline = start.AddDays(10);
+			office.SaveComplianceCase(cc);
+		}
+		office.SetDeadlineRules(new[] { new DeadlineRule { Enabled = true, Trigger = DeadlineTriggers.AssessmentFinal } });
+		WorkPackages.CheckOut(office, new[] { trip.Id }, trip.OutPath, "Team 1");
+		trip.WorkInTheField(field =>
+		{
+			field.Clock = () => start;
+			field.SetStatus(trip.Id, AssessmentStatus.Final);
+		});
+		Assert.Equal(1, WorkPackages.CheckIn(office, trip.BackPath).CheckedIn);
+		Assert.Equal(start.AddDays(typed ? 10 : 30), office.GetComplianceCase(cc.CaseID).Deadline);
+		Assert.Equal(typed ? 0 : 1, office.GetComplianceEntries(cc.CaseID).Count(e => e.Text.StartsWith("Deadline set by a rule", StringComparison.Ordinal)));
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void LegacyFieldHistory_TakesPrecedenceOverTheOldOfficeSnapshot(bool automatic)
+	{
+		using Trip trip = new Trip();
+		SdeStore office = trip.Office.Store;
+		FinalSnapshotRecord original = trip.CheckOutAfterReopening();
+		ComplianceCaseRecord cc = office.OpenComplianceCase(trip.Id);
+		DeadlineRule rule = new DeadlineRule { Enabled = true, Trigger = DeadlineTriggers.AssessmentFinal };
+		if (automatic)
+		{
+			office.SetDeadlineRules(new[] { rule });
+		}
+		trip.WorkInTheField(field =>
+		{
+			field.Clock = () => original.CreatedOn.AddDays(7);
+			field.SetStatus(trip.Id, AssessmentStatus.Final);
+			field.SetStatus(trip.Id, AssessmentStatus.Reviewed, "Corrected inspection");
+			field.Clock = () => original.CreatedOn.AddDays(14);
+			field.SetStatus(trip.Id, AssessmentStatus.Final);
+			field.Clock = () => original.CreatedOn.AddDays(19);
+			field.MarkLetterSent(trip.Id);
+			field.Database.InTransaction((c, tx) => c.Execute("DELETE FROM FinalSnapshot", transaction: tx));
+		});
+		Assert.Equal(1, WorkPackages.CheckIn(office, trip.BackPath).CheckedIn);
+		Assert.Single(office.GetFinalSnapshots(trip.Id));
+		office.SetDeadlineRules(new[] { rule });
+		Assert.Equal(automatic ? 0 : 1, office.CountDeadlineRuleMatches());
+		Assert.Equal(automatic ? 0 : 1, office.RecalculateDeadlines());
+		Assert.Equal(new DateTime(2026, 2, 14), office.GetComplianceCase(cc.CaseID).Deadline);
+	}
+
+	[Fact]
+	public void CheckingIn_DeduplicatesOfficeSnapshotsInAPackageThatAlreadyContainsThem()
+	{
+		using Trip trip = new Trip();
+		FinalSnapshotRecord original = trip.CheckOutAfterReopening();
+		trip.WorkInTheField(field =>
+		{
+			// Simulate a package that included an office snapshot and a field finalization with identical contents.
+			field.Database.InTransactionWithAttached(trip.Office.Database.FilePath, "office", (c, tx) =>
+			{
+				const string columns = "AssessmentID, CreatedOn, CreatedBy, AppVersion, TablesHash, Input, StoredResult, Result, ResultsAgree";
+				c.Execute($"""
+					DELETE FROM main.FinalSnapshot;
+					INSERT INTO main.FinalSnapshot ({columns})
+					SELECT {columns} FROM office.FinalSnapshot UNION ALL SELECT {columns} FROM office.FinalSnapshot;
+					""", transaction: tx);
+			});
+		});
+
+		CheckInResult result = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
+
+		Assert.Equal(1, result.CheckedIn);
+		Assert.Empty(result.Refused);
+		List<FinalSnapshotRecord> snapshots = trip.Office.Store.GetFinalSnapshots(trip.Id);
+		Assert.Equal(2, snapshots.Count);
+		Assert.Equivalent(original, snapshots[0], strict: true);
+		Assert.NotEqual(original.SnapshotID, snapshots[1].SnapshotID);
+		Assert.Equal(original.ToAuditJson(), snapshots[1].ToAuditJson());
+	}
+
+	[Fact]
+	public void CheckingIn_AcceptsAnOlderPackageWithoutTheSnapshotTable()
+	{
+		using Trip trip = new Trip();
+		FinalSnapshotRecord original = trip.CheckOutAfterReopening();
+		trip.WorkInTheField(field =>
+		{
+			using SqliteConnection c = field.Database.Connect();
+			c.Execute("DROP TABLE FinalSnapshot; UPDATE SchemaInfo SET Value = 'old' WHERE Key = 'MacSchemaHash';");
+		});
+
+		CheckInResult result = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
+
+		Assert.Equal(1, result.CheckedIn);
+		Assert.Empty(result.Refused);
+		Assert.Equal("Field tech", trip.Office.Store.LoadAssessment(trip.Id).Assessment.InspectorName);
+		Assert.Equivalent(original, Assert.Single(trip.Office.Store.GetFinalSnapshots(trip.Id)), strict: true);
 	}
 
 	[Fact]

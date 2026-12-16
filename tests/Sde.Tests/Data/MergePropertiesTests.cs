@@ -129,6 +129,10 @@ public class MergePropertiesTests
 			}
 			string row = string.Join(" || '|' || ", c.Query<string>("SELECT name FROM pragma_table_info(@table)", new { table }).Select(n => $"quote(\"{n}\")"));
 			string where = table == "EditHistory" && historyUpTo != long.MaxValue ? " WHERE HistoryID <= " + historyUpTo : "";
+			if (!everything && table == "MacSetting")
+			{
+				where = " WHERE Key NOT LIKE 'Reverted.%'";
+			}
 			lines.AddRange(c.Query<string>($"SELECT '{table}: ' || {row} FROM \"{table}\"{where}").OrderBy(s => s, StringComparer.Ordinal));
 		}
 		return string.Join("\n", lines);
@@ -367,6 +371,8 @@ public class MergePropertiesTests
 		EditBatchSummary listed = d.Store.ListBatches().Single(b => b.BatchId == r.BatchId);
 		Assert.True(listed.Reverted);
 		Assert.False(listed.CanRevert);
+		Assert.Equal(u.BatchId, d.T.Database.Read(c => c.ExecuteScalar<string>(
+			"SELECT Value FROM MacSetting WHERE Key = @key", new { key = "Reverted." + r.BatchId })));
 		using (SqliteConnection c = d.T.Database.Connect())
 		{
 			Assert.Equal(before, Dump(c, lastHistory, everything: false));
@@ -384,6 +390,100 @@ public class MergePropertiesTests
 		Assert.True(d.Store.PreviewMerge(d.Keep.PropertyID, d.Merge.PropertyID).CanMerge);
 	}
 
+	[Theory]
+	[InlineData("complete")]
+	[InlineData("missing visit")]
+	[InlineData("other structure")]
+	[InlineData("ambiguous")]
+	public void LegacyUndo_RequiresAnUnambiguousPairOfMergeAndUndoEvents(string evidence)
+	{
+		using Duplicates d = new Duplicates();
+		MergePropertiesResult merge = d.Run();
+		MergeUndoResult undo = d.Store.UndoMerge(merge.BatchId);
+		// v4.0.3 wrote these same events and removed the merge key, without writing a reverted key.
+		using SqliteConnection c = d.T.Database.Connect();
+		c.Execute("DELETE FROM MacSetting WHERE Key = @key", new { key = "Reverted." + merge.BatchId });
+		if (evidence == "missing visit")
+		{
+			c.Execute("DELETE FROM EditHistory WHERE BatchId = @id AND AssessmentID IS NOT NULL", new { id = undo.BatchId });
+		}
+		else if (evidence == "other structure")
+		{
+			PropertyRecord other = d.Store.SaveProperty(new PropertyRecord { StreetName = d.Keep.StreetName });
+			c.Execute("UPDATE EditHistory SET PropertyID = @other WHERE BatchId = @id AND PropertyID = @keep",
+				new { other = other.PropertyID, id = undo.BatchId, keep = d.Keep.PropertyID });
+		}
+		else if (evidence == "ambiguous")
+		{
+			c.Execute("""
+				INSERT INTO EditHistory (PropertyID, AssessmentID, ChangedOn, Via, BatchId, Label)
+				SELECT PropertyID, AssessmentID, ChangedOn, Via, 'another-undo', Label FROM EditHistory WHERE BatchId = @id
+				""", new { id = undo.BatchId });
+		}
+
+		EditBatchSummary batch = d.Store.ListBatches().Single(b => b.BatchId == merge.BatchId);
+		Assert.Equal(evidence == "complete", batch.Reverted);
+		Assert.False(batch.CanRevert);
+		Assert.Equal(evidence == "complete", batch.Note == null);
+		Assert.Equal(d.Merge.PropertyID, d.Store.LoadAssessment(d.Visit.Assessment.AssessmentID).Property.PropertyID);
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public void RevertingAPreMergeEdit_NeverChangesTheKeptStructure(bool legacy, bool permanent)
+	{
+		using Duplicates d = new Duplicates(rich: false);
+		d.Keep.BFE = 12m;
+		d.Merge.BFE = 10m;
+		d.Store.SaveProperty(d.Keep);
+		d.Store.SaveProperty(d.Merge);
+		Guid id = d.Visit.Assessment.AssessmentID;
+		BulkResult edit = d.Store.ApplyChanges(new[] { id }, new[]
+		{
+			new FieldChange("Property.BFE", 12m),
+			new FieldChange("Assessment.InspectorName", "Second inspector"),
+		}, SaveContext.Batch(SaveVia.BulkEdit));
+		if (legacy)
+		{
+			d.T.Database.InTransaction((c, tx) => c.Execute("UPDATE EditHistory SET OriginalPropertyID = NULL", transaction: tx));
+		}
+		d.Run();
+		if (permanent)
+		{
+			d.Store.EmptyTrash();
+			d.Store.PurgeExpired();
+		}
+
+		BulkResult undo = d.Store.RevertBatch(edit.BatchId);
+		Assert.Equal(1, undo.ChangedSince);
+		Assert.Equal(12m, d.Store.GetProperty(d.Keep.PropertyID).BFE);
+		Assert.Equal("Inspector A", d.Store.LoadAssessment(id).Assessment.InspectorName);
+		Assert.False(d.Store.ListBatches().Single(b => b.BatchId == edit.BatchId).Reverted);
+		if (!permanent)
+		{
+			Assert.Equal(12m, d.Store.GetProperty(d.Merge.PropertyID).BFE);
+		}
+	}
+
+	[Fact]
+	public void RevertingAPreMergeEdit_IsSafeAgainAfterUndoingTheMerge()
+	{
+		using Duplicates d = new Duplicates(rich: false);
+		d.Keep.BFE = 12m;
+		d.Store.SaveProperty(d.Keep);
+		BulkResult edit = d.Store.ApplyChanges(new[] { d.Visit.Assessment.AssessmentID },
+			new[] { new FieldChange("Property.BFE", 12m) }, SaveContext.Batch(SaveVia.BulkEdit));
+		MergePropertiesResult merge = d.Run();
+		Assert.Equal(1, d.Store.RevertBatch(edit.BatchId).ChangedSince);
+		d.Store.UndoMerge(merge.BatchId);
+		Assert.Equal(1, d.Store.RevertBatch(edit.BatchId).Changed);
+		Assert.Null(d.Store.GetProperty(d.Merge.PropertyID).BFE);
+		Assert.Equal(12m, d.Store.GetProperty(d.Keep.PropertyID).BFE);
+	}
+
 	[Fact]
 	public void RevertingTheMergesBatch_UndoesTheWholeMerge()
 	{
@@ -395,6 +495,42 @@ public class MergePropertiesTests
 		Assert.NotNull(reverted.BatchId);
 		using SqliteConnection c = d.T.Database.Connect();
 		Assert.Equal(before, Dump(c, lastHistory, everything: false));
+	}
+
+	[Fact]
+	public void PermanentMerge_AfterTrashPurge_IsNotRevertedOrRevertible()
+	{
+		using Duplicates d = new Duplicates(rich: false);
+		MergePropertiesResult r = d.Run();
+		d.Store.EmptyTrash();
+		EditBatchSummary batch = d.Store.ListBatches().Single(b => b.BatchId == r.BatchId);
+		Assert.False(batch.Reverted);
+		Assert.False(batch.CanRevert);
+		Assert.NotNull(batch.Note);
+		Assert.Throws<MergeRefusedException>(() => d.Store.RevertBatch(r.BatchId));
+		d.Store.PurgeExpired();
+		batch = d.Store.ListBatches().Single(b => b.BatchId == r.BatchId);
+		Assert.False(batch.Reverted);
+		Assert.False(batch.CanRevert);
+		Assert.Throws<InvalidOperationException>(() => d.Store.RevertBatch(r.BatchId));
+	}
+
+	[Fact]
+	public void PermanentMerge_InEventArchive_IsNotRevertedOrRevertible()
+	{
+		using Duplicates d = new Duplicates(rich: false);
+		EventRecord e = d.Store.SaveEvent(new EventRecord { Name = "Flood" });
+		d.Store.SetEvent(new[] { d.Visit.Assessment.AssessmentID }, e.EventID);
+		MergePropertiesResult r = d.Run();
+		string folder = Path.Combine(d.T.Folder, "archive");
+		Directory.CreateDirectory(folder);
+		string path = Path.Combine(folder, "event.sqlite");
+		EventArchive.Write(d.Store, e.EventID, path);
+		SdeStore archive = new SdeStore(SdeDatabase.Open(path));
+		EditBatchSummary batch = archive.ListBatches().Single(b => b.BatchId == r.BatchId);
+		Assert.False(batch.Reverted);
+		Assert.False(batch.CanRevert);
+		Assert.NotNull(batch.Note);
 	}
 
 	[Fact]

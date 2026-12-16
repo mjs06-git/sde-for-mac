@@ -71,13 +71,21 @@ public sealed class PropertyRecord
 	public string CommunityInformation { get; set; }
 	public DateTime? LastUpdate { get; set; }
 
+	/// <summary>An independent copy for previewing structure edits.</summary>
+	public PropertyRecord Copy() => (PropertyRecord)MemberwiseClone();
+
+	/// <summary>True for a property member carrying an owner name, mailing information or phone number.</summary>
+	public static bool IsOwnerDetail(string member) =>
+		member != null && (member.StartsWith("Owner", StringComparison.Ordinal) || member.StartsWith("Mailing", StringComparison.Ordinal)
+			|| member is nameof(PhoneNumber) or nameof(CellPhone));
+
 	/// <summary>
 	/// A copy without the owner's details: owner name, the whole mailing address with its name, phone and care-of, and the structure's
 	/// phone numbers. The structure's own address stays.
 	/// </summary>
 	public PropertyRecord WithoutOwnerDetails()
 	{
-		PropertyRecord p = (PropertyRecord)MemberwiseClone();
+		PropertyRecord p = Copy();
 		p.OwnerFirstName = p.OwnerLastName = null;
 		p.MailingOwnerFirstName = p.MailingOwnerLastName = p.MailingStreetName = p.MailingStreetNumber = null;
 		p.MailingStreetSuffixID = p.MailingStateID = p.MailingCountyID = null;

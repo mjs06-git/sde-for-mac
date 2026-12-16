@@ -28,7 +28,8 @@ public sealed partial class SdeStore
 	/// <paramref name="shapes"/>, the structure's square-footage shapes are replaced too. Returns the versions after
 	/// the save. <paramref name="stored"/> is the stored copy when the caller has just read it in this transaction.
 	/// </summary>
-	internal VersionStamp SaveTracked(IDbConnection c, IDbTransaction tx, AssessmentFile file, SaveContext ctx, IReadOnlyList<ShapeRecord> shapes = null, AssessmentFile stored = null)
+	internal VersionStamp SaveTracked(IDbConnection c, IDbTransaction tx, AssessmentFile file, SaveContext ctx, IReadOnlyList<ShapeRecord> shapes = null, AssessmentFile stored = null,
+		IReadOnlyDictionary<string, Guid> structureSources = null)
 	{
 		Guid id = file.Assessment.AssessmentID;
 		AssessmentFile before = id == Guid.Empty ? null : stored ?? LoadAssessment(c, tx, id);
@@ -99,7 +100,7 @@ public sealed partial class SdeStore
 			{
 				WriteEvent(c, tx, propertyId, assessmentId, ctx.Event, ctx);
 			}
-			WriteDiffs(c, tx, propertyId, assessmentId, diffs, ctx);
+			WriteDiffs(c, tx, propertyId, assessmentId, diffs, ctx, structureSources);
 		}
 		return GetStamp(c, tx, assessmentId, propertyId);
 	}
@@ -196,7 +197,7 @@ public sealed partial class SdeStore
 	/// <see cref="HistoryMergeWindow"/> updates that row instead (typing a value is one change, not one per autosave);
 	/// if the field ends up back where it started, the row is removed. Batch rows are never merged.
 	/// </summary>
-	private void WriteDiffs(IDbConnection c, IDbTransaction tx, Guid propertyId, Guid? assessmentId, IReadOnlyList<FieldDiff> diffs, SaveContext ctx)
+	private void WriteDiffs(IDbConnection c, IDbTransaction tx, Guid propertyId, Guid? assessmentId, IReadOnlyList<FieldDiff> diffs, SaveContext ctx, IReadOnlyDictionary<string, Guid> structureSources = null)
 	{
 		DateTime now = Clock();
 		string user = ctx.User ?? UserName;
@@ -214,12 +215,13 @@ public sealed partial class SdeStore
 				TableMap<EditHistoryRecord>.Insert(c, new EditHistoryRecord
 				{
 					PropertyID = propertyId,
-					AssessmentID = assessmentId,
+					AssessmentID = structureSources != null && structureSources.TryGetValue(d.Key, out Guid source) ? source : assessmentId,
 					ChangedOn = now,
 					ChangedBy = user,
 					Via = ctx.Via,
 					BatchId = ctx.BatchId,
 					Field = d.Key,
+					OriginalPropertyID = assessmentId.HasValue && FieldCatalog.Get(d.Key)?.Model == FieldModel.Property ? propertyId : null,
 					Label = d.Label,
 					OldValue = d.OldValue,
 					NewValue = d.NewValue,

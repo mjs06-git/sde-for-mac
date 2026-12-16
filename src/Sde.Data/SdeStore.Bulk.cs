@@ -1,4 +1,6 @@
+using System.Data;
 using System.Globalization;
+using Dapper;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Calculation;
@@ -13,6 +15,9 @@ public sealed class BulkResult
 	public string BatchId { get; init; }
 
 	public int Changed { get; set; }
+
+	/// <summary>For ApplyRecalculation, the differences actually saved under the write lock.</summary>
+	public List<RecalculationRow> Recalculations { get; } = new();
 
 	/// <summary>Assessments that weren't changed because they are Final or their letter was sent.</summary>
 	public List<Guid> Locked { get; } = new();
@@ -37,25 +42,71 @@ public sealed partial class SdeStore
 	public BulkResult SaveAssessments(IReadOnlyList<AssessmentFile> files, SaveContext context) =>
 		SaveAssessmentsInternal(files, context, recalculate: true);
 
-	private BulkResult SaveAssessmentsInternal(IReadOnlyList<AssessmentFile> files, SaveContext context, bool recalculate, bool calculatedCount = false)
+	/// <summary>
+	/// Applies a preview to copies of the current unlocked assessments under the write lock. The caller validates
+	/// the combined edits again and identifies which structure fields came from each assessment for history.
+	/// </summary>
+	public BulkResult SavePreviewedAssessments(IReadOnlyDictionary<Guid, IReadOnlyList<string>> structureFields,
+		Action<IReadOnlyList<AssessmentFile>> apply, SaveContext context)
+	{
+		List<AssessmentFile> files = new();
+		Dictionary<Guid, Dictionary<string, Guid>> sources = new();
+		void Prepare(IDbConnection c, IDbTransaction tx, Dictionary<Guid, AssessmentFile> stored, HashSet<Guid> locked, BulkResult result)
+		{
+			foreach ((Guid id, IReadOnlyList<string> fields) in structureFields)
+			{
+				if (locked?.Contains(id) == true)
+				{
+					result.Locked.Add(id);
+					continue;
+				}
+				if (!stored.TryGetValue(id, out AssessmentFile file) || !file.Assessment.Active || !file.Property.Active)
+				{
+					throw new InvalidOperationException("An assessment is no longer available. Open the file again to refresh the preview.");
+				}
+				files.Add(file.CopyForFieldChanges());
+				Guid pid = file.Property.PropertyID;
+				if (!sources.TryGetValue(pid, out Dictionary<string, Guid> owners))
+				{
+					owners = new Dictionary<string, Guid>();
+					sources.Add(pid, owners);
+				}
+				foreach (string field in fields)
+				{
+					// Identical values may have more than one contributor. Use the same one in any row order.
+					if (!owners.TryGetValue(field, out Guid existing) || id.CompareTo(existing) < 0)
+					{
+						owners[field] = id;
+					}
+				}
+			}
+			apply(files);
+		}
+		return SaveAssessmentsInternal(files, context, recalculate: true, prepare: Prepare, loadIds: (_, _) => structureFields.Keys.ToList(), sources: sources);
+	}
+
+	private BulkResult SaveAssessmentsInternal(IReadOnlyList<AssessmentFile> files, SaveContext context, bool recalculate, bool calculatedCount = false,
+		List<PropertyRecord> properties = null, string revertedBatch = null,
+		Action<IDbConnection, IDbTransaction, Dictionary<Guid, AssessmentFile>, HashSet<Guid>, BulkResult> prepare = null,
+		Func<IDbConnection, IDbTransaction, List<Guid>> loadIds = null, Dictionary<Guid, Dictionary<string, Guid>> sources = null)
 	{
 		SaveContext ctx = context.AsBatch();
-		if (recalculate)
+		AssessmentCalculator calc = recalculate ? Calculator : null;
+		if (recalculate && prepare == null)
 		{
-			AssessmentCalculator calc = Calculator;
 			foreach (AssessmentFile f in files)
 			{
 				calc.Recalculate(f);
 			}
 		}
 		BulkResult result = new BulkResult { BatchId = ctx.BatchId };
-		if (files.Count == 0)
+		if (files.Count == 0 && (properties == null || properties.Count == 0) && prepare == null && loadIds == null)
 		{
 			return result;
 		}
 		Database.InTransaction((c, tx) =>
 		{
-			List<Guid> ids = files.Select(f => f.Assessment.AssessmentID).Distinct().ToList();
+			List<Guid> ids = loadIds?.Invoke(c, tx) ?? files.Select(f => f.Assessment.AssessmentID).Distinct().ToList();
 			Dictionary<Guid, AssessmentFile> beforeById = LoadAssessments(c, tx, ids).ToDictionary(f => f.Assessment.AssessmentID);
 			HashSet<Guid> lockedOrOut = null;
 			if (!ctx.AllowLocked)
@@ -77,6 +128,17 @@ public sealed partial class SdeStore
 					}
 				}
 			}
+			if (prepare != null)
+			{
+				prepare(c, tx, beforeById, lockedOrOut, result);
+				if (recalculate)
+				{
+					foreach (AssessmentFile file in files.Where(f => !(lockedOrOut?.Contains(f.Assessment.AssessmentID) ?? false)))
+					{
+						calc.Recalculate(file);
+					}
+				}
+			}
 			// A structure already saved in this transaction has moved on from the copy read above, so a second
 			// assessment of it reloads; otherwise its structure changes would be recorded again.
 			HashSet<Guid> savedProperties = new HashSet<Guid>();
@@ -86,18 +148,38 @@ public sealed partial class SdeStore
 				beforeById.TryGetValue(aid, out AssessmentFile before);
 				if (lockedOrOut != null && lockedOrOut.Contains(aid))
 				{
-					if (before != null && Differs(before, f, calculatedCount))
+					if (before != null && Differs(before, f, calculatedCount) && !result.Locked.Contains(aid))
 					{
 						result.Locked.Add(aid);
 					}
 					continue;
 				}
+				if (prepare != null && sources == null && before != null && savedProperties.Contains(f.Property.PropertyID))
+				{
+					// A shared reversal may leave just the sibling's calculated values to write.
+					before.Property = f.Property;
+				}
 				if (before != null && !Differs(before, f, calculatedCount))
 				{
 					continue;
 				}
-				SaveTracked(c, tx, f, ctx, stored: savedProperties.Add(f.Property.PropertyID) ? before : null);
+				SaveTracked(c, tx, f, ctx, stored: savedProperties.Add(f.Property.PropertyID) ? before : null,
+					structureSources: sources?.GetValueOrDefault(f.Property.PropertyID));
 				result.Changed++;
+			}
+			if (properties != null)
+			{
+				foreach (PropertyRecord p in properties)
+				{
+					if (SavePropertyTracked(c, tx, p, ctx))
+					{
+						result.Changed++;
+					}
+				}
+			}
+			if (revertedBatch != null && result.Changed > 0 && result.Locked.Count == 0 && result.ChangedSince == 0)
+			{
+				MarkReverted(c, tx, revertedBatch, ctx.BatchId);
 			}
 		});
 		return result;
@@ -111,8 +193,31 @@ public sealed partial class SdeStore
 	/// Recalculates these assessments and saves the ones whose stored values change, as one batch in edit history. Final,
 	/// Letter sent and checked-out assessments are left alone and listed in <see cref=BulkResult.Locked/>.
 	/// </summary>
-	public BulkResult ApplyRecalculation(IReadOnlyCollection<Guid> assessmentIds, SaveContext context) =>
-		SaveAssessmentsInternal(LoadAssessments(assessmentIds), context, recalculate: true, calculatedCount: true);
+	public BulkResult ApplyRecalculation(IReadOnlyCollection<Guid> assessmentIds, SaveContext context)
+	{
+		List<AssessmentFile> files = new();
+		AssessmentCalculator calculator = Calculator;
+		void Prepare(IDbConnection c, IDbTransaction tx, Dictionary<Guid, AssessmentFile> stored, HashSet<Guid> locked, BulkResult result)
+		{
+			// Another writer may have recalculated or changed inputs since the preview. Only
+			// return the differences that will actually be written under this transaction.
+			MethodsSettings methods = (GetSetting<MethodsSettings>(c, MethodsKey, tx: tx) ?? new MethodsSettings()).Checked();
+			IEnumerable<AssessmentFile> current = stored.Values.Where(f => f.Assessment.Active && f.Property.Active);
+			foreach (RecalculationRow row in EventRecalculation.Preview(current, calculator, Reference, methods.SubstantialPercent, methods.ClosePercent))
+			{
+				Guid id = row.Stored.Assessment.AssessmentID;
+				if (locked?.Contains(id) == true)
+				{
+					result.Locked.Add(id);
+					continue;
+				}
+				result.Recalculations.Add(row);
+				files.Add(row.Recalculated);
+			}
+		}
+		return SaveAssessmentsInternal(files, context, recalculate: false, calculatedCount: true,
+			prepare: Prepare, loadIds: (_, _) => assessmentIds.Distinct().ToList());
+	}
 
 	/// <summary>Sets the same fields on many assessments (bulk edit), applying the editor's rules to each.</summary>
 	public BulkResult ApplyChanges(IReadOnlyCollection<Guid> assessmentIds, IReadOnlyList<FieldChange> changes, SaveContext context)
@@ -141,68 +246,116 @@ public sealed partial class SdeStore
 			MergeUndoResult undone = UndoMerge(batchId, context);
 			return new BulkResult { BatchId = undone.BatchId, Changed = undone.AssessmentsMovedBack + 1 };
 		}
-		List<EditHistoryRecord> rows = GetBatch(batchId).Where(r => r.Field != null && FieldCatalog.Get(r.Field) != null).ToList();
-		// Every assessment the batch touched, read together rather than one connection each, in the order the loop meets them.
-		Dictionary<Guid, AssessmentFile> files = LoadAssessments(rows.AsEnumerable().Reverse().Select(r => r.AssessmentID).OfType<Guid>().Distinct())
-			.ToDictionary(x => x.Assessment.AssessmentID);
-		Dictionary<Guid, PropertyRecord> preloadedProperties = GetProperties(rows.Where(r => r.AssessmentID == null && r.PropertyID.HasValue).Select(r => r.PropertyID.Value));
-		Dictionary<Guid, PropertyRecord> properties = new Dictionary<Guid, PropertyRecord>();
-		int changedSince = 0;
-		foreach (EditHistoryRecord row in rows.AsEnumerable().Reverse())
+		List<EditHistoryRecord> rows = new();
+		List<AssessmentFile> fileList = new();
+		List<PropertyRecord> properties = new();
+
+		// Read history, membership, locks and current values under the same write lock. A calculation-only
+		// save may have no history row of its own. Every active visit uses the shared structure inputs.
+		List<Guid> LoadIds(IDbConnection c, IDbTransaction tx)
 		{
-			FieldInfo f = FieldCatalog.Get(row.Field);
-			AssessmentFile target;
-			if (row.AssessmentID is Guid id)
+			List<EditHistoryRecord> history = TableMap<EditHistoryRecord>.Select(c, "BatchId = @batchId", new { batchId }, tx, "HistoryID").ToList();
+			if (history.Any(r => r.Via == SaveVia.Merge))
 			{
-				if (!files.TryGetValue(id, out target))
+				throw new InvalidOperationException("This merge can no longer be undone because its undo record is unavailable.");
+			}
+			rows.AddRange(history.Where(r => r.Field != null && FieldCatalog.Get(r.Field) != null));
+			HashSet<Guid> ids = rows.Select(r => r.AssessmentID).OfType<Guid>().ToHashSet();
+			foreach (Guid[] chunk in rows.Where(r => FieldCatalog.Get(r.Field).Model == FieldModel.Property
+				&& (r.AssessmentID.HasValue || CalculationFields.Contains(FieldCatalog.Get(r.Field).Member)))
+				.Select(r => r.PropertyID).OfType<Guid>().Distinct().Chunk(500))
+			{
+				ids.UnionWith(c.Query<Guid>("SELECT AssessmentID FROM Assessment WHERE Active = 1 AND PropertyID IN @chunk", new { chunk = IdText(chunk) }, tx));
+			}
+			return ids.ToList();
+		}
+
+		void PrepareRevert(IDbConnection c, IDbTransaction tx, Dictionary<Guid, AssessmentFile> stored, HashSet<Guid> locked, BulkResult result)
+		{
+			Dictionary<Guid, AssessmentFile> files = stored.ToDictionary(x => x.Key, x => x.Value.CopyForFieldChanges());
+			Dictionary<Guid, PropertyRecord> shared = new();
+			foreach (AssessmentFile file in files.Values)
+			{
+				shared.TryAdd(file.Property.PropertyID, file.Property);
+				file.Property = shared[file.Property.PropertyID];
+			}
+			foreach (Guid[] chunk in rows.Where(r => r.AssessmentID == null).Select(r => r.PropertyID).OfType<Guid>().Distinct().Chunk(500))
+			{
+				foreach (PropertyRecord p in TableMap<PropertyRecord>.Select(c, "PropertyID IN @chunk", new { chunk = IdText(chunk) }, tx))
 				{
-					continue;   // gone since
+					shared.TryAdd(p.PropertyID, p);
+					properties.Add(shared[p.PropertyID]);
 				}
 			}
-			else if (row.PropertyID is Guid pid && f.Model == FieldModel.Property)
+
+			ILookup<Guid, Guid> siblings = files.Values.Where(f => f.Assessment.Active).ToLookup(f => f.Property.PropertyID, f => f.Assessment.AssessmentID);
+			HashSet<Guid> changed = new();
+			HashSet<Guid> blocked = new();
+			// One field can have a chain of successive changes in the same batch. Reverse the whole
+			// chain or none of it. On retry the original value means that field is already back.
+			foreach (IGrouping<(string Field, Guid? Owner), EditHistoryRecord> chain in rows.GroupBy(r =>
+				(r.Field, FieldCatalog.Get(r.Field).Model == FieldModel.Property ? r.PropertyID : r.AssessmentID)))
 			{
-				if (!properties.TryGetValue(pid, out PropertyRecord p))
+				FieldInfo field = FieldCatalog.Get(chain.Key.Field);
+				bool property = field.Model == FieldModel.Property;
+				Guid owner = chain.Key.Owner.GetValueOrDefault();
+				Guid[] visits = chain.Select(h => h.AssessmentID).OfType<Guid>().Distinct().ToArray();
+				AssessmentFile target = property ? new AssessmentFile { Property = shared.GetValueOrDefault(owner) } : files.GetValueOrDefault(owner);
+				if (target?.Property == null || (property && chain.Any(h => h.AssessmentID is Guid id
+					&& (!files.TryGetValue(id, out AssessmentFile file) || file.Property.PropertyID != owner || !SameStructureForUndo(c, tx, h, owner)))))
 				{
-					if (!preloadedProperties.TryGetValue(pid, out p))
-					{
-						continue;
-					}
-					properties[pid] = p;
+					result.ChangedSince++;
+					continue;
 				}
-				target = new AssessmentFile { Property = p };
+				string current = FieldCatalog.Canonical(FieldCatalog.GetValue(target, field));
+				string original = chain.First().OldValue;
+				if (current == original)
+				{
+					continue;
+				}
+				if (current != chain.Last().NewValue || chain.Zip(chain.Skip(1)).Any(pair => pair.First.NewValue != pair.Second.OldValue))
+				{
+					result.ChangedSince++;
+					continue;
+				}
+				bool affectsResults = property && CalculationFields.Contains(field.Member);
+				// Don't change a shared input under a Final or checked-out sibling. A structure-only
+				// search and replace still follows its own lock policy for non-calculation fields.
+				IEnumerable<Guid> affected = property && (visits.Length > 0 || affectsResults) ? visits.Concat(siblings[owner]) : visits;
+				List<Guid> unavailable = locked == null ? new List<Guid>() : affected.Where(locked.Contains).ToList();
+				if (unavailable.Count > 0)
+				{
+					blocked.UnionWith(unavailable);
+					continue;
+				}
+				FieldCatalog.SetValue(target, field, original == null ? null : FieldCatalog.Convert(original, field.RecordProperty.PropertyType));
+				changed.UnionWith(affectsResults ? affected : visits);
 			}
-			else
-			{
-				continue;
-			}
-			if (FieldCatalog.Canonical(FieldCatalog.GetValue(target, f)) != row.NewValue)
-			{
-				changedSince++;
-				continue;
-			}
-			FieldCatalog.SetValue(target, f, row.OldValue == null ? null : FieldCatalog.Convert(row.OldValue, f.RecordProperty.PropertyType));
+			result.Locked.AddRange(blocked);
+			fileList.AddRange(changed.Select(id => files[id]));
 		}
 		SaveContext ctx = (context ?? SaveContext.Batch(SaveVia.Undo, "Reverted a change made to several assessments")).AsBatch();
-		BulkResult result = SaveAssessments(files.Values.ToList(), ctx);
-		if (properties.Count > 0)
+		return SaveAssessmentsInternal(fileList, ctx, recalculate: true, calculatedCount: true,
+			properties: properties, revertedBatch: markReverted ? batchId : null, prepare: PrepareRevert, loadIds: LoadIds);
+	}
+
+	/// <summary>
+	/// Assessment history follows a merge, but its earlier structure edits cannot be applied to the kept structure.
+	/// Older rows have no original ID. Refuse them if a subsequent move has no explicit undo.
+	/// </summary>
+	private static bool SameStructureForUndo(IDbConnection c, IDbTransaction tx, EditHistoryRecord row, Guid propertyId)
+	{
+		if (row.OriginalPropertyID is Guid original)
 		{
-			Database.InTransaction((c, tx) =>
-			{
-				foreach (PropertyRecord p in properties.Values)
-				{
-					if (SavePropertyTracked(c, tx, p, ctx))
-					{
-						result.Changed++;
-					}
-				}
-			});
+			return original == propertyId;
 		}
-		result.ChangedSince = changedSince;
-		if (markReverted && result.Changed > 0 && result.Locked.Count == 0 && changedSince == 0)
-		{
-			MarkReverted(batchId, ctx.BatchId);
-		}
-		return result;
+		return row.PropertyID == propertyId && Dapper.SqlMapper.ExecuteScalar<int>(c, """
+			SELECT EXISTS (
+				SELECT 1 FROM EditHistory move
+				WHERE move.AssessmentID = @AssessmentID AND move.HistoryID > @HistoryID
+				  AND move.Field IS NULL AND move.Label GLOB 'Moved here from the duplicate structure at *'
+				  AND NOT EXISTS (SELECT 1 FROM MacSetting WHERE Key = 'Reverted.' || move.BatchId))
+			""", new { row.AssessmentID, row.HistoryID }, tx) == 0;
 	}
 
 	// ───────────── Search and replace ─────────────

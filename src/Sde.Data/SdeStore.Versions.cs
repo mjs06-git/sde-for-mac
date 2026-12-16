@@ -110,7 +110,10 @@ public sealed partial class SdeStore
 	});
 
 	/// <summary>The versions of several assessments, over one connection; IDs that don't exist are left out.</summary>
-	public Dictionary<Guid, VersionStamp> GetStamps(IEnumerable<Guid> assessmentIds) => Database.Read(c =>
+	public Dictionary<Guid, VersionStamp> GetStamps(IEnumerable<Guid> assessmentIds) =>
+		Database.Read(c => GetStamps(c, null, assessmentIds));
+
+	internal static Dictionary<Guid, VersionStamp> GetStamps(IDbConnection c, IDbTransaction tx, IEnumerable<Guid> assessmentIds)
 	{
 		Dictionary<Guid, VersionStamp> stamps = new Dictionary<Guid, VersionStamp>();
 		foreach (Guid[] chunk in assessmentIds.Distinct().Chunk(500))
@@ -126,13 +129,13 @@ public sealed partial class SdeStore
 				LEFT JOIN RowVersion rva ON rva.ObjectID = a.AssessmentID
 				LEFT JOIN RowVersion rvp ON rvp.ObjectID = a.PropertyID
 				WHERE a.AssessmentID IN @chunk
-				""", new { chunk = IdText(chunk) }))
+				""", new { chunk = IdText(chunk) }, tx))
 			{
 				stamps[row.AssessmentID] = new VersionStamp(row.AssessmentVersion, row.PropertyVersion, row.AssessmentLastUpdate, row.PropertyLastUpdate);
 			}
 		}
 		return stamps;
-	});
+	}
 
 	internal static VersionStamp GetStamp(IDbConnection c, IDbTransaction tx, Guid assessmentId, Guid propertyId)
 	{

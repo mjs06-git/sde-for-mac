@@ -48,8 +48,12 @@ public sealed class RoundTripRow
 	/// <summary>Cells that couldn't be used, each saying which column and why. They are left as the database has them.</summary>
 	public List<string> Problems { get; } = new();
 
-	/// <summary>The assessment with the file's values applied, ready to save (null unless <see cref="Status"/> is Changed).</summary>
-	internal AssessmentFile File { get; set; }
+	// Only accepted cells are replayed. The canonical differences include the dependent changes the user saw.
+	internal Guid PropertyID { get; set; }
+
+	internal Dictionary<int, string> Cells { get; } = new();
+
+	internal List<FieldDiff> Expected { get; } = new();
 }
 
 /// <summary>What importing an edited Excel export would do, worked out on copies. Nothing is saved.</summary>
@@ -103,7 +107,7 @@ public sealed class RoundTripResult
 /// "not imported". A cell is only read when it differs from what the export would write for that assessment today, so
 /// a value the export rounds for display (money to cents) is never overwritten by its rounded text. Every value that is
 /// read goes through <see cref="FieldInput"/>, the same checks the editor and the phone form use, and the result is
-/// saved through <see cref="SdeStore.SaveAssessments"/> as one batch that Revert undoes.
+/// saved through <see cref="SdeStore.SavePreviewedAssessments"/> as one batch that Revert undoes.
 /// </summary>
 public static class ExcelRoundTrip
 {
@@ -249,43 +253,185 @@ public static class ExcelRoundTrip
 				row.Status = RoundTripStatus.Locked;
 				continue;
 			}
-			Work(row, sheetRow, found[id], imported, blankIsNoChange, store, calculator, reference);
+			row.PropertyID = known.Property.PropertyID;
+			row.Status = RoundTripStatus.Unchanged;
+			IReadOnlyList<string> today = ExcelExport.Rows(new[] { known }, reference)[0];
+			foreach ((int export, int sheet, _) in imported)
+			{
+				string cell = sheetRow[sheet];
+				if (ComparableText(cell) != ComparableText(today[export]) && !(cell.Trim().Length == 0 && blankIsNoChange?.Contains(export) == true))
+				{
+					row.Cells.Add(export, cell);
+				}
+			}
 		}
+		ApplyRows(preview.Rows.Where(r => r.Cells.Count > 0).ToList(), found, calculator, reference);
 		return preview;
 	}
 
-	/// <summary>Reads each cell that differs from what the export would write today and applies it to a copy.</summary>
-	private static void Work(RoundTripRow row, SourceRow sheetRow, AssessmentFile before, List<(int Export, int Sheet, FieldInfo Field)> columns,
-		HashSet<int> blankIsNoChange, SdeStore store, AssessmentCalculator calculator, ReferenceData reference)
+	/// <summary>Excel and XML readers can return a line break as LF even when the original used CR or CRLF.</summary>
+	private static string ComparableText(string text) => text.Trim().Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+
+	private sealed record StructureEdit(int Column, FieldChange Change, List<RoundTripRow> Contributors, HashSet<string> Fields);
+
+	/// <summary>Runs the same field rules in preview and at save, using only the rows still eligible at that point.</summary>
+	private static void ApplyRows(List<RoundTripRow> rows, Dictionary<Guid, AssessmentFile> files, AssessmentCalculator calculator, ReferenceData reference)
 	{
-		IReadOnlyList<string> today = ExcelExport.Rows(new[] { before }, reference)[0];
-		AssessmentFile after = null;
-		foreach ((int export, int sheet, FieldInfo field) in columns)
+		foreach (IGrouping<Guid, RoundTripRow> group in rows.GroupBy(r => r.PropertyID))
 		{
-			string cell = sheetRow[sheet];
-			if (cell.Trim() == today[export].Trim() || (cell.Trim().Length == 0 && blankIsNoChange?.Contains(export) == true))
+			AssessmentFile working = files[group.First().AssessmentID.Value].CopyForFieldChanges();
+			List<StructureEdit> shared = ResolveStructure(group, working, calculator, reference);
+			foreach (RoundTripRow row in group)
+			{
+				if (row.Cells.Count == 0)
+				{
+					continue;
+				}
+				AssessmentFile after = files[row.AssessmentID.Value];
+				AssessmentFile before = after.CopyForFieldChanges();
+				// Each visit gets the same structure edits, including the editor's dependent resets and depreciation.
+				FieldRules.Apply(after, shared.Select(e => e.Change), calculator);
+				foreach ((int column, string cell) in row.Cells.ToList())
+				{
+					ExportColumn info = ExcelExport.ColumnInfo[column];
+					FieldInfo field = FieldCatalog.Get(info.FieldKey);
+					if (field.Model != FieldModel.Assessment)
+					{
+						continue;
+					}
+					try
+					{
+						string text = ToInputText(field, cell, after, reference);
+						FieldInput.Apply(after, new[] { new FieldInputChange(field.Key, text) }, reference, calculator);
+					}
+					catch (Exception ex) when (ex is FieldInputException or FormatException or OverflowException)
+					{
+						Reject(row, column, ex.Message);
+					}
+				}
+				if (row.Cells.Count == 0)
+				{
+					continue;
+				}
+				foreach (FieldDiff d in AssessmentDiff.Compare(before, after, reference))
+				{
+					FieldInfo f = FieldCatalog.Get(d.Key);
+					if (f?.Model == FieldModel.Property && shared.LastOrDefault(e => e.Fields.Contains(d.Key))?.Contributors.Contains(row) != true)
+					{
+						continue;
+					}
+					row.Expected.Add(d);
+					row.Changes.Add(new RoundTripChange(d.Key, d.Label, FieldCatalog.DisplayCanonical(f, d.OldValue, reference), FieldCatalog.DisplayCanonical(f, d.NewValue, reference)));
+				}
+				row.Status = row.Changes.Count > 0 ? RoundTripStatus.Changed : RoundTripStatus.Unchanged;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Resolve one column across all contributors before reading the next dependent column. A county can therefore
+	/// use the state from another row, and stories and use see the same structure type the import will save.
+	/// </summary>
+	private static List<StructureEdit> ResolveStructure(IEnumerable<RoundTripRow> rows, AssessmentFile working, AssessmentCalculator calculator, ReferenceData reference)
+	{
+		List<StructureEdit> edits = new();
+		ILookup<int, RoundTripRow> proposals = rows.SelectMany(r => r.Cells.Keys.Select(column => (column, r))).ToLookup(x => x.column, x => x.r);
+		foreach (IGrouping<int, RoundTripRow> cells in proposals.OrderBy(g => IndexOf(FieldCatalog.Get(ExcelExport.ColumnInfo[g.Key].FieldKey))))
+		{
+			int column = cells.Key;
+			FieldInfo field = FieldCatalog.Get(ExcelExport.ColumnInfo[column].FieldKey);
+			if (field.Model != FieldModel.Property)
 			{
 				continue;
 			}
-			string header = ExcelExport.ColumnInfo[export].Header;
-			after ??= store.LoadAssessment(before.Assessment.AssessmentID);
-			try
+			List<(RoundTripRow Row, object Value)> valid = new();
+			foreach (RoundTripRow row in cells)
 			{
-				string text = ToInputText(field, cell, after, reference);
-				FieldInput.Apply(after, new[] { new FieldInputChange(field.Key, text) }, reference, calculator);
+				try
+				{
+					string text = ToInputText(field, row.Cells[column], working, reference);
+					if (!field.AppliesTo(working))
+					{
+						throw new FieldInputException($"{field.Label} doesn't apply to this assessment.");
+					}
+					valid.Add((row, FieldInput.Convert(field, text, working, reference)));
+				}
+				catch (Exception ex) when (ex is FieldInputException or FormatException or OverflowException)
+				{
+					Reject(row, column, ex.Message);
+				}
 			}
-			catch (Exception ex) when (ex is FieldInputException or FormatException or OverflowException)
+			if (valid.Count == 0)
 			{
-				row.Problems.Add($"{header}: {ex.Message} Left as it is.");
+				continue;
 			}
+			if (valid.Select(v => FieldCatalog.Canonical(v.Value)).Distinct().Skip(1).Any())
+			{
+				foreach ((RoundTripRow row, _) in valid)
+				{
+					Reject(row, column, "Different values were entered for the same structure.");
+				}
+				continue;
+			}
+			object value = valid[0].Value;
+			PropertyRecord before = working.Property.Copy();
+			FieldCatalog.SetValue(working, field, value);
+			FieldRules.AfterChange(working, field.Member, calculator);
+			HashSet<string> fields = AssessmentDiff.CompareProperty(before, working.Property).Select(d => d.Key).ToHashSet();
+			edits.Add(new StructureEdit(column, new FieldChange(field.Key, value), valid.Select(v => v.Row).ToList(), fields));
 		}
-		foreach (FieldDiff d in after == null ? new List<FieldDiff>() : AssessmentDiff.Compare(before, after, reference))
+
+		// Don't accept half of a contradictory pair, or strand an existing choice outside the new list.
+		HashSet<string> refused = proposals.Select(g => ExcelExport.ColumnInfo[g.Key].FieldKey)
+			.Except(edits.Select(e => e.Change.Key)).ToHashSet();
+		CheckChild("Property.StateID", "Property.CountyID");
+		CheckChild("Property.MailingStateID", "Property.MailingCountyID");
+		CheckChild("Property.StoryTypeID", "Property.StructureUseID");
+		// Changing type or stories can itself clear a disputed field. Leave that related set alone,
+		// retaining independent edits such as the address, year and inspector.
+		if (edits.Any(e => e.Fields.Overlaps(refused)))
 		{
-			FieldInfo f = FieldCatalog.Get(d.Key);
-			row.Changes.Add(new RoundTripChange(d.Key, d.Label, FieldCatalog.DisplayCanonical(f, d.OldValue, reference), FieldCatalog.DisplayCanonical(f, d.NewValue, reference)));
+			foreach (StructureEdit edit in edits.ToList())
+			{
+				FieldInfo field = FieldCatalog.Get(edit.Change.Key);
+				if (field.Kind == FieldKind.StructureType || field.LookupType == LookupTypes.Stories || field.AppliesWhen != null)
+				{
+					RejectEdit(edit, "This change depends on a building choice that couldn't be used.");
+				}
+			}
 		}
-		row.Status = row.Changes.Count > 0 ? RoundTripStatus.Changed : RoundTripStatus.Unchanged;
-		row.File = row.Changes.Count > 0 ? after : null;
+		return edits;
+
+		void CheckChild(string parent, string child)
+		{
+			StructureEdit edit = edits.Find(e => e.Change.Key == parent);
+			FieldInfo dependent = FieldCatalog.Get(child);
+			if (edit == null || !dependent.AppliesTo(working))
+			{
+				return;
+			}
+			bool invalid = FieldCatalog.GetValue(working, dependent) is int id && !FieldCatalog.Options(dependent, working, reference).Any(o => o.Id == id);
+			if (refused.Contains(child) || invalid)
+			{
+				RejectEdit(edit, $"Choose a matching value for {dependent.Label} too.");
+			}
+		}
+
+		void RejectEdit(StructureEdit edit, string problem)
+		{
+			foreach (RoundTripRow row in edit.Contributors)
+			{
+				Reject(row, edit.Column, problem);
+			}
+			edits.Remove(edit);
+			refused.Add(edit.Change.Key);
+		}
+	}
+
+	private static void Reject(RoundTripRow row, int column, string problem)
+	{
+		row.Cells.Remove(column);
+		row.Problems.Add($"{ExcelExport.ColumnInfo[column].Header}: {problem} Left as it is.");
 	}
 
 	/// <summary>
@@ -339,9 +485,33 @@ public static class ExcelRoundTrip
 	/// <summary>Saves the changed rows as one edit history batch, through the same save the bulk edit uses.</summary>
 	public static RoundTripResult Import(SdeStore store, RoundTripPreview preview, string sourceFile)
 	{
-		List<AssessmentFile> files = preview.Rows.Where(r => r.Status == RoundTripStatus.Changed).Select(r => r.File).ToList();
+		Dictionary<Guid, RoundTripRow> expected = preview.Rows.Where(r => r.Status == RoundTripStatus.Changed).ToDictionary(r => r.AssessmentID.Value);
+		Dictionary<Guid, IReadOnlyList<string>> sources = expected.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value.Expected
+			.Where(d => FieldCatalog.Get(d.Key)?.Model == FieldModel.Property).Select(d => d.Key).ToList());
 		string name = string.IsNullOrEmpty(sourceFile) ? "an edited Excel export" : Path.GetFileName(sourceFile);
-		BulkResult result = store.SaveAssessments(files, SaveContext.Batch(SaveVia.Import, "Imported edits from " + name));
+		BulkResult result = store.SavePreviewedAssessments(sources, current =>
+		{
+			List<RoundTripRow> replay = new();
+			foreach (AssessmentFile file in current)
+			{
+				Guid id = file.Assessment.AssessmentID;
+				RoundTripRow row = new RoundTripRow { AssessmentID = id, PropertyID = file.Property.PropertyID };
+				foreach ((int column, string cell) in expected[id].Cells)
+				{
+					row.Cells.Add(column, cell);
+				}
+				replay.Add(row);
+			}
+			ApplyRows(replay, current.ToDictionary(f => f.Assessment.AssessmentID), store.Calculator, store.Reference);
+			foreach (RoundTripRow row in replay)
+			{
+				RoundTripRow original = expected[row.AssessmentID.Value];
+				if (row.PropertyID != original.PropertyID || row.Problems.Count > 0 || !row.Expected.SequenceEqual(original.Expected))
+				{
+					throw new InvalidOperationException($"The changes for row {original.RowNumber} no longer match the preview. Open the file again to refresh it. Nothing was imported.");
+				}
+			}
+		}, SaveContext.Batch(SaveVia.Import, "Imported edits from " + name));
 		return new RoundTripResult
 		{
 			Changed = result.Changed,

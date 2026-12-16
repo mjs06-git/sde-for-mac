@@ -104,13 +104,54 @@ public sealed partial class SdeStore
 		{
 			return null;
 		}
-		return trigger == DeadlineTriggers.LetterWritten
-			? c.ExecuteScalar<DateTime?>("SELECT MIN(GeneratedOn) FROM LetterLog WHERE AssessmentID = @id AND Kind = 'Substantial damage'", new { id }, tx)
-			: c.ExecuteScalar<DateTime?>("SELECT ChangedOn FROM AssessmentStatus WHERE AssessmentID = @id AND Status IN ('Final', 'LetterSent')", new { id }, tx);
+		if (trigger == DeadlineTriggers.LetterWritten)
+		{
+			return c.ExecuteScalar<DateTime?>("SELECT MIN(GeneratedOn) FROM LetterLog WHERE AssessmentID = @id AND Kind = 'Substantial damage'", new { id }, tx);
+		}
+		if (trigger != DeadlineTriggers.AssessmentFinal)
+		{
+			return null;
+		}
+		AssessmentStatusRecord status = GetStatus(c, tx, id);
+		if (!status.IsLocked)
+		{
+			return null;
+		}
+		if (status.Value == AssessmentStatus.Final && status.ChangedOn.HasValue)
+		{
+			return status.ChangedOn;
+		}
+
+		// Check-in keeps the order of the field's transitions, even when two happen in the same second.
+		// A letter sent straight from an unlocked status didn't follow a Final in this cycle.
+		List<EditHistoryRecord> latest = c.Query<EditHistoryRecord>("""
+			SELECT ChangedOn, OldValue, NewValue FROM EditHistory
+			WHERE AssessmentID = @id AND Field = 'Status' ORDER BY HistoryID DESC LIMIT 2
+			""", new { id }, tx).ToList();
+		EditHistoryRecord previous = latest.FirstOrDefault();
+		if (previous?.NewValue == AssessmentStatuses.Label(AssessmentStatus.LetterSent))
+		{
+			if (!string.IsNullOrEmpty(previous.OldValue) && previous.OldValue != nameof(AssessmentStatus.Final))
+			{
+				return null;
+			}
+			previous = latest.ElementAtOrDefault(1);
+		}
+		if (previous?.NewValue == nameof(AssessmentStatus.Final))
+		{
+			return previous.ChangedOn;
+		}
+
+		// Legacy histories may lack the transition. Accept a snapshot after the last known reopen,
+		// falling back to the status date only when no better evidence of the date remains.
+		return c.ExecuteScalar<DateTime?>("""
+			SELECT MAX(CreatedOn) FROM FinalSnapshot WHERE AssessmentID = @id
+				AND (@start IS NULL OR CreatedOn > @start) AND (@end IS NULL OR CreatedOn <= @end)
+			""", new { id, start = previous?.ChangedOn, end = status.ChangedOn }, tx) ?? status.ChangedOn;
 	}
 
 	/// <summary>Applies the rules to an assessment's case, if it has one without a deadline (after a letter or a status change).</summary>
-	private void ApplyDeadlineRuleForAssessment(IDbConnection c, IDbTransaction tx, Guid assessmentId, SaveContext context)
+	internal void ApplyDeadlineRuleForAssessment(IDbConnection c, IDbTransaction tx, Guid assessmentId, SaveContext context)
 	{
 		List<DeadlineRule> rules = GetDeadlineRules(c, tx);
 		if (!rules.Any(r => r.Enabled))
