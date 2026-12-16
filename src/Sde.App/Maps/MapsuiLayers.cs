@@ -103,7 +103,7 @@ internal sealed class BuiltFeatureLayer : IDisposable
 				continue;
 			}
 			Geometry metres = ToMetres(f.Geometry);
-			GeometryFeature g = new GeometryFeature(metres);
+			GeometryFeature g = new GeometryFeature(DrawnGeometry(f, metres));
 			g.Styles.Add(built.StyleFor(symbol, FeatureLayer.KindOf(f.Geometry)));
 			if (!forPrint)
 			{
@@ -120,7 +120,7 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		built.Shapes = shapes.ToArray();
 		built.Features = features.ToArray();
 		built._drawn = drawn;
-		built.Source = new MemoryLayer(spec.Name ?? spec.Key) { Features = drawn, Style = null };
+		built.Source = new WrappedMemoryLayer(spec.Name ?? spec.Key) { Features = drawn, Style = null };
 		built.IsRasterized = !forPrint && drawn.Count > RasterizeAbove;
 		built.Layer = built.IsRasterized
 			? new RasterizingTileLayer(built.Source, pixelDensity, dataFetchStrategy: new DataFetchStrategy(0)) { Name = spec.Name ?? spec.Key }
@@ -128,12 +128,12 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		built.Layer.Attribution.Enabled = false;
 		built.Layer.Opacity = spec.Display?.ClampedOpacity ?? 1;
 		built.Labels = BuildLabels(spec, built);
-		built.Edits = new MemoryLayer((spec.Name ?? spec.Key) + " edits") { Style = null };
+		built.Edits = new WrappedMemoryLayer((spec.Name ?? spec.Key) + " edits") { Style = null };
 		built.Edits.Attribution.Enabled = false;
 		built.ShowEdits(spec.Edits);
 		if (!forPrint)
 		{
-			built.Selection = new MemoryLayer((spec.Name ?? spec.Key) + " selected") { Style = theme.SelectionStyle(spec.Data?.GeometryKind ?? GeometryKind.Unknown) };
+			built.Selection = new WrappedMemoryLayer((spec.Name ?? spec.Key) + " selected") { Style = theme.SelectionStyle(spec.Data?.GeometryKind ?? GeometryKind.Unknown) };
 			built.ShowSelection(spec, theme);
 		}
 		return built;
@@ -179,7 +179,7 @@ internal sealed class BuiltFeatureLayer : IDisposable
 				continue;
 			}
 			Geometry metres = ToMetres(f.Geometry);
-			GeometryFeature g = new GeometryFeature(metres);
+			GeometryFeature g = new GeometryFeature(DrawnGeometry(f, metres));
 			g.Styles.Add(StyleFor(symbol, FeatureLayer.KindOf(f.Geometry)));
 			overlay.Add(g);
 			shapes.Add(metres);
@@ -227,14 +227,14 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		{
 			if (ids.Contains(Features[i].Id) && !_hidden.Contains(Features[i].Id))
 			{
-				selected.Add(new GeometryFeature(Shapes[i]));
+				selected.Add(new GeometryFeature(DrawnGeometry(Features[i], Shapes[i])));
 			}
 		}
 		for (int i = 0; i < _editFeatures.Length; i++)
 		{
 			if (ids.Contains(_editFeatures[i].Id))
 			{
-				selected.Add(new GeometryFeature(_editShapes[i]));
+				selected.Add(new GeometryFeature(DrawnGeometry(_editFeatures[i], _editShapes[i])));
 			}
 		}
 		Selection.Style = theme.SelectionStyle(spec.Data?.GeometryKind ?? GeometryKind.Unknown);
@@ -252,34 +252,38 @@ internal sealed class BuiltFeatureLayer : IDisposable
 	public Feature FeatureAt(double x, double y, double tolerance)
 	{
 		Envelope around = new Envelope(x - tolerance, x + tolerance, y - tolerance, y + tolerance);
-		Point p = new Point(x, y);
-		// Edited features are drawn on top, so they are hit first.
-		for (int i = _editShapes.Length - 1; i >= 0; i--)
-		{
-			if (_editShapes[i].EnvelopeInternal.Intersects(around) && DistanceOp.Distance(_editShapes[i], p) <= tolerance)
-			{
-				return _editFeatures[i];
-			}
-		}
+		int bestEdit = -1;
 		int best = -1;
 		double bestDistance = double.MaxValue;
-		foreach (int i in _index.Query(around))
+		foreach ((Envelope query, double shift) in MapCanvas.WorldQueries(around))
 		{
-			if (_hidden.Contains(Features[i].Id))
+			Point p = new Point(x - shift, y);
+			// Edited shapes are drawn on top. Compare both copies before returning a hit.
+			for (int i = _editShapes.Length - 1; i > bestEdit; i--)
 			{
-				continue;
+				if (_editShapes[i].EnvelopeInternal.Intersects(query) && DistanceOp.Distance(_editShapes[i], p) <= tolerance)
+				{
+					bestEdit = i;
+					break;
+				}
 			}
-			double d = DistanceOp.Distance(Shapes[i], p);
-			if (d > tolerance)
+			foreach (int i in _index.Query(query))
 			{
-				continue;
+				if (_hidden.Contains(Features[i].Id))
+				{
+					continue;
+				}
+				double d = DistanceOp.Distance(Shapes[i], p);
+				if (d <= tolerance && (d < bestDistance || d == bestDistance && i > best))
+				{
+					best = i;
+					bestDistance = d;
+				}
 			}
-			// Nearest wins; among equals (overlapping polygons), the one drawn last is on top.
-			if (d < bestDistance || d == bestDistance && i > best)
-			{
-				best = i;
-				bestDistance = d;
-			}
+		}
+		if (bestEdit >= 0)
+		{
+			return _editFeatures[bestEdit];
 		}
 		return best < 0 ? null : Features[best];
 	}
@@ -320,6 +324,14 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		return new Color(c.R, c.G, c.B, c.A);
 	}
 
+	// Draw the actual rings, including holes, without a stroke along a cut made only for storage.
+	// The spatial index and location queries still use the canonical pieces.
+	private static Geometry DrawnGeometry(Feature feature, Geometry metres)
+	{
+		Geometry paths = MapDateLine.Continuous(feature.Geometry);
+		return ReferenceEquals(paths, feature.Geometry) ? metres : ToMetres(paths);
+	}
+
 	/// <summary>A WGS 84 geometry in Web Mercator metres (a copy).</summary>
 	public static Geometry ToMetres(Geometry wgs84)
 	{
@@ -358,7 +370,7 @@ internal sealed class BuiltFeatureLayer : IDisposable
 			points.Add(label);
 			built._labelPoints.Add((label, built.Features[i].Id));
 		}
-		MemoryLayer layer = new MemoryLayer((spec.Name ?? spec.Key) + " labels")
+		MemoryLayer layer = new WrappedMemoryLayer((spec.Name ?? spec.Key) + " labels")
 		{
 			Features = points,
 			Style = new MapLabelStyle
@@ -517,7 +529,7 @@ internal static class StructureDots
 	/// <summary>The labels layer, sitting just above the dots.</summary>
 	public static MemoryLayer LabelLayer(List<IFeature> labels, Sde.Gis.Styles.LabelStyle style, MapTheme theme)
 	{
-		MemoryLayer layer = new MemoryLayer("Structure labels")
+		MemoryLayer layer = new WrappedMemoryLayer("Structure labels")
 		{
 			Features = labels,
 			Style = new MapLabelStyle

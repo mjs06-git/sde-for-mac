@@ -54,13 +54,13 @@ public partial class MapView : UserControl
 		Surface.SizeChanged += OnCanvasSizeChanged;
 		ZoomInButton.Click += (_, _) => Surface.ZoomBy(1);
 		ZoomOutButton.Click += (_, _) => Surface.ZoomBy(-1);
+		SelectionBar.SizeChanged += (_, _) => PlaceSelectionBar();
+		LegendCard.SizeChanged += (_, _) => PlaceSelectionBar();
+		MapArea.SizeChanged += (_, _) => PlaceSelectionBar();
 		ActualThemeVariantChanged += (_, _) =>
 		{
 			Rebuild();
 			BuildHeatRamp();
-		SelectionBar.SizeChanged += (_, _) => PlaceSelectionBar();
-		LegendCard.SizeChanged += (_, _) => PlaceSelectionBar();
-		MapArea.SizeChanged += (_, _) => PlaceSelectionBar();
 			_analysis.Refresh();
 			QueueWebPush();
 		};
@@ -242,10 +242,6 @@ public partial class MapView : UserControl
 			case nameof(MapViewModel.Mode):
 				ApplyMode();
 				UpdateWebMapModeVisuals();
-				if (IsWebMapActive)
-				{
-					SyncWebMapViewportFromSurface();
-				}
 				QueueWebPush();
 				break;
 			case nameof(MapViewModel.Sketch):

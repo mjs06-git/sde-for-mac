@@ -223,6 +223,71 @@ public class MapAnalysisLayersTests
 	}
 
 	[AvaloniaFact]
+	public void TheSelectionBar_RepositionsOnResize_AndThemeChangesKeepOneHandlerPerControl()
+	{
+		using UiSession ui = new UiSession(width: 1800);
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		Border bar = Named<Border>(ui, "SelectionBar");
+		Border legend = Named<Border>(ui, "LegendCard");
+		Control mapArea = Named<Control>(ui, "MapArea");
+		MapViewModel map = ui.Main.Map;
+		map.SelectArea(map.Visible.Where(p => p.HasLocation).Select(p => p.Id).ToList(), add: false);
+		ui.Pump();
+		Assert.True(bar.IsEffectivelyVisible);
+		Assert.True(bar.Bounds.Left > legend.Bounds.Right);
+		Assert.Equal(0, bar.Margin.Bottom);
+
+		// Resize the real window before switching themes. The bar now needs to sit above the legend.
+		ui.Window.Width = ui.Window.MinWidth;
+		ui.Pump();
+		Assert.True(bar.Bounds.Left < legend.Bounds.Right);
+		Assert.True(bar.Bounds.Bottom < legend.Bounds.Top);
+		Thickness placed = bar.Margin;
+		Assert.True(placed.Bottom > legend.Bounds.Height);
+
+		// Probe each routed event in isolation. The observer runs after the constructor's handler,
+		// so a handler added by a later theme change would overwrite the margin set by the observer.
+		Thickness probeMargin = new Thickness(0, 0, 0, 1);
+		SizeChangedEventArgs probe = null;
+		Control[] controls = { bar, legend, mapArea };
+		foreach (Control control in controls)
+		{
+			control.SizeChanged += (_, e) =>
+			{
+				if (ReferenceEquals(e, probe))
+				{
+					Assert.Equal(placed, bar.Margin);
+					bar.Margin = probeMargin;
+				}
+			};
+		}
+
+		void CheckResizeHandlers()
+		{
+			foreach (Control control in controls)
+			{
+				bar.Margin = new Thickness(0);
+				probe = new SizeChangedEventArgs(Control.SizeChangedEvent, control, default, control.Bounds.Size);
+				control.RaiseEvent(probe);
+				Assert.Equal(probeMargin, bar.Margin);
+				bar.Margin = placed;
+			}
+		}
+
+		CheckResizeHandlers();
+		foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light, ThemeVariant.Dark, ThemeVariant.Light })
+		{
+			Application.Current!.RequestedThemeVariant = theme;
+			ui.Pump();
+			Assert.Equal(theme, view.ActualThemeVariant);
+		}
+		placed = bar.Margin;
+		Assert.True(placed.Bottom > legend.Bounds.Height);
+		CheckResizeHandlers();
+	}
+
+	[AvaloniaFact]
 	public void ShowAs_SwitchesBetweenMarkersClustersAndHeatMap()
 	{
 		(UiSession ui, MapView view) = Streets();
@@ -352,6 +417,31 @@ public class MapAnalysisLayersTests
 			Assert.Equal(runs + 1, view.Analysis.HeatRuns);
 			Assert.Equal("One per structure", map.HeatLegendNote);
 		}
+	}
+
+	[AvaloniaFact]
+	public async Task ExportWaterSurface_KeepsBothBanksOnOneLocalGrid()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.HighWaterMarks.Set(new[]
+		{
+			new HighWaterMark { Latitude = 10, Longitude = -179.998, ElevationFt = 20 },
+			new HighWaterMark { Latitude = 10, Longitude = 179.998, ElevationFt = 10 }
+		}, "marks.csv");
+		string path = Path.Combine(ui.Folder, "surface.tif");
+		ui.Dialogs.Answers.Enqueue(path);
+
+		await ui.Main.Map.ExportWaterSurfaceAsync(new HighWaterMarkOptions { RadiusMeters = 100 });
+
+		using Sde.Gis.Raster.GeoTiffRaster grid = Sde.Gis.Raster.GeoTiffRaster.Open(path);
+		Assert.InRange(grid.Extent.Width, 0.004, 0.006);
+		Assert.Equal(10, grid.SampleModel(179.998, 10));
+		Assert.Equal(20, grid.SampleModel(180.002, 10));
+		// Depth reopens the export at a structure's canonical WGS 84 coordinates.
+		Assert.Equal(20, grid.Sample(-179.998, 10));
+		Assert.Equal(10, grid.Sample(179.998, 10));
+		Assert.Null(grid.Sample(0, 10));
+		Assert.Null(grid.SampleModel(180, 10));
 	}
 
 	[AvaloniaFact]

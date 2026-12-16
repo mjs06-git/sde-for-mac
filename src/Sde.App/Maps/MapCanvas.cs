@@ -289,8 +289,11 @@ public sealed partial class MapCanvas : Panel, IDisposable
 	{
 		get
 		{
-			(double lat0, double lon0) = ToLatLon(new Point(0, Bounds.Height));
-			(double lat1, double lon1) = ToLatLon(new Point(Bounds.Width, 0));
+			// Keep the longitude interval continuous across the edge of the world.
+			(double x0, double y0) = Viewport.ScreenToWorldXY(0, Bounds.Height);
+			(double x1, double y1) = Viewport.ScreenToWorldXY(Bounds.Width, 0);
+			(double lon0, double lat0) = WebMercator.FromMetres(x0, Math.Clamp(y0, -WebMercator.HalfWorld, WebMercator.HalfWorld));
+			(double lon1, double lat1) = WebMercator.FromMetres(x1, Math.Clamp(y1, -WebMercator.HalfWorld, WebMercator.HalfWorld));
 			return new MapExtent(lon0, lat0, lon1, lat1);
 		}
 	}
@@ -414,7 +417,7 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		double zoomU = Math.Log2(Math.Max(Bounds.Width - margin, 40) / (WebMercator.TileSize * spanU));
 		double zoomV = Math.Log2(Math.Max(Bounds.Height - margin, 40) / (WebMercator.TileSize * spanV));
 		double zoom = Math.Clamp(Math.Min(Math.Min(zoomU, zoomV), maxZoom), MinZoom, MaxZoom);
-		SetView(WebMercator.Latitude((minV + maxV) / 2), WebMercator.Longitude((minU + maxU) / 2), zoom);
+		SetView(WebMercator.Latitude((minV + maxV) / 2), MapDateLine.Wrap(extent.CenterLongitude), zoom);
 	}
 
 	/// <summary>Moves the map so the point is in view, without changing the zoom unless it is far out.</summary>
@@ -510,7 +513,14 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		{
 			if (layer is MapFeatureLayer spec && _built.TryGetValue(spec.Key, out BuiltFeatureLayer built))
 			{
-				order.Add(built.Layer);
+				// Mapsui's rasterizing tile schema covers only the canonical world. Use the vector
+				// source at the seam, where wrapped copies of a large layer can also be visible.
+				bool useSource = built.IsRasterized && AtWorldEdge;
+				if (built.IsRasterized)
+				{
+					built.Source.Opacity = useSource ? built.Layer.Opacity : 1;
+				}
+				order.Add(useSource ? built.Source : built.Layer);
 				order.Add(built.Edits);
 			}
 			else if (layer is MapTileLayer tiles && _overlays.TryGetValue(tiles.Key, out (TileLayer Layer, SdeTileSource Source) o))
@@ -572,6 +582,7 @@ public sealed partial class MapCanvas : Panel, IDisposable
 			{
 				bool on = spec.Visible && (spec.Display?.IsVisibleAt(scale) ?? true);
 				built.Layer.Enabled = on;
+				built.Source.Enabled = on;
 				built.Selection.Enabled = on;
 				built.Edits.Enabled = on;
 				if (built.Labels != null)
@@ -655,7 +666,7 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		List<IFeature> labels = _markerLabels == null || _markersHidden || _clusters != null
 			? null
 			: StructureDots.LabelPoints(_markers, _markerMetres);
-		_structures ??= new MemoryLayer("Structures") { Style = null };
+		_structures ??= new WrappedMemoryLayer("Structures") { Style = null };
 		_structures.Attribution.Enabled = false;
 		_structures.Features = features;
 		_structures.DataHasChanged();
@@ -709,7 +720,7 @@ public sealed partial class MapCanvas : Panel, IDisposable
 				rings.Add(f);
 			}
 		}
-		_rings ??= new MemoryLayer("Selected structures") { Style = null };
+		_rings ??= new WrappedMemoryLayer("Selected structures") { Style = null };
 		_rings.Attribution.Enabled = false;
 		_rings.Features = rings;
 		_rings.DataHasChanged();
@@ -809,6 +820,8 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		ShowLayers(_layers);
 	}
 
+	private bool AtWorldEdge => Math.Abs(Viewport.CenterX) + (Viewport.Width / 2 + 64) * Viewport.Resolution >= WebMercator.HalfWorld;
+
 	private void OnViewportChanged(object sender, EventArgs e)
 	{
 		if (!_ui.CheckAccess())
@@ -816,6 +829,10 @@ public sealed partial class MapCanvas : Panel, IDisposable
 			// The dispatcher this control was made on: a pool thread must not ask for "the" UI dispatcher (see UnhookRedrawLoop).
 			_ui.Post(() => OnViewportChanged(sender, e));
 			return;
+		}
+		if (_control != null && _built.Values.Any(b => b.IsRasterized && _control.Map.Layers.Contains(b.Source) != AtWorldEdge))
+		{
+			Arrange();
 		}
 		UpdateScaleVisibility();
 		DrawSketch();

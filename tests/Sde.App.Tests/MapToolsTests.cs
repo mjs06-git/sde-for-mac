@@ -237,6 +237,37 @@ public class MapToolsTests
 		Assert.Contains("Mill Creek: flood", File.ReadAllText(index));
 	}
 
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Measure_AcrossTheEquator_UpdatesAreaInBothRenderers(bool interactive)
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.SetUpPlaces(ui);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+		map.SetModeCommand.Execute(MapMode.Measure);
+		map.MeasureKindIndex = 1;
+		view.Map.SetView(0, 0, 13);
+		ui.Pump();
+
+		if (interactive)
+		{
+			view.OnWebMessage("""
+				{"type":"sketchChanged","finished":true,"points":[
+				  {"lat":-0.01,"lon":-0.01},{"lat":0.01,"lon":-0.01},
+				  {"lat":0.01,"lon":0.01},{"lat":-0.01,"lon":0.01}]}
+				""");
+		}
+		else
+		{
+			Draw(ui, view, Box(-0.01, -0.01, 0.01, 0.01));
+		}
+		// A square of 0.02 degrees on each side covers about 4.924 million square metres here.
+		Assert.StartsWith("Area: 1,216.", map.Measurement);
+		Assert.Contains("Perimeter: ", map.Measurement);
+	}
+
 	[AvaloniaFact]
 	public void Measure_ShowsDistanceInFeetAndAreaInAcres_AlongTheEarth()
 	{

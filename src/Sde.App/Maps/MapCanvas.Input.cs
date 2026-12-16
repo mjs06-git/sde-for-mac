@@ -142,7 +142,14 @@ public sealed partial class MapCanvas
 		if (SelectLayer == null)
 		{
 			AreaSelected?.Invoke(MarkersIn(area), add);
-			AreaDrawn?.Invoke(new[] { area.TopLeft, area.TopRight, area.BottomRight, area.BottomLeft }.Select(c => { (double lat, double lon) = ToLatLon(c); return new LatLon(lat, lon); }).ToList());
+			(double north, double west) = ContinuousLatLon(area.TopLeft);
+			(double south, double east) = ContinuousLatLon(area.BottomRight);
+			if (east - west >= 360)
+			{
+				// A box covering several copies selects one full world and saves a valid zone.
+				(west, east) = (-180, 180);
+			}
+			AreaDrawn?.Invoke(new[] { new LatLon(north, west), new LatLon(north, east), new LatLon(south, east), new LatLon(south, west) });
 		}
 		else
 		{
@@ -170,7 +177,7 @@ public sealed partial class MapCanvas
 				_sketchFinished = false;
 			}
 			// While editing, corners snap to nearby corners and edges.
-			(double lat, double lon) = _editLayer != null ? SnappedLatLon(at) : ToLatLon(at);
+			(double lat, double lon) = _editLayer != null ? SnappedLatLon(at) : Drag == MapDrag.Box ? ContinuousLatLon(at) : ToLatLon(at);
 			_sketch.Add(new LatLon(lat, lon));
 			DrawSketch();
 			SketchChanged?.Invoke(_sketch.ToList(), false);

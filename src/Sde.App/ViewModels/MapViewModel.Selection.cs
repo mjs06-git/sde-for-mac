@@ -175,7 +175,16 @@ public sealed partial class MapViewModel
 		{
 			return;
 		}
-		Geometry area = PolygonOf(corners);
+		Geometry area;
+		try
+		{
+			area = MapDateLine.SelectionArea(corners);
+		}
+		catch (Exception ex) when (ex is ArgumentException or TopologyException)
+		{
+			Message = "Couldn't use that selection area. Draw it again.";
+			return;
+		}
 		if (RunPendingLocation(area))
 		{
 			// The area was drawn for a select-by-location query.
@@ -190,20 +199,12 @@ public sealed partial class MapViewModel
 		}
 		if (target.Data != null)
 		{
-			SelectFeatures(target.Key, SpatialSelect.ByLocation(target.Data.Features, new[] { area }, SpatialRelation.Intersects), add);
+			SelectFeatures(target.Key, SpatialSelect.ByLocation(target.Data.Features, MapDateLine.SelectionIntersections(area), SpatialRelation.Intersects), add);
 		}
 	}
 
-	/// <summary>An area drawn on the map as a polygon (WGS 84), made valid.</summary>
-	private static Geometry PolygonOf(IReadOnlyList<LatLon> corners)
-	{
-		Coordinate[] ring = corners.Select(c => new Coordinate(c.Longitude, c.Latitude)).Append(new Coordinate(corners[0].Longitude, corners[0].Latitude)).ToArray();
-		Geometry area = GisSetup.Factory.CreatePolygon(ring);
-		return area.IsValid ? area : area.Buffer(0);
-	}
-
 	/// <summary>The structures on the map that lie in (or touch) an area.</summary>
-	private List<Guid> StructuresIn(Geometry area) => SpatialSelect.ByLocation(StructureFeatures.Features, new[] { area }, SpatialRelation.Intersects)
+	private List<Guid> StructuresIn(Geometry area) => SpatialSelect.ByLocation(StructureFeatures.Features, MapDateLine.SelectionIntersections(area), SpatialRelation.Intersects)
 		.Select(f => StructureOf(f.Id)).Where(p => p != null).Select(p => p.Id).ToList();
 
 	/// <summary>A corner was added to the line or polygon being drawn, or the shape was finished.</summary>
