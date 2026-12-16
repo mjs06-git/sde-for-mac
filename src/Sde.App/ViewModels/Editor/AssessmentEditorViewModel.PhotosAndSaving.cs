@@ -37,6 +37,37 @@ public sealed partial class AssessmentEditorViewModel
 
 	// ───────────── Photos ─────────────
 
+	/// <summary>Releases thumbnails after their cards have left the view. A reorder keeps the same cards.</summary>
+	private sealed class EditorPhotos : ObservableCollection<PhotoViewModel>
+	{
+		protected override void RemoveItem(int index)
+		{
+			PhotoViewModel removed = this[index];
+			base.RemoveItem(index);
+			removed.Dispose();
+		}
+
+		protected override void SetItem(int index, PhotoViewModel item)
+		{
+			PhotoViewModel previous = this[index];
+			base.SetItem(index, item);
+			if (!ReferenceEquals(previous, item))
+			{
+				previous.Dispose();
+			}
+		}
+
+		protected override void ClearItems()
+		{
+			PhotoViewModel[] removed = this.ToArray();
+			base.ClearItems();
+			foreach (PhotoViewModel photo in removed)
+			{
+				photo.Dispose();
+			}
+		}
+	}
+
 	private void LoadPhotos()
 	{
 		Photos.Clear();
@@ -103,76 +134,117 @@ public sealed partial class AssessmentEditorViewModel
 	/// Copies photos into the database's attachments folder and attaches them (also used by drag and drop). Converting
 	/// and copying happen off the UI thread, so a batch of large phone photos doesn't freeze the window.
 	/// </summary>
-	public async Task AddPhotosAsync(IEnumerable<string> paths)
+		public async Task AddPhotosAsync(IEnumerable<string> paths)
 	{
-		int added = 0;
-		List<(AttachmentRecord Attachment, string Source)> addedPhotos = new();
-		List<AttachedPhoto> late = new();
-		string temp = Path.Combine(Path.GetTempPath(), "sde-photos");
+		if (!IsCurrent || !ReferenceEquals(_store, _app.Store) || IsLocked)
+		{
+			return;
+		}
+		List<string> selected = paths.Where(System.IO.File.Exists).ToList();
+		if (selected.Count == 0)
+		{
+			return;
+		}
 		Guid assessmentId = Assessment.AssessmentID;
-		IsAddingPhotos = true;
+		await _app.Jobs.RunWithUiAsync("Adding photos", async (_, _) =>
+		{
+			IsAddingPhotos = true;
+			try
+			{
+				List<(AttachedPhoto Photo, string Error)> copied = await Task.Run(() =>
+					selected.Select(path => ImportPhoto(assessmentId, path)).ToList());
+				foreach (string error in copied.Where(x => x.Error != null).Select(x => x.Error))
+				{
+					_app.Dialogs.Notify("Photo not added", error, isError: true);
+				}
+				List<AttachedPhoto> photos = copied.Where(x => x.Photo != null).Select(x => x.Photo).ToList();
+				if (photos.Count > 0)
+				{
+					AttachImportedPhotos(assessmentId, photos);
+				}
+				return true;
+			}
+			finally
+			{
+				IsAddingPhotos = false;
+			}
+		}, "Couldn't add the photos", canStop: false);
+	}
+
+	private (AttachedPhoto Photo, string Error) ImportPhoto(Guid assessmentId, string path)
+	{
+		string stored = path;
 		try
 		{
-			foreach (string path in paths.Where(p => System.IO.File.Exists(p)).ToList())
+			Sde.Interop.Photos.PhotoInfo details = ReadDetails(path);
+			stored = PhotoConversion.Compatible(path, Path.Combine(Path.GetTempPath(), "sde-photos"));
+			AttachmentRecord attachment = _store.ImportPhoto(assessmentId, stored, Path.GetFileNameWithoutExtension(path));
+			return (new AttachedPhoto(assessmentId, attachment, new PhotoInfoRecord
 			{
-				AttachmentRecord a;
-				try
-				{
-					a = await Task.Run(() =>
-					{
-						string stored = PhotoConversion.Compatible(path, temp);
-						AttachmentRecord imported = _app.Store.ImportPhoto(assessmentId, stored, Path.GetFileNameWithoutExtension(path));
-						if (stored != path)
-						{
-							System.IO.File.Delete(stored);
-						}
-						return imported;
-					});
-				}
-				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-				{
-					_app.Dialogs.Notify("Photo not added", ex.Message, isError: true);
-					continue;
-				}
-				if (!IsCurrent)
-				{
-					// While the photo was copied, the window replaced this editor with a newer copy (someone else
-					// saved): attach the rest straight to the assessment.
-					Sde.Interop.Photos.PhotoInfo info = ReadDetails(path);
-					late.Add(new AttachedPhoto(assessmentId, a, new PhotoInfoRecord { TakenOn = info.TakenOn, Latitude = info.Latitude, Longitude = info.Longitude, OriginalName = Path.GetFileName(path) }));
-					continue;
-				}
-				a.DefaultImage = !File.Attachments.Any(x => x.Active);
-				File.Attachments.Add(a);
-				Photos.Add(NewPhotoVm(a));
-				addedPhotos.Add((a, path));
-				added++;
-			}
+				FileName = attachment.FileName,
+				AssessmentID = assessmentId,
+				TakenOn = details.TakenOn,
+				Latitude = details.Latitude,
+				Longitude = details.Longitude,
+				OriginalName = Path.GetFileName(path),
+			}), null);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+		{
+			return (null, ex.Message);
 		}
 		finally
 		{
-			IsAddingPhotos = false;
-		}
-		if (late.Count > 0)
-		{
-			try
+			if (stored != path)
 			{
-				BulkResult result = _app.Writes.Write(new[] { assessmentId }, () => _app.Store.AttachPhotos(late, SaveContext.App));
-				foreach (AttachedPhoto p in late.Where(p => result.Locked.Contains(p.AssessmentID)))
-				{
-					System.IO.File.Delete(_app.Store.PhotoPath(p.Attachment));
-				}
-			}
-			catch (Exception ex) when (ex is not OutOfMemoryException)
-			{
-				_app.Errors.Show("Couldn't add the photos", ex);
+				DeletePhotoCopy(stored);
 			}
 		}
-		if (added > 0 && IsCurrent)
+	}
+
+	private void AttachImportedPhotos(Guid assessmentId, List<AttachedPhoto> photos)
+	{
+		if (IsCurrent && !IsLocked)
 		{
+			foreach (AttachedPhoto p in photos)
+			{
+				AttachmentRecord a = p.Attachment;
+				a.DefaultImage = !File.Attachments.Any(x => x.Active);
+				File.Attachments.Add(a);
+				Photos.Add(NewPhotoVm(a));
+			}
 			RefreshPhotoPositions();
 			Edited();
-			await AfterPhotosAddedAsync(addedPhotos);
+			AfterPhotosAdded(photos);
+			return;
+		}
+		// A save from another program may have replaced the editor during the copy. Attach to its latest version.
+		BulkResult result = null;
+		try
+		{
+			_app.Writes.Write(new[] { assessmentId }, () => result = _store.AttachPhotos(photos, SaveContext.App));
+		}
+		finally
+		{
+			if (result?.Changed is not > 0)
+			{
+				foreach (AttachedPhoto p in photos)
+				{
+					DeletePhotoCopy(_store.PhotoPath(p.Attachment));
+				}
+			}
+		}
+	}
+
+	private static void DeletePhotoCopy(string path)
+	{
+		try
+		{
+			System.IO.File.Delete(path);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't remove an unused photo copy", ex);
 		}
 	}
 
@@ -213,9 +285,20 @@ public sealed partial class AssessmentEditorViewModel
 	/// loaded, the save is refused and this editor's changes are put onto their copy instead.
 	/// </summary>
 	[RelayCommand]
-	public void Save()
+	public void Save() => TrySave();
+
+	internal bool TrySave(bool preserveConflicts = false)
 	{
 		_saveTimer.Stop();
+		if (!ReferenceEquals(_store, _app.Store))
+		{
+			return false;
+		}
+		if (preserveConflicts && Conflict != null)
+		{
+			_app.Dialogs.Notify("Resolve the Assessment Edits", "Choose which values to keep, then switch databases again.");
+			return false;
+		}
 		if (!IsDirty)
 		{
 			if (!IsDraft)
@@ -223,12 +306,12 @@ public sealed partial class AssessmentEditorViewModel
 				SaveState = "Saved";
 				_inBurst = false;
 			}
-			return;
+			return true;
 		}
 		try
 		{
 			// The assessment and the square-footage shapes in one transaction (a new structure gets its ID first).
-			Stamp = _app.Store.SaveAssessment(File, SaveContext.App.Expecting(Stamp), _shapesChanged ? Shapes.Select(s => s.Shape).ToList() : null);
+			Stamp = _store.SaveAssessment(File, SaveContext.App.Expecting(Stamp), _shapesChanged ? Shapes.Select(s => s.Shape).ToList() : null);
 			_shapesChanged = false;
 			SaveState = "Saved";
 			_saveErrorShown = false;
@@ -247,10 +330,11 @@ public sealed partial class AssessmentEditorViewModel
 			_app.RaiseEditorSaved(Property.PropertyID);
 			// The damage date may now fall in an event.
 			RefreshEvent();
+			return true;
 		}
 		catch (ConcurrencyException)
 		{
-			ResolveConflict();
+			return ResolveConflict(preserveConflicts);
 		}
 		catch (AssessmentLockedException ex)
 		{
@@ -275,6 +359,7 @@ public sealed partial class AssessmentEditorViewModel
 				AppLog.Write("Save failed again", ex);
 			}
 		}
+		return false;
 	}
 
 	/// <summary>
@@ -283,7 +368,7 @@ public sealed partial class AssessmentEditorViewModel
 	/// changed keep theirs, and a banner offers "Keep mine". Undo steps are dropped: they hold whole copies from before
 	/// the other change.
 	/// </summary>
-	private void ResolveConflict()
+	private bool ResolveConflict(bool preserveConflicts)
 	{
 		Guid id = Assessment.AssessmentID;
 		AssessmentFile baseline = UndoService.Read(_lastSaved);
@@ -291,23 +376,32 @@ public sealed partial class AssessmentEditorViewModel
 		List<ShapeRecord> shapes = _shapesChanged ? Shapes.Select(s => s.Shape).ToList() : null;
 		for (int attempt = 0; attempt < 3; attempt++)
 		{
-			(AssessmentFile theirs, VersionStamp stamp) = _app.Store.LoadAssessmentWithStamp(id);
+			(AssessmentFile theirs, VersionStamp stamp) = _store.LoadAssessmentWithStamp(id);
 			if (theirs == null || !theirs.Assessment.Active || !theirs.Property.Active)
 			{
 				SaveState = "Not saved";
 				_app.Dialogs.Notify("Not saved", "This assessment was deleted somewhere else while it was open, so your changes couldn't be saved.", isError: true);
-				_main.ReplaceEditor(null, null);
-				return;
+				if (!preserveConflicts)
+				{
+					_main.ReplaceEditor(null, null);
+				}
+				return false;
 			}
 			MergeResult merged = AssessmentMerge.Merge(baseline, UndoService.Read(mine), theirs, Reference, _calculator);
+			if (preserveConflicts && merged.Conflicts.Count > 0)
+			{
+				SaveState = "Not saved";
+				_app.Dialogs.Notify("Resolve the Assessment Edits", "Save this assessment and choose which values to keep, then switch databases again.");
+				return false;
+			}
 			try
 			{
-				VersionStamp saved = _app.Store.SaveAssessment(merged.Merged, SaveContext.App.Expecting(stamp), shapes);
+				VersionStamp saved = _store.SaveAssessment(merged.Merged, SaveContext.App.Expecting(stamp), shapes);
 				_app.Undo.Forget(id);
 				EditConflict conflict = merged.Conflicts.Count == 0 ? null : new EditConflict(merged.Conflicts, mine);
 				_main.ReplaceEditor(merged.Merged, saved, conflict);
 				_app.RaiseDataChanged();
-				return;
+				return true;
 			}
 			catch (ConcurrencyException)
 			{
@@ -317,12 +411,16 @@ public sealed partial class AssessmentEditorViewModel
 			{
 				_app.Undo.Forget(id);
 				_app.Dialogs.Notify("Not saved", "Someone else made this assessment " + Sde.Data.AssessmentStatuses.Label(ex.Status) + " while it was open, so your changes couldn't be saved.", isError: true);
-				_main.ReplaceEditor(theirs, stamp);
-				return;
+				if (!preserveConflicts)
+				{
+					_main.ReplaceEditor(theirs, stamp);
+				}
+				return false;
 			}
 		}
 		SaveState = "Not saved";
 		_app.Dialogs.Notify("Not saved", "This assessment keeps changing somewhere else. Your changes weren't saved; try again in a moment.", isError: true);
+		return false;
 	}
 
 	/// <summary>The banner's "Use theirs": their values stay.</summary>
@@ -390,7 +488,7 @@ public sealed partial class AssessmentEditorViewModel
 		{
 			return;     // this one hasn't been started yet
 		}
-		_main.OpenDraft(_app.Store.NewDraft(_app.Store.GetProperty(Property.PropertyID), _app.Store.GetPreferences().UseDefaults));
+		_main.OpenDraftForStructure(Property.PropertyID);
 	}
 
 	[RelayCommand]

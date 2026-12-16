@@ -135,6 +135,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		};
 		app.DatabaseChanged += () =>
 		{
+			_leavingMap = false;
 			Editor = null;
 			CaseFilePage = null;
 			_history.Clear();
@@ -155,7 +156,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			_chosenStructure = Structures.Selected?.Summary.PropertyID;
 			RestorePlace();
 		};
-		app.DatabaseClosing += RememberPlace;
+		app.DatabaseClosing += PrepareToCloseDatabase;
 		CurrentPage = Structures;
 		RefreshEvents();
 		RefreshStatus();
@@ -164,6 +165,20 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		RebuildTagRows();
 		RestoreLayout(_app.Settings.Layout);
 		UpdateSidebar();
+	}
+
+	private void PrepareToCloseDatabase(DatabaseClosingEventArgs args)
+	{
+		if (args.Cancel)
+		{
+			return;
+		}
+		if (Editor?.TrySave(preserveConflicts: true) == false)
+		{
+			args.Cancel = true;
+			return;
+		}
+		RememberPlace();
 	}
 
 	/// <summary>Fills the event switcher from the database and shows the chosen event (the scope's).</summary>
@@ -200,6 +215,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		if (Review.IsActive)
 		{
 			Review.Reload();
+		}
+		else
+		{
+			Review.MarkStale();
 		}
 		if (Compliance.IsActive)
 		{
@@ -451,6 +470,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		if (oldValue != null)
 		{
 			oldValue.PropertyChanged -= OnEditorPropertyChanged;
+			// Quick Look still needs the thumbnails for its filmstrip until the sheet closes.
+			if (!oldValue.QuickLookCommand.IsRunning)
+			{
+				oldValue.Photos.Clear();
+			}
 		}
 		if (newValue != null)
 		{
@@ -563,9 +587,9 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			OpenAssessment(id);
 		}
-		else if (_app.Store.GetProperty(structure.PropertyID) is Sde.Core.Records.PropertyRecord p)
+		else
 		{
-			OpenDraft(_app.Store.NewDraft(p, _app.Store.GetPreferences().UseDefaults));
+			OpenDraftForStructure(structure.PropertyID);
 		}
 	}
 
@@ -589,6 +613,18 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 
 	[ObservableProperty]
 	public partial SettingsViewModel Settings { get; set; }
+
+	/// <summary>Reloads Settings after an import into the open database.</summary>
+	internal void RefreshSettings()
+	{
+		SettingsViewModel previous = Settings;
+		Settings = new SettingsViewModel(_app);
+		if (ReferenceEquals(CurrentPage, previous))
+		{
+			Settings.Show(previous.ShownCategory.Category);
+			CurrentPage = Settings;
+		}
+	}
 
 	[ObservableProperty]
 	public partial AssessmentEditorViewModel Editor { get; set; }
@@ -699,10 +735,8 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[RelayCommand]
 	private void Show(Page page)
 	{
-		if (ActivePage == Page.Map && page != Page.Map && Map.HasUnsavedEdits)
+		if (page != Page.Map && DeferMapExit(() => Show(page)))
 		{
-			// Unsaved map edits: the map asks first (save, throw away, or stay on the map).
-			_ = LeaveMapThenShowAsync(page);
 			return;
 		}
 		if (page != Page.Editor && Editor != null)
@@ -726,12 +760,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			Page.Agenda => Agenda,
 			_ => Structures,
 		};
-		Map.IsActive = page == Page.Map;
-		Dashboard.IsActive = page == Page.Dashboard;
-		Review.IsActive = page == Page.Review;
-		Compliance.IsActive = page == Page.Compliance;
-		Assignments.IsActive = page == Page.Assignments;
-		Agenda.IsActive = page == Page.Agenda;
+		SetActivePageFlags(page);
 		RefreshStatus();
 		if (page == Page.Map)
 		{
@@ -780,6 +809,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	/// <summary>Another program saved something: lists catch up, and so does the open assessment if it was one of them.</summary>
 	private void OnExternalChanges(ExternalChanges changes)
 	{
+		RefreshEvents();
 		// Saves from before v2.5 leave no versions to go by.
 		if (changes.Unversioned)
 		{
@@ -813,8 +843,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[RelayCommand]
 	private async Task OpenSourceImport()
 	{
-		Show(Page.SourceImport);
-		if (!SourceImport.HasFile)
+		if (await ShowPageAsync(Page.SourceImport) && !SourceImport.HasFile)
 		{
 			await SourceImport.ChooseFileCommand.ExecuteAsync(null);
 		}
@@ -826,11 +855,66 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[RelayCommand]
 	private void Save() => Editor?.Save();
 
-	private async Task LeaveMapThenShowAsync(Page page)
+	private bool _leavingMap;
+
+	private void SetActivePageFlags(Page page)
 	{
-		if (await Map.ConfirmLeaveEditsAsync())
+		Map.IsActive = page == Page.Map;
+		Dashboard.IsActive = page == Page.Dashboard;
+		Review.IsActive = page == Page.Review;
+		Compliance.IsActive = page == Page.Compliance;
+		Assignments.IsActive = page == Page.Assignments;
+		Agenda.IsActive = page == Page.Agenda;
+	}
+
+	/// <summary>Waits for navigation before opening a picker, file or sheet on the destination page.</summary>
+	internal Task<bool> ShowPageAsync(Page page) => NavigateAsync(() => Show(page));
+
+	// Every route out of the map shares one pending question, including history and direct links.
+	private bool DeferMapExit(Action navigate)
+	{
+		if (!_leavingMap && (ActivePage != Page.Map || !Map.HasUnsavedEdits))
 		{
-			Show(page);
+			return false;
+		}
+		_ = NavigateAsync(navigate);
+		return true;
+	}
+
+	private async Task<bool> NavigateAsync(Action navigate)
+	{
+		if (_leavingMap)
+		{
+			return false;
+		}
+		if (ActivePage != Page.Map || !Map.HasUnsavedEdits)
+		{
+			navigate();
+			return true;
+		}
+		_leavingMap = true;
+		SdeStore store = _app.Store;
+		try
+		{
+			if (!await Map.ConfirmLeaveEditsAsync() || ActivePage != Page.Map || !ReferenceEquals(store, _app.Store))
+			{
+				return false;
+			}
+			_leavingMap = false;
+			navigate();
+			return true;
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			AppLog.Write("Couldn't leave the map", ex);
+			return false;
+		}
+		finally
+		{
+			if (ReferenceEquals(store, _app.Store))
+			{
+				_leavingMap = false;
+			}
 		}
 	}
 
@@ -942,10 +1026,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 
 	/// <summary>Edit, then Activity: every batch of changes, with Revert.</summary>
 	[RelayCommand]
-	private void ShowActivity()
+	private Task ShowActivity()
 	{
 		Editor?.Save();
-		_ = Sheets.ShowAsync(new ActivitySheetViewModel(_app));
+		return Sheets.ShowAsync(new ActivitySheetViewModel(_app));
 	}
 
 	[RelayCommand]
@@ -969,9 +1053,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		_app.Dialogs.Open(ReportProblemUrl);
 		Directory.CreateDirectory(AppLog.Folder);
 		string path = Path.Combine(AppLog.Folder, "SDE diagnostics " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip");
+		System.Text.Json.Nodes.JsonNode settings = Diagnostics.Snapshot(_app.Settings);
+		SdeStore store = _app.Store;
 		await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
 		{
-			Diagnostics.Write(path, _app.Settings, _app.Store);
+			Diagnostics.Write(path, settings, store);
 			return true;
 		}, "Couldn't write the diagnostics", resultPath: _ => path);
 		if (File.Exists(path))
@@ -992,9 +1078,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		{
 			return;
 		}
+		System.Text.Json.Nodes.JsonNode settings = Diagnostics.Snapshot(_app.Settings);
+		SdeStore store = _app.Store;
 		JobOutcome<bool> result = await _app.Jobs.RunAsync("Writing the diagnostics", (progress, ct) =>
 		{
-			Diagnostics.Write(path, _app.Settings, _app.Store);
+			Diagnostics.Write(path, settings, store);
 			return true;
 		}, "Couldn't write the diagnostics", resultPath: _ => path);
 		if (result.Completed)
@@ -1015,6 +1103,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	/// <summary>Opens an assessment from a page (Review, Compliance), which the breadcrumb and closing the editor lead back to.</summary>
 	public void OpenAssessmentFrom(Guid assessmentId, Page parent)
 	{
+		if (DeferMapExit(() => OpenAssessmentFrom(assessmentId, parent)))
+		{
+			return;
+		}
 		Editor?.Save();
 		(AssessmentFile file, VersionStamp stamp) = _app.Store.LoadAssessmentWithStamp(assessmentId);
 		if (file == null)
@@ -1028,39 +1120,63 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Editor = new AssessmentEditorViewModel(_app, this, file, stamp: stamp);
 		ActivePage = Page.Editor;
 		CurrentPage = Editor;
+		SetActivePageFlags(Page.Editor);
 		RefreshStatus();
 		RecordPlace();
 	}
 
-	/// <summary>Opens a new assessment that isn't saved yet (see <see cref="Sde.Data.SdeStore.NewDraft"/>).</summary>
-	public void OpenDraft(AssessmentFile draft)
+	/// <summary>Waits for the map question before loading the structure for a new assessment.</summary>
+	internal void OpenDraftForStructure(Guid propertyId)
+	{
+		if (DeferMapExit(() => OpenDraftForStructure(propertyId)))
+		{
+			return;
+		}
+		Editor?.Save();
+		(Sde.Core.Records.PropertyRecord property, VersionStamp stamp) = _app.Store.LoadPropertyForDraft(propertyId);
+		if (property == null)
+		{
+			_app.Dialogs.Notify("Not found", "That structure no longer exists.", isError: true);
+			return;
+		}
+		ShowDraft(_app.Store.NewDraft(property, _app.Store.GetPreferences().UseDefaults), stamp);
+	}
+
+	/// <summary>Opens a draft supplied by the caller, keeping its edits and original version across the map question.</summary>
+	public void OpenDraft(AssessmentFile draft, VersionStamp stamp = null)
+	{
+		Guid propertyId = draft.Property.PropertyID;
+		if (propertyId != Guid.Empty)
+		{
+			stamp ??= new VersionStamp(0, _app.Store.GetVersion(propertyId), null, draft.Property.LastUpdate);
+		}
+		if (DeferMapExit(() => OpenDraft(draft, stamp)))
+		{
+			return;
+		}
+		if (propertyId != Guid.Empty && _app.Store.GetProperty(propertyId)?.Active != true)
+		{
+			_app.Dialogs.Notify("Not found", "That structure no longer exists.", isError: true);
+			return;
+		}
+		Editor?.Save();
+		ShowDraft(draft, stamp);
+	}
+
+	private void ShowDraft(AssessmentFile draft, VersionStamp stamp)
 	{
 		if (ActivePage != Page.Editor)
 		{
 			_editorParent = Page.Structures;
 		}
-		Editor?.Save();
-		// A new assessment of an existing structure still expects that structure as it was loaded.
-		Guid propertyId = draft.Property.PropertyID;
-		VersionStamp stamp = propertyId == Guid.Empty ? null
-			: new VersionStamp(0, _app.Store.GetVersion(propertyId), null, draft.Property.LastUpdate);
-		if (propertyId != Guid.Empty && _app.Store.GetProperty(propertyId) != null)
+		if (draft.Property.PropertyID != Guid.Empty)
 		{
-			RememberRecent(propertyId);
+			RememberRecent(draft.Property.PropertyID);
 		}
 		Editor = new AssessmentEditorViewModel(_app, this, draft, isDraft: true, stamp: stamp);
 		ActivePage = Page.Editor;
 		CurrentPage = Editor;
-	}
-
-	/// <summary>
-	/// Saves and closes the open assessment. Called before bulk changes (imports, coordinates) so the editor's
-	/// in-memory copy can't overwrite them when it next saves (on quit, or on leaving the editor).
-	/// </summary>
-	public void CloseEditor()
-	{
-		Editor?.Save();
-		Editor = null;
+		SetActivePageFlags(Page.Editor);
 	}
 
 	/// <summary>

@@ -44,15 +44,17 @@ public sealed partial class ImportExportViewModel
 	/// A file or folder dropped on the page: a spreadsheet opens Import Inspections or Parcels with it; an SDE export
 	/// folder or database is read into the Import tab's preview (nothing is written yet).
 	/// </summary>
-	public Task DropAsync(string path)
+	public async Task DropAsync(string path)
 	{
 		if (File.Exists(path) && SpreadsheetExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
 		{
-			_main.ShowCommand.Execute(Page.SourceImport);
-			_main.SourceImport.OpenFile(path);
-			return Task.CompletedTask;
+			if (await _main.ShowPageAsync(Page.SourceImport))
+			{
+				_main.SourceImport.OpenFile(path);
+			}
+			return;
 		}
-		return LoadPendingAsync(path);
+		await LoadPendingAsync(path);
 	}
 
 	/// <summary>The switch can't be left with nothing chosen.</summary>

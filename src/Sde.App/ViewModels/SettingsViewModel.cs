@@ -8,6 +8,7 @@ using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Fields;
 using Sde.Core;
 using Sde.Core.Records;
+using Sde.Data;
 
 namespace Sde.App.ViewModels;
 
@@ -264,6 +265,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
 				return "";
 			}
 			_app.Settings.SecondBackups.TryGetValue(_app.Store.Database.DatabaseId.ToString(), out SecondBackupState state);
+			if (state?.Destination != _app.Backups?.Second?.BackupsFolder)
+			{
+				state = null;
+			}
 			if (!Directory.Exists(folder))
 			{
 				DateTime? since = state?.UnavailableSince ?? state?.LastCopied;
@@ -414,8 +419,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
 	[RelayCommand]
 	private async Task OpenDatabase()
 	{
+		if (!_app.CanSwitchDatabase())
+		{
+			return;
+		}
+		SdeStore source = _app.Store;
 		IReadOnlyList<string> files = await _app.Dialogs.PickFilesAsync("Open an SDE database", false, "SDE database", "*.sqlite");
-		if (files.Count == 1 && await _app.ConfirmOpenAsync(files[0]))
+		if (files.Count == 1 && _app.CanSwitchDatabase(expected: source) && await _app.ConfirmOpenAsync(files[0]))
 		{
 			OpenPath(files[0]);
 		}
@@ -455,8 +465,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
 		{
 			return;
 		}
+		SdeStore source = _app.Store;
 		string path = await _app.Dialogs.SaveFileAsync("Create a new, empty SDE database", "SDE " + DateTime.Today.ToString("yyyy-MM-dd") + ".sqlite", "SDE database", "sqlite");
-		if (path == null)
+		if (path == null || !_app.CanSwitchDatabase(expected: source))
 		{
 			return;
 		}
@@ -502,9 +513,14 @@ public sealed partial class SettingsViewModel : ViewModelBase
 	[RelayCommand]
 	private async Task MoveDatabase()
 	{
-		string current = _app.Store.Database.FilePath;
+		if (!_app.CanSwitchDatabase("move the database"))
+		{
+			return;
+		}
+		SdeStore source = _app.Store;
+		string current = source.Database.FilePath;
 		string path = await _app.Dialogs.SaveFileAsync("Move the database to", Path.GetFileName(current), "SDE database", "sqlite");
-		if (path == null)
+		if (path == null || !_app.CanSwitchDatabase("move the database", source))
 		{
 			return;
 		}
@@ -518,6 +534,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
 		{
 			return;
 		}
-		await _app.MoveOrCopyDatabaseAsync(path, move: true);
+		if (_app.CanSwitchDatabase("move the database", source))
+		{
+			await _app.MoveOrCopyDatabaseAsync(path, move: true);
+		}
 	}
 }

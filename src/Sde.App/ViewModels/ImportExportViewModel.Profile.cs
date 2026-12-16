@@ -38,18 +38,25 @@ public sealed partial class ImportExportViewModel
 	/// <summary>The same import for a file already chosen (the picker above, or a double-click in Finder).</summary>
 	public async Task ImportCommunityProfileFrom(string path)
 	{
+		SdeStore store = _app.Store;
 		CommunityProfile profile = null;
-		if (!await RunFileJob("Can't use that file", () => profile = CommunityProfileFile.Read(path, _app.Store.Reference)))
+		if (!await RunFileJob("Can't use that file", () => profile = CommunityProfileFile.Read(path, store.Reference)))
 		{
 			return;
 		}
-		if (await _app.Sheets.ShowAsync(new CommunityProfileSheetViewModel(_app, profile, Path.GetFileName(path))) is not ProfileImported done)
+		if (!ReferenceEquals(store, _app.Store))
 		{
+			_app.Dialogs.Notify("The Database Changed", "Open the community profile again to use it with this database.");
 			return;
 		}
+		await _app.Sheets.ShowAsync(new CommunityProfileSheetViewModel(_app, profile, Path.GetFileName(path), FinishImport));
+	}
+
+	private void FinishImport(ProfileImported done)
+	{
 		LastResult = "Imported from the community profile. " + string.Join(". ", done.Lines) + "." + (done.Note == null ? "" : " " + done.Note);
 		_app.Dialogs.Notify("Community profile imported", LastResult);
-		_main.Settings = new SettingsViewModel(_app);
+		_main.RefreshSettings();
 		_app.RaiseDataChanged();
 	}
 }

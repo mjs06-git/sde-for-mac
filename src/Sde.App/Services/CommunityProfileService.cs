@@ -17,6 +17,21 @@ public sealed record ProfileApplyResult(IReadOnlyList<string> Lines, BackupInfo 
 /// </summary>
 public sealed class CommunityProfileService(SdeStore store, DepthTables depthTables, string templatesFolder, Func<BackupService> backups)
 {
+	// The file sections may be shared by services for different databases.
+	private static readonly object ApplyGate = new object();
+
+	private readonly ProfileFileJournal _journal = new ProfileFileJournal(store, depthTables.Folder, templatesFolder);
+
+	/// <summary>On opening the database, finishes any interrupted file replacement on this Mac.</summary>
+	internal void RecoverFiles()
+	{
+		if (_journal.Pending)
+		{
+			using FileStream held = _journal.TakeLock();
+			_journal.Recover();
+		}
+	}
+
 	/// <summary>Every section, in the order they are listed.</summary>
 	public static readonly IReadOnlyList<ProfileSection> AllSections = new[]
 	{
@@ -41,7 +56,15 @@ public sealed class CommunityProfileService(SdeStore store, DepthTables depthTab
 		{
 			profile.LetterTemplates = TemplateFiles().Select(n => new ProfileLetterTemplate { Name = n, Content = File.ReadAllBytes(Path.Combine(templatesFolder, n)) }).ToList();
 		}
-		CommunityProfileFile.Validate(profile, store.Reference);
+		try
+		{
+			CommunityProfileFile.Validate(profile, store.Reference);
+		}
+		catch (CommunityProfileException ex) when (ex.Section == ProfileSection.CostData)
+		{
+			throw new CommunityProfileException(ex.Message
+				+ " Import a corrected CSV in Settings > Cost Data, or uncheck Cost data sets to export the other sections.", ex.Section);
+		}
 		return profile;
 	}
 
@@ -91,9 +114,8 @@ public sealed class CommunityProfileService(SdeStore store, DepthTables depthTab
 	}
 
 	/// <summary>
-	/// Backs the database up, then replaces each chosen section (the ones in the database in one transaction). Files
-	/// the import replaces are moved into a "Replaced" folder beside them rather than deleted. If the backup fails,
-	/// nothing is changed.
+	/// Backs the database up and stages the new files. Replaces the selected files, then commits the selected database
+	/// sections in one transaction. Replaced files are kept in nearby "Replaced" folders and restored if the import fails.
 	/// </summary>
 	public ProfileApplyResult Apply(CommunityProfile profile, IReadOnlyCollection<ProfileSection> sections)
 	{
@@ -102,37 +124,140 @@ public sealed class CommunityProfileService(SdeStore store, DepthTables depthTab
 		{
 			throw new CommunityProfileException("Choose at least one section.");
 		}
-		// Each table is saved as a file named after it, so two names that clean up to one file name would overwrite each other.
+		lock (ApplyGate)
+		{
+			CommunityProfileFile.Validate(profile, store.Reference);
+			bool files = chosen.Contains(ProfileSection.DepthTables) || chosen.Contains(ProfileSection.LetterTemplates);
+			using FileStream held = files || _journal.Pending ? _journal.TakeLock() : null;
+			if (held != null)
+			{
+				_journal.Recover();
+			}
+			return ApplyChosen(profile, chosen);
+		}
+	}
+
+	private ProfileApplyResult ApplyChosen(CommunityProfile profile, List<ProfileSection> chosen)
+	{
 		if (chosen.Contains(ProfileSection.DepthTables)
-			&& profile.DepthTables.GroupBy(t => ImportProfiles.SafeName(t.Name), StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is IGrouping<string, DepthDamageTable> clash)
+			&& profile.DepthTables.GroupBy(t => depthTables.PathFor(DepthTables.SavedName(t.Name)), StringComparer.OrdinalIgnoreCase)
+				.FirstOrDefault(g => g.Count() > 1) is IGrouping<string, DepthDamageTable> clash)
 		{
 			throw new CommunityProfileException($"Depth tables: \"{clash.First().Name}\" and \"{clash.Skip(1).First().Name}\" would be saved as the same file. Rename one and export again.");
 		}
-		BackupInfo backup = (backups() ?? new BackupService(store.Database)).BackUp("before profile import");
-		store.ApplyProfile(profile, chosen);
-		List<string> moved = new List<string>();
-		if (chosen.Contains(ProfileSection.DepthTables))
+		BackupService backupService = backups() ?? new BackupService(store.Database);
+		BackupInfo backup = backupService.BackUp("before profile import");
+		List<(string Folder, string Extension, string Staged)> replacements = new();
+		List<string> createdFolders = new();
+		List<string> archives = new();
+		Guid id = Guid.NewGuid();
+		List<ProfileFileJournal.Replacement> plan = new();
+		bool pending = false;
+		bool applied = false;
+		try
 		{
-			ReplaceFiles(depthTables.Folder, "*.json", moved, () =>
+			if (chosen.Contains(ProfileSection.DepthTables))
 			{
+				DepthTables staged = new DepthTables(Stage(depthTables.Folder, ".json"));
 				foreach (DepthDamageTable t in profile.DepthTables)
 				{
-					depthTables.Save(t);
+					staged.SaveNew(new DepthDamageTable { Name = t.Name, BuildingType = t.BuildingType, Rows = t.Rows });
 				}
-			});
-		}
-		if (chosen.Contains(ProfileSection.LetterTemplates))
-		{
-			ReplaceFiles(templatesFolder, "*.docx", moved, () =>
+			}
+			if (chosen.Contains(ProfileSection.LetterTemplates))
 			{
+				string staged = Stage(templatesFolder, ".docx");
 				foreach (ProfileLetterTemplate t in profile.LetterTemplates)
 				{
-					File.WriteAllBytes(Path.Combine(templatesFolder, t.Name), t.Content);
+					using FileStream file = File.Open(Path.Combine(staged, t.Name), FileMode.CreateNew, FileAccess.Write);
+					file.Write(t.Content);
 				}
-			});
+			}
+
+			string replaced = "Replaced " + backupService.Clock().ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture);
+			foreach ((string folder, string extension, string staged) in replacements)
+			{
+				string[] existing = ProfileFiles(folder, extension).ToArray();
+				string archive = existing.Length == 0 ? null : CreateArchive(folder, replaced);
+				if (archive != null)
+				{
+					archives.Add(archive);
+				}
+				plan.Add(ProfileFileJournal.Describe(extension, archive, existing, staged));
+			}
+			if (plan.Count > 0)
+			{
+				_journal.Begin(id, plan);
+				pending = true;
+				_journal.Publish(id, plan);
+			}
+			store.ApplyProfile(profile, chosen, pending ? id : null);
+			applied = true;
+		}
+		catch (Exception ex)
+		{
+			if (pending)
+			{
+				try
+				{
+					_journal.RollBack(id, plan);
+					_journal.Finish();
+					pending = false;
+				}
+				catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException)
+				{
+					AppLog.Write("Couldn't undo the community profile import", new AggregateException(ex, rollback));
+					throw new CommunityProfileException("Some profile files couldn't be restored. Check the Replaced folders for the originals. Reopen this database to retry recovery.");
+				}
+			}
+			throw;
+		}
+		finally
+		{
+			if (pending && applied)
+			{
+				try
+				{
+					_journal.Finish();
+					pending = false;
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+					AppLog.Write("Couldn't remove the completed profile import record", ex);
+				}
+			}
+			if (!pending)
+			{
+				foreach (string staged in replacements.Select(r => r.Staged))
+				{
+					TryRemoveFolder(staged, recursive: true);
+				}
+			}
+			if (!applied && !pending)
+			{
+				foreach (string folder in archives.Concat(Enumerable.Reverse(createdFolders)))
+				{
+					// Leave any original files that couldn't be restored available for recovery.
+					TryRemoveFolder(folder, recursive: false);
+				}
+			}
 		}
 		List<string> lines = chosen.Select(s => $"{CommunityProfile.Label(s)}: {Applied(profile, s)}").ToList();
-		return new ProfileApplyResult(lines, backup, moved.Count == 0 ? null : "Files that were replaced were moved to: " + string.Join(", ", moved.Distinct()));
+		return new ProfileApplyResult(lines, backup, archives.Count == 0 ? null : "Files that were replaced were moved to: " + string.Join(", ", archives));
+
+		string Stage(string folder, string extension)
+		{
+			if (!Directory.Exists(folder))
+			{
+				Directory.CreateDirectory(folder);
+				createdFolders.Add(folder);
+			}
+			// Use the destination's filesystem so publishing each staged file only requires a move.
+			string staged = Path.Combine(folder, ProfileFileJournal.StageName(id));
+			Directory.CreateDirectory(staged);
+			replacements.Add((folder, extension, staged));
+			return staged;
+		}
 	}
 
 	private static string Applied(CommunityProfile p, ProfileSection s) => s switch
@@ -145,27 +270,35 @@ public sealed class CommunityProfileService(SdeStore store, DepthTables depthTab
 		_ => Count(p.LetterTemplates.Count, "template"),
 	};
 
-	/// <summary>Moves the files of <paramref name="pattern"/> in the folder into "Replaced yyyy-MM-dd HHmmss", then writes the new ones.</summary>
-	private static void ReplaceFiles(string folder, string pattern, List<string> moved, Action write)
+	private static string CreateArchive(string folder, string name)
 	{
-		Directory.CreateDirectory(folder);
-		string[] existing = Directory.GetFiles(folder, pattern).Where(f => !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal)).ToArray();
-		if (existing.Length > 0)
+		string path = Path.Combine(folder, name);
+		for (int i = 2; Path.Exists(path); i++)
 		{
-			string aside = Path.Combine(folder, "Replaced " + DateTime.Now.ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture));
-			Directory.CreateDirectory(aside);
-			foreach (string f in existing)
-			{
-				File.Move(f, Path.Combine(aside, Path.GetFileName(f)));
-			}
-			moved.Add(aside);
+			path = Path.Combine(folder, $"{name} ({i.ToString(CultureInfo.InvariantCulture)})");
 		}
-		write();
+		Directory.CreateDirectory(path);
+		return path;
 	}
+
+	private static void TryRemoveFolder(string folder, bool recursive)
+	{
+		try
+		{
+			Directory.Delete(folder, recursive);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't remove the profile import folder " + folder, ex);
+		}
+	}
+
+	private static IEnumerable<string> ProfileFiles(string folder, string extension) => Directory.EnumerateFiles(folder)
+		.Where(f => string.Equals(Path.GetExtension(f), extension, StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("~$", StringComparison.Ordinal));
 
 	private IReadOnlyList<string> TemplateFiles() =>
 		Directory.Exists(templatesFolder)
-			? Directory.GetFiles(templatesFolder, "*.docx").Select(Path.GetFileName).Where(n => !n.StartsWith("~$", StringComparison.Ordinal)).Order(StringComparer.OrdinalIgnoreCase).ToList()
+			? ProfileFiles(templatesFolder, ".docx").Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase).ToList()
 			: Array.Empty<string>();
 
 	private string MethodsDetail(Sde.Core.MethodsSettings file)

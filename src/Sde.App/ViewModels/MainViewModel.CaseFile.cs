@@ -71,6 +71,10 @@ public sealed partial class MainViewModel
 	/// <summary>Shows a structure's case file, remembering where to go back to.</summary>
 	public void ShowCaseFile(Guid propertyId)
 	{
+		if (DeferMapExit(() => ShowCaseFile(propertyId)))
+		{
+			return;
+		}
 		Editor?.Save();
 		CaseFileViewModel page = new CaseFileViewModel(_app, this, propertyId);
 		if (!page.Load())
@@ -92,6 +96,7 @@ public sealed partial class MainViewModel
 		CaseFilePage = page;
 		ActivePage = Page.CaseFile;
 		CurrentPage = page;
+		SetActivePageFlags(Page.CaseFile);
 		RefreshStatus();
 		RecordPlace();
 	}

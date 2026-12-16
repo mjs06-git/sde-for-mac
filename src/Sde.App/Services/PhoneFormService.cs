@@ -20,19 +20,19 @@ namespace Sde.App.Services;
 public sealed class AppFieldWriter(AppServices app, Func<SdeStore> served = null) : IFieldWriter
 {
 	public Task<AssessmentFile> ApplyAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context) =>
-		app.Writes.ApplyFromBackgroundAsync(assessmentId, f =>
+		app.Writes.WriteFromPhoneAsync(assessmentId, () =>
 		{
 			EnsureSameDatabase();
-			change(f);
-		}, context);
+			return app.Store.Apply(assessmentId, change, context);
+		});
 
 	public Task<AssessmentFile> AddAsync(AssessmentFile file, SaveContext context) =>
-		Dispatcher.UIThread.InvokeAsync(() => app.Writes.Write(Array.Empty<Guid>(), () =>
+		app.Writes.WriteFromPhoneAsync(null, () =>
 		{
 			EnsureSameDatabase();
 			app.Store.SaveAssessment(file, context);
 			return file;
-		})).GetTask();
+		});
 
 	/// <summary>
 	/// A status change from the phone, in one step on the UI thread through the write coordinator: an editor open on the
@@ -40,17 +40,18 @@ public sealed class AppFieldWriter(AppServices app, Func<SdeStore> served = null
 	/// edit history). Replaces the interface's default, which saved and reloaded with two extra no-change applies.
 	/// </summary>
 	public Task SetStatusAsync(Guid assessmentId, Action setStatus, SaveContext context) =>
-		Dispatcher.UIThread.InvokeAsync(() => app.Writes.Write(new[] { assessmentId }, () =>
+		app.Writes.WriteFromPhoneAsync(assessmentId, () =>
 		{
 			EnsureSameDatabase();
 			setStatus();
-		})).GetTask();
+			return true;
+		});
 
 	private void EnsureSameDatabase()
 	{
 		if (served?.Invoke() is SdeStore store && !ReferenceEquals(store, app.Store))
 		{
-			throw new InvalidOperationException("Another database was opened on the Mac, so this change wasn't saved.");
+			throw new DatabaseTransitionException("Another database was opened on the Mac, so this change wasn't saved.");
 		}
 	}
 }
@@ -101,24 +102,50 @@ public sealed partial class PhoneFormService : ObservableObject
 	private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
 	private readonly AppServices _app;
-	private readonly FieldServer _server;
+	private volatile FieldServer _server;
 	private readonly DispatcherTimer _timer;
 	private PairingManager _pairing;
 	// The database open when the form started: phones paired for it never reach another one.
 	private SdeStore _served;
 	private string _shownToken;
 	private Process _caffeinate;
-	private LocalCertificateAuthority _authority;
+	private CancellationTokenSource _starting;
+	private const string DatabaseChanged = "Another database was opened, so the phone form stopped. Start it again to pair phones for this one.";
+
+	internal Func<string, LocalCertificateAuthority> LoadAuthority { get; set; } = LocalCertificateAuthority.LoadOrCreate;
 
 	public PhoneFormService(AppServices app)
 	{
 		_app = app;
-		_server = new FieldServer(() => _served ?? _app.Store, new AppFieldWriter(app, () => _served), new MacPhotoConverter());
-		_server.Stopped += reason => Dispatcher.UIThread.Post(() => OnStopped(reason));
-		_server.Failed += ex => AppLog.Write("Phone form request failed", ex);
+		_server = CreateServer(app.Store);
 		_timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
 		_timer.Tick += (_, _) => Refresh();
 		_app.DatabaseChanged += OnDatabaseChanged;
+	}
+
+	// Capture one store per run. A request finishing after Stop or a new Start must never follow
+	// a mutable store reference to the next database, even when it has the same assessment id.
+	private FieldServer CreateServer(SdeStore store)
+	{
+		FieldServer server = null;
+		SdeStore ServingStore()
+		{
+			if (_app.Jobs.IsExclusive || !ReferenceEquals(server, _server) || !server.IsRunning || !ReferenceEquals(store, _app.Store))
+			{
+				throw new DatabaseTransitionException();
+			}
+			return store;
+		}
+		server = new FieldServer(ServingStore, new AppFieldWriter(_app, ServingStore), new MacPhotoConverter());
+		server.Stopped += reason => Dispatcher.UIThread.Post(() =>
+		{
+			if (ReferenceEquals(server, _server))
+			{
+				OnStopped(reason);
+			}
+		});
+		server.Failed += ex => AppLog.Write("Phone form request failed", ex);
+		return server;
 	}
 
 	/// <summary>The web server itself (for tests and diagnostics).</summary>
@@ -217,24 +244,26 @@ public sealed partial class PhoneFormService : ObservableObject
 	[RelayCommand(CanExecute = nameof(CanStart))]
 	public async Task StartAsync()
 	{
+		if (!CanStart)
+		{
+			return;
+		}
+		using CancellationTokenSource starting = new CancellationTokenSource();
+		_starting = starting;
+		SdeStore store = _served = _app.Store;
+		FieldServer server = _server = CreateServer(store);
 		IsStarting = true;
-		int lastPort = _app.Settings.PhonePort;
 		try
 		{
+			int lastPort = _app.Settings.PhonePort;
 			FieldServerOptions options = Options ?? new FieldServerOptions();
-			_served = _app.Store;
 			bool https = UseHttps;
 			string authorityPath = AuthorityPath;
-			_authority?.Dispose();
-			_authority = null;
-			await Task.Run(() =>
+			(string fingerprint, bool wasMade) = await Task.Run(async () =>
 			{
-				if (https)
-				{
-					// A second or so the first time, while the certificate authority is made; loading it again is quick.
-					_authority = LocalCertificateAuthority.LoadOrCreate(authorityPath);
-				}
-				return _server.StartAsync(new FieldServerOptions
+				// The server owns the leaf and copies the public profile. The signing key is needed only here.
+				using LocalCertificateAuthority authority = https ? LoadAuthority(authorityPath) : null;
+				await server.StartAsync(new FieldServerOptions
 				{
 					Port = options.Port,
 					PreferredPort = options.Port == 0 ? lastPort : 0,
@@ -244,19 +273,35 @@ public sealed partial class PhoneFormService : ObservableObject
 					Clock = options.Clock,
 					TempFolder = options.TempFolder,
 					Https = https,
-					Authority = _authority,
-				});
-			});
+					Authority = authority,
+				}, starting.Token);
+				return (authority?.Fingerprint, authority?.WasMade == true);
+			}, starting.Token);
+
+			if (starting.IsCancellationRequested || !ReferenceEquals(store, _app.Store) || !server.IsRunning)
+			{
+				await server.StopAsync(ReferenceEquals(store, _app.Store) ? "Stopped" : DatabaseChanged);
+				return;
+			}
+			ShowStarted(lastPort, fingerprint, wasMade);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			_app.Errors.Show("Couldn't start the phone form", ex);
-			return;
+			await server.StopAsync();
+			if (!starting.IsCancellationRequested)
+			{
+				_app.Errors.Show("Couldn't start the phone form", ex);
+			}
 		}
 		finally
 		{
+			_starting = null;
 			IsStarting = false;
 		}
+	}
+
+	private void ShowStarted(int lastPort, string fingerprint, bool wasMade)
+	{
 		_pairing = _server.Pairing;
 		_pairing.Changed += OnPairingChanged;
 		LastStopped = "";
@@ -270,8 +315,8 @@ public sealed partial class PhoneFormService : ObservableObject
 		{
 			ProfileAddress = _server.ProfileAddress.ToString();
 			SetProfileQrCode(MakeQrCode(ProfileAddress));
-			Fingerprint = _authority.Fingerprint;
-			CertificateNotice = _authority.WasMade
+			Fingerprint = fingerprint;
+			CertificateNotice = wasMade
 				? "A new certificate was made on this Mac. Phones that installed an earlier SDE phone form profile need to install this one."
 				: "";
 		}
@@ -283,7 +328,11 @@ public sealed partial class PhoneFormService : ObservableObject
 	}
 
 	[RelayCommand(CanExecute = nameof(IsRunning))]
-	public async Task StopAsync() => await _server.StopAsync();
+	public async Task StopAsync()
+	{
+		_starting?.Cancel();
+		await _server.StopAsync();
+	}
 
 	/// <summary>Makes a new QR code and PIN now (the old ones stop working).</summary>
 	[RelayCommand(CanExecute = nameof(IsRunning))]
@@ -292,6 +341,7 @@ public sealed partial class PhoneFormService : ObservableObject
 	/// <summary>Stops the server as the app quits (waits briefly so phones get a clean refusal).</summary>
 	public void StopForQuit()
 	{
+		_starting?.Cancel();
 		if (_server.IsRunning)
 		{
 			_server.StopAsync("SDE quit").Wait(TimeSpan.FromSeconds(3));
@@ -304,9 +354,11 @@ public sealed partial class PhoneFormService : ObservableObject
 	/// <summary>Pairing is for one database: opening another stops the form, which ends every phone's session.</summary>
 	private void OnDatabaseChanged()
 	{
-		if (_server.IsRunning && !ReferenceEquals(_served, _app.Store))
+		if ((IsStarting || _server.IsRunning) && !ReferenceEquals(_served, _app.Store))
 		{
-			_ = _server.StopAsync("Another database was opened, so the phone form stopped. Start it again to pair phones for this one.");
+			_starting?.Cancel();
+			LastStopped = DatabaseChanged;
+			_ = _server.StopAsync(DatabaseChanged);
 		}
 	}
 

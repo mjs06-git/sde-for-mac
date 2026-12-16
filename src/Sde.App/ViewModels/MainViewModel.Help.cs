@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Sheets;
+using Sde.Data;
 
 namespace Sde.App.ViewModels;
 
@@ -61,16 +62,16 @@ public sealed partial class MainViewModel
 		{
 			return;
 		}
-		Editor?.Save();
+		SdeStore source = _app.Store;
 		if (!await _app.Dialogs.ConfirmAsync("Open the sample database?",
 			"This opens a practice database of made-up structures. It is rebuilt each time, so anything you changed in it before is discarded. Your own database is not touched, and comes back when you leave the sample.",
-			"Open Sample"))
+			"Open Sample") || !_app.CanSwitchDatabase(expected: source))
 		{
 			return;
 		}
 		try
 		{
-			_app.Open(SampleDatabase.CreateFresh(_app.SampleFolder));
+			_app.Open(() => SampleDatabase.CreateFresh(_app.SampleFolder));
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
 		{
@@ -86,7 +87,6 @@ public sealed partial class MainViewModel
 		{
 			return;
 		}
-		Editor?.Save();
 		string path = _app.SampleReturnPath is string back && File.Exists(back) ? back
 			: _app.Settings.DatabasePath is string p && File.Exists(p) ? p : Sde.Data.SdeDatabase.DefaultPath;
 		try
@@ -99,6 +99,8 @@ public sealed partial class MainViewModel
 		}
 	}
 
+	private bool _showedChecklist;
+
 	/// <summary>
 	/// Help, then Setup Checklist. A line's button opens its Settings category; "Open the sample database" opens the
 	/// practice database.
@@ -106,6 +108,7 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	public async Task ShowSetupChecklist()
 	{
+		_showedChecklist = true;
 		object result = await Sheets.ShowAsync(new SetupChecklistSheetViewModel(_app));
 		if (result as string == SetupChecklistSheetViewModel.OpenSampleResult)
 		{
@@ -113,13 +116,17 @@ public sealed partial class MainViewModel
 		}
 		else if (result is SettingsCategory category)
 		{
-			ShowCommand.Execute(Page.Settings);
-			Settings.Show(category);
+			if (await ShowPageAsync(Page.Settings))
+			{
+				Settings.Show(category);
+			}
 		}
 		else if (result as string == SetupChecklistSheetViewModel.TaxFactorsResult)
 		{
-			ShowCommand.Execute(Page.Structures);
-			await Structures.SetTaxFactorsCommand.ExecuteAsync(null);
+			if (await ShowPageAsync(Page.Structures))
+			{
+				await Structures.SetTaxFactorsCommand.ExecuteAsync(null);
+			}
 		}
 	}
 
@@ -143,6 +150,6 @@ public sealed partial class MainViewModel
 		{
 			AppLog.Write("Couldn't remember that SDE has launched before", ex);
 		}
-		return SetupChecklistSheetViewModel.ShouldShowAtLaunch(_app) ? ShowSetupChecklist() : Task.CompletedTask;
+		return !_showedChecklist && SetupChecklistSheetViewModel.ShouldShowAtLaunch(_app) ? ShowSetupChecklist() : Task.CompletedTask;
 	}
 }

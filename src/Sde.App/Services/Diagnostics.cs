@@ -19,12 +19,21 @@ public static class Diagnostics
 	/// <summary>Writes the zip to <paramref name="zipPath"/>, replacing any file there only once the zip is complete.</summary>
 	public static void Write(string zipPath, AppSettings settings, SdeStore store)
 	{
+		Write(zipPath, Snapshot(settings), store);
+	}
+
+	/// <summary>Captures settings on their owning thread before background work begins.</summary>
+	public static JsonNode Snapshot(AppSettings settings) => JsonSerializer.SerializeToNode(settings);
+
+	/// <summary>Writes diagnostics from a previously captured settings snapshot.</summary>
+	public static void Write(string zipPath, JsonNode settings, SdeStore store)
+	{
 		string partial = zipPath + ".partial";
 		using (FileStream fs = new FileStream(partial, FileMode.Create, FileAccess.Write))
 		using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Create))
 		{
 			AddText(zip, "about.txt", About(store));
-			JsonNode json = JsonSerializer.SerializeToNode(settings);
+			JsonNode json = settings.DeepClone();
 			json!.AsObject().Remove(nameof(AppSettings.YourName));
 			// Relaxed escaping keeps a non-ASCII home folder as written, so it is found and replaced.
 			AddText(zip, "app-settings.json", HomeAsTilde(json.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));

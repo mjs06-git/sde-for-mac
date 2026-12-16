@@ -39,17 +39,15 @@ public sealed partial class MainViewModel
 		{
 			return;
 		}
+		SdeStore source = _app.Store;
 		IReadOnlyList<string> picked = await _app.Dialogs.PickFilesAsync("Open a work package", false, "SDE work package", "*" + WorkPackages.Extension);
-		if (picked == null || picked.Count == 0)
+		if (picked == null || picked.Count == 0 || !_app.CanSwitchDatabase(expected: source))
 		{
 			return;
 		}
-		Editor?.Save();
 		try
 		{
-			string database = WorkPackages.Open(picked[0], _app.WorkPackagesFolder);
-			CloseEditor();
-			_app.Open(database);
+			_app.Open(() => WorkPackages.Open(picked[0], _app.WorkPackagesFolder));
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or ArgumentException)
 		{

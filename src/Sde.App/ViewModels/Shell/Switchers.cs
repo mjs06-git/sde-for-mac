@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Sheets;
+using Sde.Data;
 
 namespace Sde.App.ViewModels.Shell;
 
@@ -154,7 +155,12 @@ public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 	[RelayCommand]
 	private async Task MoveOrCopy()
 	{
+		SdeStore source = _app.Store;
 		MoveOrCopyChoice choice = await _app.Sheets.ShowAsync<MoveOrCopyChoice>(new MoveOrCopySheetViewModel(Name));
+		if (!ReferenceEquals(_app.Store, source))
+		{
+			return;
+		}
 		switch (choice)
 		{
 			case MoveOrCopyChoice.Move:
@@ -172,9 +178,14 @@ public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 	/// <summary>Copies the database (with its photos, documents and map layers) to a new place and opens the copy.</summary>
 	private async Task CopyAndOpenAsync()
 	{
-		string current = _app.Store.Database.FilePath;
+		if (!_app.CanSwitchDatabase("copy the database"))
+		{
+			return;
+		}
+		SdeStore source = _app.Store;
+		string current = source.Database.FilePath;
 		string path = await _app.Dialogs.SaveFileAsync("Copy the database to", System.IO.Path.GetFileNameWithoutExtension(current) + " copy.sqlite", "SDE database", "sqlite");
-		if (path == null)
+		if (path == null || !_app.CanSwitchDatabase("copy the database", source))
 		{
 			return;
 		}
@@ -183,7 +194,6 @@ public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 			_app.Dialogs.Notify("Choose another place", "There's already a file with that name there.", isError: true);
 			return;
 		}
-		_main.CloseEditor();
 		await _app.MoveOrCopyDatabaseAsync(path, move: false);
 	}
 

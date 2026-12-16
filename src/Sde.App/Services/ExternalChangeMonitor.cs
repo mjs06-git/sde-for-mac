@@ -55,7 +55,17 @@ public sealed class ExternalChangeMonitor
 		ExternalChanges changes;
 		try
 		{
-			changes = _app.Watcher?.Poll();
+			if (_app.Watcher == null)
+			{
+				return null;
+			}
+			changes = _app.Watcher.Poll(out bool committed);
+			// Event membership has no row version. A local save in the same interval can mask an external move.
+			if (committed && !_app.Scope.IsAll && _app.Scope.Refresh(_app.Store))
+			{
+				changes ??= new ExternalChanges();
+				changes.Unversioned = true;
+			}
 		}
 		catch (SqliteException ex)
 		{

@@ -331,7 +331,7 @@ public sealed partial class ImportExportViewModel
 			LastResult = $"Added {result.NotesAdded} note{(result.NotesAdded == 1 ? "" : "s")} and {result.MappingsAdded} import mapping{(result.MappingsAdded == 1 ? "" : "s")}" +
 				(result.DefaultsReplaced ? "; default values replaced." : ".");
 			_app.Dialogs.Notify("Settings imported", LastResult);
-			_main.Settings = new SettingsViewModel(_app);
+			_main.RefreshSettings();
 			Enterprise.ReloadSavedMappings();
 		}
 	}

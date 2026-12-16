@@ -7,7 +7,7 @@
   <StackPanel Spacing="{StaticResource Space16}">
     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding Intro}" />
     <Border Classes="sheetTable">
-      <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl ItemsSource="{Binding Rows}" IsEnabled="{Binding !IsBusy}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="sh:ProfileSectionRowViewModel">
             <Border Classes="sheetTableRow">
@@ -24,6 +24,6 @@
       </ItemsControl>
     </Border>
     <c:SheetFooter PrimaryText="{Binding PrimaryText}" PrimaryCommand="{Binding RunCommand}"
-                   PrimaryToolTip="Does what is checked above" />
+                   PrimaryToolTip="Does what is checked above" IsBusy="{Binding IsBusy}" BusyText="Working…" />
   </StackPanel>
 </UserControl>

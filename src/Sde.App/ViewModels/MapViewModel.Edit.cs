@@ -157,6 +157,9 @@ public sealed partial class MapViewModel
 	/// <summary>The editing session (for tests).</summary>
 	internal EditSession Session => _session;
 
+	/// <summary>Identifies this particular edit session, even when another database has the same layer and ids.</summary>
+	internal Guid EditSessionId { get; private set; } = Guid.NewGuid();
+
 	/// <summary>The help line for Edit mode.</summary>
 	private string EditHint
 	{
@@ -233,6 +236,7 @@ public sealed partial class MapViewModel
 
 	private void EndSession()
 	{
+		EditSessionId = Guid.NewGuid();
 		if (_session != null)
 		{
 			_session.Changed -= SessionChanged;
@@ -344,6 +348,14 @@ public sealed partial class MapViewModel
 		{
 			return;
 		}
+		// Snapping can move a valid last point across the seam on either map engine.
+		if (corners.Any(c => Math.Abs(c.Longitude) > 180)
+			|| corners.Count > 1 && corners.Max(c => c.Longitude) - corners.Min(c => c.Longitude) > 180)
+		{
+			Message = "This drawing must stay within one side of the date line.";
+			ClearSketchRequested?.Invoke();
+			return;
+		}
 		Coordinate[] coords = corners.Select(c => new Coordinate(c.Longitude, c.Latitude)).ToArray();
 		if (EditTool == MapEditTool.AddLine && coords.Length >= 2)
 		{
@@ -446,7 +458,7 @@ public sealed partial class MapViewModel
 		int n = _session.ChangeCount;
 		try
 		{
-			LayersFile.ApplyEdits(layer.Record.TableName, _session.ToEdits());
+			LayersFile.ApplyEdits(layer.Record.TableName, _session.ToEdits(), allowLineAndPolygonParts: true);
 		}
 		catch (GisException ex)
 		{
@@ -509,8 +521,24 @@ public sealed partial class MapViewModel
 		{
 			return true;
 		}
-		SaveEditsSheetViewModel sheet = new SaveEditsSheetViewModel(_editLayer.Name, _session.ChangeCount);
-		switch (await _app.Sheets.ShowAsync(sheet) as SaveEditsChoice?)
+		EditSession session = _session;
+		SdeStore store = _app.Store;
+		SaveEditsSheetViewModel sheet = new SaveEditsSheetViewModel(_editLayer.Name, session.ChangeCount);
+		_app.DatabaseChanged += sheet.Cancel;
+		SaveEditsChoice? choice;
+		try
+		{
+			choice = await _app.Sheets.ShowAsync(sheet) as SaveEditsChoice?;
+		}
+		finally
+		{
+			_app.DatabaseChanged -= sheet.Cancel;
+		}
+		if (!ReferenceEquals(store, _app.Store) || !ReferenceEquals(session, _session))
+		{
+			return false;
+		}
+		switch (choice)
 		{
 			case SaveEditsChoice.Save:
 				return SaveEditsNow();
@@ -522,24 +550,32 @@ public sealed partial class MapViewModel
 		}
 	}
 
-	/// <summary>Another database is being opened: unsaved edits are saved to this one's layers file first (there is no asking then).</summary>
-	private void SaveEditsBeforeSwitching()
+	/// <summary>Saves edits to the outgoing layers file, or sets them aside while restoring a backup.</summary>
+	private void PrepareMapForDatabaseSwitch(DatabaseClosingEventArgs args)
 	{
-		if (!HasUnsavedEdits)
+		if (!HasUnsavedEdits || args.Cancel)
 		{
+			return;
+		}
+		if (args.Restoring)
+		{
+			EditSession session = _session;
+			session.Changed -= SessionChanged;
+			_session = null;
+			args.PreserveMapEdits = folder => GeoJsonFormat.Write(Path.Combine(folder, "pending-edits.geojson"), session.Working);
+			args.ResumeMapEdits = () =>
+			{
+				_session = session;
+				session.Changed += SessionChanged;
+			};
 			return;
 		}
 		string name = _editLayer.Name;
 		int n = _session.ChangeCount;
-		try
+		args.Cancel = !SaveEditsNow();
+		if (!args.Cancel)
 		{
-			LayersFile.ApplyEdits(_editLayer.Record.TableName, _session.ToEdits());
 			_app.Dialogs.Notify("Map edits saved", $"Saved {(n == 1 ? "1 change" : $"{n} changes")} to {name} before opening the other database.");
-		}
-		catch (Exception ex) when (ex is GisException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
-		{
-			AppLog.Write("Couldn't save the map edits before switching databases", ex);
-			_app.Dialogs.Notify("Map edits not saved", $"The edits to {name} couldn't be saved before opening the other database.", isError: true);
 		}
 	}
 

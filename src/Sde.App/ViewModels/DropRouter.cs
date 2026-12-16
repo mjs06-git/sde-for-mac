@@ -2,6 +2,7 @@ using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Exchange;
+using Sde.Data;
 
 namespace Sde.App.ViewModels;
 
@@ -162,8 +163,10 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 			case DropKind.SdeExport:
 			case DropKind.FemaDatabase:
 				// The same path as a drop on Import & Export: read into its Import tab's preview, nothing written yet.
-				main.ShowCommand.Execute(Page.ImportExport);
-				await main.ImportExport.DropAsync(plan.Paths[0]);
+				if (await main.ShowPageAsync(Page.ImportExport))
+				{
+					await main.ImportExport.DropAsync(plan.Paths[0]);
+				}
 				break;
 			case DropKind.SdeDatabase:
 				await OpenDatabaseAsync(plan.Paths[0]);
@@ -175,8 +178,10 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 				await AddPhotosAsync(plan.Paths);
 				break;
 			case DropKind.PhotoFolder:
-				ShowFieldWork();
-				await main.ImportExport.MatchPhotosAsync(plan.Paths[0], ImportExportViewModel.PhotosIn(plan.Paths[0]));
+				if (await ShowFieldWorkAsync())
+				{
+					await main.ImportExport.MatchPhotosAsync(plan.Paths[0], ImportExportViewModel.PhotosIn(plan.Paths[0]));
+				}
 				break;
 			case DropKind.MapLayer:
 				main.ShowCommand.Execute(Page.Map);
@@ -194,10 +199,14 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 		}
 	}
 
-	private void ShowFieldWork()
+	private async Task<bool> ShowFieldWorkAsync()
 	{
-		main.ShowCommand.Execute(Page.ImportExport);
+		if (!await main.ShowPageAsync(Page.ImportExport))
+		{
+			return false;
+		}
 		main.ImportExport.Tab = ImportExportTab.FieldWork;
+		return true;
 	}
 
 	/// <summary>Photos: into the open assessment's Photos step, as a drop on the editor does; otherwise matched to structures.</summary>
@@ -212,7 +221,10 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 			await editor.AddPhotosAsync(photos);
 			return;
 		}
-		ShowFieldWork();
+		if (!await ShowFieldWorkAsync())
+		{
+			return;
+		}
 		string folder = Path.GetDirectoryName(photos[0]);
 		await main.ImportExport.MatchPhotosAsync(folder, photos.Order(StringComparer.OrdinalIgnoreCase).ToList());
 	}
@@ -220,6 +232,11 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 	/// <summary>An SDE database: File, then Open Database's open, after asking (it replaces the database on screen).</summary>
 	public async Task OpenDatabaseAsync(string path)
 	{
+		if (!app.CanSwitchDatabase())
+		{
+			return;
+		}
+		SdeStore source = app.Store;
 		string name = Path.GetFileName(path);
 		if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(app.Store.Database.FilePath), StringComparison.Ordinal))
 		{
@@ -227,12 +244,11 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 			return;
 		}
 		if (!await app.Dialogs.ConfirmAsync($"Open {name}?",
-			"SDE switches to this database. The one open now stays as it is, and File, then Open Recent brings it back.", "Open Database"))
+			"SDE switches to this database. The one open now stays as it is, and File, then Open Recent brings it back.", "Open Database") || !app.CanSwitchDatabase(expected: source))
 		{
 			return;
 		}
-		main.Editor?.Save();
-		main.Settings.OpenRecentCommand.Execute(path);
+		await main.Settings.OpenRecentCommand.ExecuteAsync(path);
 	}
 
 	/// <summary>A spreadsheet: asks what it holds, then opens that import with the file.</summary>
@@ -249,13 +265,17 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 				await main.ImportExport.DropAsync(path);
 				break;
 			case SpreadsheetUse.StructuresFromParcels:
-				main.ShowCommand.Execute(Page.ImportExport);
-				main.ImportExport.Tab = ImportExportTab.Import;
-				main.ImportExport.Enterprise.OpenFile(path);
+				if (await main.ShowPageAsync(Page.ImportExport))
+				{
+					main.ImportExport.Tab = ImportExportTab.Import;
+					main.ImportExport.Enterprise.OpenFile(path);
+				}
 				break;
 			case SpreadsheetUse.Coordinates:
-				main.ShowCommand.Execute(Page.ImportExport);
-				await main.ImportExport.LoadLatLongAsync(path);
+				if (await main.ShowPageAsync(Page.ImportExport))
+				{
+					await main.ImportExport.LoadLatLongAsync(path);
+				}
 				break;
 			case SpreadsheetUse.HighWaterMarks when editor != null:
 				await editor.FloodDepthAsync(path);

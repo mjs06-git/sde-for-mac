@@ -68,7 +68,7 @@ public sealed class QualityMonitor
 	/// </summary>
 	public void Publish(QaResult result, (int Version, long Commits) stamp)
 	{
-		if (stamp.Version < _latest.Version)
+		if (stamp != Stamp)
 		{
 			return;
 		}
@@ -80,6 +80,9 @@ public sealed class QualityMonitor
 
 	/// <summary>Stops checking (the window is closing).</summary>
 	public void Stop() => _timer.Stop();
+
+	/// <summary>Tests can hold a finished run before it returns to the UI.</summary>
+	internal Action AfterRead { get; set; }
 
 	/// <summary>Runs the checks now in the background, unless a run is already going.</summary>
 	public async Task RunNowAsync()
@@ -94,8 +97,13 @@ public sealed class QualityMonitor
 		DateTime started = DateTime.UtcNow;
 		try
 		{
-			EventScope scope = _app.Scope;
-			QaResult result = await Task.Run(() => Check(store, scope));
+			HashSet<Guid> members = _app.Scope.SnapshotMembers();
+			QaResult result = await Task.Run(() =>
+			{
+				QaResult found = CheckMembers(store, members);
+				AfterRead?.Invoke();
+				return found;
+			});
 			if (store == _app.Store)
 			{
 				Publish(result, stamp);
@@ -114,10 +122,12 @@ public sealed class QualityMonitor
 	}
 
 	/// <summary>The checks over every assessment in <paramref name="scope"/>, as the Review page lists them.</summary>
-	public static QaResult Check(SdeStore store, EventScope scope)
+	public static QaResult Check(SdeStore store, EventScope scope) => CheckMembers(store, scope.SnapshotMembers());
+
+	private static QaResult CheckMembers(SdeStore store, HashSet<Guid> members)
 	{
 		List<Guid> ids = store.ListStructures()
-			.Where(s => s.AssessmentID != null && scope.Includes(s.AssessmentID))
+			.Where(s => s.AssessmentID is Guid id && (members == null || members.Contains(id)))
 			.Select(s => s.AssessmentID!.Value)
 			.ToList();
 		return ids.Count == 0

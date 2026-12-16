@@ -32,11 +32,13 @@ public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 	public override SheetSize Size => SheetSize.Medium;
 
 	private readonly AppServices _app;
+	private readonly SdeStore _source;
 
 	public RestoreBackupSheetViewModel(AppServices app)
 		: base("Restore from a backup")
 	{
 		_app = app;
+		_source = app.Store;
 		BackupService second = app.Backups?.Second;
 		foreach (BackupInfo b in (app.Backups?.List(withCounts: true) ?? new List<BackupInfo>()).Concat(second?.List(withCounts: true) ?? new List<BackupInfo>()).OrderByDescending(b => b.TakenOn))
 		{
@@ -61,13 +63,13 @@ public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 	private async Task Restore()
 	{
 		BackupRowViewModel chosen = Selected;
-		if (!await _app.Dialogs.ConfirmAsync("Restore this backup?", $"Everything in the database will be put back to {chosen.When}. What's there now is backed up first.", "Restore", destructive: true))
+		if (!_app.CanSwitchDatabase("restore the backup", _source) || !await _app.Dialogs.ConfirmAsync("Restore this backup?", $"Everything in the database will be put back to {chosen.When}. What's there now is backed up first.", "Restore", destructive: true))
 		{
 			return;
 		}
 		try
 		{
-			if (!_app.RestoreBackup(chosen.Backup))
+			if (!_app.RestoreBackup(chosen.Backup, _source))
 			{
 				return;
 			}

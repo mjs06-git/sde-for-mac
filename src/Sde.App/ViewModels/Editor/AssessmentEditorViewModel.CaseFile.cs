@@ -84,6 +84,16 @@ public sealed partial class AssessmentEditorViewModel
 			return;
 		}
 		int index = photo == null ? 0 : Math.Max(0, Photos.IndexOf(photo));
-		await _app.Sheets.ShowAsync(new QuickLookSheetViewModel(Photos.ToList(), index, MarkUpPhotoAsync));
+		try
+		{
+			await _app.Sheets.ShowAsync(new QuickLookSheetViewModel(Photos.ToList(), index, MarkUpPhotoAsync));
+		}
+		finally
+		{
+			if (!IsCurrent)
+			{
+				Photos.Clear();
+			}
+		}
 	}
 }

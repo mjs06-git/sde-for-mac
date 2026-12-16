@@ -26,12 +26,14 @@ public sealed partial class MainViewModel
 		string extension = Path.GetExtension(target);
 		if (target.StartsWith(SdeLink.Scheme + ":", StringComparison.OrdinalIgnoreCase))
 		{
-			OpenLink(target);
+			await OpenLinkAsync(target);
 		}
 		else if (string.Equals(extension, "." + CommunityProfile.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(target))
 		{
-			ShowCommand.Execute(Page.ImportExport);
-			await ImportExport.ImportCommunityProfileFrom(target);
+			if (await ShowPageAsync(Page.ImportExport))
+			{
+				await ImportExport.ImportCommunityProfileFrom(target);
+			}
 		}
 		else if (string.Equals(extension, ".sqlite", StringComparison.OrdinalIgnoreCase) && File.Exists(target))
 		{
@@ -43,7 +45,7 @@ public sealed partial class MainViewModel
 		}
 	}
 
-	private void OpenLink(string link)
+	private async Task OpenLinkAsync(string link)
 	{
 		if (!SdeLink.TryParse(link, out Guid structureId, out Guid? databaseId, out string problem))
 		{
@@ -56,7 +58,7 @@ public sealed partial class MainViewModel
 		}
 		else
 		{
-			ShowCaseFile(structureId);
+			await NavigateAsync(() => ShowCaseFile(structureId));
 		}
 	}
 

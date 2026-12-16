@@ -7,6 +7,7 @@ using Sde.App.ViewModels.Editor;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
+using Sde.Data;
 using Sde.Interop;
 
 namespace Sde.App.ViewModels;
@@ -37,26 +38,39 @@ public sealed partial class SourceImportViewModel
 	[ObservableProperty]
 	public partial string ImportText { get; set; } = "Import";
 
+	/// <summary>Lets a test hold a completed background read before it reaches the UI.</summary>
+	internal Action AfterPreview { get; set; }
+
+	private void CancelPreview()
+	{
+		_previewTimer.Stop();
+		_previewCancel?.Cancel();
+		_previewCancel = null;
+		_preview = null;
+		CanImport = false;
+	}
+
 	private void SchedulePreview()
 	{
 		if (_suspend || _shaped == null)
 		{
 			return;
 		}
+		CancelPreview();
 		IsBusy = true;
-		_previewTimer.Stop();
 		_previewTimer.Start();
 	}
 
 	/// <summary>Works out every record with the current settings (in the background) and shows the result.</summary>
-	public async Task RefreshPreviewAsync()
+	public Task RefreshPreviewAsync() => ReadPreviewAsync(_app.Store);
+
+	private async Task<SourcePreview> ReadPreviewAsync(SdeStore store)
 	{
-		_previewTimer.Stop();
+		CancelPreview();
 		if (_shaped == null)
 		{
-			return;
+			return null;
 		}
-		_previewCancel?.Cancel();
 		CancellationTokenSource cancel = _previewCancel = new CancellationTokenSource();
 		SourceProfile profile = _profile.Clone();
 		SourceShaped shaped = _shaped;
@@ -65,37 +79,40 @@ public sealed partial class SourceImportViewModel
 		MethodsSettings methods;
 		try
 		{
-			// The threshold is read here too, so a database closed while this waited fails inside the catch below.
-			(preview, methods) = await Task.Run(() => (SourceImport.Preview(shaped, profile, _app.Store, cancel.Token), _app.Store.GetMethods()), cancel.Token);
+			(preview, methods) = await Task.Run(() =>
+			{
+				SourcePreview result = SourceImport.Preview(shaped, profile, store, cancel.Token);
+				MethodsSettings settings = store.GetMethods();
+				AfterPreview?.Invoke();
+				return (result, settings);
+			}, cancel.Token);
 		}
-		catch (OperationCanceledException)
+		catch (OperationCanceledException) when (cancel.IsCancellationRequested)
 		{
-			return;
+			return null;
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			if (cancel == _previewCancel)
+			if (cancel == _previewCancel && ReferenceEquals(store, _app.Store))
 			{
 				AppLog.Write("Couldn't work out the import preview", ex);
 				IsBusy = false;
-				_preview = null;
 				MappingProblems = "Couldn't work out the import: " + ex.Message;
-				CanImport = false;
 			}
-			return;
+			return null;
 		}
-		if (cancel != _previewCancel)
+		if (cancel != _previewCancel || !ReferenceEquals(store, _app.Store))
 		{
-			return; // a newer preview is on its way
+			return null;
 		}
 		IsBusy = false;
-		ShowPreview(preview, methods);
+		ShowPreview(preview, methods, store.Reference);
+		return preview;
 	}
 
-	private void ShowPreview(SourcePreview preview, MethodsSettings methods)
+	private void ShowPreview(SourcePreview preview, MethodsSettings methods, ReferenceData reference)
 	{
 		_preview = preview;
-		ReferenceData reference = _app.Store.Reference;
 		PreviewRows.Clear();
 		foreach (ImportRow r in preview.Rows.Take(MaxPreviewRows))
 		{
@@ -196,7 +213,7 @@ public sealed partial class SourceImportViewModel
 			$"SDE will use {preview.BuildingValueSource} as the value of the building (Adj. Tax Assessed Value). FEMA counts the "
 			+ "building only, never the land, so a total of land and building would make every percent damaged too low. "
 			+ "Choose “Building only” only if it is the building (improvement) value.", "Building only");
-		if (!yes)
+		if (!yes || preview != _preview)
 		{
 			return;
 		}
@@ -207,15 +224,16 @@ public sealed partial class SourceImportViewModel
 	[RelayCommand]
 	private async Task Import()
 	{
-		if (_previewTimer.IsEnabled || _preview == null)
+		SdeStore store = _app.Store;
+		if (_preview == null && await ReadPreviewAsync(store) == null)
 		{
-			await RefreshPreviewAsync();
+			return;
 		}
 		if (_preview is { NeedsBuildingValueConfirmation: true })
 		{
 			await ConfirmBuildingValue();
 		}
-		if (_preview == null || !CanImport)
+		if (_preview == null || !CanImport || !ReferenceEquals(store, _app.Store))
 		{
 			return;
 		}
@@ -233,7 +251,9 @@ public sealed partial class SourceImportViewModel
 			created > 0 ? $"{created} {Plural(created, IsStructuresMode ? "structure" : "new assessment")} will be {(IsStructuresMode ? "created or linked" : "created")}" : null,
 			updated > 0 ? $"{updated} {Plural(updated, what)} will be updated with what changed in {_profile.EffectiveSourceName}" : null,
 		}.Where(x => x != null)) + ".";
-		if (!await _app.Dialogs.ConfirmAsync(IsStructuresMode ? "Import structures?" : "Import inspections?", message, "Import"))
+		SourcePreview proposed = _preview;
+		if (!await _app.Dialogs.ConfirmAsync(IsStructuresMode ? "Import structures?" : "Import inspections?", message, "Import")
+			|| proposed != _preview || !ReferenceEquals(store, _app.Store))
 		{
 			return;
 		}
@@ -241,9 +261,8 @@ public sealed partial class SourceImportViewModel
 		JobOutcome<SourceImportResult> outcome = await _app.Writes.WriteAsync(null, async () =>
 		{
 			// The editor has just been saved: work the preview out again so nothing it saved is overwritten.
-			await RefreshPreviewAsync();
-			SourcePreview preview = _preview;
-			if (preview == null || preview.MappingProblems.Count > 0)
+			SourcePreview preview = await ReadPreviewAsync(store);
+			if (preview == null || preview != _preview || !ReferenceEquals(store, _app.Store) || preview.MappingProblems.Count > 0)
 			{
 				return new JobOutcome<SourceImportResult>(JobOutcomeKind.Stopped, null, null);
 			}
@@ -252,9 +271,9 @@ public sealed partial class SourceImportViewModel
 				r.Row.Selected = include.GetValueOrDefault(RowKey(r.Row), r.Include) && r.CanInclude;
 			}
 			return await _app.Jobs.RunAsync($"Importing {Path.GetFileName(source)}",
-				(_, _) => SourceImport.Import(_app.Store, preview, source), "Couldn't import (nothing was changed)", canStop: false);
+				(_, _) => SourceImport.Import(store, preview, source), "Couldn't import (nothing was changed)", canStop: false);
 		});
-		if (!outcome.Completed)
+		if (!outcome.Completed || !ReferenceEquals(store, _app.Store))
 		{
 			return;
 		}

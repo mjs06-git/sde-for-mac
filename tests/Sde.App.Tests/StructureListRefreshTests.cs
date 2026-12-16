@@ -45,13 +45,15 @@ public class StructureListRefreshTests
 		TagRecord tag = ui.Store.CreateTag("Revisit", TagColours.Amber);
 		ui.Store.SetTags(s.Rows[2].Summary.PropertyID, new[] { tag.TagID });
 		s.Reload();
-		s.Rows[1].IsChecked = true;
-		s.Rows[4].IsChecked = true;
-		s.Selected = s.Rows[3];
+		// Tied update times can put rows in a different order after a full reload.
+		StructureRowViewModel Row(Guid id) => s.Rows.Single(r => r.AssessmentID == id);
+		Row(ids[1]).IsChecked = true;
+		Row(ids[4]).IsChecked = true;
+		s.Selected = Row(ids[3]);
 		Guid selected = s.Selected.Summary.PropertyID;
 
 		// An edit and save, as the editor does it.
-		AssessmentFile f = ui.Store.LoadAssessment(s.Rows[1].AssessmentID!.Value);
+		AssessmentFile f = ui.Store.LoadAssessment(ids[1]);
 		f.Property.OwnerLastName = "Edited";
 		f.Assessment.InspectorName = "Lee";
 		ui.Store.SaveAssessment(f);
@@ -79,6 +81,8 @@ public class StructureListRefreshTests
 		Assert.Contains(s.Rows, r => r.AssessmentID == ids[0] && r.Summary.InspectorName == "From elsewhere");
 
 		Assert.Equal(2, s.CheckedCount);
+		Assert.True(Row(ids[1]).IsChecked);
+		Assert.True(Row(ids[4]).IsChecked);
 		Assert.Equal(selected, s.Selected.Summary.PropertyID);
 		Assert.Equal("Revisit", Assert.Single(s.Rows, r => r.HasTags).TagsText);
 	}

@@ -68,6 +68,7 @@ public sealed record IssueItem(ValidationIssue Issue, IRelayCommand<ValidationIs
 public sealed partial class AssessmentEditorViewModel : ViewModelBase
 {
 	private readonly AppServices _app;
+	private readonly SdeStore _store;
 	private readonly MainViewModel _main;
 	private readonly AssessmentCalculator _calculator;
 	private readonly AssessmentValidator _validator;
@@ -89,6 +90,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 	public AssessmentEditorViewModel(AppServices app, MainViewModel main, AssessmentFile file, bool isDraft = false, VersionStamp stamp = null)
 	{
 		_app = app;
+		_store = app.Store;
 		_main = main;
 		File = file;
 		IsDraft = isDraft;
@@ -248,7 +250,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 
 	public ObservableCollection<ShapeViewModel> Shapes { get; } = new();
 
-	public ObservableCollection<PhotoViewModel> Photos { get; } = new();
+	public ObservableCollection<PhotoViewModel> Photos { get; } = new EditorPhotos();
 
 	public ObservableCollection<CustomFieldEntryViewModel> CustomFields { get; } = new();
 
@@ -339,8 +341,7 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		building.Groups.Add(new FieldGroupViewModel("Type", "These choices pick FEMA's cost breakdown for the building.", new FieldViewModel[]
 		{
 			PChoice("Structure type", nameof(PropertyRecord.StructureTypeID), () => new[] { new ChoiceOption(1, "Residential"), new ChoiceOption(2, "Non-residential") }),
-			PChoice("Number of stories", nameof(PropertyRecord.StoryTypeID), () => r.OfType(LookupTypes.Stories)
-				.Where(l => (l.LookupValue1 ?? "").Contains("non", StringComparison.OrdinalIgnoreCase) == !Res())
+			PChoice("Number of stories", nameof(PropertyRecord.StoryTypeID), () => r.StoriesFor(Property.StructureTypeID)
 				.Select(l => new ChoiceOption(l.LookupID, l.LookupFieldName)).ToList()),
 			Track(new ChoiceFieldViewModel("Residence type", P, pt, nameof(PropertyRecord.ResidenceTypeID), () => Lookup(LookupTypes.ResidenceType)) { VisibleWhen = Res }),
 			Track(new ChoiceFieldViewModel("Foundation", P, pt, nameof(PropertyRecord.FoundationTypeID), () => Lookup(LookupTypes.Foundation)) { VisibleWhen = Res }),

@@ -55,13 +55,13 @@ public sealed partial class SettingsViewModel
 		List<UnusedFile> unused = await Task.Run(() => StorageService.FindUnused(_app.Store));
 		if (unused.Count == 0)
 		{
-			_app.Dialogs.Notify("No unused files", "Every photo and document file belongs to something in this database.");
+			_app.Dialogs.Notify("No files to move", "SDE couldn't identify any photos or documents it can safely move to the Trash.");
 			return;
 		}
 		string list = string.Join("\n", unused.Take(12).Select(f => $"{Path.GetFileName(f.Path)} ({MapGisSettingsViewModel.Size(f.Bytes)})"));
 		string more = unused.Count > 12 ? $"\nand {unused.Count - 12:N0} more" : "";
 		if (!await _app.Dialogs.ConfirmAsync($"Move {unused.Count:N0} unused {(unused.Count == 1 ? "file" : "files")} to the Trash?",
-			$"{MapGisSettingsViewModel.Size(unused.Sum(f => f.Bytes))} in all. Nothing in this database uses them. You can put them back from the Trash.\n\n{list}{more}", "Move to Trash"))
+			$"{MapGisSettingsViewModel.Size(unused.Sum(f => f.Bytes))} in all. No database in this folder uses them. You can put them back from the Trash.\n\n{list}{more}", "Move to Trash"))
 		{
 			return;
 		}

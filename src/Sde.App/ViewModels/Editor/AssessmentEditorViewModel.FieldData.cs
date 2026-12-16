@@ -137,32 +137,17 @@ public sealed partial class AssessmentEditorViewModel
 	[ObservableProperty]
 	public partial bool CanUsePhotoDate { get; private set; }
 
-	/// <summary>
-	/// After photos were added: reads the date and GPS position stored in each original file, saves them with the
-	/// photo, and offers them when the structure has no coordinates or the assessment has no inspection date.
-	/// </summary>
-	private async Task AfterPhotosAddedAsync(List<(AttachmentRecord Attachment, string Source)> added)
+	/// <summary>Saves the new photos and their embedded details, and offers a missing inspection date or location.</summary>
+	private void AfterPhotosAdded(List<AttachedPhoto> added)
 	{
-		List<(AttachmentRecord Attachment, string Name, Sde.Interop.Photos.PhotoInfo Info)> details = await Task.Run(() =>
-			added.Select(x => (x.Attachment, Path.GetFileName(x.Source), ReadDetails(x.Source))).ToList());
-
-		// Saved now (not after the usual pause) so the photos exist in the database for their details.
-		Save();
-		if (!IsDraft && SaveState == "Saved")
+		// Save now so the photos exist in the database for their details.
+		if (TrySave() && !IsDraft)
 		{
 			try
 			{
-				foreach ((AttachmentRecord a, string name, Sde.Interop.Photos.PhotoInfo info) in details)
+				foreach (AttachedPhoto photo in added)
 				{
-					_app.Store.SavePhotoInfo(new PhotoInfoRecord
-					{
-						FileName = a.FileName,
-						AssessmentID = Assessment.AssessmentID,
-						TakenOn = info.TakenOn,
-						Latitude = info.Latitude,
-						Longitude = info.Longitude,
-						OriginalName = name,
-					});
+					_store.SavePhotoInfo(photo.Info);
 				}
 			}
 			catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -177,25 +162,25 @@ public sealed partial class AssessmentEditorViewModel
 		_offerDate = null;
 		if (Property.Latitude == null || Property.Longitude == null)
 		{
-			foreach ((AttachmentRecord _, string name, Sde.Interop.Photos.PhotoInfo info) in details)
+			foreach (PhotoInfoRecord info in added.Select(p => p.Info))
 			{
 				if (info.Latitude is double lat && info.Longitude is double lon)
 				{
 					_offerLatitude = Math.Round((decimal)lat, 6);
 					_offerLongitude = Math.Round((decimal)lon, 6);
-					lines.Add($"{name} was taken at {_offerLatitude.Value.ToString("0.000000", CultureInfo.InvariantCulture)}, {_offerLongitude.Value.ToString("0.000000", CultureInfo.InvariantCulture)}. This structure has no coordinates yet.");
+					lines.Add($"{info.OriginalName} was taken at {_offerLatitude.Value.ToString("0.000000", CultureInfo.InvariantCulture)}, {_offerLongitude.Value.ToString("0.000000", CultureInfo.InvariantCulture)}. This structure has no coordinates yet.");
 					break;
 				}
 			}
 		}
 		if (Assessment.DateofInspection == null)
 		{
-			foreach ((AttachmentRecord _, string name, Sde.Interop.Photos.PhotoInfo info) in details)
+			foreach (PhotoInfoRecord info in added.Select(p => p.Info))
 			{
 				if (info.TakenOn is DateTime taken)
 				{
 					_offerDate = taken.Date;
-					lines.Add($"{name} was taken on {taken.ToString("MMM d, yyyy", Us)}. This assessment has no inspection date yet.");
+					lines.Add($"{info.OriginalName} was taken on {taken.ToString("MMM d, yyyy", Us)}. This assessment has no inspection date yet.");
 					break;
 				}
 			}

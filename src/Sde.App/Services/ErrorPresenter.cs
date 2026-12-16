@@ -129,6 +129,7 @@ public sealed class ErrorPresenter
 		string message = e switch
 		{
 			AssessmentLockedException locked => locked.Message,
+			CommunityProfileException profile => profile.Message,
 			FileNotFoundException nf => $"The file \"{Path.GetFileName(nf.FileName ?? "")}\" isn't there any more. It may have been moved or renamed.",
 			DirectoryNotFoundException => "A folder SDE needed isn't there any more. It may have been moved, renamed or disconnected.",
 			UnauthorizedAccessException => "SDE isn't allowed to use that file or folder. Check its permissions, or choose a different place (for example your Documents folder).",
