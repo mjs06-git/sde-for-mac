@@ -21,7 +21,7 @@
 
   <NativeMenu.Menu>
     <NativeMenu>
-      <NativeMenuItem Header="File">
+      <NativeMenuItem Header="File" IsEnabled="{Binding !Jobs.IsExclusive}">
         <NativeMenu>
           <NativeMenuItem Header="New Residential Structure" Gesture="Cmd+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="1" />
           <NativeMenuItem Header="New Non-Residential Structure" Gesture="Cmd+Shift+N" Command="{Binding Structures.NewStructureCommand}" CommandParameter="2" />
@@ -49,7 +49,7 @@
           <NativeMenuItem Header="Import Inspections or Parcels…" Gesture="Cmd+Shift+I" Command="{Binding OpenSourceImportCommand}" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Edit">
+      <NativeMenuItem Header="Edit" IsEnabled="{Binding !Jobs.IsExclusive}">
         <NativeMenu>
           <NativeMenuItem Header="{Binding UndoMenuText}" IsEnabled="{Binding UndoMenuEnabled}" Gesture="Cmd+Z" Click="OnUndo" />
           <NativeMenuItem Header="{Binding RedoMenuText}" IsEnabled="{Binding RedoMenuEnabled}" Gesture="Cmd+Shift+Z" Click="OnRedo" />
@@ -65,7 +65,7 @@
           <NativeMenuItem Header="Activity…" Command="{Binding ShowActivityCommand}" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="View">
+      <NativeMenuItem Header="View" IsEnabled="{Binding !Jobs.IsExclusive}">
         <!-- The pages, ⌘1 to ⌘9 in BuildPages' order, are put first by MainWindow.axaml.cs. -->
         <NativeMenu>
           <NativeMenuItem Header="Hide or Show Sidebar" Gesture="Ctrl+Cmd+S" Command="{Binding ToggleSidebarCommand}" />
@@ -79,7 +79,7 @@
           <NativeMenuItem Header="Next Step" Gesture="Cmd+Alt+OemCloseBrackets" Command="{Binding NextStepCommand}" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Event">
+      <NativeMenuItem Header="Event" IsEnabled="{Binding !Jobs.IsExclusive}">
         <NativeMenu>
           <NativeMenuItem Header="New Event…" Command="{Binding NewEventCommand}" />
           <NativeMenuItem Header="Manage Events…" Command="{Binding ManageEventsCommand}" />
@@ -96,7 +96,7 @@
           <NativeMenuItem Header="Bring All to Front" Click="OnBringAllToFront" />
         </NativeMenu>
       </NativeMenuItem>
-      <NativeMenuItem Header="Help">
+      <NativeMenuItem Header="Help" IsEnabled="{Binding !Jobs.IsExclusive}">
         <NativeMenu>
           <NativeMenuItem Header="SDE Help" Command="{Binding ShowHelpCommand}" />
           <NativeMenuItem Header="SDE User Guide" Command="{Binding ShowUserGuideCommand}" />
@@ -221,7 +221,7 @@
   </Window.KeyBindings>
 
   <Panel>
-    <Grid ColumnDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !Jobs.IsExclusive}">
       <!--
         The source list. Its top strip (TitleBandHeight) is under the window's own title bar: the close, minimise and
         zoom buttons sit there, and the empty space drags the window (ElementRole TitleBar). Library's rows filter the

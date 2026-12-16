@@ -32,7 +32,7 @@
                       <ComboBox Grid.Column="3" ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate}" IsVisible="{Binding IsAmbiguous}"
                                 HorizontalAlignment="Stretch" PlaceholderText="Choose a structure" AutomationProperties.Name="Structure for this certificate" Margin="{StaticResource GapAfter8}">
                         <ComboBox.ItemTemplate>
-                          <DataTemplate x:DataType="ec:EcCandidate"><TextBlock Text="{Binding Address}" /></DataTemplate>
+                          <DataTemplate x:DataType="ec:EcCandidate"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                       </ComboBox>
                       <TextBlock Grid.Column="3" Classes="medium" Text="{Binding Structure}" IsVisible="{Binding !IsAmbiguous}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource GapAfter8}" />

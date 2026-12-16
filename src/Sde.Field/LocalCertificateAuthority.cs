@@ -65,7 +65,8 @@ public sealed class LocalCertificateAuthority : IDisposable
 				using X509Certificate2 cert = X509Certificate2.CreateFromPem(pem);
 				if (cert.NotAfter > DateTime.Now.AddDays(30))
 				{
-					return new LocalCertificateAuthority(X509CertificateLoader.LoadPkcs12(cert.CopyWithPrivateKey(key).Export(X509ContentType.Pfx), null), wasMade: false);
+					using X509Certificate2 withKey = cert.CopyWithPrivateKey(key);
+					return new LocalCertificateAuthority(X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pfx), null), wasMade: false);
 				}
 			}
 		}
@@ -74,7 +75,15 @@ public sealed class LocalCertificateAuthority : IDisposable
 			// Fall through: a new authority replaces the one that can't be read.
 		}
 		X509Certificate2 made = Create(out string text);
-		Save(path, text);
+		try
+		{
+			Save(path, text);
+		}
+		catch
+		{
+			made.Dispose();
+			throw;
+		}
 		return new LocalCertificateAuthority(made, wasMade: true);
 	}
 

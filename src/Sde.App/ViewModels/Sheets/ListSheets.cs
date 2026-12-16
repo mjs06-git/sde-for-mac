@@ -144,8 +144,12 @@ public sealed partial class BulkEditSheetViewModel : SheetViewModel
 		try
 		{
 			BulkResult r = _app.Writes.Write(_ids, () => _app.Store.RevertBatch(LastBatch));
-			ResultText = $"Put back {Count(r.Changed)}." + (r.ChangedSince > 0 ? $" {r.ChangedSince} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "");
-			LastBatch = null;
+			ResultText = $"Put back {Count(r.Changed)}." + (r.ChangedSince > 0 ? $" {r.ChangedSince} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "")
+				+ (r.Locked.Count > 0 ? " Some changes involve locked assessments. Try again after reopening or checking them in." : "");
+			if (r.Locked.Count == 0)
+			{
+				LastBatch = null;
+			}
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{

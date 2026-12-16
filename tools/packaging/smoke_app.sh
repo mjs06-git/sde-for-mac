@@ -56,7 +56,10 @@ for RID in $RIDS; do
     fail "the app quit within ${SMOKE_SECONDS:-20} s"
   fi
   kill "$PID"; wait "$PID" 2>/dev/null || true
-  if grep -qs "Unhandled" "$TMP"/Logs/*; then cat "$TMP"/Logs/* >&2; fail "unhandled exception in the log"; fi
+  if ! sh tools/packaging/check_smoke_log.sh "$TMP"/Logs/*; then
+    cat "$TMP/stdout.txt" "$TMP"/Logs/* 2>/dev/null >&2 || true
+    fail "startup log missing or contains an exception"
+  fi
   echo "   app: stayed up ${SMOKE_SECONDS:-20} s, no unhandled exception"
   rm -rf "$TMP"
 done

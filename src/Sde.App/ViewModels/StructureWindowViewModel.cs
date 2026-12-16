@@ -194,11 +194,12 @@ public sealed partial class StructureWindowViewModel : ViewModelBase, IDisposabl
 
 	private void ReleasePhotos()
 	{
-		foreach (PhotoViewModel p in Photos)
-		{
-			p.Thumbnail?.Dispose();
-		}
+		PhotoViewModel[] oldPhotos = Photos.ToArray();
 		Photos.Clear();
+		foreach (PhotoViewModel p in oldPhotos)
+		{
+			p.Dispose();
+		}
 	}
 
 	private void OnEditorSaved(Guid propertyId)

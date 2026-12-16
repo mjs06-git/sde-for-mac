@@ -55,11 +55,6 @@ public static class FileDragOut
 		}
 		try
 		{
-			// shortcut: the last drag's copy is removed when the next drag starts (the receiving app may still be reading it), and the OS clears temp; fine for one-at-a-time drags.
-			if (Directory.Exists(CopiesFolder))
-			{
-				Directory.Delete(CopiesFolder, recursive: true);
-			}
 			string folder = Path.Combine(CopiesFolder, Guid.NewGuid().ToString("N"));
 			Directory.CreateDirectory(folder);
 			string copy = Path.Combine(folder, stem + ext);
@@ -73,35 +68,52 @@ public static class FileDragOut
 	}
 
 	/// <summary>
-	/// Starts dragging <paramref name="paths"/> (those that exist) from <paramref name="source"/>. <paramref name="extra"/>
-	/// is data for drops inside the window (a photo's reorder handle adds its own). Returns without dragging when no file
-	/// exists and there is nothing else to drag.
+	/// Starts dragging existing files from <paramref name="source"/>, using <paramref name="name"/> when supplied.
+	/// A drag that offers Move always uses copies. <paramref name="extra"/> carries in-window drop data, such as a photo
+	/// to reorder. Returns without dragging when no file exists and there is nothing else to drag.
 	/// </summary>
-	public static async Task StartAsync(Control source, PointerPressedEventArgs trigger, IEnumerable<string> paths, DataTransferItem extra = null,
-		DragDropEffects effects = DragDropEffects.Copy)
+	public static async Task StartAsync(Control source, PointerPressedEventArgs trigger, IEnumerable<string> paths, string name = null,
+		DataTransferItem extra = null, DragDropEffects effects = DragDropEffects.Copy)
 	{
 		IStorageProvider storage = TopLevel.GetTopLevel(source)?.StorageProvider;
 		if (storage == null || InProgress)
 		{
 			return;
 		}
-		List<IStorageItem> files = new List<IStorageItem>();
-		foreach (string path in paths.Where(p => !string.IsNullOrEmpty(p) && File.Exists(p)))
-		{
-			if (await storage.TryGetFileFromPathAsync(path) is IStorageFile file)
-			{
-				files.Add(file);
-			}
-		}
-		if (files.Count == 0 && extra == null)
-		{
-			return;
-		}
-		DataTransfer transfer = Transfer(files, extra);
 		InProgress = true;
 		try
 		{
-			await DragDrop.DoDragDropAsync(trigger, transfer, effects);
+			string[] existing = paths.Where(File.Exists).ToArray();
+			if (existing.Length == 0 && extra == null)
+			{
+				return;
+			}
+			// Keep the previous drag's copies until the next drag starts, in case the receiver is still reading them.
+			try
+			{
+				if (Directory.Exists(CopiesFolder))
+				{
+					Directory.Delete(CopiesFolder, recursive: true);
+				}
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+			{
+				// A stale copy can remain until the next drag or until the OS clears temp.
+			}
+			bool alwaysCopy = (effects & DragDropEffects.Move) != 0;
+			List<IStorageItem> files = new List<IStorageItem>();
+			foreach (string path in existing)
+			{
+				string offered = alwaysCopy || name != null ? Named(path, name, alwaysCopy) : path;
+				if (offered != null && await storage.TryGetFileFromPathAsync(offered) is IStorageFile file)
+				{
+					files.Add(file);
+				}
+			}
+			if (files.Count > 0 || extra != null)
+			{
+				await DragDrop.DoDragDropAsync(trigger, Transfer(files, extra), effects);
+			}
 		}
 		finally
 		{
@@ -144,33 +156,83 @@ public static class FileDragOut
 	/// </summary>
 	public static void Attach(Control host, Func<Control, IEnumerable<string>> pathsFor, Func<Control, string> nameFor = null)
 	{
-		Point? pressed = null;
-		Control pressedOn = null;
-		PointerPressedEventArgs press = null;
-		host.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+		AttachDragHandler(host, c => pathsFor(c) == null ? null : c, async (c, press) =>
 		{
-			pressed = null;
-			if (e.Source is Control c && e.GetCurrentPoint(host).Properties.IsLeftButtonPressed && !InProgress && pathsFor(c) != null)
+			if (pathsFor(c) is IEnumerable<string> paths)
 			{
-				pressed = e.GetPosition(host);
-				pressedOn = c;
-				press = e;
+				await StartAsync(host, press, paths, nameFor?.Invoke(c));
 			}
-		}, RoutingStrategies.Tunnel, handledEventsToo: true);
-		host.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Bubble, handledEventsToo: true);
-		host.AddHandler(InputElement.PointerMovedEvent, async (_, e) =>
+		});
+	}
+
+	/// <summary>Starts a drag when the pointer that pressed <paramref name="host"/> moves past the threshold with the button held.</summary>
+	internal static void AttachDragHandler<T>(Control host, Func<Control, T> itemFor, Func<T, PointerPressedEventArgs, Task> startDrag) where T : class
+	{
+		(Point Origin, T Item, PointerPressedEventArgs Press)? pending = null;
+		InputElement owner = null;
+		void Watch(InputElement next)
 		{
-			if (pressed is not Point start || pressedOn == null || Math.Abs(e.GetPosition(host).X - start.X) + Math.Abs(e.GetPosition(host).Y - start.Y) < Threshold)
+			if (owner == next)
 			{
 				return;
 			}
-			pressed = null;
-			IEnumerable<string> paths = pathsFor(pressedOn);
-			if (paths != null)
+			owner?.RemoveHandler(InputElement.PointerCaptureLostEvent, LostCapture);
+			owner = next;
+			owner?.AddHandler(InputElement.PointerCaptureLostEvent, LostCapture, RoutingStrategies.Direct, handledEventsToo: true);
+		}
+		void Clear()
+		{
+			pending = null;
+			Watch(null);
+		}
+		void Cancel(IPointer pointer)
+		{
+			if (pending is { } drag && drag.Press.Pointer == pointer)
 			{
-				string name = nameFor?.Invoke(pressedOn);
-				await StartAsync(host, press, name == null ? paths : paths.Select(p => Named(p, name)));
+				Clear();
 			}
+		}
+		void LostCapture(object sender, PointerCaptureLostEventArgs e) => Cancel(e.Pointer);
+
+		host.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+		{
+			Clear();
+			if (e.Source is Control c && e.Properties.IsLeftButtonPressed && !InProgress && itemFor(c) is T item)
+			{
+				pending = (e.GetPosition(host), item, e);
+				// Capture loss is direct. A transfer between siblings need never reach the host.
+				Watch(c);
+			}
+		}, RoutingStrategies.Tunnel, handledEventsToo: true);
+		host.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+		{
+			// A control such as a button may have captured the pointer while handling the press.
+			if (pending?.Press == e && e.Pointer.Captured is InputElement captured)
+			{
+				Watch(captured);
+			}
+		}, RoutingStrategies.Bubble, handledEventsToo: true);
+		host.DetachedFromVisualTree += (_, _) => Clear();
+		host.AddHandler(InputElement.PointerReleasedEvent, (_, e) => Cancel(e.Pointer), RoutingStrategies.Bubble, handledEventsToo: true);
+		host.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) => Cancel(e.Pointer), RoutingStrategies.Direct, handledEventsToo: true);
+		host.AddHandler(InputElement.PointerMovedEvent, async (_, e) =>
+		{
+			if (pending is not { } drag || drag.Press.Pointer != e.Pointer)
+			{
+				return;
+			}
+			if (!e.Properties.IsLeftButtonPressed)
+			{
+				Clear();
+				return;
+			}
+			Point at = e.GetPosition(host);
+			if (Math.Abs(at.X - drag.Origin.X) + Math.Abs(at.Y - drag.Origin.Y) < Threshold)
+			{
+				return;
+			}
+			Clear();
+			await startDrag(drag.Item, drag.Press);
 		}, RoutingStrategies.Bubble, handledEventsToo: true);
 	}
 }

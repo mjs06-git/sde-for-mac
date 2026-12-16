@@ -91,7 +91,16 @@ public abstract class ChartBase : Control
 	public int FocusedRow => _focus;
 
 	/// <summary>A row in words: "Sep 15: Completed 2".</summary>
-	public string Describe(int row) => $"{Rows[row].Label}: " + string.Join(", ", Rows[row].Cells.Select((c, i) => $"{Headers[i + 1]} {c}"));
+	public string Describe(int row)
+	{
+		IReadOnlyList<ChartRow> rows = Rows;
+		if (row < 0 || row >= rows.Count)
+		{
+			return null;
+		}
+		ChartRow value = rows[row];
+		return $"{value.Label}: " + string.Join(", ", value.Cells.Select((c, i) => $"{Headers[i + 1]} {c}"));
+	}
 
 	/// <summary>Called first in Render: forgets the bars drawn last time, and paints the chart's area clear so the pointer can land on it.</summary>
 	protected void ResetParts(DrawingContext context)
@@ -198,20 +207,22 @@ public abstract class ChartBase : Control
 	/// <summary>Names the chart for screen readers from its data, unless a view gave it a name of its own.</summary>
 	protected void UpdateSpokenName()
 	{
-		DataChanged?.Invoke(this, EventArgs.Empty);
+		_parts.Clear();
+		_hover = -1;
 		_focus = -1;
+		ToolTip.SetTip(this, null);
 		if (_baseName != null)
 		{
 			AutomationProperties.SetName(this, _baseName);
 			_baseName = null;
 		}
 		string current = AutomationProperties.GetName(this);
-		if (!string.IsNullOrEmpty(current) && current != _spokenName)
+		if (string.IsNullOrEmpty(current) || current == _spokenName)
 		{
-			return;
+			_spokenName = SpokenText;
+			AutomationProperties.SetName(this, _spokenName);
 		}
-		_spokenName = SpokenText;
-		AutomationProperties.SetName(this, _spokenName);
+		DataChanged?.Invoke(this, EventArgs.Empty);
 	}
 
 	/// <summary>The theme's brush for <paramref name="key"/>, in the theme now showing.</summary>

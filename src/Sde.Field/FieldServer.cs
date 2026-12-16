@@ -1,14 +1,17 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using ListenOptions = Microsoft.AspNetCore.Server.Kestrel.Core.ListenOptions;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -27,8 +30,8 @@ public sealed class FieldServerOptions
 	public int Port { get; init; }
 
 	/// <summary>
-	/// The address to listen on: a private LAN address (10/8, 172.16/12, 192.168/16) or loopback. Null finds the Mac's
-	/// address on its active private network. Never "any" (0.0.0.0).
+	/// The IPv4 address to listen on: a private LAN address (10/8, 172.16/12, 192.168/16) or loopback.
+	/// Null finds the Mac's address on its active private network. Never "any" (0.0.0.0).
 	/// </summary>
 	public IPAddress BindAddress { get; init; }
 
@@ -106,8 +109,9 @@ public sealed partial class FieldServer : IAsyncDisposable
 	private readonly Func<SdeStore> _store;
 	private readonly IFieldWriter _writer;
 	private readonly IPhotoConverter _photos;
-	private readonly object _gate = new object();
-	private WebApplication _app;
+	private readonly SemaphoreSlim _lifecycle = new SemaphoreSlim(1);
+	private volatile WebApplication _app;
+	private X509Certificate2 _leaf;
 	private Timer _autoStop;
 	private HashSet<string> _hosts;
 	private HashSet<string> _profileHosts;
@@ -167,16 +171,57 @@ public sealed partial class FieldServer : IAsyncDisposable
 
 	public void Stop() => StopAsync().GetAwaiter().GetResult();
 
-	public async Task StartAsync(FieldServerOptions options)
+	public Task StartAsync(FieldServerOptions options, CancellationToken cancellationToken = default) =>
+		StartAsync(options, (authority, names, life) => authority.MintLeaf(names, life), cancellationToken);
+
+	internal async Task StartAsync(FieldServerOptions options, Func<LocalCertificateAuthority, IEnumerable<IPAddress>, TimeSpan, X509Certificate2> mintLeaf,
+		CancellationToken cancellationToken = default)
 	{
-		options ??= new FieldServerOptions();
+		await _lifecycle.WaitAsync(cancellationToken);
+		try
+		{
+			options ??= new FieldServerOptions();
+			bool automaticPorts = options.Port == 0 && (!options.Https || options.ProfilePort == 0);
+			for (int attempt = 1; ; attempt++)
+			{
+				try
+				{
+					await StartCoreAsync(options, mintLeaf, cancellationToken);
+					return;
+				}
+				catch (IOException ex) when (automaticPorts && attempt < 3 && ex.InnerException is AddressInUseException)
+				{
+					// A probe cannot reserve a port until Kestrel binds. StartCoreAsync has already
+					// disposed the failed host and leaf, so select the ports again under the same lock.
+					cancellationToken.ThrowIfCancellationRequested();
+				}
+			}
+		}
+		finally
+		{
+			_lifecycle.Release();
+		}
+	}
+
+	private async Task StartCoreAsync(FieldServerOptions options, Func<LocalCertificateAuthority, IEnumerable<IPAddress>, TimeSpan, X509Certificate2> mintLeaf,
+		CancellationToken cancellationToken)
+	{
 		if (IsRunning)
 		{
 			throw new InvalidOperationException("The phone form is already running.");
 		}
 		IPAddress address = options.BindAddress ?? NetworkAccess.FindLanAddress()
 			?? throw new InvalidOperationException("This Mac isn't connected to a private Wi-Fi or wired network, so phones can't reach it. Join your office or field Wi-Fi and try again.");
-		if (address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || !NetworkAccess.IsPrivateOrLoopback(address))
+		if (address.IsIPv4MappedToIPv6)
+		{
+			address = address.MapToIPv4();
+		}
+		// The installed HTTPS profiles permit IPv4 only. Keep the same binding policy in both modes.
+		if (address.AddressFamily != AddressFamily.InterNetwork)
+		{
+			throw new ArgumentException("The phone form only listens on IPv4. Use 127.0.0.1 to listen on this computer.", nameof(options));
+		}
+		if (!NetworkAccess.IsPrivateOrLoopback(address))
 		{
 			throw new ArgumentException("The phone form only listens on a private network address or on this computer.", nameof(options));
 		}
@@ -190,7 +235,11 @@ public sealed partial class FieldServer : IAsyncDisposable
 			: NetworkAccess.FreePort(address);
 		_https = options.Https;
 		_profilePort = 0;
-		X509Certificate2 leaf = null;
+		List<IPAddress> names = new List<IPAddress> { address };
+		if (alsoLoopback)
+		{
+			names.Add(IPAddress.Loopback);
+		}
 		if (_https)
 		{
 			do
@@ -198,12 +247,6 @@ public sealed partial class FieldServer : IAsyncDisposable
 				_profilePort = options.ProfilePort != 0 ? options.ProfilePort : NetworkAccess.FreePort(address);
 			}
 			while (_profilePort == port && options.ProfilePort == 0);
-			List<IPAddress> names = new List<IPAddress> { address };
-			if (alsoLoopback)
-			{
-				names.Add(IPAddress.Loopback);
-			}
-			leaf = options.Authority.MintLeaf(names, options.CertificateLife);
 			_profileDer = options.Authority.Der;
 			_profileConfig = Encoding.UTF8.GetBytes(options.Authority.MobileConfig());
 			_profilePage = ProfilePage(options.Authority.Fingerprint);
@@ -229,7 +272,40 @@ public sealed partial class FieldServer : IAsyncDisposable
 				_profileHosts.Add("localhost:" + _profilePort);
 			}
 		}
+		Uri baseAddress = new Uri((_https ? "https://" : "http://") + HostName(address, port) + "/");
+		Uri profileAddress = _https ? new Uri("http://" + HostName(address, _profilePort) + "/") : null;
 
+		WebApplication app = null;
+		X509Certificate2 leaf = null;
+		try
+		{
+			leaf = _https ? mintLeaf(options.Authority, names, options.CertificateLife) : null;
+			app = BuildApplication(address, port, alsoLoopback, leaf);
+			// Routing first, so the guard knows which endpoint a request reached, however its path was spelled.
+			app.UseRouting();
+			app.Use(Guard);
+			MapEndpoints(app);
+			// Set before the first request can arrive: the guard refuses everything after it.
+			StopsAtUtc = clock() + options.Lifetime;
+			cancellationToken.ThrowIfCancellationRequested();
+			await app.StartAsync(cancellationToken);
+			cancellationToken.ThrowIfCancellationRequested();
+
+			_autoStop = new Timer(_ => _ = StopAsync(LifetimeOver, app), null, options.Lifetime, Timeout.InfiniteTimeSpan);
+			BaseAddress = baseAddress;
+			ProfileAddress = profileAddress;
+			_leaf = leaf;
+			_app = app;
+		}
+		catch
+		{
+			await DisposeApplicationAsync(app, leaf);
+			throw;
+		}
+	}
+
+	private WebApplication BuildApplication(IPAddress address, int port, bool alsoLoopback, X509Certificate2 leaf)
+	{
 		WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
 		{
 			ApplicationName = typeof(FieldServer).Assembly.GetName().Name,
@@ -257,59 +333,83 @@ public sealed partial class FieldServer : IAsyncDisposable
 				}
 			}
 		});
-		WebApplication app = builder.Build();
-		// Routing first, so the guard knows which endpoint a request reached, however its path was spelled.
-		app.UseRouting();
-		app.Use(Guard);
-		MapEndpoints(app);
-		// Set before the first request can arrive: the guard refuses everything after it.
-		StopsAtUtc = clock() + options.Lifetime;
-		await app.StartAsync();
-
-		lock (_gate)
-		{
-			_app = app;
-			BaseAddress = new Uri((_https ? "https://" : "http://") + HostName(address, port) + "/");
-			ProfileAddress = _https ? new Uri("http://" + HostName(address, _profilePort) + "/") : null;
-			_autoStop = new Timer(_ => _ = StopAsync(LifetimeOver), null, options.Lifetime, Timeout.InfiniteTimeSpan);
-		}
+		return builder.Build();
 	}
 
-	public async Task StopAsync(string reason = "Stopped")
+	public Task StopAsync(string reason = "Stopped") => StopAsync(reason, null);
+
+	private async Task StopAsync(string reason, WebApplication expected)
 	{
-		WebApplication app;
-		lock (_gate)
-		{
-			app = _app;
-			_app = null;
-			_autoStop?.Dispose();
-			_autoStop = null;
-		}
-		if (app == null)
-		{
-			return;
-		}
-		Pairing.Reset();
+		await _lifecycle.WaitAsync();
+		bool stopped = false;
 		try
 		{
-			await app.StopAsync();
+			WebApplication app = _app;
+			if (app == null || (expected != null && !ReferenceEquals(app, expected)))
+			{
+				return;
+			}
+			stopped = true;
+			_app = null;
+			X509Certificate2 leaf = _leaf;
+			_leaf = null;
+			_autoStop?.Dispose();
+			_autoStop = null;
+			try
+			{
+				Pairing.Reset();
+				await app.StopAsync();
+			}
+			finally
+			{
+				try
+				{
+					await DisposeApplicationAsync(app, leaf);
+				}
+				finally
+				{
+					BaseAddress = null;
+					ProfileAddress = null;
+					DeleteTempFolder();
+				}
+			}
 		}
 		finally
 		{
-			await app.DisposeAsync();
-			BaseAddress = null;
-			ProfileAddress = null;
-			try
+			_lifecycle.Release();
+			if (stopped)
 			{
-				if (Directory.Exists(_tempFolder))
-				{
-					Directory.Delete(_tempFolder, recursive: true);
-				}
+				Stopped?.Invoke(reason);
 			}
-			catch (IOException)
+		}
+	}
+
+	private static async ValueTask DisposeApplicationAsync(WebApplication app, X509Certificate2 leaf)
+	{
+		try
+		{
+			if (app != null)
 			{
+				await app.DisposeAsync();
 			}
-			Stopped?.Invoke(reason);
+		}
+		finally
+		{
+			leaf?.Dispose();
+		}
+	}
+
+	private void DeleteTempFolder()
+	{
+		try
+		{
+			if (Directory.Exists(_tempFolder))
+			{
+				Directory.Delete(_tempFolder, recursive: true);
+			}
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
 		}
 	}
 
@@ -366,7 +466,9 @@ public sealed partial class FieldServer : IAsyncDisposable
 		if (ctx.GetEndpoint()?.Metadata.GetMetadata<OpenToUnpaired>() == null)
 		{
 			PairedPhone phone = Pairing.FindSession(ctx.Request.Cookies[CookieName]);
-			if (phone == null)
+			// A second tab can replace the session cookie after a restart. Don't accept the first tab's
+			// old edits under the new pairing until it has asked what to do with them.
+			if (phone == null || (ctx.Request.Headers.TryGetValue("X-SDE-Run", out Microsoft.Extensions.Primitives.StringValues run) && run != RunId))
 			{
 				await Fail(ctx, StatusCodes.Status401Unauthorized, "This phone isn't paired. Pair it with the QR code or PIN on the Mac.");
 				return;
@@ -389,6 +491,10 @@ public sealed partial class FieldServer : IAsyncDisposable
 		catch (NotPairedException)
 		{
 			await Fail(ctx, StatusCodes.Status401Unauthorized, "This phone isn't paired. Pair it with the QR code or PIN on the Mac.");
+		}
+		catch (Exception ex) when (ex is DatabaseTransitionException or SqliteException { SqliteErrorCode: 5 or 6 })
+		{
+			await Fail(ctx, StatusCodes.Status503ServiceUnavailable, "The database on the Mac is busy. Try again in a moment.");
 		}
 		catch (Exception ex) when (ex is AssessmentLockedException or AssessmentCheckedOutException or StatusNotChangeableException)
 		{
@@ -506,7 +612,8 @@ public sealed partial class FieldServer : IAsyncDisposable
 
 	private sealed class NotPairedException : Exception;
 
-	private static SaveContext ContextFor(HttpContext ctx) => new SaveContext { Via = SaveVia.Phone, User = PhoneOf(ctx).Name };
+	private static SaveContext ContextFor(HttpContext ctx, string uploadId = null) =>
+		new SaveContext { Via = SaveVia.Phone, User = PhoneOf(ctx).Name, PhonePhotoUploadId = uploadId };
 
 	// ───────────────────────── Endpoints ─────────────────────────
 
@@ -578,7 +685,14 @@ public sealed partial class FieldServer : IAsyncDisposable
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
-			Failed?.Invoke(ex);
+			try
+			{
+				Failed?.Invoke(ex);
+			}
+			catch (Exception reportError) when (reportError is not OutOfMemoryException)
+			{
+				// A failed error report can't change the outcome of a save either.
+			}
 		}
 	}
 
@@ -771,10 +885,6 @@ public sealed partial class FieldServer : IAsyncDisposable
 		{
 			return NotFound();
 		}
-		if (Refusal(store, id) is IResult refused)
-		{
-			return refused;
-		}
 		const long slack = 1024 * 1024;   // the form's other parts and boundaries
 		if (ctx.Request.ContentLength > PhotoUpload.MaxBytes + slack)
 		{
@@ -805,7 +915,9 @@ public sealed partial class FieldServer : IAsyncDisposable
 		{
 			return TooLarge();
 		}
-		if (!(photo.ContentType ?? "").StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+		string contentType = photo.ContentType;
+		if (!string.IsNullOrWhiteSpace(contentType) && !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+			&& !contentType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase))
 		{
 			return Unsupported();
 		}
@@ -825,7 +937,15 @@ public sealed partial class FieldServer : IAsyncDisposable
 			markupJson = parsed.IsEmpty ? null : parsed.ToJson();
 		}
 
-		Directory.CreateDirectory(_tempFolder);
+		// A lost reply can come back after another pairing or even after the assessment was locked.
+		if (uploadId.Length > 0 && store.HasPhonePhotoReceipt(id, uploadId))
+		{
+			return Load(store, id) is AssessmentFile previous ? Results.Json(new { photoCount = previous.Attachments.Count }) : NotFound();
+		}
+		if (Refusal(store, id) is IResult refused)
+		{
+			return refused;
+		}
 		PairedPhone phone = PhoneOf(ctx);
 		string uploadKey = id.ToString("N") + ":" + uploadId;
 		bool? seen = uploadId.Length > 0 ? phone.BeginUpload(uploadKey) : null;
@@ -840,11 +960,13 @@ public sealed partial class FieldServer : IAsyncDisposable
 		}
 		// From here every way out ends the reservation (in the finally below).
 		bool photoAdded = false;
+		string tempFolder = _tempFolder;
 		string name = Guid.NewGuid().ToString("N");
-		string upload = Path.Combine(_tempFolder, name + ".upload");
+		string upload = Path.Combine(tempFolder, name + ".upload");
 		string converted = null;
 		try
 		{
+			Directory.CreateDirectory(tempFolder);
 			// Checked on the copy (by content, not name), then named for its kind, which the converter goes by.
 			string extension;
 			await using (FileStream f = new FileStream(upload, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
@@ -856,7 +978,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			{
 				return Unsupported();
 			}
-			string typed = Path.Combine(_tempFolder, name + extension);
+			string typed = Path.Combine(tempFolder, name + extension);
 			File.Move(upload, typed);
 			upload = typed;
 			if (!await _conversions.WaitAsync(TimeSpan.FromSeconds(60), ctx.RequestAborted))
@@ -867,7 +989,7 @@ public sealed partial class FieldServer : IAsyncDisposable
 			try
 			{
 				details = _photos.ReadDetails(upload);
-				converted = _photos.ToCompatible(upload, _tempFolder);
+				converted = _photos.ToCompatible(upload, tempFolder);
 			}
 			catch (IOException)
 			{
@@ -892,7 +1014,19 @@ public sealed partial class FieldServer : IAsyncDisposable
 			Sde.Core.Records.AttachmentRecord added = store.ImportPhoto(id, converted, description);
 			try
 			{
-				AssessmentFile saved = await _writer.ApplyAsync(id, f => f.Attachments.Add(added), ContextFor(ctx));
+				bool attached = false;
+				AssessmentFile saved = await _writer.ApplyAsync(id, f =>
+				{
+					f.Attachments.Add(added);
+					attached = true;
+				}, ContextFor(ctx, uploadId));
+				photoAdded = true;
+				if (!attached)
+				{
+					// Another pairing committed this upload while this request was preparing the file.
+					store.DiscardPhotoCopy(added);
+					return Results.Json(new { photoCount = saved.Attachments.Count });
+				}
 				await MarkVisited(store, saved.Property.PropertyID, id, ctx);
 				if (details != null)
 				{
@@ -918,16 +1052,12 @@ public sealed partial class FieldServer : IAsyncDisposable
 						// Left out: the water line can be drawn again on the Mac.
 					}
 				}
-				photoAdded = true;
 				return Results.Json(new { photoCount = saved.Attachments.Count });
 			}
-			catch
+			catch when (!photoAdded)
 			{
-				// Not saved (locked meanwhile, or the save failed): don't leave the copied file behind.
-				if (added != null && File.Exists(store.PhotoPath(added)))
-				{
-					File.Delete(store.PhotoPath(added));
-				}
+				// The writer may have failed after commit. Only remove a provably unused copy.
+				store.DiscardPhotoCopy(added);
 				throw;
 			}
 		}
@@ -937,11 +1067,23 @@ public sealed partial class FieldServer : IAsyncDisposable
 			{
 				phone.EndUpload(uploadKey, photoAdded);
 			}
-			File.Delete(upload);
+			TryDeleteFile(upload);
 			if (converted != null && converted != upload)
 			{
-				File.Delete(converted);
+				TryDeleteFile(converted);
 			}
+		}
+	}
+
+	private static void TryDeleteFile(string path)
+	{
+		try
+		{
+			File.Delete(path);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			// StopAsync can remove the temp folder while a request is finishing.
 		}
 	}
 

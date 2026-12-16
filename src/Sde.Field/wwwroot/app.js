@@ -43,6 +43,7 @@
   function api(method, path, body, isForm, timeoutMs) {
     var headers = { "Accept": "application/json" };
     if (method !== "GET") { headers["X-SDE"] = "1"; }
+    if (state.run) { headers["X-SDE-Run"] = state.run; }
     if (body && !isForm) { headers["Content-Type"] = "application/json"; }
     var abort = timeoutMs && window.AbortController ? new AbortController() : null;
     var timer = abort ? setTimeout(function () { abort.abort(); }, timeoutMs) : null;
@@ -54,7 +55,10 @@
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined
     }).then(function (res) {
       clearTimeout(timer);
-      return res.json().catch(function () { return {}; }).then(function (data) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        // A connection can break after the headers arrive. A partial success reply isn't an acknowledgement.
+        if (res.ok && !data) { return { ok: false, status: 0, data: { error: "The reply from the Mac was incomplete." } }; }
+        data = data || {};
         if (res.status === 401 && path !== "/api/pair") {
           showPair(null, data.error);
         }
@@ -69,6 +73,9 @@
   // ───────── Pairing ─────────
 
   function showPair(token, text) {
+    state.run = null;
+    state.assessment = null;
+    $("earlier").hidden = true;
     if (token) { state.pairToken = token; }
     $("pin-row").hidden = !!state.pairToken;
     $("pair-help").textContent = state.pairToken
@@ -274,6 +281,7 @@
   }
 
   function renderAssessment(a, fresh) {
+    revision++;
     var previous = state.assessment;
     state.assessment = a;
     $("edit-heading").textContent = a.address;
@@ -737,18 +745,21 @@
 
   // ───────── The send queue ─────────
   // Every save against an existing assessment is queued first (IndexedDB, or memory when the browser has none), then sent
-  // one at a time in the order made. A dropped signal leaves it queued and it is tried again; any other refusal drops it
-  // and shows the error. IndexedDB is scoped to this address and port, and the Mac reuses the last port when it can, so a
-  // queue can outlive the phone form run it was made in. Each entry carries the run id the Mac gave at pairing, and
+  // one at a time in the order made. A dropped signal or temporary server error leaves it queued for retry.
+  // A refusal (such as an invalid value) drops it and shows the error. IndexedDB is scoped to this address and port.
+  // The Mac reuses the port when it can, so a queue can outlive the phone form run it was made in.
+  // Each entry carries the run id the Mac gave at pairing, and
   // entries from another run wait until the inspector says whether to send or discard them.
 
   var memoryQueue = [];
   var dbPromise = null;
+  var queueWrites = Promise.resolve();
   var seqCounter = 0;
   var waiting = 0;
   var pumping = false, again = false, retryTimer = null;
-  // A photo that met a server error (500, 502, 504) is tried again, up to this many tries in all, before its error shows.
-  var photoTries = {}, maxPhotoTries = 5;
+  var answeringEarlier = false, received = null;
+  var revision = 0;
+  $("edit").addEventListener("input", function () { revision++; });
 
   function nextSeq() { seqCounter = (seqCounter + 1) % 1000; return Date.now() * 1000 + seqCounter; }
 
@@ -772,8 +783,10 @@
       if (!db) { return null; }
       return new Promise(function (resolve, reject) {
         var t = db.transaction("queue", mode);
-        var req = fn(t.objectStore("queue"));
-        t.oncomplete = function () { resolve(req.result); };
+        var req;
+        try { req = fn(t.objectStore("queue")); }
+        catch (e) { t.abort(); reject(e); return; }
+        t.oncomplete = function () { resolve(req && req.result); };
         t.onerror = t.onabort = function () { reject(t.error); };
       });
     });
@@ -782,20 +795,29 @@
   function bySeq(a, b) { return a.seq - b.seq; }
 
   function queueAll() {
-    return inStore("readonly", function (s) { return s.getAll(); }).then(function (rows) {
+    return queueWrites.then(function () {
+      return inStore("readonly", function (s) { return s.getAll(); });
+    }).then(function (rows) {
       return (rows || []).concat(memoryQueue).sort(bySeq);
-    }, function () { return memoryQueue.slice().sort(bySeq); });
+    });
   }
 
   function queueAdd(entry) {
-    return inStore("readwrite", function (s) { return s.put(entry); }).then(function (r) {
+    revision++;
+    queueWrites = queueWrites.then(function () {
+      return inStore("readwrite", function (s) { return s.put(entry); });
+    }).then(function (r) {
       if (r === null) { memoryQueue.push(entry); }
     }, function () { memoryQueue.push(entry); });
+    return queueWrites;
   }
 
   function queueRemove(seq) {
-    memoryQueue = memoryQueue.filter(function (e) { return e.seq !== seq; });
-    return inStore("readwrite", function (s) { return s.delete(seq); }).then(function () { }, function () { });
+    if (memoryQueue.some(function (e) { return e.seq === seq; })) {
+      memoryQueue = memoryQueue.filter(function (e) { return e.seq !== seq; });
+      return Promise.resolve();
+    }
+    return inStore("readwrite", function (s) { return s.delete(seq); });
   }
 
   function waitingText(n) {
@@ -833,38 +855,69 @@
 
   // Sends what is queued, oldest first, stopping at the first thing that can't be sent yet.
   function flush() {
+    if (answeringEarlier) { return; }
     if (pumping) { again = true; return; }
     pumping = true;
     clearTimeout(retryTimer);
-    step().then(null, function () { }).then(function () {
+    step().catch(function () {
+      again = false;
+      queueError();
+      retryLater();
+    }).then(function () {
       pumping = false;
       if (again) { again = false; flush(); }
     });
   }
 
+  function retryLater() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(flush, 15000);
+  }
+
   function step() {
+    // A delete may have succeeded even though the next read failed. Finish reconciling that reply
+    // before looking for another item, even when the queue is now empty.
+    if (received) { return finishDelivery(); }
     return queueAll().then(function (list) {
       waiting = list.length;
-      if (list.length === 0 || !state.run) { return; }   // not paired yet: paired() starts the queue
+      if (answeringEarlier || list.length === 0 || !state.run) { return; }   // paired() starts the queue
       var e = list[0];
       if (e.run !== state.run) { askAboutEarlier(list); return; }
       return request(e).then(function (r) {
         if (r.status === 401) { return; }   // paired() resumes the queue once this phone pairs again
-        var photoRetry = e.what === "photos" && (r.status === 500 || r.status === 502 || r.status === 504) &&
-          (photoTries[e.seq] = (photoTries[e.seq] || 0) + 1) < maxPhotoTries;
-        if (r.status === 0 || r.status === 429 || r.status === 503 || photoRetry) {
-          if (state.assessment) { $("save-status").textContent = waitingText(list.length); }
-          retryTimer = setTimeout(flush, 15000);
-          return;
+        if (r.status === 0 || r.status === 408 || r.status === 429 || r.status >= 500) {
+          // Even if this read fails, we know at least the current change is still waiting.
+          return queueAll().then(function (pending) { waiting = pending.length; }, function () { }).then(function () {
+            if (state.assessment) { $("save-status").textContent = waitingText(waiting); }
+            retryLater();
+          });
         }
-        delete photoTries[e.seq];
-        return queueRemove(e.seq).then(function () {
-          waiting = list.length - 1;
-          var more = list.slice(1).some(function (o) { return o.assessmentId === e.assessmentId; });
-          delivered(e, r, waiting, more);
-          return step();
-        });
+        received = { entry: e, response: r, removed: false };
+        return finishDelivery();
       });
+    });
+  }
+
+  function finishDelivery() {
+    var ack = received;
+    var removed = ack.removed ? Promise.resolve() : queueRemove(ack.entry.seq);
+    return removed.then(function () {
+      ack.removed = true;
+      return refreshAfterDelivery(ack.entry, ack.response);
+    });
+  }
+
+  function refreshAfterDelivery(e, r) {
+    var writes = queueWrites;
+    return queueAll().then(function (list) {
+      // An edit made while the database was being read may still be waiting to enter the queue.
+      if (writes !== queueWrites) { return refreshAfterDelivery(e, r); }
+      waiting = list.length;
+      // A queued photo only updates the count. It cannot replace the calculated values in this reply.
+      var moreEdits = list.some(function (o) { return o.assessmentId === e.assessmentId && o.what !== "photos"; });
+      if (e.run === state.run) { delivered(e, r, waiting, moreEdits); }
+      received = null;
+      if (waiting > 0) { return step(); }
     });
   }
 
@@ -875,6 +928,7 @@
       if (here) {
         showError(e.errorId, "");
         if (e.what === "photos") {
+          revision++;
           state.assessment.photoCount = r.data.photoCount;
           $("photo-count").textContent = r.data.photoCount === 1 ? "1 photo" : r.data.photoCount + " photos";
         } else if (!more) {
@@ -885,7 +939,7 @@
     } else {
       var text = r.data.error || (e.what === "photos" ? "The photo wasn't added." : "Not saved.");
       if (here) { showError(e.what === "photos" ? null : e.errorId, text); } else { message(text); }
-      if (r.status === 409 && here) { reload(e.assessmentId); }
+      if (r.status === 409 && here && !more) { reload(e.assessmentId); }
     }
     if (state.assessment) { $("save-status").textContent = status; }
   }
@@ -905,14 +959,43 @@
   }
 
   function answerEarlier(keep) {
+    if (answeringEarlier) { return; }
+    answeringEarlier = true;
     $("earlier").hidden = true;
     queueAll().then(function (list) {
-      return Promise.all(earlierOf(list).map(function (e) {
-        if (!keep) { return queueRemove(e.seq); }
-        e.run = state.run;   // a memory entry is the same object, so this is enough for it
-        return memoryQueue.indexOf(e) >= 0 ? null : inStore("readwrite", function (s) { return s.put(e); }).then(null, function () { });
-      }));
-    }).then(flush);
+      var earlier = earlierOf(list);
+      var stored = earlier.filter(function (e) { return memoryQueue.indexOf(e) < 0; });
+      var run = state.run;
+      var updated = stored.length === 0 ? Promise.resolve() : inStore("readwrite", function (s) {
+        stored.forEach(function (e) {
+          if (keep) { s.put(Object.assign({}, e, { run: run })); }
+          else { s.delete(e.seq); }
+        });
+      });
+      return updated.then(function () {
+        if (keep) {
+          earlier.forEach(function (e) { if (memoryQueue.indexOf(e) >= 0) { e.run = run; } });
+        } else {
+          memoryQueue = memoryQueue.filter(function (e) { return earlier.indexOf(e) < 0; });
+        }
+        return queueAll();
+      });
+    }).then(function (list) {
+      answeringEarlier = false;
+      waiting = list.length;
+      if (!keep && waiting === 0 && state.assessment) { $("save-status").textContent = ""; }
+      flush();
+    }, function () {
+      answeringEarlier = false;
+      $("earlier").hidden = false;
+      queueError();
+    });
+  }
+
+  function queueError() {
+    var text = "This phone couldn't update its saved changes. Try again.";
+    if (state.assessment) { $("save-status").textContent = text; }
+    else { message(text); }
   }
 
   $("earlier-send").addEventListener("click", function () { answerEarlier(true); });
@@ -926,7 +1009,12 @@
   }
 
   function reload(id) {
-    api("GET", "/api/assessments/" + id).then(function (r) { if (r.ok) { renderAssessment(r.data, false); } });
+    var requested = revision;
+    api("GET", "/api/assessments/" + id).then(function (r) {
+      if (r.ok && requested === revision && state.assessment && state.assessment.assessmentId === id) {
+        renderAssessment(r.data, false);
+      }
+    });
   }
 
   // ───────── Photos ─────────
@@ -1028,16 +1116,10 @@
   // The person drags a line across the photo (or uses the two sliders). Its ends are fractions of the photo's width and
   // height, measured on the same photo the upload sends (shrunk and upright), in the Mac's PhotoMarkup format.
 
-  var svgNs = "http://www.w3.org/2000/svg", waterColor = "#1565C0", labelMax = 200, minLine = 0.01;
+  var waterColor = "#1565C0", labelMax = 200, minLine = 0.01;
   var mark = { prepared: null, line: null, ready: false };
   var markEls = {};
   var drag = null;
-
-  function svg(tag, attrs) {
-    var e = document.createElementNS(svgNs, tag);
-    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
-    return e;
-  }
 
   function round4(v) { return Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000; }
 
@@ -1218,6 +1300,7 @@
     var file = input.files[0];
     if (file.size > 25 * 1024 * 1024) { message("That photo is larger than 25 MB."); return; }
     var id = state.assessment.assessmentId;
+    var run = state.run;
     var description = $("photo-description").value;
     var markup = markupJson();
     var button = $("photo-form").querySelector("button[type=submit]");
@@ -1226,7 +1309,7 @@
     var ready = mark.prepared && mark.prepared.file === file ? mark.prepared.promise : shrink(file);
     ready.then(function (blob) {
       var name = file.name || "photo.jpg";
-      return queueAdd({ seq: nextSeq(), run: state.run, assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
+      return queueAdd({ seq: nextSeq(), run: run, assessmentId: id, what: "photos", blob: blob, fileName: name, description: description, uploadId: newId(), markup: markup });
     }).then(function () {
       button.disabled = false;
       message("");

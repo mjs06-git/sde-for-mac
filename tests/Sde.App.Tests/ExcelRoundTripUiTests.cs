@@ -88,6 +88,29 @@ public class ExcelRoundTripUiTests
 	}
 
 	[AvaloniaFact]
+	public async Task EditedExport_StaleChangesAskForANewPreviewAndDoNotCompleteTheImport()
+	{
+		using UiSession ui = new UiSession();
+		ScreenTourTests.AddSamples(ui.Store);
+		(string path, Guid edited, Guid second) = ExportAndEdit(ui);
+		string before = ui.Store.LoadAssessment(second).Assessment.InspectorName;
+		ui.Dialogs.Answers.Enqueue(new[] { path });
+		Task entry = ui.Main.ImportExport.ImportEditedExportCommand.ExecuteAsync(null);
+		await Until(ui, () => ui.Main.Sheets.Current is ExcelRoundTripSheetViewModel);
+		ExcelRoundTripSheetViewModel sheet = Assert.IsType<ExcelRoundTripSheetViewModel>(ui.Main.Sheets.Current);
+		ui.Store.Apply(edited, f => f.Assessment.InspectorName = "Changed after preview");
+		sheet.ImportCommand.Execute(null);
+
+		Assert.Contains("Open the file again", Assert.Single(ui.Services.Errors.Shown).Message);
+		Assert.False(sheet.RevertCommand.CanExecute(null));
+		Assert.Equal("Changed after preview", ui.Store.LoadAssessment(edited).Assessment.InspectorName);
+		Assert.Equal(before, ui.Store.LoadAssessment(second).Assessment.InspectorName);
+		ui.Main.Sheets.Current.CancelCommand.Execute(null);
+		sheet.CancelCommand.Execute(null);
+		await entry;
+	}
+
+	[AvaloniaFact]
 	public async Task ChoosingTheFileInImportInspectionsOrParcels_RoutesAnExportToThePreview()
 	{
 		using UiSession ui = new UiSession(height: 1200);
