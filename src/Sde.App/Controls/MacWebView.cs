@@ -18,6 +18,7 @@ public sealed class MacWebView : NativeControlHost
 	private const string ObjC = "/usr/lib/libobjc.A.dylib";
 	private const string WebKitPath = "/System/Library/Frameworks/WebKit.framework/WebKit";
 	private const string HandlerName = "sde";
+	private const string BlankUrl = "about:blank";
 
 	private static readonly object InitLock = new();
 	private static bool _runtimeReady;
@@ -29,6 +30,41 @@ public sealed class MacWebView : NativeControlHost
 	private IntPtr _handlerInstance;
 	private string _pendingUrl;
 	private bool _nativeHidden;
+
+	/// <summary>Set before attachment for the interactive map. Report previews have no script message handler.</summary>
+	internal bool EnableScriptMessages { get; set; }
+
+	/// <summary>The map server's tokenized URL prefix, or the preview's exact local file URL.</summary>
+	internal Uri AllowedUrl { get; set; }
+
+	internal bool AllowsNavigation(string url)
+	{
+		if (url == BlankUrl)
+		{
+			return true;
+		}
+		if (AllowedUrl == null || !Uri.TryCreate(url, UriKind.Absolute, out Uri target))
+		{
+			return false;
+		}
+		if (EnableScriptMessages)
+		{
+			return IsAllowedMapUrl(target);
+		}
+		// PDF page and named-destination fragments stay within the same file.
+		return AllowedUrl.IsFile && AllowedUrl.Host.Length == 0 && target.IsFile && target.Host.Length == 0
+			&& target.AbsolutePath == AllowedUrl.AbsolutePath && target.Query == AllowedUrl.Query;
+	}
+
+	internal bool AllowsScriptMessage(bool isMainFrame, string url) =>
+		EnableScriptMessages && isMainFrame && Uri.TryCreate(url, UriKind.Absolute, out Uri source)
+		&& IsAllowedMapUrl(source);
+
+	private bool IsAllowedMapUrl(Uri url) =>
+		AllowedUrl != null && AllowedUrl.Scheme == Uri.UriSchemeHttp && AllowedUrl.Host == "127.0.0.1"
+		&& url.Scheme == AllowedUrl.Scheme && url.Host == AllowedUrl.Host && url.Port == AllowedUrl.Port
+		&& url.UserInfo.Length == 0 && AllowedUrl.AbsolutePath.EndsWith('/')
+		&& url.AbsolutePath.StartsWith(AllowedUrl.AbsolutePath, StringComparison.Ordinal);
 
 	/// <summary>Raised on the UI thread when JS calls <c>window.webkit.messageHandlers.sde.postMessage(json)</c>.</summary>
 	public event Action<string> MessageReceived;
@@ -44,6 +80,8 @@ public sealed class MacWebView : NativeControlHost
 
 	// NSURLErrorCancelled: a load replaced by the next Navigate, which isn't a failure.
 	private const long NSUrlErrorCancelled = -999;
+	// WebKitErrorFrameLoadInterruptedByPolicyChange: an intentionally blocked navigation.
+	private const long WebKitPolicyCancelled = 102;
 
 	/// <summary>True when running on macOS with a real AppKit window (false in headless tests or other OSes).</summary>
 	public static bool IsSupportedFor(TopLevel topLevel) =>
@@ -57,8 +95,12 @@ public sealed class MacWebView : NativeControlHost
 	/// <summary>Navigates the <c>WKWebView</c> to <paramref name="url"/> (queued if the native view isn't created yet).</summary>
 	public void Navigate(string url)
 	{
+		if (!AllowsNavigation(url))
+		{
+			return;
+		}
 		_pendingUrl = url;
-		if (_webView == IntPtr.Zero || string.IsNullOrEmpty(url))
+		if (_webView == IntPtr.Zero)
 		{
 			return;
 		}
@@ -121,20 +163,23 @@ public sealed class MacWebView : NativeControlHost
 		{
 			// WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
 			IntPtr config = SendPtr(SendPtr(Cls("WKWebViewConfiguration"), Sel("alloc")), Sel("init"));
-			IntPtr ucc = SendPtr(config, Sel("userContentController"));
-
-			// Nothing the page keeps (HTTP cache, storage) outlives the view: it only ever shows this launch's map.
+			// Nothing the page keeps (HTTP cache, storage) outlives the view.
 			IntPtr dataStore = SendPtr(Cls("WKWebsiteDataStore"), Sel("nonPersistentDataStore"));
 			if (dataStore != IntPtr.Zero)
 			{
 				SendVoid(config, Sel("setWebsiteDataStore:"), dataStore);
 			}
 
-			// Register window.webkit.messageHandlers.sde
 			IntPtr handler = SendPtr(SendPtr(_handlerClass, Sel("alloc")), Sel("init"));
 			Handlers[handler] = new WeakReference<MacWebView>(this);
-			IntPtr nsName = CreateNSString(HandlerName);
-			SendVoid(ucc, Sel("addScriptMessageHandler:name:"), handler, nsName);
+			IntPtr ucc = IntPtr.Zero;
+			if (EnableScriptMessages)
+			{
+				ucc = SendPtr(config, Sel("userContentController"));
+				SendVoid(ucc, Sel("addScriptMessageHandler:name:"), handler, CreateNSString(HandlerName));
+				// Retain userContentController so teardown can safely remove our handler.
+				SendPtr(ucc, Sel("retain"));
+			}
 
 #if DEBUG
 			// Allow Safari Web Inspector in Debug builds.
@@ -152,12 +197,13 @@ public sealed class MacWebView : NativeControlHost
 				Sel("initWithFrame:configuration:"),
 				default,
 				config);
+			SendVoid(webView, Sel("unregisterDraggedTypes"));
 
 			// Transparent background so light/dark theme transitions don't flash white.
 			IntPtr noNum = SendPtrBool(Cls("NSNumber"), Sel("numberWithBool:"), false);
 			SendVoid(webView, Sel("setValue:forKey:"), noNum, CreateNSString("drawsBackground"));
 
-			// The same handler object hears failed loads and a crashed web process (navigationDelegate is a weak reference).
+			// The same handler object decides navigation policies and hears load failures. The delegate reference is weak.
 			SendVoid(webView, Sel("setNavigationDelegate:"), handler);
 
 #if DEBUG
@@ -168,8 +214,6 @@ public sealed class MacWebView : NativeControlHost
 			}
 #endif
 
-			// Retain userContentController so teardown can safely remove our handler.
-			SendPtr(ucc, Sel("retain"));
 			// Release config (WKWebView copied it).
 			SendVoid(config, Sel("release"));
 
@@ -182,7 +226,7 @@ public sealed class MacWebView : NativeControlHost
 				SendVoidBool(_webView, Sel("setHidden:"), true);
 			}
 
-			if (!string.IsNullOrEmpty(_pendingUrl))
+			if (AllowsNavigation(_pendingUrl))
 			{
 				LoadUrlCore(_webView, _pendingUrl);
 			}
@@ -289,7 +333,7 @@ public sealed class MacWebView : NativeControlHost
 				return;
 			}
 			NativeLibrary.Load(WebKitPath);
-			IntPtr existing = Cls("SdeWebViewMessageHandler");
+			IntPtr existing = Cls("SdeWebViewDelegate");
 			if (existing != IntPtr.Zero)
 			{
 				_handlerClass = existing;
@@ -297,13 +341,22 @@ public sealed class MacWebView : NativeControlHost
 				return;
 			}
 			IntPtr nsObject = Cls("NSObject");
-			IntPtr cls = ObjCAllocateClassPair(nsObject, "SdeWebViewMessageHandler", UIntPtr.Zero);
+			IntPtr cls = ObjCAllocateClassPair(nsObject, "SdeWebViewDelegate", UIntPtr.Zero);
 			if (cls != IntPtr.Zero)
 			{
 				unsafe
 				{
 					delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, void> cb = &OnScriptMessage;
 					ClassAddMethod(cls, Sel("userContentController:didReceiveScriptMessage:"), (IntPtr)cb, "v@:@@");
+					delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void> action = &OnNavigationAction;
+					delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void> response = &OnNavigationResponse;
+					if (!ClassAddMethod(cls, Sel("webView:decidePolicyForNavigationAction:decisionHandler:"), (IntPtr)action, "v@:@@@?")
+						|| !ClassAddMethod(cls, Sel("webView:decidePolicyForNavigationResponse:decisionHandler:"), (IntPtr)response, "v@:@@@?"))
+					{
+						ObjCDisposeClassPair(cls);
+						_runtimeReady = true;
+						return;
+					}
 					delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, void> quit = &OnContentProcessTerminated;
 					ClassAddMethod(cls, Sel("webViewWebContentProcessDidTerminate:"), (IntPtr)quit, "v@:@");
 					delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr, void> fail = &OnNavigationFailed;
@@ -335,6 +388,38 @@ public sealed class MacWebView : NativeControlHost
 	}
 
 	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+	private static void OnNavigationAction(IntPtr self, IntPtr cmd, IntPtr webView, IntPtr action, IntPtr decisionHandler) =>
+		DecideNavigation(self, webView, action, "request", decisionHandler);
+
+	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+	private static void OnNavigationResponse(IntPtr self, IntPtr cmd, IntPtr webView, IntPtr response, IntPtr decisionHandler) =>
+		DecideNavigation(self, webView, response, "response", decisionHandler);
+
+	private static unsafe void DecideNavigation(IntPtr self, IntPtr webView, IntPtr navigation, string urlOwner, IntPtr decisionHandler)
+	{
+		// Both WKNavigation policies use NSInteger: 0 cancels and 1 allows.
+		nint policy = 0;
+		try
+		{
+			if (TryGetView(self, out MacWebView view) && webView == view._webView)
+			{
+				policy = view.AllowsNavigation(UrlOf(SendPtr(navigation, Sel(urlOwner)))) ? 1 : 0;
+			}
+		}
+		catch
+		{
+			// WebKit still needs a decision if reading the URL fails.
+		}
+
+		// Objective-C blocks hold an invoke pointer after their isa, flags and reserved fields.
+		IntPtr invoke = Marshal.ReadIntPtr(decisionHandler, IntPtr.Size + 2 * sizeof(int));
+		((delegate* unmanaged[Cdecl]<IntPtr, nint, void>)invoke)(decisionHandler, policy);
+	}
+
+	private static string UrlOf(IntPtr urlOwner) =>
+		StringOf(SendPtr(SendPtr(urlOwner, Sel("URL")), Sel("absoluteString")));
+
+	[UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
 	private static void OnContentProcessTerminated(IntPtr self, IntPtr cmd, IntPtr webView)
 	{
 		try
@@ -355,7 +440,13 @@ public sealed class MacWebView : NativeControlHost
 	{
 		try
 		{
-			if (!TryGetView(self, out MacWebView view) || error == IntPtr.Zero || SendLong(error, Sel("code")) == NSUrlErrorCancelled)
+			if (!TryGetView(self, out MacWebView view) || error == IntPtr.Zero)
+			{
+				return;
+			}
+			long code = SendLong(error, Sel("code"));
+			if (code == NSUrlErrorCancelled
+				|| (code == WebKitPolicyCancelled && StringOf(SendPtr(error, Sel("domain"))) == "WebKitErrorDomain"))
 			{
 				return;
 			}
@@ -377,10 +468,26 @@ public sealed class MacWebView : NativeControlHost
 			{
 				return;
 			}
+			IntPtr frame = SendPtr(message, Sel("frameInfo"));
+			if (!SendBool(frame, Sel("isMainFrame")))
+			{
+				return;
+			}
+			string url = UrlOf(SendPtr(frame, Sel("request")));
+			if (!view.AllowsScriptMessage(true, url))
+			{
+				return;
+			}
 			string json = StringOf(SendPtr(message, Sel("body")));
 			if (json != null)
 			{
-				Dispatcher.UIThread.Post(() => view.MessageReceived?.Invoke(json));
+				Dispatcher.UIThread.Post(() =>
+				{
+					if (view._handlerInstance == self && view.AllowsScriptMessage(true, url))
+					{
+						view.MessageReceived?.Invoke(json);
+					}
+				});
 			}
 		}
 		catch
@@ -425,6 +532,9 @@ public sealed class MacWebView : NativeControlHost
 	[DllImport(ObjC, EntryPoint = "objc_registerClassPair")]
 	private static extern void ObjCRegisterClassPair(IntPtr cls);
 
+	[DllImport(ObjC, EntryPoint = "objc_disposeClassPair")]
+	private static extern void ObjCDisposeClassPair(IntPtr cls);
+
 	[DllImport(ObjC, EntryPoint = "class_addMethod")]
 	[return: MarshalAs(UnmanagedType.I1)]
 	private static extern bool ClassAddMethod(IntPtr cls, IntPtr sel, IntPtr imp, string types);
@@ -440,6 +550,10 @@ public sealed class MacWebView : NativeControlHost
 
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	private static extern IntPtr SendPtrBool(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool arg1);
+
+	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
+	[return: MarshalAs(UnmanagedType.I1)]
+	private static extern bool SendBool(IntPtr receiver, IntPtr selector);
 
 	[DllImport(ObjC, EntryPoint = "objc_msgSend")]
 	[return: MarshalAs(UnmanagedType.I1)]

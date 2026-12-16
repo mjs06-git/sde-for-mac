@@ -6,6 +6,49 @@ says so.
 
 ## Unreleased
 
+- Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
+  ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
+- Save each event archive in its own folder. Archives keep the selected event's assignments, and storage cleanup
+  protects photos and documents still in use by another database in the same folder
+  ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143)).
+- Find backups made before upgrading an older database, and restore backups over damaged database or map files.
+  Database moves carry saved map edits with them
+  ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
+- Check backup ownership, map layers and referenced files before retiring older backups. If restoring fails, keep
+  the original database and layers together for recovery
+  ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#149](https://github.com/mjs06-git/sde-for-mac/pull/149)).
+- Keep edits made on separate Excel rows for the same structure. The import flags conflicting values, and undoing a
+  batch recalculates assessments that share the restored structure details
+  ([#144](https://github.com/mjs06-git/sde-for-mac/pull/144)).
+- Keep tasks moving when a queued task is stopped, open links and files in the right place at startup, and keep
+  Next Unreviewed in the current database and event
+  ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
+- Recover interrupted community profile imports and keep file previews with the database they came from
+  ([#147](https://github.com/mjs06-git/sde-for-mac/pull/147), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).
+- Use the community threshold in Case File results and gauges. Case Files omit owner changes when **Leave out owner
+  details** is on, and the CLI and AI assistant use the database's report and privacy settings
+  ([#145](https://github.com/mjs06-git/sde-for-mac/pull/145), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).
+- Bring Final snapshots made in the field back with a work package. Deadlines based on finalization use the Final
+  date even after a letter is sent, and Activity marks a merge reverted only when it was undone
+  ([#144](https://github.com/mjs06-git/sde-for-mac/pull/144)).
+- Keep work package check-in retryable when a file cannot be copied. Preserve the original structure of an edit
+  through a merge and leave blocked reversals available to retry after unlocking
+  ([#144](https://github.com/mjs06-git/sde-for-mac/pull/144)).
+- Show damage gauge labels on the phone, keep newer edits visible while earlier ones sync, and preserve uploaded
+  photos when visit tracking fails. Retrying a saved photo after a lost reply keeps one copy, even across a restart
+  ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).
+- Keep map selections, bookmarks, shape edits, Water Surface and printing local across the date line. Pick the
+  current version of edited shapes, and get a save prompt when opening an assessment or Case File from Map
+  ([#149](https://github.com/mjs06-git/sde-for-mac/pull/149), [#150](https://github.com/mjs06-git/sde-for-mac/pull/150)).
+- Open read-only databases with the CLI's read commands and the AI assistant. Leave negative permit costs blank,
+  flag story values that do not match the structure type, and keep scanning after a damaged elevation certificate
+  ([#145](https://github.com/mjs06-git/sde-for-mac/pull/145)).
+- Flag negative permit costs already on file. Affected improvement determinations wait for a corrected amount
+  ([#145](https://github.com/mjs06-git/sde-for-mac/pull/145)).
+- Keep a previously selected elevation certificate when resolving another file for the same structure, and keep
+  every file in a multi-file drag out of SDE
+  ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146)).
+
 ## 4.0.3 (2026-12-15)
 
 Fixes for problems found after 4.0.2, with no new features and no change to the database or FEMA's calculation. See

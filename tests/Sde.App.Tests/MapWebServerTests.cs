@@ -120,6 +120,63 @@ public class MapWebServerTests
 		}
 	}
 
+	[Fact]
+	public async Task AStoredCutDrawsOnlyTheOriginalPolygonAndHoleOutlines()
+	{
+		await using MapWebServer server = await MapWebServer.StartAsync();
+		using HttpClient client = new HttpClient();
+		Geometry source = new NetTopologySuite.IO.WKTReader().Read(
+			"POLYGON ((178 10, 179 10, 179 12, 178 12, 178 10), (178.2 10.5, 178.8 10.5, 178.8 11.5, 178.2 11.5, 178.2 10.5))");
+		FeatureLayer data = new FeatureLayer("seam", GeometryKind.Polygon);
+		data.AddFeature(MapDateLine.Move(source, 1.5, 0), 99);
+		server.SetFeatureLayers(new[] { new MapFeatureLayer { Key = "seam", Data = data, Selected = new long[] { 99 } } });
+
+		using JsonDocument document = JsonDocument.Parse(await client.GetStringAsync($"{server.EntryUrl}layers/seam.geojson", TestContext.Current.CancellationToken));
+		JsonElement features = document.RootElement.GetProperty("features");
+		Assert.Equal(2, features.GetArrayLength());
+		Assert.Equal("MultiPolygon", features[0].GetProperty("geometry").GetProperty("type").GetString());
+		Assert.True(features[0].GetProperty("properties").GetProperty("_fillOnly").GetBoolean());
+		Assert.Equal(99, features[1].GetProperty("properties").GetProperty("_id").GetInt64());
+		Assert.True(features[1].GetProperty("properties").GetProperty("_selected").GetBoolean());
+		JsonElement stroke = features[1].GetProperty("geometry");
+		Assert.Equal("MultiLineString", stroke.GetProperty("type").GetString());
+		HashSet<double> borders = new HashSet<double>();
+		foreach (JsonElement line in stroke.GetProperty("coordinates").EnumerateArray())
+		{
+			for (int i = 1; i < line.GetArrayLength(); i++)
+			{
+				double x = line[i][0].GetDouble();
+				if (line[i - 1][0].GetDouble() == x)
+				{
+					borders.Add(Math.Round(x, 6));
+				}
+			}
+		}
+		Assert.Equal(new[] { -179.7, -179.5, 179.5, 179.7 }, borders.Order());
+	}
+
+	[Fact]
+	public async Task LabelsMatchClassicWhenDisabledBlankOrPadded()
+	{
+		await using MapWebServer server = await MapWebServer.StartAsync();
+		using HttpClient client = new HttpClient();
+		FeatureLayer data = new FeatureLayer("synthetic", GeometryKind.Point);
+		data.AddField("label", FieldType.Text);
+		data.AddFeature(new Point(1, 1), 1)[0] = "  North  ";
+		data.AddFeature(new Point(2, 2), 2)[0] = "  ";
+		LabelStyle labels = new LabelStyle { Field = "label", Enabled = false };
+		MapFeatureLayer layer = new MapFeatureLayer { Key = "synthetic", Data = data, Labels = labels };
+		server.SetFeatureLayers(new[] { layer });
+		using JsonDocument off = JsonDocument.Parse(await client.GetStringAsync($"{server.EntryUrl}layers/synthetic.geojson"));
+		Assert.False(off.RootElement.GetProperty("features")[0].GetProperty("properties").TryGetProperty("_label", out _));
+		labels.Enabled = true;
+		server.SetFeatureLayers(new[] { layer });
+		using JsonDocument on = JsonDocument.Parse(await client.GetStringAsync($"{server.EntryUrl}layers/synthetic.geojson"));
+		JsonElement features = on.RootElement.GetProperty("features");
+		Assert.Equal("North", features[0].GetProperty("properties").GetProperty("_label").GetString());
+		Assert.False(features[1].GetProperty("properties").TryGetProperty("_label", out _));
+	}
+
 	/// <summary>
 	/// On a repeated copy of the world MapLibre gives longitudes past 180, which the app refuses (ValidLatLon), so every
 	/// message the page sends with a longitude wraps it first. A line that posts a longitude must name a wrap.

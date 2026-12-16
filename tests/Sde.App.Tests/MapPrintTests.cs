@@ -7,6 +7,7 @@ using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.Views;
+using Sde.Data;
 using Sde.Reports;
 using SkiaSharp;
 
@@ -118,6 +119,73 @@ public class MapPrintTests
 			SKColor corner = bitmap.GetPixel(image.PixelWidth / 2, image.PixelHeight - 4);
 			Assert.True(Math.Abs(corner.Red - FakeTiles.Paper.Red) < 14 && Math.Abs(corner.Blue - FakeTiles.Paper.Blue) < 14, corner.ToString());
 		}
+	}
+
+	[AvaloniaFact]
+	public async Task PrintsTilesAndStructureDotsOnBothSidesOfTheDateLine()
+	{
+		using UiSession ui = new UiSession();
+		MapWebParityTests.SetUpDateLinePlaces(ui, Basemaps.OpenStreetMap);
+		ui.Store.SaveMapZone(new MapZoneRecord
+		{
+			Name = "Both banks",
+			Ring = "[[179.997,9.996],[180.003,9.996],[180.003,9.998],[179.997,9.998]]"
+		});
+		MapView view = MapTestSupport.ShowMap(ui);
+		Assert.Single(ui.Main.Map.Zones).IsShown = true;
+		view.OnWebMessage("""{"type":"viewChanged","centerLat":10,"centerLon":-179.9998,"zoom":15,"minLon":-180.011,"minLat":9.99,"maxLon":-179.989,"maxLat":10.01}""");
+		MapPrintScene scene = ui.Main.Map.PrintScene();
+		Assert.Equal(-179.9998, WebMercator.FromMetres(scene.CenterX, scene.CenterY).Longitude, 8);
+		MapFeatureLayer zones = Assert.Single(scene.Layers, l => l.Key == "zones");
+		NetTopologySuite.Geometries.Geometry zone = Assert.Single(zones.Data.Features).Geometry;
+		// The usual fake tile has a dark grid line at x=0, exactly where we check for a false seam stroke.
+		using SKBitmap paper = new SKBitmap(256, 256);
+		paper.Erase(FakeTiles.Paper);
+		using SKData encoded = paper.Encode(SKEncodedImageFormat.Png, 100);
+		byte[] tile = encoded.ToArray();
+		System.Collections.Concurrent.ConcurrentBag<(int Z, int X)> requests = new();
+		TileCache cache = new TileCache(Path.Combine(ui.Folder, "print-seam"), (url, _) =>
+		{
+			string[] segments = new Uri(url).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+			requests.Add((int.Parse(segments[0], System.Globalization.CultureInfo.InvariantCulture),
+				int.Parse(segments[1], System.Globalization.CultureInfo.InvariantCulture)));
+			return Task.FromResult(tile);
+		});
+		(double w, double h) = MapPrintReport.MapFrame(landscape: true);
+		MapPrintImage image = await MapPrinter.RenderAsync(scene, cache, w, h, TimeSpan.FromSeconds(5), CancellationToken.None);
+		Assert.Equal(0, image.TilesMissing);
+		Assert.Contains(requests, r => r.X == 0);
+		Assert.Contains(requests, r => r.X == (1 << r.Z) - 1);
+		using SKBitmap bitmap = SKBitmap.Decode(image.Png);
+		double metresPerPixel = Math.Max(scene.ScreenWidth * scene.Resolution / image.PixelWidth, scene.ScreenHeight * scene.Resolution / image.PixelHeight);
+		foreach (MapMarker marker in scene.Markers.Where(m => Math.Abs(m.Longitude) > 179))
+		{
+			double lon = marker.Longitude > 0 ? marker.Longitude - 360 : marker.Longitude;
+			double x = WebMercator.ToMetres(lon, marker.Latitude).X;
+			int px = (int)Math.Round(image.PixelWidth / 2.0 + (x - scene.CenterX) / metresPerPixel);
+			SKColor pixel = bitmap.GetPixel(px, image.PixelHeight / 2);
+			Avalonia.Media.Color fill = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(marker.Fill).Color;
+			Assert.InRange(Math.Abs(pixel.Red - fill.R) + Math.Abs(pixel.Green - fill.G) + Math.Abs(pixel.Blue - fill.B), 0, 10);
+		}
+		List<SKColor> zonePixels = new();
+		foreach (double lon in new[] { -180.0015, -180, -179.9985 })
+		{
+			Assert.True(zone.Covers(zone.Factory.CreatePoint(new NetTopologySuite.Geometries.Coordinate(MapDateLine.Wrap(lon), 9.997))));
+			(double x, double y) = WebMercator.ToMetres(lon, 9.997);
+			int px = (int)Math.Round(image.PixelWidth / 2.0 + (x - scene.CenterX) / metresPerPixel);
+			int py = (int)Math.Round(image.PixelHeight / 2.0 - (y - scene.CenterY) / metresPerPixel);
+			zonePixels.Add(bitmap.GetPixel(px, py));
+		}
+		foreach (double edge in new[] { -180.003, -179.997 })
+		{
+			(double x, double y) = WebMercator.ToMetres(edge, 9.997);
+			int px = (int)Math.Round(image.PixelWidth / 2.0 + (x - scene.CenterX) / metresPerPixel);
+			int py = (int)Math.Round(image.PixelHeight / 2.0 - (y - scene.CenterY) / metresPerPixel);
+			Assert.True(bitmap.GetPixel(px, py).Blue < 50, "The actual outer edge is stroked.");
+		}
+		Assert.True(zonePixels.All(c => FakeTiles.Paper.Blue - c.Blue is >= 35 and <= 65),
+			$"Zone pixels were {string.Join(", ", zonePixels)}.");
+		Assert.InRange(zonePixels.Max(c => c.Blue) - zonePixels.Min(c => c.Blue), 0, 3);
 	}
 
 	[AvaloniaFact]

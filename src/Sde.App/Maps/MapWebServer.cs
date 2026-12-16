@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using NetTopologySuite.Geometries;
 using NetTopologySuite.IO.Converters;
 using Sde.Gis.Features;
 using Sde.Gis.Styles;
@@ -265,7 +266,7 @@ public sealed class MapWebServer : IAsyncDisposable
 		HashSet<long> selected = layer.Selected is { Count: > 0 } s ? s as HashSet<long> ?? s.ToHashSet() : null;
 		LayerStyle style = layer.Style ?? new LayerStyle();
 		LabelStyle labels = layer.Labels;
-		int labelIndex = !string.IsNullOrEmpty(labels?.Field) ? layer.Data.Fields.IndexOf(labels.Field) : -1;
+		int labelIndex = labels is { Enabled: true } && !string.IsNullOrEmpty(labels.Field) ? layer.Data.Fields.IndexOf(labels.Field) : -1;
 
 		using MemoryStream ms = new();
 		using (Utf8JsonWriter w = new(ms))
@@ -296,11 +297,24 @@ public sealed class MapWebServer : IAsyncDisposable
 				{
 					continue;
 				}
+				Geometry outline = MapDateLine.CutOutline(f.Geometry);
+				WriteFeature(f, sym, f.Geometry, fillOnly: outline != null);
+				if (outline != null)
+				{
+					WriteFeature(f, sym, outline, outline: true);
+				}
+			}
+
+			void WriteFeature(Feature f, Symbol sym, Geometry geometry, bool fillOnly = false, bool outline = false)
+			{
 				w.WriteStartObject();
 				w.WriteString("type", "Feature");
-				w.WriteNumber("id", f.Id);
+				if (!outline)
+				{
+					w.WriteNumber("id", f.Id);
+				}
 				w.WritePropertyName("geometry");
-				JsonSerializer.Serialize(w, f.Geometry, GeoJsonOptions);
+				JsonSerializer.Serialize(w, geometry, GeoJsonOptions);
 				w.WritePropertyName("properties");
 				w.WriteStartObject();
 				w.WriteNumber("_id", f.Id);
@@ -311,9 +325,14 @@ public sealed class MapWebServer : IAsyncDisposable
 				w.WriteNumber("_strokeWidth", Math.Max(0.5, sym.StrokeWidth));
 				w.WriteNumber("_pointRadius", Math.Max(3, sym.PointSize / 2.0));
 				w.WriteBoolean("_selected", selected != null && selected.Contains(f.Id));
-				if (labelIndex >= 0 && f[labelIndex] is object lv)
+				if (fillOnly)
 				{
-					w.WriteString("_label", FieldValues.Format(lv));
+					w.WriteBoolean("_fillOnly", true);
+				}
+				string label = !outline && labelIndex >= 0 ? labels.TextFor(f) : null;
+				if (label != null)
+				{
+					w.WriteString("_label", label);
 				}
 				w.WriteEndObject();
 				w.WriteEndObject();

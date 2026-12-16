@@ -13,7 +13,14 @@ public partial class ReportPreviewSheetView : UserControl
 		base.OnDataContextChanged(e);
 		if (DataContext is ReportPreviewSheetViewModel vm)
 		{
-			Web.Navigate(vm.Url);
+			string url = vm.Url;
+			Web.AllowedUrl = new Uri(url);
+			Web.Navigate(url);
+		}
+		else if (Web != null)
+		{
+			Web.AllowedUrl = null;
+			Web.Navigate("about:blank");
 		}
 	}
 }

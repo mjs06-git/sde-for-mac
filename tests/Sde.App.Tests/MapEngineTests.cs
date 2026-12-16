@@ -8,6 +8,8 @@ using Avalonia.VisualTree;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
 using Sde.App.Views;
+using Sde.Gis.Features;
+using NetTopologySuite.IO;
 using AColor = Avalonia.Media.Color;
 
 namespace Sde.App.Tests;
@@ -24,6 +26,79 @@ public class MapEngineTests
 		ui.Window.MouseDown(p, MouseButton.Left, modifiers);
 		ui.Window.MouseUp(p, MouseButton.Left, modifiers);
 		ui.Pump();
+	}
+
+	[AvaloniaFact]
+	public void ClassicDrawsAndHitsBothBanksAfterTheWebHandoffAndBookmarkRecall()
+	{
+		using UiSession ui = new UiSession();
+		MapWebParityTests.SetUpDateLinePlaces(ui, Basemaps.OpenStreetMap);
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapViewModel map = ui.Main.Map;
+		view.OnWebMessage("""{"type":"viewChanged","centerLat":10,"centerLon":179.999,"zoom":15,"minLon":179.99,"minLat":9.995,"maxLon":180.008,"maxLat":10.005}""");
+		map.AddBookmarkCommand.Execute(null);
+		// Headless Avalonia has no WKWebView. Enable the same menu handler after the injected viewport.
+		const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+		typeof(MapView).GetField("_webSupported", Flags).SetValue(view, true);
+		typeof(MapView).GetMethod("OnToggleMapEngine", Flags).Invoke(view, new object[] { null, null });
+		Assert.True(map.UseClassicMap);
+		map.SetModeCommand.Execute(MapMode.SetLocation);
+		List<Guid> clicked = new List<Guid>();
+		view.Map.MarkerClicked += (id, _) => clicked.Add(id);
+		CheckBanks();
+		view.Map.SetView(5, 0, 10);
+		Assert.Single(map.Bookmarks).GoCommand.Execute(null);
+		CheckBanks();
+
+		void CheckBanks()
+		{
+			MapTestSupport.Settle(ui, view);
+			using WriteableBitmap frame = MapTestSupport.Capture(ui);
+			foreach (MapMarker marker in view.Map.Markers.Where(m => Math.Abs(m.Longitude) > 179))
+			{
+				Point onMap = view.Map.ToScreen(marker.Latitude, marker.Longitude);
+				Assert.InRange(onMap.X, 0, view.Map.Bounds.Width);
+				Assert.Equal(marker.Longitude, view.Map.ToLatLon(onMap).Longitude, 9);
+				Point pixel = MapTestSupport.InWindow(ui, view, onMap);
+				AColor fill = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(marker.Fill).Color;
+				AColor seen = MapTestSupport.At(frame, pixel.X, pixel.Y);
+				Assert.True(MapTestSupport.Near(fill, seen), $"Expected {fill} at {onMap}, got {seen}");
+				Assert.Equal(marker.Id, view.Map.MarkerAt(onMap));
+				Click(ui, view, onMap);
+				Assert.Equal(marker.Id, clicked[^1]);
+			}
+			Assert.Equal(2, view.Map.MarkersIn(new Rect(view.Map.Bounds.Size)).Count);
+			Point paper = MapTestSupport.InWindow(ui, view, view.Map.ToScreen(9.999, -179.999));
+			AColor background = MapTestSupport.At(frame, paper.X, paper.Y);
+			Assert.True(MapTestSupport.Near(background, AColor.FromRgb(FakeTiles.Paper.Red, FakeTiles.Paper.Green, FakeTiles.Paper.Blue), 30),
+				$"Expected a tile on the other bank, got {background}");
+		}
+	}
+
+	[AvaloniaTheory]
+	[InlineData(179.99999)]
+	[InlineData(539.99999)]
+	[InlineData(-180.00001)]
+	public void SnapAndHitUseTheClosestCopyOfEdgesVerticesAndMarkers(double lon)
+	{
+		using UiSession ui = new UiSession();
+		MapView view = MapTestSupport.ShowMap(ui);
+		MapCanvas map = view.Map;
+		map.SetView(10, 179.999, 16);
+		FeatureLayer data = new FeatureLayer("Lines", GeometryKind.Line);
+		Feature line = data.AddFeature(new WKTReader().Read("LINESTRING (-179.99995 9.999, -179.99995 10.001)"), 1);
+		map.ShowLayers(new object[] { new MapFeatureLayer { Key = "lines", Data = data } });
+		(double lat, double x, bool snapped) = map.SnapLatLon(10, lon);
+		Assert.True(snapped);
+		Assert.Equal(10, lat, 10);
+		Assert.Equal(-179.99995, x, 10);
+		Assert.Equal((10.001, -179.99995, true), map.SnapLatLon(10.001, lon));
+		Point middle = map.ToScreen(10, -179.99995);
+		Assert.Same(line, map.FeatureAt(middle)?.Feature);
+		Assert.Same(line, Assert.Single(map.FeaturesIn("lines", new Rect(middle - new Point(5, 5), new Size(10, 10)))));
+		map.Markers = new[] { new MapMarker(Guid.NewGuid(), 10, -179.9999, Avalonia.Media.Brushes.Red) };
+		// A real vertex takes precedence over the slightly closer edge.
+		Assert.Equal((10.0, -179.9999, true), map.SnapLatLon(10, lon));
 	}
 
 	[AvaloniaFact]

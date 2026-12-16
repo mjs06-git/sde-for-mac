@@ -26,6 +26,8 @@ public partial class MapView
 		{
 			layers = _vm.EditableLayers.Select(l => new { key = l.Key, name = l.Name }).ToArray(),
 			layerKey = _vm.EditLayer?.Key,
+			session = _vm.EditSessionId,
+			revision = _vm.Session?.Revision ?? 0,
 			tools = _vm.EditLayer == null ? [] : _vm.EditTools.Select(t => new { tool = t.Tool.ToString(), label = t.Label }).ToArray(),
 			tool = _vm.EditTool.ToString(),
 			snap = _vm.SnapToShapes,
@@ -40,17 +42,18 @@ public partial class MapView
 	}
 
 	/// <summary>The picked shape for the page: its corners, and the middle of each edge (found in metres, as Classic does).</summary>
-	private static object WebEditShape(Feature picked)
+	private object WebEditShape(Feature picked)
 	{
-		Geometry g = picked?.Geometry;
-		if (g == null || g.IsEmpty)
+		Geometry g = picked == null ? null : Surface.EditPaths;
+		GeometryKind kind = FeatureLayer.KindOf(g);
+		if (g == null || g.IsEmpty || kind == GeometryKind.Unknown)
 		{
 			return null;
 		}
 		return new
 		{
 			id = picked.Id,
-			kind = FeatureLayer.KindOf(g).ToString(),
+			kind = kind.ToString(),
 			vertices = GeometryEdit.Vertices(g).Select(v => new { part = v.Ref.Part, ring = v.Ref.Ring, index = v.Ref.Index, lat = v.At.Y, lon = v.At.X }).ToArray(),
 			mids = GeometryEdit.Edges(BuiltFeatureLayer.ToMetres(g)).Select(e =>
 			{
@@ -58,6 +61,24 @@ public partial class MapView
 				return new { part = e.From.Part, ring = e.From.Ring, index = e.From.Index, lat, lon };
 			}).ToArray(),
 		};
+	}
+
+	/// <summary>A late gesture must still refer to the session, layer and exact shape it began on.</summary>
+	private bool CurrentEditMessage(string type, JsonElement root)
+	{
+		if (_vm?.IsEdit != true || !root.TryGetProperty("editSession", out JsonElement session)
+			|| !session.TryGetGuid(out Guid id) || id != _vm.EditSessionId
+			|| !root.TryGetProperty("editLayer", out JsonElement layer) || layer.GetString() != _vm.EditLayer?.Key)
+		{
+			return false;
+		}
+		if (type is "editMoveVertex" or "editInsertVertex" or "editDeleteVertex" or "editMoveShape" or "editDeleteShape")
+		{
+			return PickedShape() != null && root.TryGetProperty("editFeature", out JsonElement feature)
+				&& feature.ValueKind == JsonValueKind.Number && feature.TryGetInt64(out long fid) && fid == _vm.EditFeature.Id
+				&& root.TryGetProperty("editRevision", out JsonElement revision) && revision.TryGetInt32(out int r) && r == _vm.Session?.Revision;
+		}
+		return true;
 	}
 
 	/// <summary>One of the page's edit messages; false when <paramref name="type"/> isn't one of them.</summary>
@@ -87,7 +108,10 @@ public partial class MapView
 				}
 				break;
 			case "editProbe":
-				WebSnapRing(SnapForEdit(root) is (double pLat, double pLon, true) ? (pLat, pLon) : null);
+				if (root.TryGetProperty("probe", out JsonElement probe) && probe.TryGetInt64(out long request))
+				{
+					WebSnapRing(SnapForEdit(root) is (double pLat, double pLon, true) ? (pLat, pLon) : null, request);
+				}
 				break;
 			case "editPick":
 				if (_vm.EditTool == MapEditTool.Change)
@@ -99,12 +123,7 @@ public partial class MapView
 				ChangeCorner(type, root);
 				break;
 			case "editMoveShape":
-				if (PickedShape() is Geometry shape && TryLatLon(root, out LatLon from, "fromLat", "fromLon") && TryLatLon(root, out LatLon to, "toLat", "toLon"))
-				{
-					(double x1, double y1) = WebMercator.ToMetres(from.Longitude, from.Latitude);
-					(double x2, double y2) = WebMercator.ToMetres(to.Longitude, to.Latitude);
-					_vm.ChangeEditShape(BuiltFeatureLayer.ToWgs84(GeometryEdit.Translate(BuiltFeatureLayer.ToMetres(shape), x2 - x1, y2 - y1)), "Move shape");
-				}
+				MoveShape(root);
 				break;
 			case "editDeleteShape":
 				_vm.DeleteEditFeatureCommand.Execute(null);
@@ -127,13 +146,45 @@ public partial class MapView
 		return true;
 	}
 
+	private void MoveShape(JsonElement root)
+	{
+		if (PickedShape() is not Geometry { IsEmpty: false } shape)
+		{
+			return;
+		}
+		if (FeatureLayer.KindOf(shape) == GeometryKind.Unknown)
+		{
+			_vm.Message = "This type of shape can't be moved on the map.";
+			return;
+		}
+		if (!TryLatLon(root, out LatLon from, "fromLat", "fromLon", continuous: true)
+			|| !TryLatLon(root, out LatLon to, "toLat", "toLon", continuous: true)
+			|| Math.Abs(to.Longitude - from.Longitude) > 360)
+		{
+			_vm.Message = "The drop is outside the supported map area.";
+			return;
+		}
+		try
+		{
+			double y1 = WebMercator.ToMetres(0, from.Latitude).Y;
+			double y2 = WebMercator.ToMetres(0, to.Latitude).Y;
+			Geometry moved = MapDateLine.Move(shape, to.Longitude - from.Longitude, y2 - y1);
+			_vm.ChangeEditShape(moved, "Move shape");
+		}
+		catch (Exception ex) when (ex is ArgumentException or TopologyException)
+		{
+			_vm.Message = "Couldn't move this shape. " + ex.Message;
+		}
+		QueueWebPush();
+	}
+
 	/// <summary>The shape picked to change, or null (not while a drawing tool is chosen).</summary>
 	private Geometry PickedShape() => _vm.EditTool == MapEditTool.Change ? _vm.EditFeature?.Geometry : null;
 
 	/// <summary>A corner of the picked shape moved, added on an edge (after the corner named) or taken away.</summary>
 	private void ChangeCorner(string type, JsonElement root)
 	{
-		if (PickedShape() is not Geometry shape)
+		if (PickedShape() == null || Surface.EditPaths is not Geometry shape)
 		{
 			return;
 		}
@@ -153,8 +204,8 @@ public partial class MapView
 		}
 		bool moving = type == "editMoveVertex";
 		(double lat, double lon, _) = Surface.SnapLatLon(dropped.Latitude, dropped.Longitude, onPicked: true, moving ? at : null);
-		Coordinate to = new Coordinate(lon, lat);
-		_vm.ChangeEditShape(moving ? GeometryEdit.MoveVertex(shape, at, to) : GeometryEdit.InsertVertex(shape, at, to), moving ? "Move corner" : "Add corner");
+		Surface.ChangeCorner(at, new Coordinate(lon, lat), moving);
+		QueueWebPush();
 	}
 
 	/// <summary>The message's "lat" and "lon" snapped as a click on the Classic map would be, or null when they aren't a valid position.</summary>
@@ -162,13 +213,13 @@ public partial class MapView
 		TryLatLon(root, out LatLon at) ? Surface.SnapLatLon(at.Latitude, at.Longitude) : null;
 
 	/// <summary>Tells the page where the snapping ring goes (null: nowhere).</summary>
-	private void WebSnapRing((double Latitude, double Longitude)? at)
+	private void WebSnapRing((double Latitude, double Longitude)? at, long request)
 	{
 		if (IsWebMapActive && _webJsReady)
 		{
 			WebMap.ExecuteScript(at is (double lat, double lon)
-				? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"window.sdeMap && window.sdeMap.showSnap({lat:R},{lon:R});")
-				: "window.sdeMap && window.sdeMap.showSnap(null);");
+				? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"window.sdeMap && window.sdeMap.showSnap({lat:R},{lon:R},{request});")
+				: FormattableString.Invariant($"window.sdeMap && window.sdeMap.showSnap(null,null,{request});"));
 		}
 	}
 

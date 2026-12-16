@@ -35,6 +35,7 @@ public partial class MapView
 	private bool _webSupported;
 	private bool _preferWebMap = true;
 	private bool _webJsReady;
+	private bool _restoreWebViewport;
 	private bool _webPushQueued;
 	private int _rasterRevision;
 	private List<(string Key, byte[] Png)> _lastRasterRefs = new();
@@ -52,6 +53,7 @@ public partial class MapView
 
 	private void InitWebMapHooks()
 	{
+		WebMap.EnableScriptMessages = true;
 		WebMap.MessageReceived += OnWebMessage;
 		WebMap.LoadFailed += why => FallBackToClassic(why);
 		AttachedToVisualTree += OnMapAttachedToVisualTree;
@@ -106,14 +108,15 @@ public partial class MapView
 		UpdateWebMapModeVisuals();
 		if (IsWebMapActive)
 		{
+			_restoreWebViewport = true;
 			_ = EnsureWebServerAndLoadAsync();
 			QueueWebPush();
-			SyncWebMapViewportFromSurface();
 		}
 		else if (!_preferWebMap)
 		{
 			// Classic chosen: free the web page, its GPU memory and the loopback server rather than keep them idle.
 			StopWebServer();
+			OnViewChanged();
 		}
 	}
 
@@ -131,6 +134,7 @@ public partial class MapView
 		_preferWebMap = false;
 		StopWebServer();
 		UpdateWebMapModeVisuals();
+		OnViewChanged();
 		_hostWindow?.Notify(
 			"Showing the Classic Map",
 			$"The interactive map stopped because {why}. To try it again, choose More ▸ Interactive Map.",
@@ -181,6 +185,7 @@ public partial class MapView
 			}
 			_webServer = server;
 			_webServer.Tiles = _vm?.Tiles;
+			WebMap.AllowedUrl = new Uri(_webServer.EntryUrl);
 			// No load timeout: WebKit pauses drawing in a window behind others, so a slow "ready" isn't a broken map.
 			WebMap.Navigate(_webServer.EntryUrl);
 		}
@@ -214,6 +219,7 @@ public partial class MapView
 		WebMapBackdrop.Source = null;
 		_backdropBitmap?.Dispose();
 		_backdropBitmap = null;
+		WebMap.AllowedUrl = null;
 		WebMap.Navigate("about:blank");
 		MapWebServer server = _webServer;
 		_webServer = null;
@@ -516,12 +522,20 @@ public partial class MapView
 			{
 				(double minLon, double minLat) = WebMercator.FromMetres(r.MinX, r.MinY);
 				(double maxLon, double maxLat) = WebMercator.FromMetres(r.MaxX, r.MaxY);
+				// MapLibre assigns the entire image to a tile based on its midpoint. Keep that tile in the
+				// canonical world while letting the image extend across the seam.
+				double middle = (minLon + maxLon) / 2;
+				double shift = MapDateLine.Wrap(middle) - middle;
+				if (middle + shift == 180)
+				{
+					shift -= 360;
+				}
 				return new
 				{
 					key = r.Key,
-					minLon,
+					minLon = minLon + shift,
 					minLat,
-					maxLon,
+					maxLon = maxLon + shift,
 					maxLat,
 					opacity = r.Opacity,
 					rev = _rasterRevision,
@@ -655,25 +669,26 @@ public partial class MapView
 		}
 	}
 
-	private Feature FindFeature(string layerKey, long id)
-	{
-		MapFeatureLayer layer = _vm?.MapLayers().OfType<MapFeatureLayer>().FirstOrDefault(l => l.Key == layerKey);
-		if (layer?.Data == null)
-		{
-			return null;
-		}
-		return layer.Data.Features.FirstOrDefault(f => f.Id == id)
-			?? layer.Edits?.Drawn?.FirstOrDefault(f => f.Id == id);
-	}
+	private Feature FindFeature(string layerKey, long id) => FindFeatures(layerKey, new HashSet<long> { id }).FirstOrDefault();
 
 	private List<Feature> FindFeatures(string layerKey, HashSet<long> ids)
 	{
 		MapFeatureLayer layer = _vm?.MapLayers().OfType<MapFeatureLayer>().FirstOrDefault(l => l.Key == layerKey);
+		return VisibleFeatures(layer, ids);
+	}
+
+	/// <summary>Resolves page hit IDs against the features currently drawn, including unsaved edits.</summary>
+	internal static List<Feature> VisibleFeatures(MapFeatureLayer layer, HashSet<long> ids)
+	{
 		if (layer?.Data == null || ids.Count == 0)
 		{
 			return new List<Feature>();
 		}
-		return layer.Data.Features.Where(f => ids.Contains(f.Id)).ToList();
+		List<Feature> drawn = layer.Edits?.Drawn?.Where(f => ids.Contains(f.Id)).ToList() ?? new List<Feature>();
+		HashSet<long> replaced = drawn.Select(f => f.Id).ToHashSet();
+		HashSet<long> hidden = layer.Edits?.Hidden?.ToHashSet() ?? new HashSet<long>();
+		drawn.AddRange(layer.Data.Features.Where(f => ids.Contains(f.Id) && !hidden.Contains(f.Id) && !replaced.Contains(f.Id)));
+		return drawn;
 	}
 
 	private static int SeverityOf(DeterminationClass c) => c switch
