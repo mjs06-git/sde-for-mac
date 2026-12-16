@@ -19,6 +19,11 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
 - The UI tests render the real windows off-screen. On macOS they refresh `docs/screenshots/`; restore those files
   unless your change is meant to alter the UI. New PNGs there are ignored by git, so add a new screenshot the guides
   use with `git add -f`.
+- On each platform, CI splits UI tests between two runners. Each runs two isolated processes so Avalonia has a
+  separate UI thread in each. To reproduce a runner from the repository root, build with
+  `dotnet build tests/Sde.App.Tests -c Release`, then run `python3 tools/ci_ui_tests.py 1` for `ui-1` or
+  `python3 tools/ci_ui_tests.py 2` for `ui-2`. The script discovers new tests automatically, keeps theory cases
+  together and writes a TRX file per process to `TestResults/`. CI leaves tests marked `Category=Slow` to local runs.
 - The image regression tests (`tests/Sde.App.Tests/SnapshotTests.cs`) compare renders of Structures, the editor's
   Result step, Review, Summary, the Bulk Edit sheet and the component gallery with the PNGs in
   `tests/Sde.App.Tests/Baselines/`, in light, dark, high contrast, Compact, Larger Text and the 1100 by 680 minimum
