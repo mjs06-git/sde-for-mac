@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Sde.App.Services;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
@@ -39,6 +41,35 @@ public class FieldDataInUiTests
 		return path;
 	}
 
+	private static async Task<EcImportSheetViewModel> WaitForCertificateSheet(UiSession ui, Task import)
+	{
+		// The PDF worker can finish before the UI continuation opens the sheet.
+		SheetHost sheets = ui.Main.Sheets;
+		TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		void OnChanged(object sender, PropertyChangedEventArgs e)
+		{
+			if (e.PropertyName == nameof(SheetHost.Current) && sheets.Current != null)
+			{
+				opened.TrySetResult();
+			}
+		}
+		sheets.PropertyChanged += OnChanged;
+		try
+		{
+			if (sheets.Current == null)
+			{
+				Task first = await Task.WhenAny(opened.Task, import).WaitAsync(TimeSpan.FromSeconds(30));
+				await first;
+			}
+		}
+		finally
+		{
+			sheets.PropertyChanged -= OnChanged;
+		}
+		ui.Pump();
+		return Assert.IsType<EcImportSheetViewModel>(sheets.Current);
+	}
+
 	[AvaloniaFact]
 	public async Task ElevationCertificate_TheTickedValuesReachTheEditor_AndThePdfIsKept()
 	{
@@ -51,8 +82,7 @@ public class FieldDataInUiTests
 
 		ui.Dialogs.Answers.Enqueue(new[] { Pdf(ui, "ec.pdf", EcTestForms.Xfa(EcTestForms.Datasets(EcTestForms.FilledValues()))) });
 		Task import = editor.ImportElevationCertificateCommand.ExecuteAsync(null);
-		ui.Pump();
-		EcImportSheetViewModel sheet = Assert.IsType<EcImportSheetViewModel>(ui.Main.Sheets.Current);
+		EcImportSheetViewModel sheet = await WaitForCertificateSheet(ui, import);
 		Assert.True(sheet.CanRead);
 		Assert.True(sheet.HasAddressWarning);   // the made-up certificate is for 123 Example Road
 		EcRowViewModel bfe = Assert.Single(sheet.Rows, r => r.Key == "Property.BFE");
@@ -82,8 +112,7 @@ public class FieldDataInUiTests
 		ui.Pump();
 		ui.Dialogs.Answers.Enqueue(new[] { Pdf(ui, "scan.pdf", EcTestForms.Plain()) });
 		Task import = ui.Main.Editor.ImportElevationCertificateCommand.ExecuteAsync(null);
-		ui.Pump();
-		EcImportSheetViewModel sheet = Assert.IsType<EcImportSheetViewModel>(ui.Main.Sheets.Current);
+		EcImportSheetViewModel sheet = await WaitForCertificateSheet(ui, import);
 		Assert.True(sheet.IsEntrySheet);
 		Assert.Equal(EcImport.EntryKeys, sheet.Rows.Select(r => r.Key));
 
