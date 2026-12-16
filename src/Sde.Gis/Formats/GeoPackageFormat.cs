@@ -78,7 +78,7 @@ public static class GeoPackageFormat
 	}
 
 	/// <summary>Creates a feature table for a layer, inserts its features (keeping their ids when positive), indexes it and records its extent.</summary>
-	internal static string WriteFeatureTable(SqliteConnection c, SqliteTransaction tx, string table, FeatureLayer layer, string description)
+	internal static List<long> WriteFeatureTable(SqliteConnection c, SqliteTransaction tx, string table, FeatureLayer layer, string description)
 	{
 		string geometryType = GeoPackageDb.TypeNameFor(layer);
 		List<string> columns = GeoPackageDb.ColumnNames(layer.Fields);
@@ -86,10 +86,10 @@ public static class GeoPackageFormat
 		bool keepIds = CanKeepIds(layer.Features);
 		List<GeoPackageDb.RtreeEntry> entries = new List<GeoPackageDb.RtreeEntry>(layer.Features.Count);
 		Envelope extent = new Envelope();
-		GeoPackageDb.InsertFeatures(c, tx, table, layer.Fields, columns, geometryType, layer.Features, keepIds, entries, extent);
+		List<long> ids = GeoPackageDb.InsertFeatures(c, tx, table, layer.Fields, columns, geometryType, layer.Features, keepIds, entries, extent);
 		GeoPackageDb.CreateSpatialIndex(c, tx, table, entries);
 		GeoPackageDb.UpdateContents(c, tx, table, extent);
-		return geometryType;
+		return ids;
 	}
 
 	private static bool CanKeepIds(List<Feature> features)

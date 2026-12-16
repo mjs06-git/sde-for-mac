@@ -17,13 +17,138 @@ public class GeoTiffTests
 
 	private static double Linear(int c, int r) => 10 * r + c;
 
+	private static void SetLongTag(string path, ushort tag, uint value)
+	{
+		byte[] bytes = File.ReadAllBytes(path);
+		int ifd = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(4));
+		int count = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(ifd));
+		for (int i = 0; i < count; i++)
+		{
+			int entry = ifd + 2 + i * 12;
+			if (BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(entry)) == tag)
+			{
+				BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(entry + 2), 4);
+				BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(entry + 8), value);
+				File.WriteAllBytes(path, bytes);
+				return;
+			}
+		}
+		Assert.Fail($"Missing tag {tag}.");
+	}
+
+	[Theory]
+	[InlineData(0, false, false)]
+	[InlineData(16, true, false)]
+	[InlineData(0, false, true)]
+	[InlineData(16, false, true)]
+	public void DirectoryAndEncodedLimits_AreIndependentOfDecodedSize(int tile, bool bigEndian, bool bigTiff)
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("blocks.tif");
+		Write(path, 16, 32, Linear, OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 },
+			compression: Compression.ADOBE_DEFLATE, tile: tile, bigEndian: bigEndian, rowsPerStrip: 16, bigTiff: bigTiff);
+		using (FileStream input = File.OpenRead(path))
+		{
+			Assert.Throws<GisException>(() => TiffDirectoryLimits.Check(input, path, maxBlocks: 1));
+			input.Position = 0;
+			TiffDirectoryLimits.Check(input, path, maxBlocks: 2);
+		}
+		using GeoTiffRaster limited = GeoTiffRaster.Open(path, encodedLimit: 1);
+		Assert.Contains("encoded block", Assert.Throws<GisException>(() => limited.ValueAt(3, 16)).Message);
+		using GeoTiffRaster normal = GeoTiffRaster.Open(path);
+		Assert.Equal(163, normal.ValueAt(3, 16));
+	}
+
+	[Theory]
+	[InlineData("")] // no header
+	[InlineData("4949000008000000")] // unknown version
+	[InlineData("49492B0008000000")] // truncated BigTIFF
+	[InlineData("49492A00FFFFFFFF")] // directory outside the file
+	[InlineData("49492A0008000000FFFF")] // excessive entry count
+	[InlineData("49492A000800000001000E010200FFFFFFFF00000000")] // oversized image description
+	[InlineData("49492A00080000000100000104000200000000000000")] // width must be scalar
+	public void InvalidDirectoryRefusedBeforeOpeningTheDecoder(string hex)
+	{
+		using MemoryStream input = new MemoryStream(Convert.FromHexString(hex));
+		Assert.Throws<GisException>(() => TiffDirectoryLimits.Check(input, "directory.tif"));
+	}
+
+	[Fact]
+	public void DirectorySize_IncludesBlocksImpliedByTheGrid()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = OhioGrid(temp);
+		SetLongTag(path, 257, 6);
+		using FileStream input = File.OpenRead(path);
+		Assert.Throws<GisException>(() => TiffDirectoryLimits.Check(input, path, maxBlocks: 2));
+	}
+
+	[Fact]
+	public void SingleLargeByteStrip_FitsTheDecodedCache()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("large.tif");
+		Write(path, 2048, 1025, (_, _) => 20, OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 },
+			bits: 8, format: SampleFormat.UINT, compression: Compression.ADOBE_DEFLATE, rowsPerStrip: 1025);
+		using GeoTiffRaster grid = GeoTiffRaster.Open(path);
+		Assert.Equal(20, grid.ValueAt(2047, 1024));
+	}
+
+	[Fact]
+	public void ExcessiveStripDimensions_AreRejectedBeforeAllocation()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = OhioGrid(temp);
+		SetLongTag(path, 256, 3000000);
+		Assert.Throws<GisException>(() => GeoTiffRaster.Open(path));
+	}
+
+	[Fact]
+	public void InvalidStripAndTileDimensions_AreRejected()
+	{
+		using TempFolder temp = new TempFolder();
+		string strip = OhioGrid(temp);
+		SetLongTag(strip, 278, 0);
+		Assert.Throws<GisException>(() => GeoTiffRaster.Open(strip));
+		string tile = temp.Path("tile.tif");
+		Write(tile, 16, 16, Linear, OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 }, tile: 16);
+		SetLongTag(tile, 322, 65536);
+		SetLongTag(tile, 323, 65536);
+		Assert.Throws<GisException>(() => GeoTiffRaster.Open(tile));
+	}
+
+	[Fact]
+	public void AllOnesRowsPerStrip_MeansTheWholeImage()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("single.tif");
+		Write(path, 4, 1, Linear, OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 });
+		SetLongTag(path, 278, uint.MaxValue);
+		using GeoTiffRaster grid = GeoTiffRaster.Open(path);
+		Assert.Equal(3, grid.ValueAt(3, 0));
+	}
+
+	[Fact]
+	public void TruncatedStrip_IsNotReadAsZeroCells()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("short.tif");
+		Write(path, 4, 1, Linear, OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 }, compression: Compression.ADOBE_DEFLATE);
+		SetLongTag(path, 279, 4);
+		Assert.Throws<GisException>(() =>
+		{
+			using GeoTiffRaster grid = GeoTiffRaster.Open(path);
+			grid.ValueAt(3, 0);
+		});
+	}
+
 	/// <summary>Writes a one-band GeoTIFF with LibTiff.NET.</summary>
 	private static void Write(string path, int width, int height, Func<int, int, double> value, short[] geoKeys, double[] tiepoint, double[] scale,
 		int bits = 32, SampleFormat format = SampleFormat.IEEEFP, Compression compression = Compression.NONE, int tile = 0, string noData = null,
-		bool bigEndian = false, bool predictor = false, int samples = 1)
+		bool bigEndian = false, bool predictor = false, int samples = 1, int rowsPerStrip = 2, bool bigTiff = false)
 	{
 		GeoTiffTags.EnsureRegistered();
-		using Tiff t = Tiff.Open(path, bigEndian ? "wb" : "wl");
+		using Tiff t = Tiff.Open(path, (bigEndian ? "wb" : "wl") + (bigTiff ? "8" : ""));
 		t.SetField(TiffTag.IMAGEWIDTH, width);
 		t.SetField(TiffTag.IMAGELENGTH, height);
 		t.SetField(TiffTag.BITSPERSAMPLE, bits);
@@ -43,7 +168,7 @@ public class GeoTiffTests
 		}
 		else
 		{
-			t.SetField(TiffTag.ROWSPERSTRIP, 2);
+			t.SetField(TiffTag.ROWSPERSTRIP, rowsPerStrip);
 		}
 		t.SetField(GeoTiffTags.ModelPixelScale, 3, scale);
 		t.SetField(GeoTiffTags.ModelTiepoint, 6, tiepoint);
@@ -269,11 +394,65 @@ public class GeoTiffTests
 		new[] { 740.5f, 741f, float.NaN, 742.25f, float.NaN, 743f }, new Sde.Core.Depth.EstimateConfidence[6], "NAVD88", 4, 0);
 
 	[Fact]
+	public void FailedWrite_PreservesExistingFileAndCleansTemporaryFile()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("surface.tif");
+		File.WriteAllText(path, "existing file");
+		Sde.Gis.Analysis.WaterSurfaceGrid broken = new Sde.Gis.Analysis.WaterSurfaceGrid(3, 2, 0, 0, 1, 1,
+			new float[3], new Sde.Core.Depth.EstimateConfidence[3], null, 0, 0);
+		Assert.ThrowsAny<Exception>(() => GeoTiffWriter.Write(path, broken));
+		Assert.Equal("existing file", File.ReadAllText(path));
+		Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)));
+	}
+
+	[Theory]
+	[InlineData(7)]
+	[InlineData(226)]
+	public void FailedDirectoryWrite_PreservesExistingGeoTiffAndCleansTemporaryFile(int nameLength)
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path(new string('a', nameLength) + ".tif");
+		File.WriteAllText(path, "previous");
+		GeoTiffWriter.Write(path, SampleSurface());
+		byte[] original = File.ReadAllBytes(path);
+		bool reachedDirectory = false;
+		GisException error = Assert.Throws<GisException>(() => GeoTiffWriter.Write(path, SampleSurface(), t =>
+		{
+			reachedDirectory = true;
+			Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path), ".sde-grid-*.tmp"));
+			return false;
+		}));
+		Assert.True(reachedDirectory);
+		Assert.Equal("Couldn't write the GeoTIFF.", error.Message);
+		Assert.Equal(original, File.ReadAllBytes(path));
+		Assert.Equal(new[] { path }, Directory.GetFiles(Path.GetDirectoryName(path)));
+		using GeoTiffRaster existing = GeoTiffRaster.Open(path);
+		Assert.Equal(740.5, existing.ValueAt(0, 0));
+	}
+
+	[Theory]
+	[InlineData(180)]
+	[InlineData(-180)]
+	public void GeographicGridAtTheDateLine_SamplesBothCanonicalBanks(double centre)
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("wrapped.tif");
+		GeoTiffWriter.Write(path, new Sde.Gis.Analysis.WaterSurfaceGrid(2, 1, centre - 1, 9, centre + 1, 10,
+			new[] { 10f, 20f }, new Sde.Core.Depth.EstimateConfidence[2], "NAVD88", 2, 0));
+		using GeoTiffRaster grid = GeoTiffRaster.Open(path);
+		Assert.Equal(10, grid.Sample(179.5, 9.5));
+		Assert.Equal(20, grid.Sample(-179.5, 9.5));
+		Assert.Null(grid.Sample(0, 9.5));
+	}
+
+	[Fact]
 	public void WrittenWaterSurface_ReadsBackWithTheSameValuesBoundsAndNoData()
 	{
 		using TempFolder temp = new TempFolder();
 		string path = temp.Path("surface.tif");
 		Sde.Gis.Analysis.WaterSurfaceGrid surface = SampleSurface();
+		File.WriteAllText(path, "old file");
 		GeoTiffWriter.Write(path, surface);
 
 		using GeoTiffRaster grid = GeoTiffRaster.Open(path);

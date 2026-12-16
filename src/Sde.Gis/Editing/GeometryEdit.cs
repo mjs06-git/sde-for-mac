@@ -65,14 +65,12 @@ public static class GeometryEdit
 		switch (g)
 		{
 			case Point p:
-				CoordinateSequence ps = p.CoordinateSequence;
-				visit(new VertexRef(0, 0, 0), ps.GetX(0), ps.GetY(0));
+				ScanSequenceVertices(0, 0, p.CoordinateSequence, closedRing: false, visit);
 				break;
 			case MultiPoint mp:
 				for (int part = 0; part < mp.NumGeometries; part++)
 				{
-					CoordinateSequence s = ((Point)mp.GetGeometryN(part)).CoordinateSequence;
-					visit(new VertexRef(part, 0, 0), s.GetX(0), s.GetY(0));
+					ScanSequenceVertices(part, 0, ((Point)mp.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
 				}
 				break;
 			case LineString line:
@@ -211,7 +209,7 @@ public static class GeometryEdit
 				if (part == 0 && ring == 0)
 				{
 					seq = p.CoordinateSequence;
-					count = 1;
+					count = seq.Count;
 					return true;
 				}
 				return false;
@@ -219,7 +217,7 @@ public static class GeometryEdit
 				if (part < mp.NumGeometries && ring == 0)
 				{
 					seq = ((Point)mp.GetGeometryN(part)).CoordinateSequence;
-					count = 1;
+					count = seq.Count;
 					return true;
 				}
 				return false;
@@ -420,10 +418,10 @@ public static class GeometryEdit
 			switch (g)
 			{
 				case Point p:
-					return new Shape(ShapeKind.Point, false, new List<List<Coordinate[]>> { new List<Coordinate[]> { new[] { p.Coordinate.Copy() } } });
+					return new Shape(ShapeKind.Point, false, new List<List<Coordinate[]>> { new List<Coordinate[]> { CopyPoint(p) } });
 				case MultiPoint mp:
 					return new Shape(ShapeKind.Point, true, Enumerable.Range(0, mp.NumGeometries)
-						.Select(i => new List<Coordinate[]> { new[] { mp.GetGeometryN(i).Coordinate.Copy() } }).ToList());
+						.Select(i => new List<Coordinate[]> { CopyPoint((Point)mp.GetGeometryN(i)) }).ToList());
 				case LineString line:
 					return new Shape(ShapeKind.Line, false, new List<List<Coordinate[]>> { new List<Coordinate[]> { Copy(line.Coordinates) } });
 				case MultiLineString ml:
@@ -439,6 +437,8 @@ public static class GeometryEdit
 		}
 
 		private static Coordinate[] Copy(Coordinate[] coords) => coords.Select(c => new Coordinate(c.X, c.Y)).ToArray();
+
+		private static Coordinate[] CopyPoint(Point point) => point.IsEmpty ? Array.Empty<Coordinate>() : new[] { point.Coordinate.Copy() };
 
 		/// <summary>The outer ring then the holes, each without its closing coordinate.</summary>
 		private static List<Coordinate[]> Rings(Polygon polygon)
@@ -457,7 +457,7 @@ public static class GeometryEdit
 			return ring.Take(n).Select(c => new Coordinate(c.X, c.Y)).ToArray();
 		}
 
-		private static Coordinate[] Close(Coordinate[] ring) => ring.Append(new Coordinate(ring[0].X, ring[0].Y)).ToArray();
+		private static Coordinate[] Close(Coordinate[] ring) => ring.Length == 0 ? ring : ring.Append(new Coordinate(ring[0].X, ring[0].Y)).ToArray();
 
 		public Geometry Build(GeometryFactory factory)
 		{
@@ -465,7 +465,7 @@ public static class GeometryEdit
 			switch (Kind)
 			{
 				case ShapeKind.Point:
-					Point[] points = Parts.Select(p => factory.CreatePoint(p[0][0])).ToArray();
+					Point[] points = Parts.Select(p => factory.CreatePoint(p[0].FirstOrDefault())).ToArray();
 					return Multi ? factory.CreateMultiPoint(points) : points[0];
 				case ShapeKind.Line:
 					LineString[] lines = Parts.Select(p => factory.CreateLineString(p[0])).ToArray();

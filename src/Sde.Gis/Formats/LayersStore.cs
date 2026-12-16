@@ -229,7 +229,8 @@ public sealed class LayersStore
 		{
 			throw new GisException($"The name {table} is already used inside the map layers file.", table);
 		}
-		GeoPackageFormat.WriteFeatureTable(c, tx, table, layer, description);
+		List<long> ids = GeoPackageFormat.WriteFeatureTable(c, tx, table, layer, description);
+		UpdateCuts(c, tx, table, null, layer, ids);
 		tx.Commit();
 		return Find(c, null, table);
 	}
@@ -244,6 +245,7 @@ public sealed class LayersStore
 			return false;
 		}
 		GeoPackageDb.DropFeatureTable(c, tx, table);
+		UpdateCuts(c, tx, table, null);
 		tx.Commit();
 		return true;
 	}
@@ -253,7 +255,7 @@ public sealed class LayersStore
 	{
 		using SqliteConnection c = Connect();
 		GeoPackageTableInfo info = Require(c, table);
-		return GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84);
+		return ReadCuts(c, info.Name, GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84));
 	}
 
 	/// <summary>
@@ -279,7 +281,7 @@ public sealed class LayersStore
 			layer = GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84);
 			layer.Features.RemoveAll(f => f.Geometry == null || !f.Geometry.EnvelopeInternal.Intersects(bbox));
 		}
-		return layer;
+		return ReadCuts(c, info.Name, layer);
 	}
 
 	/// <summary>One feature by id, or null.</summary>
@@ -288,15 +290,17 @@ public sealed class LayersStore
 		using SqliteConnection c = Connect();
 		GeoPackageTableInfo info = Require(c, table);
 		FeatureLayer layer = GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84, $"t.{GeoPackageDb.Quote(GeoPackageDb.FidColumn)} = $id", false, ("$id", id));
-		return layer.Features.FirstOrDefault();
+		return ReadCuts(c, info.Name, layer).Features.FirstOrDefault();
 	}
 
 	/// <summary>
 	/// Inserts, updates and deletes features in one transaction: either every change is saved or none is. Geometries
 	/// (WGS 84) are fitted to the table's geometry type; values are matched to columns by field name. Throws
 	/// <see cref="GisException"/> when an update or delete names a feature that isn't there or a geometry doesn't fit.
+	/// With <paramref name="allowLineAndPolygonParts"/>, a split line or polygon may widen a single-part column
+	/// to GEOMETRY so both its existing single-part features and the new multipart feature remain valid.
 	/// </summary>
-	public FeatureEditResult ApplyEdits(string table, FeatureEdits edits)
+	public FeatureEditResult ApplyEdits(string table, FeatureEdits edits, bool allowLineAndPolygonParts = false)
 	{
 		ArgumentNullException.ThrowIfNull(edits);
 		FeatureEditResult result = new FeatureEditResult();
@@ -307,6 +311,18 @@ public sealed class LayersStore
 		using SqliteConnection c = Connect();
 		using SqliteTransaction tx = c.BeginTransaction();
 		GeoPackageTableInfo info = Require(c, table, tx);
+		string geometryType = info.GeometryType;
+		if (allowLineAndPolygonParts && NeedsMultipartColumn(geometryType, edits.Updates.Concat(edits.Inserts)))
+		{
+			// Validate the feature family before widening. Both the declaration and the feature edits commit together.
+			foreach (Feature feature in edits.Updates.Concat(edits.Inserts))
+			{
+				GeoPackageDb.Coerce(feature.Geometry, "MULTI" + geometryType);
+			}
+			geometryType = "GEOMETRY";
+			GeoPackageDb.Execute(c, tx, "UPDATE gpkg_geometry_columns SET geometry_type_name = $type WHERE table_name = $name",
+				("$type", geometryType), ("$name", info.Name));
+		}
 		(FieldList fields, List<string> columns, string fidColumn) = GeoPackageDb.ReadColumns(c, tx, info.Name, info.GeometryColumn);
 		string fid = GeoPackageDb.Quote(fidColumn ?? GeoPackageDb.FidColumn);
 		string t = GeoPackageDb.Quote(info.Name);
@@ -351,7 +367,7 @@ public sealed class LayersStore
 			foreach (Feature feature in edits.Updates)
 			{
 				id.Value = feature.Id;
-				Geometry g = GeoPackageDb.Coerce(feature.Geometry, info.GeometryType);
+				Geometry g = GeoPackageDb.Coerce(feature.Geometry, geometryType);
 				geom.Value = g == null ? DBNull.Value : GeoPackageGeometry.Write(g);
 				for (int i = 0; i < columns.Count; i++)
 				{
@@ -376,7 +392,7 @@ public sealed class LayersStore
 				}
 				return copy;
 			}).ToList();
-			List<long> ids = GeoPackageDb.InsertFeatures(c, tx, info.Name, fields, columns, info.GeometryType, converted);
+			List<long> ids = GeoPackageDb.InsertFeatures(c, tx, info.Name, fields, columns, geometryType, converted);
 			result.InsertedIds.AddRange(ids);
 			for (int i = 0; i < ids.Count; i++)
 			{
@@ -384,10 +400,93 @@ public sealed class LayersStore
 			}
 		}
 
+		UpdateCuts(c, tx, info.Name, edits);
 		GeoPackageDb.UpdateContents(c, tx, info.Name);
 		tx.Commit();
 		return result;
 	}
+
+	// Keep the standard geometry column usable by other GIS applications. Only actual splits need
+	// extra information, in the existing SDE metadata row, committed with the matching feature edits.
+	private static string CutPrefix(string table) => "DateLineCut/" + table.ToLowerInvariant() + "/";
+
+	private static FeatureLayer ReadCuts(SqliteConnection c, string table, FeatureLayer layer)
+	{
+		string prefix = CutPrefix(table);
+		Dictionary<string, string> metadata = ReadMetadata(c, null);
+		foreach (Feature feature in layer.Features)
+		{
+			if (feature.Geometry is MultiPolygon or MultiLineString
+				&& metadata.TryGetValue(prefix + feature.Id.ToString(CultureInfo.InvariantCulture), out string json) && json != null)
+			{
+				try
+				{
+					feature.Geometry.UserData = JsonSerializer.Deserialize<DateLineCut>(json);
+				}
+				catch (JsonException)
+				{
+					// Optional editing metadata. The geometry column is authoritative.
+				}
+			}
+		}
+		return layer;
+	}
+
+	private static void UpdateCuts(SqliteConnection c, SqliteTransaction tx, string table, FeatureEdits edits, FeatureLayer replacement = null, List<long> ids = null)
+	{
+		string prefix = CutPrefix(table);
+		Dictionary<string, string> all = ReadMetadata(c, tx);
+		bool changed = false;
+		if (edits == null)
+		{
+			foreach (string key in all.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+			{
+				changed |= all.Remove(key);
+			}
+			if (replacement != null)
+			{
+				for (int i = 0; i < replacement.Features.Count; i++)
+				{
+					if (replacement.Features[i].Geometry?.UserData is DateLineCut cut)
+					{
+						all[prefix + ids[i].ToString(CultureInfo.InvariantCulture)] = JsonSerializer.Serialize(cut);
+						changed = true;
+					}
+				}
+			}
+		}
+		else
+		{
+			foreach (long id in edits.Deletes)
+			{
+				changed |= all.Remove(prefix + id.ToString(CultureInfo.InvariantCulture));
+			}
+			foreach (Feature feature in edits.Inserts.Concat(edits.Updates))
+			{
+				string key = prefix + feature.Id.ToString(CultureInfo.InvariantCulture);
+				if (feature.Geometry?.UserData is DateLineCut cut)
+				{
+					all[key] = JsonSerializer.Serialize(cut);
+					changed = true;
+				}
+				else
+				{
+					changed |= all.Remove(key);
+				}
+			}
+		}
+		if (changed)
+		{
+			WriteMetadata(c, tx, all);
+		}
+	}
+
+	private static bool NeedsMultipartColumn(string type, IEnumerable<Feature> features) => type switch
+	{
+		"LINESTRING" => features.Any(f => f.Geometry is MultiLineString { NumGeometries: > 1 }),
+		"POLYGON" => features.Any(f => f.Geometry is MultiPolygon { NumGeometries: > 1 }),
+		_ => false
+	};
 
 	/// <summary>A value from SDE's metadata, or null.</summary>
 	public string GetMetadata(string key)
@@ -448,6 +547,11 @@ public sealed class LayersStore
 		{
 			all[key] = value;
 		}
+		WriteMetadata(c, tx, all);
+	}
+
+	private static void WriteMetadata(SqliteConnection c, SqliteTransaction tx, Dictionary<string, string> all)
+	{
 		string json = JsonSerializer.Serialize(all);
 		object id = GeoPackageDb.Scalar(c, tx, "SELECT id FROM gpkg_metadata WHERE md_standard_uri = $u ORDER BY id LIMIT 1", ("$u", MetadataStandardUri));
 		if (id != null)

@@ -95,8 +95,8 @@ public sealed class WaterSurfaceGrid
 /// <summary>
 /// Builds a water-surface elevation grid from high-water marks, cell by cell, with exactly the method and defaults used
 /// for a single structure: <see cref="HighWaterMarks.Estimate"/> (the nearest 5 marks within 1,000 m, weighted by
-/// quality divided by distance squared, distances on the sphere in metres, elevations in feet). So a cell centre and a
-/// structure at the same place get the same number.
+/// quality divided by distance squared, distances on the sphere in metres, elevations in feet). The grid uses a single
+/// datum for all cells. A structure estimate can use a different local datum when the marks mix datums.
 /// </summary>
 public static class DepthSurface
 {
@@ -151,10 +151,12 @@ public static class DepthSurface
 		int leftOut = usable.Count - chosen.Count;
 
 		// Only marks that can reach some cell matter: those within the radius of the extent.
+		double centerLon = west + (east - west) / 2;
 		List<HighWaterMark> near = chosen.Where(m =>
 		{
 			double lat = Math.Clamp(m.Latitude, south, north);
-			double lon = Math.Clamp(m.Longitude, west, east);
+			double markLon = m.Longitude + 360 * Math.Round((centerLon - m.Longitude) / 360);
+			double lon = Math.Clamp(markLon, west, east);
 			return GeoMath.Meters(m.Latitude, m.Longitude, lat, lon) <= o.RadiusMeters;
 		}).ToList();
 

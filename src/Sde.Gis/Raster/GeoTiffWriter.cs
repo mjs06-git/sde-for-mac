@@ -10,8 +10,35 @@ public static class GeoTiffWriter
 	private static readonly short[] GeoKeys = { 1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326 };
 
 	public static void Write(string path, WaterSurfaceGrid grid)
+		=> Write(path, grid, t => t.WriteDirectory());
+
+	internal static void Write(string path, WaterSurfaceGrid grid, Func<Tiff, bool> writeDirectory)
 	{
 		ArgumentNullException.ThrowIfNull(grid);
+		string destination = Path.GetFullPath(path);
+		string temp = Path.Combine(Path.GetDirectoryName(destination), ".sde-grid-" + Guid.NewGuid().ToString("N") + ".tmp");
+		try
+		{
+			WriteFile(temp, grid, writeDirectory);
+			File.Move(temp, destination, overwrite: true);
+		}
+		finally
+		{
+			try
+			{
+				File.Delete(temp);
+			}
+			catch (IOException)
+			{
+			}
+			catch (UnauthorizedAccessException)
+			{
+			}
+		}
+	}
+
+	private static void WriteFile(string path, WaterSurfaceGrid grid, Func<Tiff, bool> writeDirectory)
+	{
 		GeoTiffTags.EnsureRegistered();
 		GeoTiffTags.ClearErrors();
 		using Tiff t = Tiff.Open(path, "w") ?? throw new GisException("Couldn't write the GeoTIFF.", $"{path}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
@@ -38,6 +65,9 @@ public static class GeoTiffWriter
 				throw new GisException("Couldn't write the GeoTIFF.", $"{path}: row {r}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
 			}
 		}
-		t.WriteDirectory();
+		if (!writeDirectory(t))
+		{
+			throw new GisException("Couldn't write the GeoTIFF.", $"{path}: {string.Join("; ", GeoTiffTags.TakeErrors())}");
+		}
 	}
 }

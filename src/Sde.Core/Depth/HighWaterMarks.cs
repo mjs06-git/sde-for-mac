@@ -177,11 +177,15 @@ public static class HighWaterMarks
 	public static WaterSurfaceEstimate Estimate(IEnumerable<HighWaterMark> marks, double latitude, double longitude, HighWaterMarkOptions options = null)
 	{
 		HighWaterMarkOptions o = options ?? new HighWaterMarkOptions();
+		if (!GeoMath.HasValidCoordinates(latitude, longitude))
+		{
+			return EstimateFromInRange(new List<(HighWaterMark, double)>(), o);
+		}
 		List<(HighWaterMark Mark, double Meters, int Order)> hits = new List<(HighWaterMark, double, int)>();
 		int order = 0;
 		foreach (HighWaterMark m in marks ?? Enumerable.Empty<HighWaterMark>())
 		{
-			if (m != null && (m.Quality == null || m.Quality <= o.WorstQuality))
+			if (m != null && (m.Quality == null || m.Quality <= o.WorstQuality) && GeoMath.HasValidCoordinates(m.Latitude, m.Longitude))
 			{
 				double meters = GeoMath.Meters(latitude, longitude, m.Latitude, m.Longitude);
 				if (meters <= o.RadiusMeters)
@@ -326,8 +330,9 @@ public static class HighWaterMarks
 
 	/// <summary>
 	/// Checks each mark against the others: its elevation is estimated from every other mark with the same options
-	/// (never from itself), and the miss is the estimate minus what was measured. Marks in another datum are left out
-	/// as in <see cref="Estimate"/>. A mark misses when its miss is over <paramref name="toleranceFt"/>.
+	/// (never from itself), and the miss is the estimate minus what was measured. When the mark names its datum,
+	/// neighbors in a different known datum are left out before estimating. A mark misses when its miss is over
+	/// <paramref name="toleranceFt"/>.
 	/// </summary>
 	public static HighWaterMarkCheck Check(IReadOnlyList<HighWaterMark> marks, HighWaterMarkOptions options = null, decimal toleranceFt = 1.0m)
 	{
@@ -337,7 +342,7 @@ public static class HighWaterMarks
 		foreach (HighWaterMark m in all)
 		{
 			WaterSurfaceEstimate e = index.EstimateWithout(m);
-			if (e.ElevationFt == null || VerticalDatums.Differ(m.DatumName, e.DatumName))
+			if (e.ElevationFt == null)
 			{
 				rows.Add(new HighWaterMarkCheckRow(m, null, null, Array.Empty<UsedMark>(), false));   // nothing to compare it with in its own datum
 				continue;
@@ -460,11 +465,11 @@ public sealed class HighWaterMarkIndex
 			Math.Max(options.RadiusMeters, 1.0));
 	}
 
-	/// <summary>The estimate at a mark's own position from every other mark (never the mark itself).</summary>
+	/// <summary>The estimate at a mark's own position from the other marks compatible with its datum.</summary>
 	internal WaterSurfaceEstimate EstimateWithout(HighWaterMark mark)
 	{
 		List<(HighWaterMark Item, double Meters)> inRange = _index.Within(mark.Latitude, mark.Longitude, _options.RadiusMeters);
-		inRange.RemoveAll(x => ReferenceEquals(x.Item, mark));
+		inRange.RemoveAll(x => ReferenceEquals(x.Item, mark) || VerticalDatums.Differ(mark.DatumName, x.Item.DatumName));
 		return HighWaterMarks.EstimateFromInRange(inRange, _options);
 	}
 

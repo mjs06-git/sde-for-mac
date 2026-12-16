@@ -57,6 +57,11 @@ public static class VerticalDatums
 	/// </summary>
 	public static bool Differ(string first, string second)
 	{
+		// Nearby marks often share one datum. Avoid normalizing the same name for every pair.
+		if (string.Equals(first, second, StringComparison.Ordinal))
+		{
+			return false;
+		}
 		VerticalDatum a = Parse(first);
 		VerticalDatum b = Parse(second);
 		if (a == VerticalDatum.Unknown || b == VerticalDatum.Unknown)

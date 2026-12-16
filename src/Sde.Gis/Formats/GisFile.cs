@@ -37,17 +37,18 @@ public static class GisFile
 	/// A Shapefile sent as a .zip, the way counties usually share them: its parts are unpacked into a new temporary
 	/// folder (by file name only, so no entry can write outside it), read, and the folder removed.
 	/// </summary>
-	internal static FeatureLayer ReadZippedShapefile(string path, long maxUnzippedBytes = MaxUnzippedBytes)
+	internal static FeatureLayer ReadZippedShapefile(string path, long maxUnzippedBytes = MaxUnzippedBytes, string temporaryRoot = null)
 	{
-		string folder = Path.Combine(Path.GetTempPath(), "sde-zip-" + Guid.NewGuid().ToString("N"));
+		string folder = Path.GetFullPath(Path.Combine(temporaryRoot ?? Path.GetTempPath(), "sde-zip-" + Guid.NewGuid().ToString("N")));
 		Directory.CreateDirectory(folder);
 		try
 		{
 			using ZipArchive zip = ZipFile.OpenRead(path);
-			List<ZipArchiveEntry> parts = zip.Entries.Where(e => ShapefileParts.Contains(Path.GetExtension(e.Name).ToLowerInvariant())
-				&& !e.FullName.StartsWith("__MACOSX/", StringComparison.Ordinal) && !e.Name.StartsWith("._", StringComparison.Ordinal)).ToList();
+			List<(ZipArchiveEntry Entry, string Name)> parts = zip.Entries.Select(e => (Entry: e, Name: e.FullName.Replace('\\', '/')))
+				.Where(e => ShapefileParts.Contains(Path.GetExtension(e.Name).ToLowerInvariant())
+				&& !e.Name.StartsWith("__MACOSX/", StringComparison.Ordinal) && !Path.GetFileName(e.Name).StartsWith("._", StringComparison.Ordinal)).ToList();
 			// Keyed by the entry's full path, so parcels.shp in two folders counts as two Shapefiles.
-			List<string> shapefiles = parts.Where(e => e.Name.EndsWith(".shp", StringComparison.OrdinalIgnoreCase)).Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			List<string> shapefiles = parts.Where(e => e.Name.EndsWith(".shp", StringComparison.OrdinalIgnoreCase)).Select(e => e.Name).ToList();
 			if (shapefiles.Count == 0)
 			{
 				throw new GisException("This zip has no Shapefile (.shp) in it.", path);
@@ -57,31 +58,42 @@ public static class GisFile
 				throw new GisException($"This zip has {shapefiles.Count} Shapefiles in it ({string.Join(", ", shapefiles)}). Unzip it and add the one you want.", path);
 			}
 			// Only the parts beside the chosen .shp: same folder and same name.
-			string stem = shapefiles[0][..^4];
-			parts = parts.Where(e => string.Equals(e.FullName[..^Path.GetExtension(e.Name).Length], stem, StringComparison.OrdinalIgnoreCase)).ToList();
+			string folderName = Path.GetDirectoryName(shapefiles[0]);
+			string stem = Path.GetFileNameWithoutExtension(shapefiles[0]);
+			parts = parts.Where(e => Path.GetDirectoryName(e.Name) == folderName
+				&& string.Equals(Path.GetFileNameWithoutExtension(e.Name), stem, StringComparison.OrdinalIgnoreCase)).ToList();
+			if (parts.Select(e => Path.GetExtension(e.Name)).Distinct(StringComparer.OrdinalIgnoreCase).Count() != parts.Count)
+			{
+				throw new GisException("This zip has duplicate parts for the same Shapefile. Unzip it and add the one you want.", path);
+			}
 			GisException tooBig = new GisException("This zip unpacks to more than 2 GB, which is more than a map layer should be.", path);
-			if (parts.Sum(e => e.Length) > maxUnzippedBytes)
+			if (ExceedsLimit(parts.Select(e => e.Entry.Length), maxUnzippedBytes))
 			{
 				throw tooBig;
 			}
 			// Counted as written too: some .NET runtimes (10.0.13) write a stored entry in full whatever size the zip declares.
 			long written = 0;
 			byte[] buffer = new byte[81920];
-			foreach (ZipArchiveEntry part in parts)
+			foreach ((ZipArchiveEntry part, string name) in parts)
 			{
 				using Stream from = part.Open();
-				using FileStream to = new FileStream(Path.Combine(folder, part.Name), FileMode.Create);
+				string destination = Path.GetFullPath(Path.Combine(folder, stem + Path.GetExtension(name).ToLowerInvariant()));
+				if (!destination.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+				{
+					throw new GisException("This zip has an invalid file name.", path);
+				}
+				using FileStream to = new FileStream(destination, FileMode.CreateNew);
 				for (int n; (n = from.Read(buffer)) > 0;)
 				{
-					written += n;
-					if (written > maxUnzippedBytes)
+					if (n > maxUnzippedBytes - written)
 					{
 						throw tooBig;
 					}
+					written += n;
 					to.Write(buffer, 0, n);
 				}
 			}
-			return ShapefileFormat.Read(Path.Combine(folder, parts.First(e => e.FullName.Equals(shapefiles[0], StringComparison.OrdinalIgnoreCase)).Name));
+			return ShapefileFormat.Read(Path.Combine(folder, stem + ".shp"));
 		}
 		catch (InvalidDataException ex)
 		{
@@ -97,5 +109,23 @@ public static class GisFile
 			{
 			}
 		}
+	}
+
+	internal static bool ExceedsLimit(IEnumerable<long> sizes, long limit)
+	{
+		if (limit < 0)
+		{
+			return true;
+		}
+		long total = 0;
+		foreach (long size in sizes)
+		{
+			if (size < 0 || size > limit - total)
+			{
+				return true;
+			}
+			total += size;
+		}
+		return false;
 	}
 }
