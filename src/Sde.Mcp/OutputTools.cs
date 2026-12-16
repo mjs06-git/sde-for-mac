@@ -5,6 +5,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Records;
 using Sde.Data;
 using Sde.Interop;
 using Sde.Interop.WebMap;
@@ -29,7 +30,7 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 	private const string Outputs = " The file goes in the \"AI outputs\" folder beside the database (the result gives its path); it works whether or not AI edits are on and changes nothing in the database.";
 
 	[McpServerTool(Name = "make_report", Title = "Make a PDF report", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-	[Description("Makes one of SDE's PDF reports as the app prints it: the summary report (one page per assessment) or the detailed report (everything about each assessment), with photos and their markup unless asked not to. Choose assessments by ID, or an event for the latest assessment of each structure in it." + Outputs)]
+	[Description("Makes SDE's summary or detailed PDF report with the database's report and owner privacy settings. Photos and their markup print unless asked not to. Choose assessments by ID, or an event for the latest assessment of each structure in it." + Outputs)]
 	public ReportOutput MakeReport(
 		[Description("The assessments to print, in this order (find_structures lists their IDs). At most 500.")] string[] assessmentIds = null,
 		[Description("An event's name or ID: print the latest assessment of each structure in it (or, with assessmentIds, only those in it).")] string @event = null,
@@ -61,11 +62,15 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 		string what = e != null && (assessmentIds == null || assessmentIds.Length == 0)
 			? e.Label
 			: files.Count == 1 ? Describe.Address(files[0].Property, store.Reference) : $"{files.Count} assessments";
+		MethodsSettings methods = store.GetMethods();
 		ReportRequest request = new ReportRequest
 		{
 			Kind = report,
 			Assessments = files,
-			SubstantialPercent = store.GetMethods().SubstantialPercent,
+			SubstantialPercent = methods.SubstantialPercent,
+			Methods = methods,
+			DetailLayout = report == ReportKind.Detail ? DetailLayout.Load(store) : null,
+			LeaveOutOwnerDetails = store.GetExportsLeaveOutOwnerDetails(),
 			IncludePhotos = includePhotos,
 			PhotosFolder = store.AttachmentsFolder,
 			// Photos print with their markup (water lines, arrows, labels), as in the app; the photo files never change.
@@ -250,8 +255,7 @@ public sealed class OutputTools(SdeMcpContext sde, ILogger<OutputTools> log)
 	/// True for the owner's own details (name, phones, mailing address), which GIS files leave out unless asked: they
 	/// are personal information.
 	/// </summary>
-	internal static bool IsPersonal(FieldInfo f) => f.Model == FieldModel.Property
-		&& (f.Member.StartsWith("Owner", StringComparison.Ordinal) || f.Member.StartsWith("Mailing", StringComparison.Ordinal) || f.Member is "PhoneNumber" or "CellPhone");
+	internal static bool IsPersonal(FieldInfo f) => f.Model == FieldModel.Property && PropertyRecord.IsOwnerDetail(f.Member);
 
 	/// <summary>The assessments (Property + Assessment headers only) loaded in the order given.</summary>
 	private static List<AssessmentFile> OrderedHeaders(SdeStore store, List<Guid> ids)

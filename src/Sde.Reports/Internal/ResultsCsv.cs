@@ -84,7 +84,7 @@ internal static class ResultsCsv
 	private static void AppendQuoted(StringBuilder sb, string value)
 	{
 		string s = value ?? "";
-		bool prefix = s.Length > 0 && IsFormulaLead(s[0]) && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
+		bool prefix = NeedsPrefix(s);
 		if (s.AsSpan().IndexOfAny(CsvSpecial) >= 0)
 		{
 			sb.Append('"');
@@ -116,13 +116,14 @@ internal static class ResultsCsv
 		}
 	}
 
-	private static bool IsFormulaLead(char c) => c is '=' or '+' or '-' or '@';
+	private static bool NeedsPrefix(string s) => s.Length > 0 && (s[0] is '\t' or '\r'
+		|| (s[0] is '=' or '+' or '-' or '@' && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _)));
 
-	/// <summary>RFC 4180 quoting; a leading = + - @ is prefixed with ' so a spreadsheet doesn't run it as a formula.</summary>
+	/// <summary>RFC 4180 quoting; a leading = + - @ tab or carriage return is prefixed with ' so a spreadsheet doesn't run it as a formula.</summary>
 	internal static string Quote(string value)
 	{
 		string s = value ?? "";
-		if (s.Length > 0 && IsFormulaLead(s[0]) && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+		if (NeedsPrefix(s))
 		{
 			s = "'" + s;
 		}

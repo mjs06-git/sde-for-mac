@@ -67,6 +67,24 @@ public class CostDataTests
 	}
 
 	[Theory]
+	[InlineData("Residential", "1 Story", "One Story (Standard)", 104)]
+	[InlineData("Non-Residential", "One Story (Standard)", "1 Story", 101)]
+	public void Csv_StoriesMustMatchTheStructureType(string structureType, string wrong, string correct, int storiesId)
+	{
+		using TempDatabase t = new TempDatabase();
+		CostDataFile rejected = CostDataCsv.ReadCsv(Csv(t.Store, $"{structureType},,{wrong},,120"), t.Store.Reference);
+		Assert.Empty(rejected.Rows);
+		string problem = Assert.Single(rejected.Problems);
+		Assert.StartsWith("Row 2:", problem);
+		Assert.Contains($"\"{wrong}\"", problem);
+		Assert.Contains(correct, problem);
+
+		CostDataFile accepted = CostDataCsv.ReadCsv(Csv(t.Store, $"{structureType},,{correct},,120", $"{structureType},,Any,,130"), t.Store.Reference);
+		Assert.True(accepted.IsValid, string.Join("\n", accepted.Problems));
+		Assert.Equal(new[] { storiesId, 0 }, accepted.Rows.Select(row => row.StoriesID));
+	}
+
+	[Theory]
 	[InlineData("1,250", 1250)]
 	[InlineData("1,250.75", 1250.75)]
 	[InlineData("12,50", 0)]

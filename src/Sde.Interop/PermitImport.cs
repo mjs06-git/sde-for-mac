@@ -178,13 +178,17 @@ public static class PermitImport
 			string costText = Text.Clean(row[cost]);
 			if (costText != null)
 			{
-				if (Text.TryParseDecimal(costText, out decimal d))
+				if (!Text.TryParseDecimal(costText, out decimal d))
 				{
-					amount = d;
+					notes.Add("Cost '" + costText + "' left blank");
+				}
+				else if (d < 0m)
+				{
+					notes.Add("Negative cost '" + costText + "' left blank");
 				}
 				else
 				{
-					notes.Add("Cost '" + costText + "' left blank");
+					amount = d;
 				}
 			}
 			DateTime? when = null;

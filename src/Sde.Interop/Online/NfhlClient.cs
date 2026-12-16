@@ -35,6 +35,9 @@ public sealed record FloodInfo(
 /// </summary>
 public sealed class NfhlClient
 {
+	// Each point query returns attributes without geometry, including possible overlapping features and field metadata.
+	private const int MaxResponseBytes = 4 * 1024 * 1024;
+
 	private readonly HttpClient _http;
 
 	public NfhlClient(HttpClient http) : this(http, "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer")
@@ -191,7 +194,7 @@ public sealed class NfhlClient
 		string url = BaseUrl.TrimEnd('/') + "/" + layer.ToString(CultureInfo.InvariantCulture) + "/query"
 			+ "?geometry=" + Uri.EscapeDataString(point)
 			+ "&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json";
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, "FEMA flood map service", Timeout, ct).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, "FEMA flood map service", Timeout, ct, MaxResponseBytes).ConfigureAwait(false);
 
 		// ArcGIS reports many failures as HTTP 200 with an "error" object.
 		JsonElement? error = OnlineHttp.Prop(doc.RootElement, "error");

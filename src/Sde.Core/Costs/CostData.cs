@@ -162,7 +162,7 @@ public static class CostDataCsv
 			int usage = 0;
 			if (problem == null)
 			{
-				res = Lookup(reference, LookupTypes.ResidenceType, Cell(residence), "residence type", ref problem);
+				res = Lookup(reference.OfType(LookupTypes.ResidenceType), Cell(residence), "residence type", ref problem);
 			}
 			if (problem == null && res != 0 && structureType != 1)
 			{
@@ -170,11 +170,16 @@ public static class CostDataCsv
 			}
 			if (problem == null)
 			{
-				sto = Lookup(reference, LookupTypes.Stories, Cell(stories), "number of stories", ref problem);
+				IEnumerable<LookupRecord> choices = reference.StoriesFor(structureType);
+				sto = Lookup(choices, Cell(stories), "number of stories for this structure type", ref problem);
+				if (problem != null)
+				{
+					problem += $" Use {string.Join(", ", choices.Select(l => l.LookupFieldName))} or leave it blank for any.";
+				}
 			}
 			if (problem == null)
 			{
-				usage = Lookup(reference, LookupTypes.StructureUse, Cell(use), "structure use", ref problem);
+				usage = Lookup(reference.OfType(LookupTypes.StructureUse), Cell(use), "structure use", ref problem);
 			}
 			if (problem == null && usage != 0 && structureType != 2)
 			{
@@ -222,17 +227,17 @@ public static class CostDataCsv
 	};
 
 	/// <summary>The lookup's ID for a name in SDE's list; 0 (any) for blank. A name that isn't in the list sets <paramref name="problem"/>.</summary>
-	private static int Lookup(ReferenceData reference, int lookupType, string text, string what, ref string problem)
+	private static int Lookup(IEnumerable<LookupRecord> choices, string text, string what, ref string problem)
 	{
 		string wanted = HighWaterMarkFiles.Squash(text);
 		if (wanted.Length == 0 || wanted == "any")
 		{
 			return 0;
 		}
-		LookupRecord found = reference.OfType(lookupType).FirstOrDefault(l => HighWaterMarkFiles.Squash(l.LookupFieldName) == wanted);
+		LookupRecord found = choices.FirstOrDefault(l => HighWaterMarkFiles.Squash(l.LookupFieldName) == wanted);
 		if (found == null)
 		{
-			problem = $"\"{text}\" isn't a {what} SDE knows.";
+			problem = $"\"{text}\" isn't a valid {what}.";
 			return 0;
 		}
 		return found.LookupID;

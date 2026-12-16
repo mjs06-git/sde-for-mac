@@ -361,8 +361,9 @@ internal static class SheetReader
 			{
 				sb.Append('-');
 			}
-			sb.Append(digits, at, Math.Min(parts[p].Length, digits.Length - at));
-			at += parts[p].Length;
+			int count = parts[p].Length + (p == 0 ? digits.Length - parts.Sum(part => part.Length) : 0);
+			sb.Append(digits, at, count);
+			at += count;
 		}
 		return sb.ToString();
 	}
@@ -409,218 +410,62 @@ internal static class SheetReader
 	/// <summary>RFC 4180: comma-separated, double-quoted fields may contain commas, quotes ("") and line breaks.</summary>
 	internal static List<(int, List<string>)> ParseCsv(string text)
 	{
-		// Excel's "CSV (Macintosh)" ends lines with a lone carriage return; every line ending is read as one break.
-		text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-		List<(int, List<string>)> rows = new List<(int, List<string>)>();
-		List<string> fields = new List<string>();
-		StringBuilder field = null;
-		int len = text.Length;
-		int i = 0;
+		// CR, LF and CRLF each separate records once. Inside quotes keep the original characters,
+		// but count physical lines so a problem still points to the correct row in the source.
+		List<(int, List<string>)> rows = new();
+		List<string> fields = new();
 		int line = 1;
 		int rowStart = 1;
-		bool any = false;
-		while (i < len)
+		int start = 0;
+		bool quoted = false;
+		StringBuilder field = null;
+		for (int i = 0; i < text.Length; i++)
 		{
 			char ch = text[i];
 			if (ch == '"')
 			{
-				any = true;
-				i++;
-				int start = i;
-				bool hasEscaped = false;
-				while (i < len)
+				field ??= new StringBuilder();
+				field.Append(text, start, i - start);
+				if (quoted && i + 1 < text.Length && text[i + 1] == '"')
 				{
-					char q = text[i];
-					if (q == '"')
-					{
-						if (i + 1 < len && text[i + 1] == '"')
-						{
-							hasEscaped = true;
-							field ??= new StringBuilder();
-							field.Append(text, start, i - start);
-							field.Append('"');
-							i += 2;
-							start = i;
-							continue;
-						}
-						break;
-					}
-					if (q == '\n')
-					{
-						line++;
-					}
+					field.Append('"');
 					i++;
-				}
-				string value;
-				if (hasEscaped)
-				{
-					field.Append(text, start, i - start);
-					value = field.ToString();
-					field.Clear();
 				}
 				else
 				{
-					value = i > start ? text.Substring(start, i - start) : "";
+					quoted = !quoted;
 				}
-				if (i < len && text[i] == '"')
-				{
-					i++;
-				}
-				if (i < len && text[i] != ',' && text[i] != '\n')
-				{
-					field ??= new StringBuilder();
-					field.Append(value);
-					while (i < len && text[i] != ',' && text[i] != '\n')
-					{
-						if (text[i] == '"')
-						{
-							i++;
-							while (i < len)
-							{
-								if (text[i] == '"')
-								{
-									if (i + 1 < len && text[i + 1] == '"')
-									{
-										field.Append('"');
-										i += 2;
-										continue;
-									}
-									i++;
-									break;
-								}
-								if (text[i] == '\n')
-								{
-									line++;
-								}
-								field.Append(text[i]);
-								i++;
-							}
-						}
-						else
-						{
-							field.Append(text[i]);
-							i++;
-						}
-					}
-					value = field.ToString();
-					field.Clear();
-				}
-				fields.Add(value);
-				if (i < len && text[i] == ',')
-				{
-					i++;
-					if (i == len || text[i] == '\n')
-					{
-						fields.Add("");
-					}
-				}
-				else if (i < len && text[i] == '\n')
-				{
-					i++;
-					rows.Add((rowStart, fields));
-					fields = new List<string>(fields.Count);
-					any = false;
-					line++;
-					rowStart = line;
-				}
+				start = i + 1;
+				continue;
 			}
-			else if (ch == '\n')
+			bool newline = ch is '\r' or '\n';
+			if (newline)
 			{
-				if (!any)
-				{
-					fields.Add("");
-				}
-				rows.Add((rowStart, fields));
-				fields = new List<string>(fields.Count);
-				any = false;
 				line++;
-				rowStart = line;
-				i++;
 			}
-			else if (ch == ',')
+			if (!quoted && (newline || ch == ','))
 			{
-				any = true;
-				fields.Add("");
-				i++;
-				if (i == len || text[i] == '\n')
+				fields.Add(field == null ? text[start..i] : field.Append(text, start, i - start).ToString());
+				field = null;
+				if (newline)
 				{
-					fields.Add("");
-				}
-			}
-			else
-			{
-				any = true;
-				int start = i;
-				while (i < len && text[i] != ',' && text[i] != '\n' && text[i] != '"')
-				{
-					i++;
-				}
-				string value;
-				if (i < len && text[i] == '"')
-				{
-					field ??= new StringBuilder();
-					field.Append(text, start, i - start);
-					while (i < len && text[i] != ',' && text[i] != '\n')
-					{
-						if (text[i] == '"')
-						{
-							i++;
-							while (i < len)
-							{
-								if (text[i] == '"')
-								{
-									if (i + 1 < len && text[i + 1] == '"')
-									{
-										field.Append('"');
-										i += 2;
-										continue;
-									}
-									i++;
-									break;
-								}
-								if (text[i] == '\n')
-								{
-									line++;
-								}
-								field.Append(text[i]);
-								i++;
-							}
-						}
-						else
-						{
-							field.Append(text[i]);
-							i++;
-						}
-					}
-					value = field.ToString();
-					field.Clear();
-				}
-				else
-				{
-					value = text.Substring(start, i - start);
-				}
-				fields.Add(value);
-				if (i < len && text[i] == ',')
-				{
-					i++;
-					if (i == len || text[i] == '\n')
-					{
-						fields.Add("");
-					}
-				}
-				else if (i < len && text[i] == '\n')
-				{
-					i++;
 					rows.Add((rowStart, fields));
 					fields = new List<string>(fields.Count);
-					any = false;
-					line++;
 					rowStart = line;
 				}
+			}
+			if (ch == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
+			{
+				i++;
+			}
+			if (!quoted && (newline || ch == ','))
+			{
+				start = i + 1;
 			}
 		}
-		if (any && fields.Count > 0)
+		if (start < text.Length || fields.Count > 0 || field != null)
 		{
+			fields.Add(field == null ? text[start..] : field.Append(text, start, text.Length - start).ToString());
 			rows.Add((rowStart, fields));
 		}
 		return rows;

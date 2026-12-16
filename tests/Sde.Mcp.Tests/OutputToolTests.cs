@@ -1,10 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using SkiaSharp;
+using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Photos;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Reports;
 
 namespace Sde.Mcp.Tests;
 
@@ -79,6 +81,32 @@ public sealed class OutputToolTests
 		Assert.Equal(lastUpdate, s.Store.LoadAssessment(ranch.Id()).Assessment.LastUpdate);
 		Assert.Equal(history, s.Store.GetHistory(ranch.Id()).Count);
 		Assert.Null(s.Context.Backup);
+	}
+
+	[Theory]
+	[InlineData("summary")]
+	[InlineData("detailed")]
+	public async Task Make_report_uses_the_databases_privacy_layout_and_methods(string kind)
+	{
+		await using McpSession s = await McpSession.StartAsync(allowEdits: false);
+		AssessmentFile ranch = SampleCases.RanchFlood(s.Store);
+		ranch.Property.MailingStreetName = "OwnerMailingStreet";
+		s.Store.SaveProperty(ranch.Property);
+		s.Store.SetExportsLeaveOutOwnerDetails(true);
+		s.Store.SetMethods(new MethodsSettings { SubstantialPercent = 35m, ClosePercent = 28m });
+		new DetailLayout { LeftOut = [DetailSection.SquareFootage, DetailSection.WhyThisNumber] }.Save(s.Store);
+
+		JsonElement result = await s.CallOkAsync("make_report", new { assessmentIds = new[] { ranch.Id().ToString() }, kind, includePhotos = false });
+		string text = Poppler.Text(result.Str("path"));
+		Assert.Contains("123 River Street", text);
+		Assert.DoesNotContain("Example, Pat", text);
+		Assert.DoesNotContain("OwnerMailingStreet", text);
+		Assert.Contains("Community threshold: 35%", text);
+		if (kind == "detailed")
+		{
+			Assert.DoesNotContain("Square Footage", text);
+			Assert.Contains("28% (changed)", text);
+		}
 	}
 
 	[Theory]

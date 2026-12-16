@@ -74,6 +74,55 @@ public class PermitImportTests
 	}
 
 	[Fact]
+	public void Import_A_NegativePermitCostCannotReduceCumulativeImprovementCost()
+	{
+		using TempDatabase t = new TempDatabase();
+		PropertyRecord property = t.Store.SaveProperty(new PropertyRecord { ParcelNumber = "0010001" });
+		string path = Path.Combine(t.Folder, "permits.csv");
+		File.WriteAllText(path, "Permit,Parcel,Issued,Value\nBP-1,0010001,2024-01-01,-50000\nBP-2,0010001,2025-01-01,60000\n");
+		PermitMapping mapping = Mapping();
+		PermitPreview preview = PermitImport.Preview(t.Store, EnterpriseImport.ReadTable(path), mapping);
+		PermitRow negative = preview.Rows[0];
+		Assert.Equal(PermitStatus.Matched, negative.Status);
+		Assert.Null(negative.Project.Cost);
+		Assert.Null(negative.Project.CostBasis);
+		Assert.Contains("negative", negative.Note, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("left blank", negative.Note);
+		Assert.Equal(2, PermitImport.Import(t.Store, preview, mapping, "permits.csv"));
+
+		List<ImprovementProjectRecord> saved = t.Store.GetImprovementProjects(property.PropertyID);
+		Assert.Null(saved.Single(p => p.PermitNumber == "BP-1").Cost);
+		ImprovementProjectRecord current = saved.Single(p => p.PermitNumber == "BP-2");
+		SiResult result = ImprovementCalculator.Evaluate(current, saved, 100000m, new SiSettings { LookbackYears = 5 });
+		Assert.Equal(60000m, result.CostCounted);
+		Assert.True(result.IsSubstantialImprovement);
+	}
+
+	[Fact]
+	public void NegativeCostAlreadyInTheDatabaseRequiresCorrectionAndRetainsTheOriginalAmount()
+	{
+		using TempDatabase t = new TempDatabase();
+		Guid property = t.Store.SaveProperty(new PropertyRecord { ParcelNumber = "0010001" }).PropertyID;
+		t.Store.SaveImprovementProject(new ImprovementProjectRecord
+		{
+			PropertyID = property, PermitNumber = "BP-1", Cost = -50000m, Included = true, ProjectDate = new DateTime(2024, 1, 1),
+		});
+		ImprovementProjectRecord current = new ImprovementProjectRecord
+		{
+			PropertyID = property, Cost = 60000m, ProjectDate = new DateTime(2025, 1, 1),
+		};
+		List<ImprovementProjectRecord> saved = t.Store.GetImprovementProjects(property);
+		SiResult result = ImprovementCalculator.Evaluate(current, saved, 100000m, new SiSettings { LookbackYears = 5 });
+		Assert.Equal(SiResult.CannotDetermine, result.ResultText);
+		Assert.Contains(result.Explanation, s => s.Contains("Negative cost"));
+		Assert.Equal(60000m, result.CostCounted);
+		Assert.Null(result.Percent);
+		Assert.True(ImprovementCalculator.Evaluate(current, saved, 100000m).IsSubstantialImprovement);
+		Assert.False(ImprovementCalculator.Evaluate(saved.Single(), null, 100000m).CanDetermine);
+		Assert.Equal(-50000m, Assert.Single(t.Store.GetImprovementProjects(property)).Cost);
+	}
+
+	[Fact]
 	public void Preview_NeedsAPermitNumberAndAParcelOrAddress()
 	{
 		(TempDatabase t, _, _) = Setup(out SourceTable table);

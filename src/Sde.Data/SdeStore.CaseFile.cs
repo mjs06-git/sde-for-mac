@@ -93,6 +93,9 @@ public sealed class CaseFileEntry
 
 	/// <summary>True for a change to a field (edit history); false for something that happened.</summary>
 	public bool IsEdit { get; init; }
+
+	/// <summary>True for an edit to an owner's name, mailing information or phone number.</summary>
+	public bool IsOwnerEdit { get; init; }
 }
 
 /// <summary>One assessment of a structure in its case file, with what hangs off it.</summary>
@@ -334,7 +337,7 @@ public sealed partial class SdeStore
 		CultureInfo us = CultureInfo.GetCultureInfo("en-US");
 		List<CaseFileEntry> timeline = new List<CaseFileEntry>();
 		Guid? EventOf(Guid? assessmentId) => assessmentId is Guid id && memberships.TryGetValue(id, out Guid e) ? e : null;
-		void Add(CaseFileEntryKind kind, DateTime when, bool dateOnly, string title, string detail, string who, Guid? assessmentId, Guid? caseId = null, bool isEdit = false)
+		void Add(CaseFileEntryKind kind, DateTime when, bool dateOnly, string title, string detail, string who, Guid? assessmentId, Guid? caseId = null, string editedField = null)
 		{
 			timeline.Add(new CaseFileEntry
 			{
@@ -347,7 +350,8 @@ public sealed partial class SdeStore
 				AssessmentId = assessmentId,
 				EventId = EventOf(assessmentId),
 				CaseId = caseId,
-				IsEdit = isEdit,
+				IsEdit = editedField != null,
+				IsOwnerEdit = editedField?.StartsWith("Property.", StringComparison.Ordinal) == true && PropertyRecord.IsOwnerDetail(editedField["Property.".Length..]),
 			});
 		}
 
@@ -359,7 +363,8 @@ public sealed partial class SdeStore
 			if (a.DateofInspection is DateTime inspected)
 			{
 				string pct = a.PercentDamage is decimal p ? p.ToString("0.0", us) + "% damaged" : null;
-				string result = JoinParts(". ", pct, a.DamageMessage);
+				string fema = string.IsNullOrWhiteSpace(a.DamageMessage) ? null : "Stored FEMA result: " + a.DamageMessage;
+				string result = JoinParts(". ", pct, fema);
 				string eventName = ca.Event == null ? null : "Event: " + ca.Event.Label;
 				Add(CaseFileEntryKind.Inspection, inspected, true, ca.IsTrashed ? "Inspection (in Recently deleted)" : "Inspection",
 					JoinParts(". ", result, eventName), a.InspectorName, id);
@@ -457,7 +462,7 @@ public sealed partial class SdeStore
 					break;   // the appeal's decision is already on the timeline
 				default:
 					Add(CaseFileEntryKind.Edit, h.ChangedOn, false, label, $"From {ShowValue(h.OldValue)} to {ShowValue(h.NewValue)}" + (string.IsNullOrEmpty(h.Via) || h.Via == SaveVia.App ? "" : $" ({h.Via})"),
-						h.ChangedBy, h.AssessmentID, isEdit: true);
+						h.ChangedBy, h.AssessmentID, editedField: h.Field);
 					break;
 			}
 		}

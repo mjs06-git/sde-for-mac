@@ -1,4 +1,5 @@
 using Sde.Core.Assessments;
+using SkiaSharp;
 
 namespace Sde.Reports.Tests;
 
@@ -47,11 +48,68 @@ public sealed class ReportLogoTests
 		byte[] broken = gray[..40];
 		Assert.True(ReportLogo.IsUsable(broken));
 		Assert.Null(ReportLogo.Normalized(broken));
+		Assert.Null(ReportLogo.Normalized(gray[..45]));
 		Assert.Null(ReportLogo.Normalized(null));
 	}
 
 	[Fact]
-	public void Use_ReencodesAStoredLogo_AndKeepsOneSkiaCantRead()
+	public void WideBannerLeavesTheReportHeaderOnOneLine()
+	{
+		using TempDatabase db = new TempDatabase();
+		try
+		{
+			ReportLogo.Use(File.ReadAllBytes(Fixtures.SolidPng(db.Folder, 2400, 100, 5, 80, 190)));
+			Assert.NotNull(ReportLogo.Image);
+			string path = Path.Combine(db.Folder, "banner.pdf");
+			ReportGenerator.RenderToFile(new ReportRequest { Kind = ReportKind.Detail, Assessments = new[] { Fixtures.Ranch(db.Store) } }, db.Store.Reference, path);
+			Assert.NotEmpty(Poppler.Images(path));
+			Assert.Contains("Substantial Damage Estimator", Poppler.Text(path));
+		}
+		finally
+		{
+			ReportLogo.Image = null;
+		}
+	}
+
+	[Fact]
+	public void Normalized_FitsWideAndTallLogosWithoutChangingTheirProportions()
+	{
+		using TempDatabase db = new TempDatabase();
+		byte[] wide = File.ReadAllBytes(Fixtures.SolidPng(db.Folder, 2400, 200, 5, 80, 190));
+		byte[] tall = File.ReadAllBytes(Fixtures.SolidPng(db.Folder, 100, 600, 5, 80, 190));
+		using SKCodec wideLogo = SKCodec.Create(new MemoryStream(ReportLogo.Normalized(wide)));
+		using SKCodec tallLogo = SKCodec.Create(new MemoryStream(ReportLogo.Normalized(tall)));
+		Assert.Equal(new SKSizeI(1200, 100), wideLogo.Info.Size);
+		Assert.Equal(new SKSizeI(50, 300), tallLogo.Info.Size);
+	}
+
+	[Theory]
+	[InlineData(8193, 1)]
+	[InlineData(1, 8193)]
+	[InlineData(5000, 5001)]
+	public void OversizedLogo_IsRefusedEvenWhenItsPngFitsTheByteLimit(int width, int height)
+	{
+		using SKBitmap bitmap = new SKBitmap(width, height, SKColorType.Gray8, SKAlphaType.Opaque);
+		bitmap.Erase(SKColors.Gray);
+		using SKData png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+		byte[] oversized = png.ToArray();
+		Assert.True(ReportLogo.IsUsable(oversized));
+		using SKCodec codec = SKCodec.Create(new MemoryStream(oversized));
+		Assert.Equal(new SKSizeI(width, height), codec.Info.Size);
+		Assert.Null(ReportLogo.Normalized(oversized));
+		try
+		{
+			ReportLogo.Use(oversized);
+			Assert.Null(ReportLogo.Image);
+		}
+		finally
+		{
+			ReportLogo.Image = null;
+		}
+	}
+
+	[Fact]
+	public void Use_ReencodesAStoredLogo_AndSkipsOneSkiaCantRead()
 	{
 		byte[] gray = File.ReadAllBytes(Fixtures.Asset("logo-1bit-gray.png"));
 		byte[] broken = gray[..40];
@@ -60,7 +118,7 @@ public sealed class ReportLogoTests
 			ReportLogo.Use(gray);
 			Assert.Equal(ReportLogo.Normalized(gray), ReportLogo.Image);
 			ReportLogo.Use(broken);
-			Assert.Same(broken, ReportLogo.Image);
+			Assert.Null(ReportLogo.Image);
 			ReportLogo.Use(null);
 			Assert.Null(ReportLogo.Image);
 		}

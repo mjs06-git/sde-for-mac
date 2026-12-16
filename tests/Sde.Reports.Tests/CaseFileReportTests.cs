@@ -1,6 +1,10 @@
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Shapes;
+using MigraDoc.DocumentObjectModel.Tables;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Reports.Internal;
 
 namespace Sde.Reports.Tests;
 
@@ -65,6 +69,87 @@ public class CaseFileReportTests : IDisposable
 	}
 
 	[Fact]
+	public void TheCommunityThreshold_DrivesTheCurrentResultGaugeAndAssessmentRows()
+	{
+		CaseFileSample s = CaseFileSample.Create(Store, Path.Combine(_db.Folder, "source"));
+		CaseFile cf = Store.GetCaseFile(s.PropertyId);
+		cf.Latest.Assessment.PercentDamage = 45m;
+		cf.Latest.Assessment.DamageMessage = Determinations.NotSubstantialMessage;
+		CaseFileReportOptions options = new CaseFileReportOptions { SubstantialPercent = 40m, GeneratedOn = At, IncludeTimeline = false };
+		string text = Poppler.Text(Render(cf, "threshold.pdf", options));
+		Assert.Contains("Community threshold: 40%", text);
+		Assert.DoesNotContain(Determinations.NotSubstantialMessage, text);
+		Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(text, Determinations.SubstantialMessage));
+		Assert.Contains(Determinations.IncompleteMessage, text);
+
+		// The staff gauge uses outlined letters, so its threshold is not in the PDF text.
+		Table hero = CaseFileReport.Build(cf, Store.Reference, options).Sections[0].Elements.OfType<Table>().First();
+		Image gauge = Assert.Single(hero.Rows[0].Cells[2].Elements.OfType<Paragraph>().SelectMany(p => p.Elements.OfType<Image>()));
+		Table probe = new Table();
+		probe.AddColumn();
+		Paragraph expected = StaffGauge.Add(probe.AddRow().Cells[0], 45m, 40m, 190, 5);
+		Assert.Equal(Assert.Single(expected.Elements.OfType<Image>()).Name, gauge.Name);
+	}
+
+	[Theory]
+	[InlineData(40)]
+	[InlineData(50)]
+	public void StoredPositiveWithoutPercentageKeepsTheResultAndOmitsTheGauge(int threshold)
+	{
+		AssessmentFile f = SampleCases.RanchFlood(Store);
+		Store.SaveAssessment(f);
+		_db.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c,
+			"UPDATE Assessment SET PercentDamage = NULL, DamageMessage = @positive WHERE AssessmentID = @id",
+			new { positive = Determinations.SubstantialMessage, id = f.Assessment.AssessmentID.ToString() }, tx));
+		CaseFile cf = Store.GetCaseFile(f.Property.PropertyID);
+		Assert.Null(cf.Latest.Assessment.PercentDamage);
+		CaseFileReportOptions options = new CaseFileReportOptions { SubstantialPercent = threshold, IncludeTimeline = false };
+		string text = Poppler.Text(Render(cf, "legacy.pdf", options));
+		Assert.DoesNotContain(Determinations.NotSubstantialMessage, text);
+		Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(text, Determinations.SubstantialMessage));
+		Table hero = CaseFileReport.Build(cf, Store.Reference, options).Sections[0].Elements.OfType<Table>().First();
+		Assert.Empty(hero.Rows[0].Cells[2].Elements.OfType<Paragraph>().SelectMany(p => p.Elements.OfType<Image>()));
+	}
+
+	[Fact]
+	public void StoredNegativeWithoutPercentageCannotDecideALowerThreshold()
+	{
+		AssessmentFile f = SampleCases.RanchFlood(Store);
+		Store.SaveAssessment(f);
+		CaseFile cf = Store.GetCaseFile(f.Property.PropertyID);
+		cf.Latest.Assessment.PercentDamage = null;
+		cf.Latest.Assessment.DamageMessage = Determinations.NotSubstantialMessage;
+		Assert.Equal(DeterminationClass.NotSubstantial, Determinations.Classify(cf.Latest.Assessment));
+		Assert.Equal(DeterminationClass.Undetermined, Determinations.Classify(cf.Latest.Assessment, 40));
+		CaseFileReportOptions options = new CaseFileReportOptions { SubstantialPercent = 40, IncludeTimeline = false };
+		string text = Poppler.Text(Render(cf, "legacy-negative.pdf", options));
+		Assert.DoesNotContain(Determinations.NotSubstantialMessage, text);
+		Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(text, "Undetermined"));
+	}
+
+	[Fact]
+	public void InspectionTimeline_DistinguishesStoredFemaResultFromCommunityResult()
+	{
+		AssessmentFile f = SampleCases.RanchFlood(Store);
+		f.Assessment.DateofInspection = At;
+		f.Assessment.ValueOfBuildingID = Sde.Core.LookupIds.ValueMarketAppraisal;
+		f.Assessment.MarketAppraisal = 100000m;
+		f.Assessment.CostOfRepairsID = Sde.Core.LookupIds.RepairContractorEstimate;
+		f.Assessment.ContractorEstimate = 45000m;
+		Store.SaveAssessment(f);
+		CaseFile cf = Store.GetCaseFile(f.Property.PropertyID);
+		Assert.Equal(45m, cf.Latest.Assessment.PercentDamage);
+		Assert.Equal(Determinations.NotSubstantialMessage, cf.Latest.Assessment.DamageMessage);
+		Assert.Contains("Stored FEMA result: " + Determinations.NotSubstantialMessage, Assert.Single(cf.Timeline, e => e.Kind == CaseFileEntryKind.Inspection).Detail);
+		string text = Poppler.Text(Render(cf, "timeline-threshold.pdf", new CaseFileReportOptions { SubstantialPercent = 40m }));
+		Assert.Contains("Community threshold: 40%", text);
+		Assert.Contains(Determinations.SubstantialMessage, text);
+		Assert.Contains("Stored FEMA result:", text);
+		Assert.Matches(@"Stored FEMA result: Not\s+Inspector A\s+Substantially Damaged", text);
+		Assert.Equal(Determinations.NotSubstantialMessage, Store.GetCaseFile(f.Property.PropertyID).Latest.Assessment.DamageMessage);
+	}
+
+	[Fact]
 	public void TheOutput_HasNoFilePaths_AndNothingFromOtherStructures()
 	{
 		CaseFileSample s = CaseFileSample.Create(Store, Path.Combine(_db.Folder, "source"));
@@ -124,6 +209,32 @@ public class CaseFileReportTests : IDisposable
 		string noTimeline = Poppler.Text(Render(cf, "no-timeline.pdf", new CaseFileReportOptions { GeneratedOn = At, IncludeTimeline = false }));
 		Assert.DoesNotContain(CaseFileReport.TimelineTitle, noTimeline);
 		Assert.DoesNotContain("Owner called about the ICC claim.", noTimeline);
+	}
+
+	[Fact]
+	public void LeavingOutOwnerDetails_AlsoHidesOldAndNewValuesInEdits()
+	{
+		AssessmentFile f = SampleCases.RanchFlood(Store);
+		f.Property.OwnerLastName = "FormerOwner";
+		f.Property.MailingCareOf = "FormerRecipient";
+		f.Property.PhoneNumber = "555-0101";
+		Store.SaveAssessment(f);
+		PropertyRecord p = Store.GetProperty(f.Property.PropertyID);
+		p.OwnerLastName = "CurrentOwner";
+		p.MailingCareOf = "CurrentRecipient";
+		p.PhoneNumber = "555-0102";
+		p.ParcelNumber = "SYNTHETIC-PARCEL";
+		Store.SaveProperty(p);
+		CaseFile cf = Store.GetCaseFile(p.PropertyID);
+
+		string full = Poppler.Text(Render(cf, "owner.pdf", new CaseFileReportOptions { IncludeEdits = true, GeneratedOn = At }));
+		string redacted = Poppler.Text(Render(cf, "redacted.pdf", new CaseFileReportOptions { IncludeEdits = true, LeaveOutOwnerDetails = true, GeneratedOn = At }));
+		foreach (string value in new[] { "FormerOwner", "CurrentOwner", "FormerRecipient", "CurrentRecipient", "555-0101", "555-0102" })
+		{
+			Assert.Contains(value, full);
+			Assert.DoesNotContain(value, redacted);
+		}
+		Assert.Contains("From (blank) to SYNTHETIC-PARCEL", redacted);
 	}
 
 	[Fact]

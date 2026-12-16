@@ -13,6 +13,21 @@ namespace Sde.Mcp.Tests;
 public sealed class RecordToolTests
 {
 	[Fact]
+	public async Task Document_field_keys_that_shorten_to_the_same_text_do_not_crash()
+	{
+		await using McpSession s = await McpSession.StartAsync();
+		AssessmentFile ranch = SampleCases.RanchFlood(s.Store);
+		string source = Path.Combine(s.Db.Folder, "synthetic.pdf");
+		File.WriteAllText(source, "synthetic");
+		string prefix = new string('x', 40);
+		string fields = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { [prefix + "1"] = "first", [prefix + "2"] = "second" });
+		s.Store.AddDocument(ranch.Property.PropertyID, source, DocumentKinds.Permit, "Test", ranch.Id(), fields);
+		JsonElement list = await s.CallOkAsync("list_documents", new { structureId = ranch.Property.PropertyID.ToString() });
+		JsonElement result = Assert.Single(list.List("documents")).GetProperty("fields");
+		Assert.Equal("first", result.GetProperty(prefix + "… (shortened)").GetString());
+	}
+
+	[Fact]
 	public async Task Letters_are_listed_by_assessment_or_structure_with_file_names_only()
 	{
 		await using McpSession s = await McpSession.StartAsync();

@@ -116,6 +116,10 @@ public sealed class ReferenceData
 	public IReadOnlyList<LookupRecord> OfType(int lookupTypeId) => _ofType.GetOrAdd(lookupTypeId, type =>
 		Lookups.Where(l => l.LookupTypeID == type).OrderBy(l => l.zOrder ?? int.MinValue).ThenBy(l => l.LookupID).ToList().AsReadOnly());
 
+	/// <summary>The story choices for the given structure type, in display order.</summary>
+	public IEnumerable<LookupRecord> StoriesFor(int? structureTypeId) => OfType(LookupTypes.Stories)
+		.Where(l => (l.LookupValue1 ?? "").Contains("non", StringComparison.OrdinalIgnoreCase) == (structureTypeId != 1));
+
 	/// <summary>A state's counties by name (the County drop-downs, rebuilt on every edit in the editor).</summary>
 	public IReadOnlyList<CountyRecord> CountiesIn(int? stateId) => stateId is not int id ? Array.Empty<CountyRecord>() : _countiesIn.GetOrAdd(id, _ =>
 		Counties.Where(c => c.StateID == id).OrderBy(c => c.County).ToList().AsReadOnly());

@@ -22,7 +22,12 @@ internal static class SheetWriter
 				if (!string.IsNullOrEmpty(val))
 				{
 					// Text, as the original exported (DevExpress TextExportMode.Text).
-					ws.Cell(r, c + 1).SetValue(val);
+					IXLCell cell = ws.Cell(r, c + 1);
+					cell.SetValue(val);
+					if (val[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+					{
+						cell.Style.IncludeQuotePrefix = true;
+					}
 					if (c < longest.Length && val.Length > longest[c])
 					{
 						longest[c] = val.Length;

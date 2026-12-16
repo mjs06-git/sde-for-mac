@@ -15,6 +15,32 @@ public class ExcelExportTests
 	/// </summary>
 	private static List<string> XamlHeaders() => FemaFacts.ExcelHeaders();
 
+	[Theory]
+	[InlineData("=1+1")]
+	[InlineData("+cmd")]
+	[InlineData("-cmd")]
+	[InlineData("@cmd")]
+	[InlineData("\t123")]
+	[InlineData("\rcmd")]
+	public void Write_FormulaLeadsAreQuotePrefixedAndRoundTrip(string value)
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile file = SampleCases.RanchFlood(t.Store);
+		file.Property.OwnerFirstName = value;
+		string path = Path.Combine(t.Folder, "formula.xlsx");
+		ExcelExport.Write(new[] { file }, t.Store.Reference, path);
+		using XLWorkbook workbook = new XLWorkbook(path);
+		IXLWorksheet sheet = workbook.Worksheet(1);
+		int column = ExcelExport.Headers.ToList().IndexOf("Structure Owner First Name") + 1;
+		IXLCell cell = sheet.Cell(2, column);
+		Assert.True(cell.Style.IncludeQuotePrefix);
+		Assert.False(cell.HasFormula);
+		string reopened = value.Replace("\r", "\n", StringComparison.Ordinal); // XML normalizes carriage returns.
+		Assert.Equal(reopened, cell.GetString());
+		SourceTable table = ExcelRoundTrip.ReadExport(path);
+		Assert.Equal(reopened, table.Rows.Single()[column - 1]);
+	}
+
 	[Fact]
 	public void Headers_AreTheOriginal218InOrder()
 	{

@@ -18,6 +18,39 @@ public class XlsAndDbfTests
 	// ───────────────────────── .xls ─────────────────────────
 
 	[Fact]
+	public void Xls_PaddedNumberWithOverflow_ReadsEveryDigit()
+	{
+		using TempDatabase t = new TempDatabase();
+		byte[] bytes = File.ReadAllBytes(Sheets("parcels.xls"));
+		// The fixture stores 5012 as a BIFF RK integer; change only that value to 123456.
+		byte[] oldValue = BitConverter.GetBytes(5012 * 4 + 2);
+		int offset = bytes.AsSpan().IndexOf(oldValue);
+		Assert.True(offset >= 0);
+		Assert.Equal(-1, bytes.AsSpan(offset + oldValue.Length).IndexOf(oldValue));
+		BitConverter.GetBytes(123456 * 4 + 2).CopyTo(bytes, offset);
+		string path = Path.Combine(t.Folder, "overflow.xls");
+		File.WriteAllBytes(path, bytes);
+		SourceTable table = EnterpriseImport.ReadTable(path);
+		Assert.Equal("123456", table.Rows[0][table.IndexOf("Zip")]);
+	}
+
+	[Theory]
+	[InlineData(123456, "00000", "123456")]
+	[InlineData(1234567890, "00000-0000", "123456-7890")]
+	[InlineData(-1234567890, "00000-0000", "-123456-7890")]
+	[InlineData(1234, "00000-0000", "00000-1234")]
+	public void Xls_PaddedFormatPreservesOverflowDigits(double number, string format, string expected)
+	{
+		System.Reflection.MethodInfo method = typeof(SheetReader).GetMethod("PadToFormat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+		Assert.Equal(expected, (string)method.Invoke(null, new object[] { number, format }));
+		using XLWorkbook workbook = new XLWorkbook();
+		IXLCell cell = workbook.AddWorksheet("Sheet").Cell(1, 1);
+		cell.Value = number;
+		cell.Style.NumberFormat.Format = format;
+		Assert.Equal(cell.GetFormattedString(), expected);
+	}
+
+	[Fact]
 	public void Xls_SheetNamesAndHeaders()
 	{
 		string path = Sheets("parcels.xls");
@@ -142,6 +175,30 @@ public class XlsAndDbfTests
 	}
 
 	// ───────────────────────── .dbf ─────────────────────────
+
+	[Theory]
+	[InlineData('T', 1721425, 0, "")]
+	[InlineData('@', 5373485, 0, "")]
+	[InlineData('T', 2440588, -1, "")]
+	[InlineData('@', 2440588, 86400000, "")]
+	[InlineData('T', 1721426, 0, "0001-01-01")]
+	[InlineData('@', 5373484, 86399999, "9999-12-31 23:59:59")]
+	public void Dbf_TimestampBounds(char type, int day, int millis, string expected)
+	{
+		byte[] bytes = new byte[74];
+		bytes[0] = 0x30;
+		BitConverter.GetBytes(1).CopyTo(bytes, 4);
+		BitConverter.GetBytes((short)65).CopyTo(bytes, 8);
+		BitConverter.GetBytes((short)9).CopyTo(bytes, 10);
+		bytes[32] = (byte)'D';
+		bytes[43] = (byte)type;
+		bytes[48] = 8;
+		bytes[64] = 0x0d;
+		bytes[65] = (byte)' ';
+		BitConverter.GetBytes(day).CopyTo(bytes, 66);
+		BitConverter.GetBytes(millis).CopyTo(bytes, 70);
+		Assert.Equal(expected, Assert.Single(DbfReader.Parse(bytes, null).Records).Values.Single());
+	}
 
 	[Fact]
 	public void Dbf_FieldsAndValues()

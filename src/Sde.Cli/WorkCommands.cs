@@ -53,6 +53,9 @@ public static class WorkCommands
 
 	/// <summary>Lists what a recalculation would change, and saves it with <paramref name="save"/>.</summary>
 	public static int Recalc(SdeStore s, string eventText, IReadOnlyList<string> idTexts, bool save, bool json)
+		=> Recalc(s, eventText, idTexts, save, json, null);
+
+	internal static int Recalc(SdeStore s, string eventText, IReadOnlyList<string> idTexts, bool save, bool json, Action beforeSave)
 	{
 		List<Guid> ids;
 		if (idTexts.Count > 0)
@@ -95,8 +98,11 @@ public static class WorkCommands
 		BulkResult saved = null;
 		if (save && changing.Count > 0)
 		{
+			beforeSave?.Invoke();
 			saved = s.ApplyRecalculation(changing.Select(r => r.Stored.Assessment.AssessmentID).ToList(), SaveContext.Batch(SaveVia.BulkEdit, "Recalculated from the command line"));
 			skipped.AddRange(saved.Locked);
+			changing = saved.Recalculations;
+			if (saved.Changed == 0) saved = null;
 		}
 		if (json)
 		{
@@ -220,7 +226,7 @@ public static class WorkCommands
 				DataInputOutputModel result = Run(read());
 				Console.WriteLine(json ? JsonConvert.SerializeObject(result) : $"row {row}: {AssessmentCalculator.Percent(result.PercentDamaged):0.0}%  {(string.IsNullOrEmpty(result.FinalAssessment) ? result.DamageUndeterminedMessage : result.FinalAssessment)}");
 			}
-			catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidCastException)
+			catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidCastException or OverflowException)
 			{
 				failed++;
 				Console.WriteLine(json ? JsonConvert.SerializeObject(new { row, error = ex.Message }) : $"row {row}: error: {ex.Message}");
@@ -267,7 +273,16 @@ public static class WorkCommands
 	private static IEnumerable<(int Row, Func<JObject> Read)> CsvRows(string path)
 	{
 		using TextFieldParser parser = new TextFieldParser(path) { Delimiters = [","], HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = false };
-		string[] header = parser.EndOfData ? throw new InvalidDataException("The CSV file is empty.") : parser.ReadFields();
+		string[] header;
+		try
+		{
+			header = parser.EndOfData ? null : parser.ReadFields();
+		}
+		catch (MalformedLineException ex)
+		{
+			throw new InvalidDataException("The CSV header is malformed: " + ex.Message, ex);
+		}
+		if (header == null) throw new InvalidDataException("The CSV file is empty.");
 		int row = 1;
 		while (!parser.EndOfData)
 		{
@@ -286,7 +301,7 @@ public static class WorkCommands
 			{
 				yield return (row, () => throw new FormatException(problem));
 			}
-			else if (!cells.All(string.IsNullOrWhiteSpace))
+			else if (cells != null && !cells.All(string.IsNullOrWhiteSpace))
 			{
 				yield return (row, () => Build(header, cells));
 			}

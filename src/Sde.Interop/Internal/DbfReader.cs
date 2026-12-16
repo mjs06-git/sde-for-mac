@@ -222,7 +222,7 @@ internal static class DbfReader
 				}
 				int day = BitConverter.ToInt32(bytes, at);
 				int millis = BitConverter.ToInt32(bytes, at + 4);
-				if (day <= 0)
+				if (day < 1721426 || day > 5373484 || millis < 0 || millis >= 86400000)
 				{
 					return "";
 				}

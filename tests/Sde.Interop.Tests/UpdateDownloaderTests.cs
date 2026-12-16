@@ -123,6 +123,34 @@ public class UpdateDownloaderTests : IDisposable
 	}
 
 	[Fact]
+	public async Task MismatchReportsAFileThatCouldNotBeRemoved()
+	{
+		if (OperatingSystem.IsWindows()) return;
+		UnixFileMode original = File.GetUnixFileMode(_folder);
+		try
+		{
+			UpdateDownloader downloader = Make(Sums(zip: new byte[] { 1 }), change: _ =>
+			{
+				if (!OperatingSystem.IsWindows())
+				{
+					File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+				}
+			});
+			UpdateDownloadResult result = await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None);
+			Assert.Equal(UpdateDownloadOutcome.HashMismatch, result.Outcome);
+			Assert.Null(result.Path);
+			Assert.DoesNotContain("deleted", result.Message);
+			string partial = Assert.Single(Directory.GetFiles(_folder, "*.part"));
+			Assert.Contains(Path.GetFileName(partial), result.Message);
+			Assert.Contains("Cleanup failed", result.Detail);
+		}
+		finally
+		{
+			File.SetUnixFileMode(_folder, original);
+		}
+	}
+
+	[Fact]
 	public async Task NoLineForTheZip_SavesNothing()
 	{
 		UpdateDownloadResult result = await Make(new string('b', 64) + "  something-else.zip\n").DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None);
@@ -160,6 +188,36 @@ public class UpdateDownloaderTests : IDisposable
 		UpdateDownloadResult result = await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, cancel.Token);
 		Assert.Equal(UpdateDownloadOutcome.Cancelled, result.Outcome);
 		AssertNothingLeft(_folder);
+	}
+
+	[Fact]
+	public async Task CancelStillReturnsCancelledWhenTheFolderNoLongerAllowsDeletion()
+	{
+		if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
+		{
+			return;
+		}
+		UnixFileMode original = File.GetUnixFileMode(_folder);
+		using CancellationTokenSource cancel = new();
+		UpdateDownloader downloader = Make(Sums(), zipAnswer: (request, ct) =>
+		{
+			// The downloader has already opened its partial file when it asks for the zip.
+			if (!OperatingSystem.IsWindows())
+			{
+				File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+			}
+			cancel.Cancel();
+			return Task.FromCanceled<HttpResponseMessage>(ct);
+		});
+		try
+		{
+			UpdateDownloadResult result = await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, cancel.Token);
+			Assert.Equal(UpdateDownloadOutcome.Cancelled, result.Outcome);
+		}
+		finally
+		{
+			File.SetUnixFileMode(_folder, original);
+		}
 	}
 
 	[Fact]

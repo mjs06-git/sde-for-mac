@@ -8,6 +8,18 @@ public class CsvReaderTests
 	private static string Sheets(string name) => Path.Combine(TestPaths.Root, "tests", "fixtures", "sheets", name);
 
 	[Fact]
+	public void QuotedLineEndingsSurviveFileReadback()
+	{
+		using TempDatabase db = new TempDatabase();
+		string path = Path.Combine(db.Folder, "results.csv");
+		File.WriteAllText(path, "Value,Note\r\n\"'\r123\",\"a\r\nb\"\"c\"\rnext,row\n");
+		SourceTable table = SourceTable.Read(path);
+		Assert.Equal("'\r123", table.Rows[0][0]);
+		Assert.Equal("a\r\nb\"c", table.Rows[0][1]);
+		Assert.Equal(5, table.Rows[1].RowNumber);
+	}
+
+	[Fact]
 	public void BlankLinesBeforeTheHeader_AreSkipped()
 	{
 		SourceTable table = EnterpriseImport.ReadTable(Sheets("blank-first-line.csv"));
@@ -29,7 +41,7 @@ public class CsvReaderTests
 	[InlineData("a,\"b\nc\"\nd,e\n", "1: a|b\\nc ; 3: d|e")]           // a line break inside quotes stays in the field
 	[InlineData("a,b\r\nc,d", "1: a|b ; 2: c|d")]                      // Windows line endings, no final line break
 	[InlineData("a,b\rc,d\r", "1: a|b ; 2: c|d")]                    // Excel's "CSV (Macintosh)" ends lines with a lone carriage return
-	[InlineData("a,\"b\rc\"\rd,e", "1: a|b\\nc ; 3: d|e")]          // inside quotes it is a line break in the field
+	[InlineData("a,\"b\rc\"\rd,e", "1: a|b\\rc ; 3: d|e")]          // inside quotes it is a line break in the field
 	[InlineData("\"ab\"cd,e\n", "1: abcd|e")]                          // text after a closing quote joins the field, as Excel reads it
 	[InlineData("a,\"\"\n,\n", "1: a| ; 2: |")]                        // an empty quoted field, and a line of only a comma
 	public void ParseCsv_SplitsOddLinesTheWayExcelDoes(string text, string expected)

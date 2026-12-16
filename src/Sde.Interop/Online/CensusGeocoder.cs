@@ -26,6 +26,9 @@ public sealed record GeocodeMatch(double Latitude, double Longitude, string Matc
 /// </summary>
 public sealed class CensusGeocoder
 {
+	// One address can yield several matches; 1 MiB leaves room for many without accepting an unlimited body.
+	private const int MaxResponseBytes = 1024 * 1024;
+
 	private readonly HttpClient _http;
 
 	public CensusGeocoder(HttpClient http)
@@ -53,7 +56,7 @@ public sealed class CensusGeocoder
 		}
 		string url = BaseUrl + "?address=" + Uri.EscapeDataString(oneLineAddress.Trim())
 			+ "&benchmark=" + Uri.EscapeDataString(Benchmark) + "&format=json";
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, "Census geocoder", Timeout, ct).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, "Census geocoder", Timeout, ct, MaxResponseBytes).ConfigureAwait(false);
 		try
 		{
 			JsonElement? result = OnlineHttp.Prop(doc.RootElement, "result");

@@ -42,6 +42,22 @@ public class SubmissionFolderTests : IDisposable
 
 	private string Out => Directory.CreateDirectory(Path.Combine(_db.Folder, "out")).FullName;
 
+	[Theory]
+	[InlineData("=1+1", "'=1+1")]
+	[InlineData("+cmd", "'+cmd")]
+	[InlineData("-cmd", "'-cmd")]
+	[InlineData("@cmd", "'@cmd")]
+	[InlineData("\t123", "'\t123")]
+	[InlineData("\rcmd,\"x\"", "'\rcmd,\"x\"")]
+	[InlineData("-123.45", "-123.45")]
+	public void ResultsCsv_FormulaLeadsAreProtectedAndCsvRoundTrips(string value, string expected)
+	{
+		StringBuilder line = new StringBuilder();
+		ResultsCsv.Line(line, new[] { value });
+		Assert.Equal(expected, Assert.Single(ParseCsv(line.ToString()))[0]);
+		Assert.Equal(ResultsCsv.Quote(value) + "\r\n", line.ToString());
+	}
+
 	[Fact]
 	public void Writes_ReportsListsPackageAndResults_LeavingOutIncompleteAssessments()
 	{
@@ -105,6 +121,8 @@ public class SubmissionFolderTests : IDisposable
 		var s = Sample();
 		SubmissionResult result = SubmissionFolder.Write(Store, Ids(s.Ranch), Out, new SubmissionOptions { GeneratedOn = At, LeaveOutOwnerDetails = true });
 		string csv = File.ReadAllText(Path.Combine(result.Folder, "results.csv"));
+		string package = File.ReadAllText(Path.Combine(result.Folder, "SDE_1", "Export.json"));
+		Assert.Contains(s.Ranch.Property.OwnerLastName, package);
 		Assert.DoesNotContain("Owner", csv.Split('\n')[0]);
 		Assert.DoesNotContain(s.Ranch.Property.OwnerFirstName + " " + s.Ranch.Property.OwnerLastName, csv);
 		Assert.Contains("123 River Street", csv);

@@ -18,6 +18,17 @@ public class EcReaderTests
 		Assert.Equal(("123 Example Road", "Exampleville", "OH", "43702"), (v.StreetAddress, v.City, v.State, v.ZipCode));
 	}
 
+	[Theory]
+	[InlineData("<xdp><unclosed>", false)]
+	[InlineData("<!DOCTYPE xdp [<!ENTITY a 'bad'>]><xdp>&a;</xdp>", false)]
+	[InlineData("not a valid deflate stream", true)]
+	public void MalformedWholeXdp_IsUnreadable(string xdp, bool corruptFlate)
+	{
+		EcReadResult result = EcReader.Read(EcTestForms.WholeXdp(xdp, corruptFlate));
+		Assert.Equal(EcSource.Unreadable, result.Source);
+		Assert.NotEmpty(result.Detail);
+	}
+
 	[Fact]
 	public void EncryptedXfaForm_LikeFemas_IsRead()
 	{

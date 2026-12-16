@@ -18,9 +18,9 @@ public static class ReportLogo
 
 	/// <summary>
 	/// Sets <see cref="Image"/> from a database's stored logo (or null). One stored before 4.0.2 wasn't re-encoded, so it
-	/// is here; a picture Skia can't read is used as it is.
+	/// is here. An unsupported or oversized logo is left out of reports.
 	/// </summary>
-	public static void Use(byte[] stored) => Image = Normalized(stored) ?? stored;
+	public static void Use(byte[] stored) => Image = Normalized(stored);
 
 	/// <summary>True for a PNG or JPEG file no bigger than <see cref="MaxBytes"/>, the formats the PDF writer reads.</summary>
 	public static bool IsUsable(byte[] bytes) =>
@@ -30,21 +30,37 @@ public static class ReportLogo
 	/// <summary>The tallest logo kept, in pixels: the header draws it about a quarter inch high, so this is well over print resolution.</summary>
 	public const int MaxHeight = 300;
 
+	private const int MaxWidth = 1200;
+	private const int MaxSourceEdge = 8192;
+	private const long MaxSourcePixels = 25_000_000;
+
 	/// <summary>
-	/// The picture re-encoded as a 32-bit PNG no taller than <see cref="MaxHeight"/>, which the PDF writer always embeds
-	/// (it drops some others, such as 1-bit grayscale PNGs, from every page). Null when Skia can't read it.
+	/// The picture re-encoded as a bounded 32-bit PNG, which the PDF writer always embeds
+	/// (it drops some others, such as 1-bit grayscale PNGs, from every page). Null when unreadable or oversized.
 	/// </summary>
 	public static byte[] Normalized(byte[] picture)
 	{
 		// SKBitmap.Decode throws on a header with nothing readable after it; a codec that can't be made is null instead.
 		using SKCodec codec = picture is { Length: > 0 } ? SKCodec.Create(new MemoryStream(picture)) : null;
-		using SKBitmap decoded = codec == null ? null : SKBitmap.Decode(codec);
-		if (decoded == null || decoded.Width == 0 || decoded.Height == 0)
+		if (codec == null)
 		{
 			return null;
 		}
-		int height = Math.Min(decoded.Height, MaxHeight);
-		int width = Math.Max(1, (int)Math.Round(decoded.Width * (double)height / decoded.Height));
+		SKImageInfo source = codec.Info;
+		if (source.Width is <= 0 or > MaxSourceEdge || source.Height is <= 0 or > MaxSourceEdge
+			|| (long)source.Width * source.Height > MaxSourcePixels)
+		{
+			return null;
+		}
+		SKImageInfo pixels = source.WithColorType(SKColorType.Rgba8888);
+		using SKBitmap decoded = new SKBitmap();
+		if (!decoded.TryAllocPixels(pixels) || codec.GetPixels(pixels, decoded.GetPixels()) != SKCodecResult.Success)
+		{
+			return null;
+		}
+		double scale = Math.Min(1, Math.Min((double)MaxWidth / source.Width, (double)MaxHeight / source.Height));
+		int width = Math.Max(1, (int)Math.Round(source.Width * scale));
+		int height = Math.Max(1, (int)Math.Round(source.Height * scale));
 		using SKBitmap rgba = decoded.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul), new SKSamplingOptions(SKCubicResampler.Mitchell));
 		using SKData data = rgba?.Encode(SKEncodedImageFormat.Png, 100);
 		return data?.ToArray();

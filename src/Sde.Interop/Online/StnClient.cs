@@ -53,6 +53,12 @@ public sealed class StnClient
 		+ "The information has not received final approval by the U.S. Geological Survey (USGS) and is provided on the condition that neither the USGS "
 		+ "nor the U.S. Government shall be held liable for any damages resulting from the authorized or unauthorized use of the information.";
 
+	// Events are unpaged (334 observed in 2026); allow room for growth and extra fields.
+	private const int MaxEventsBytes = 16 * 1024 * 1024;
+	// One state had 846 marks in 1.26 MB; allow for much larger events across multiple states.
+	// This is a safety bound, not a proven maximum for every event.
+	private const int MaxMarksBytes = 128 * 1024 * 1024;
+
 	private const string ServiceName = "USGS high-water mark service";
 
 	private static readonly Regex StateCode = new Regex("^[A-Za-z]{2}$", RegexOptions.Compiled);
@@ -89,7 +95,7 @@ public sealed class StnClient
 	public async Task<IReadOnlyList<StnEvent>> GetEventsAsync(CancellationToken ct)
 	{
 		string url = Url("events/");
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, 0, RetryDelay).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, MaxEventsBytes, RetryDelay).ConfigureAwait(false);
 		JsonElement array = RequireArray(doc.RootElement, url);
 		List<StnEvent> events = new List<StnEvent>(array.GetArrayLength());
 		foreach (JsonElement e in array.EnumerateArray())
@@ -137,7 +143,7 @@ public sealed class StnClient
 			throw new ArgumentException($"\"{bad}\" isn't a two-letter state code.", nameof(states));
 		}
 		string url = Url("hwms/filteredhwms/") + "?event=" + eventId.ToString(CultureInfo.InvariantCulture) + "&states=" + string.Join(",", codes);
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, 0, RetryDelay).ConfigureAwait(false);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, ServiceName, Timeout, ct, MaxMarksBytes, RetryDelay).ConfigureAwait(false);
 		JsonElement array = RequireArray(doc.RootElement, url);
 		List<HighWaterMark> marks = new List<HighWaterMark>(array.GetArrayLength());
 		int skipped = 0;
