@@ -20,8 +20,13 @@ public class DiagnosticsUiTests
 		System.Text.Json.Nodes.JsonNode snapshot = Diagnostics.Snapshot(settings);
 		string id = ui.Services.Store.Database.DatabaseId.ToString();
 		settings.SecondBackups.Remove(id);
-		await Task.Run(() => ui.Services.Backups.SecondCopied(true));
-		// The background callback only queues the mutation; UI bindings own the dictionary.
+		// Awaiting the worker would let the dispatcher run the posted update before the first assertion.
+		Action<bool> copied = ui.Services.Backups.SecondCopied;
+		Exception error = null;
+		Thread worker = new Thread(() => error = Record.Exception(() => copied(true))) { IsBackground = true };
+		worker.Start();
+		Assert.True(worker.Join(TimeSpan.FromSeconds(10)), "The backup callback should post without waiting for the UI.");
+		Assert.Null(error);
 		Assert.False(settings.SecondBackups.ContainsKey(id));
 		ui.Pump();
 		Assert.True(settings.SecondBackups.ContainsKey(id));
