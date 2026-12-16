@@ -9,6 +9,43 @@ namespace Sde.App.Tests;
 public class DiagnosticsUiTests
 {
 	[AvaloniaFact]
+	public async Task BackgroundBackupCallbackAndDiagnostics_UseUiOwnedSettingsSnapshots()
+	{
+		using UiSession ui = new UiSession();
+		ui.Services.Open(Path.Combine(ui.Folder, "backup.sqlite"));
+		await ui.Services.OpeningBackup;
+		ui.Pump();
+		AppSettings settings = ui.Services.Settings;
+		settings.RecentDatabases.Add("snapshot-value");
+		System.Text.Json.Nodes.JsonNode snapshot = Diagnostics.Snapshot(settings);
+		string id = ui.Services.Store.Database.DatabaseId.ToString();
+		settings.SecondBackups.Remove(id);
+		// Awaiting the worker would let the dispatcher run the posted update before the first assertion.
+		Action<bool> copied = ui.Services.Backups.SecondCopied;
+		Exception error = null;
+		Thread worker = new Thread(() => error = Record.Exception(() => copied(true))) { IsBackground = true };
+		worker.Start();
+		Assert.True(worker.Join(TimeSpan.FromSeconds(10)), "The backup callback should post without waiting for the UI.");
+		Assert.Null(error);
+		Assert.False(settings.SecondBackups.ContainsKey(id));
+		ui.Pump();
+		Assert.True(settings.SecondBackups.ContainsKey(id));
+		string path = Path.Combine(ui.Folder, "snapshot.zip");
+		Task writing = Task.Run(() => Diagnostics.Write(path, snapshot, null));
+		for (int i = 0; i < 10; i++)
+		{
+			settings.RecentDatabases.Add("new-" + i);
+			settings.Save(Path.Combine(ui.Folder, "concurrent-settings.json"));
+		}
+		await writing;
+		using ZipArchive zip = ZipFile.OpenRead(path);
+		using StreamReader reader = new StreamReader(zip.GetEntry("app-settings.json").Open());
+		string json = reader.ReadToEnd();
+		Assert.Contains("snapshot-value", json);
+		Assert.DoesNotContain("new-9", json);
+	}
+
+	[AvaloniaFact]
 	public async Task ExportDiagnostics_ZipsTheLogsAndSettings_WithoutYourName()
 	{
 		using UiSession ui = new UiSession();

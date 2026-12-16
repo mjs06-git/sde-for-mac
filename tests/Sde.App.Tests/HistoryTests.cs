@@ -18,6 +18,25 @@ public class HistoryTests
 	}
 
 	[AvaloniaFact]
+	public void DirectNavigation_ClearsThePreviousPagesActiveFlag()
+	{
+		using UiSession ui = WithSamples();
+		Sde.Data.StructureSummary row = ui.Store.ListStructures().First(r => r.AssessmentID != null);
+		ui.Main.ShowCommand.Execute(Page.Review);
+		Assert.True(ui.Main.Review.IsActive);
+		ui.Main.OpenAssessmentFrom(row.AssessmentID.Value, Page.Review);
+		Assert.False(ui.Main.Review.IsActive);
+		ui.Main.ShowCommand.Execute(Page.Dashboard);
+		Assert.True(ui.Main.Dashboard.IsActive);
+		ui.Main.ShowCaseFile(row.PropertyID);
+		Assert.False(ui.Main.Dashboard.IsActive);
+		ui.Main.ShowCommand.Execute(Page.Compliance);
+		Assert.True(ui.Main.Compliance.IsActive);
+		ui.Main.OpenDraft(ui.Store.NewDraft(ui.Store.GetProperty(row.PropertyID), false));
+		Assert.False(ui.Main.Compliance.IsActive);
+	}
+
+	[AvaloniaFact]
 	public void BackAndForward_WalkThePages_AndStopAtTheEnds()
 	{
 		using UiSession ui = WithSamples();

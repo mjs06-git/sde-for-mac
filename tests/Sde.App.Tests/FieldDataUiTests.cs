@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
 using SkiaSharp;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
@@ -49,6 +50,63 @@ public class FieldDataUiTests
 	private static List<string> Names(AssessmentEditorViewModel e) => e.Photos.Select(p => p.Description).ToList();
 
 	// ───────────── Photo order ─────────────
+
+	[AvaloniaTheory]
+	[InlineData("remove")]
+	[InlineData("reload")]
+	[InlineData("close")]
+	[InlineData("window")]
+	public async Task Editor_ReleasesShownAndLateThumbnailsAfterRemovingCards(string action)
+	{
+		using UiSession ui = new UiSession();
+		AssessmentFile file = SampleCases.RanchFlood(ui.Store);
+		Guid id = file.Assessment.AssessmentID;
+		string path = WritePhoto(ui.Folder, "photo.jpg", SKColors.SteelBlue);
+		file.Attachments.Add(ui.Store.ImportPhoto(id, path));
+		ui.Store.SaveAssessment(file);
+		AssessmentEditorViewModel editor = Open(ui, file);
+		PhotoViewModel photo = Assert.Single(editor.Photos);
+		await photo.ThumbnailLoaded;
+		Bitmap shown = Assert.IsType<Bitmap>(photo.Thumbnail);
+		photo.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName == nameof(PhotoViewModel.Thumbnail))
+			{
+				Assert.DoesNotContain(photo, editor.Photos);
+			}
+		};
+		TaskCompletionSource<Bitmap> pending = new TaskCompletionSource<Bitmap>();
+		Task loaded = photo.SetThumbnailWhenDecodedAsync(pending.Task);
+		switch (action)
+		{
+			case "remove":
+				photo.RemoveCommand.Execute(null);
+				editor.Save();
+				Assert.Empty(ui.Store.LoadAssessment(id).Attachments);
+				break;
+			case "reload":
+				ui.Services.Writes.Apply(id, f => f.Property.City = "Elsewhere", SaveContext.App);
+				Assert.NotSame(editor, ui.Main.Editor);
+				PhotoViewModel replacement = Assert.Single(ui.Main.Editor.Photos);
+				await replacement.ThumbnailLoaded;
+				Assert.NotNull(replacement.Thumbnail);
+				break;
+			case "close":
+				ui.Main.ShowStructures();
+				break;
+			case "window":
+				ui.Window.Close();
+				break;
+		}
+		Assert.Empty(editor.Photos);
+		Assert.Null(photo.Thumbnail);
+		Assert.Throws<ObjectDisposedException>(() => shown.PixelSize);
+		using Bitmap late = new Bitmap(path);
+		pending.SetResult(late);
+		await loaded;
+		Assert.Null(photo.Thumbnail);
+		Assert.Throws<ObjectDisposedException>(() => late.PixelSize);
+	}
 
 	[AvaloniaFact]
 	public async Task PhotoOrder_MoveButtons_TheStarStaysFirst_AndTheOrderIsSaved()

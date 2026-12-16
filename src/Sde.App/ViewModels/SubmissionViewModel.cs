@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
+using Sde.Data;
 using Sde.Reports;
 
 namespace Sde.App.ViewModels;
@@ -13,6 +14,7 @@ namespace Sde.App.ViewModels;
 public sealed partial class SubmissionViewModel(AppServices app, MainViewModel main) : ObservableObject
 {
 	private IReadOnlyList<Guid> _ids = Array.Empty<Guid>();
+	private SdeStore _source;
 	private int _ready;
 	private int _incomplete;
 	private CancellationTokenSource _cancel;
@@ -103,7 +105,8 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 	/// <summary>Opens the panel for these assessments (the checked ones, or the whole list).</summary>
 	public void Open(IReadOnlyList<Guid> assessmentIds, IEnumerable<StructureRowViewModel> rows)
 	{
-		_ids = assessmentIds;
+		_source = app.Store;
+		_ids = assessmentIds.ToArray();
 		HashSet<Guid> ids = assessmentIds.ToHashSet();
 		List<StructureRowViewModel> chosen = rows.Where(r => r.AssessmentID is Guid id && ids.Contains(id)).ToList();
 		_incomplete = chosen.Count(r => r.Summary.DamageMessage is null or "" or "Data Entry Incomplete");
@@ -120,22 +123,20 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 	[RelayCommand]
 	private async Task Write()
 	{
-		if (!CanWrite)
-		{
-			return;
-		}
-		if (!await SampleWarning.ConfirmAsync(app, "a submission folder"))
+		SdeStore store = _source;
+		IReadOnlyList<Guid> ids = _ids;
+		bool StillCurrent() => IsOpen && !app.Jobs.IsExclusive && ReferenceEquals(ids, _ids) && ReferenceEquals(store, app.Store);
+		if (!CanWrite || !StillCurrent() || !await SampleWarning.ConfirmAsync(app, "a submission folder") || !StillCurrent())
 		{
 			return;
 		}
 		string parent = await app.Dialogs.PickFolderAsync("Choose where to put the submission folder");
-		if (parent == null)
+		if (parent == null || !StillCurrent() || main.Editor?.TrySave() == false)
 		{
 			return;
 		}
-		main.Editor?.Save(); // write what's on screen, not the last autosave
-		if (!await ExportWarnings.ConfirmNotFinalAsync(app, _ids.ToList())
-			|| !await ExportWarnings.ConfirmQaAsync(app, _ids.ToList(), main.Review.ShowErrorsFor))
+		if (!await ExportWarnings.ConfirmNotFinalAsync(app, ids.ToList()) || !StillCurrent()
+			|| !await ExportWarnings.ConfirmQaAsync(app, ids.ToList(), main.Review.ShowErrorsFor) || !StillCurrent())
 		{
 			return;
 		}
@@ -151,22 +152,18 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 		});
 		IsWriting = true;
 		ProgressText = "Starting…";
-		IReadOnlyList<Guid> ids = _ids;
 		SubmissionResult result;
 		try
 		{
-			result = await Task.Run(() => SubmissionFolder.Write(app.Store, ids, parent, options, progress, token));
-		}
-		catch (OperationCanceledException)
-		{
-			ProgressText = "Stopped. Nothing was left behind.";
-			return;
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			app.Dialogs.Notify("Couldn't write the submission folder", ex.Message, isError: true);
-			ProgressText = null;
-			return;
+			JobOutcome<SubmissionResult> outcome = await app.Jobs.RunWithUiAsync("Writing the submission folder",
+				(_, stop) => Task.Run(() => SubmissionFolder.Write(store, ids, parent, options, progress, stop)),
+				"Couldn't write the submission folder", canStop: true, stop: token);
+			if (!outcome.Completed)
+			{
+				ProgressText = outcome.Kind == JobOutcomeKind.Stopped ? "Stopped. Nothing was left behind." : null;
+				return;
+			}
+			result = outcome.Value;
 		}
 		finally
 		{

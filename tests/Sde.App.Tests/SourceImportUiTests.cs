@@ -33,6 +33,60 @@ public class SourceImportUiTests
 		await acc.RefreshPreviewAsync();
 	}
 
+	[AvaloniaTheory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task ADatabaseChangeInvalidatesTheConfirmationAndItsSecondPreview(bool duringPreview)
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase target = new TempDatabase();
+		Sde.Data.SdeStore source = ui.Store;
+		SourceImportViewModel page = ui.Main.SourceImport;
+		await SetUpWideExport(page);
+		Assert.True(page.CanImport);
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource<bool> confirm = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (duringPreview)
+		{
+			page.AfterPreview = () =>
+			{
+				read.TrySetResult();
+				release.Wait(TimeSpan.FromSeconds(15));
+			};
+		}
+		else
+		{
+			ui.Dialogs.Answers.Enqueue(confirm.Task);
+		}
+		Task import = page.ImportCommand.ExecuteAsync(null);
+		try
+		{
+			if (duringPreview)
+			{
+				await read.Task.WaitAsync(TimeSpan.FromSeconds(10));
+			}
+			Assert.Single(ui.Dialogs.Confirmations);
+			Assert.True(ui.Services.Open(target.Database.FilePath));
+			Assert.Empty(page.PreviewRows);
+			Assert.False(page.CanImport);
+		}
+		finally
+		{
+			page.AfterPreview = null;
+			confirm.SetResult(true);
+			release.Set();
+		}
+		await import;
+		await ui.Services.OpeningBackup;
+		Assert.Null(page.LastResult);
+		Assert.Empty(ui.Services.Jobs.Finished);
+		Assert.Equal((0, 0), source.Counts());
+		Assert.Equal((0, 0), ui.Store.Counts());
+		await page.RefreshPreviewAsync();
+		Assert.True(page.CanImport);
+	}
+
 	[AvaloniaFact]
 	public async Task MapMatchPreviewImport_ThenReviewInStructures()
 	{

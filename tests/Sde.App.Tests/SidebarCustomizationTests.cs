@@ -1,6 +1,10 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Shell;
@@ -153,5 +157,73 @@ public class SidebarCustomizationTests
 		ui.Main.Structures.DatabaseChanged();
 		ui.Pump();
 		Assert.Equal(new[] { "Echo", "Alpha", "Bravo", "Delta" }, Titles());
+	}
+
+	[AvaloniaTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void SidebarRowDrag_CancelsOnReleaseOrCaptureLoss(bool loseCapture)
+	{
+		using UiSession ui = WithSamples();
+		ui.Store.SaveView("Alpha", "{}");
+		ui.Store.SaveView("Bravo", "{}");
+		ui.Main.Structures.DatabaseChanged();
+		ui.Pump();
+
+		ItemsControl sidebar = ui.Window.FindControl<ItemsControl>("SourceList");
+		Button FindRow(string title) => sidebar.GetVisualDescendants().OfType<Button>()
+			.Single(b => b.DataContext is SavedViewRowViewModel row && row.Title == title);
+		Point Center(Button row) => row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window).Value;
+		Button source = FindRow("Alpha");
+		Point start = Center(source);
+		Point end = Center(FindRow("Bravo"));
+		List<DragDropEffects> offers = new();
+		sidebar.AddHandler(DragDrop.DragOverEvent, (_, e) => offers.Add(e.DragEffects), RoutingStrategies.Bubble, handledEventsToo: true);
+		using Pointer pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+		void Press() => source.RaiseEvent(new PointerPressedEventArgs(source, pointer, ui.Window, start, 0,
+			new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+		void Move(Point at) => source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, ui.Window, at, 1,
+			new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), KeyModifiers.None));
+		void ProbeDrag()
+		{
+			// An active drag first enters the destination, then reports its drop effect on DragOver.
+			ui.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+			ui.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+		}
+
+		try
+		{
+			Press();
+			pointer.Capture(source);
+			if (loseCapture)
+			{
+				pointer.Capture(null);
+			}
+			else
+			{
+				source.RaiseEvent(new PointerReleasedEventArgs(source, pointer, ui.Window, end, 1,
+					new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+			}
+			// A subsequent move with the button flag set cannot revive the canceled press.
+			Move(end);
+			ProbeDrag();
+			Assert.Empty(offers);
+
+			Press();
+			Move(start + new Vector(4, 0));
+			ProbeDrag();
+			Assert.Empty(offers);
+
+			Move(end);
+			ProbeDrag();
+			Assert.Contains(DragDropEffects.Move, offers);
+			ui.Window.MouseUp(end, MouseButton.Left, RawInputModifiers.None);
+			Assert.Equal(new[] { "Bravo", "Alpha" }, Section(ui, "Saved Views").Rows.OfType<SavedViewRowViewModel>().Select(row => row.Title));
+			Assert.Equal(new[] { "Bravo", "Alpha" }, ui.Store.GetSetting<List<string>>(MainViewModel.SavedViewOrderKey));
+		}
+		finally
+		{
+			ui.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+		}
 	}
 }

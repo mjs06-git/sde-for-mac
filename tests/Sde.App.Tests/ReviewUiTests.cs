@@ -329,6 +329,171 @@ public class ReviewUiTests
 	}
 
 	[AvaloniaFact]
+	public void HiddenQueueIncludesNewImportsWithoutResettingFilters()
+	{
+		using UiSession ui = WithSamples();
+		ReviewViewModel review = ShowReview(ui);
+		review.StatusFilter = 1;
+		review.SeverityFilter = 2;
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		Assert.NotEmpty(review.Rows);
+		foreach (Guid id in review.Rows.Select(r => r.AssessmentID))
+		{
+			ui.Store.SetStatus(id, AssessmentStatus.Reviewed);
+		}
+		Guid added = SampleCases.RanchFlood(ui.Store).Assessment.AssessmentID;
+		ui.Services.RaiseDataChanged();
+		review.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(added, ui.Main.Editor.Assessment.AssessmentID);
+		Assert.Equal(1, review.StatusFilter);
+		Assert.Equal(2, review.SeverityFilter);
+	}
+
+	[AvaloniaTheory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ExternalMembershipChangesReachTheQueueBeforeNavigation(bool hidden)
+	{
+		using UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		Guid mill = Row(ui, "48");
+		EventRecord first = ui.Store.SaveEvent(new EventRecord { Name = "First" });
+		EventRecord second = ui.Store.SaveEvent(new EventRecord { Name = "Second" });
+		ui.Store.SetEvent(new[] { river }, first.EventID);
+		ui.Store.SetEvent(new[] { mill }, second.EventID);
+		ui.Services.Scope.Set(ui.Store, first.EventID);
+		ReviewViewModel review = ShowReview(ui);
+		if (hidden)
+		{
+			ui.Main.ShowCommand.Execute(Page.Structures);
+		}
+		Assert.Equal(river, Assert.Single(review.Rows).AssessmentID);
+		SdeStore other = new SdeStore(SdeDatabase.Open(ui.Store.Database.FilePath));
+		// An own commit and event membership changes can land between the same two polls.
+		ui.Store.SetSetting("LocalSetting", "changed");
+		other.SetEvent(new[] { river }, second.EventID);
+		other.SetEvent(new[] { mill }, first.EventID);
+		Assert.NotNull(ui.Services.Changes.PollNow());
+		Assert.False(ui.Services.Scope.Includes(river));
+		Assert.True(ui.Services.Scope.Includes(mill));
+		review.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(mill, ui.Main.Editor.Assessment.AssessmentID);
+		other.SetEvent(new[] { mill }, second.EventID);
+		other.SetEvent(new[] { river }, first.EventID);
+		Assert.NotNull(ui.Services.Changes.PollNow());
+		review.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(river, ui.Main.Editor.Assessment.AssessmentID);
+	}
+
+	[AvaloniaTheory]
+	[InlineData("scope")]
+	[InlineData("commit")]
+	[InlineData("review")]
+	public async Task AFinishedReadCannotPublishAfterItsScopeOrCommitCountChanged(string change)
+	{
+		using UiSession ui = WithSamples();
+		EventRecord empty = ui.Store.SaveEvent(new EventRecord { Name = "Empty" });
+		using ManualResetEventSlim read = new ManualResetEventSlim();
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		void HoldRead()
+		{
+			read.Set();
+			release.Wait(TimeSpan.FromSeconds(15));
+		}
+		ReviewViewModel review = ui.Main.Review;
+		ui.Services.Quality.Stop();
+		ui.Services.Quality.AfterRead = HoldRead;
+		review.AfterRead = HoldRead;
+		QaResult latest = ui.Services.Quality.Latest;
+		Task pending = change == "review" ? review.ReloadAsync() : ui.Services.Quality.RunNowAsync();
+		try
+		{
+			Assert.True(read.Wait(TimeSpan.FromSeconds(10)));
+			if (change == "scope")
+			{
+				ui.Services.Scope.Set(ui.Store, empty.EventID);
+			}
+			else
+			{
+				SampleCases.RanchFlood(ui.Store);
+			}
+		}
+		finally
+		{
+			release.Set();
+		}
+		await pending;
+		ui.Pump();
+		Assert.Same(latest, ui.Services.Quality.Latest);
+		Assert.Empty(review.Rows);
+		Assert.False(review.IsLoading);
+	}
+
+	[AvaloniaFact]
+	public void NextUnreviewed_ReloadsAfterScopeAndDatabaseChangeWhileHidden()
+	{
+		using UiSession ui = WithSamples();
+		Guid river = Row(ui, "123");
+		EventRecord e = ui.Store.SaveEvent(new EventRecord { Name = "Flood" });
+		ui.Store.SetEvent(new[] { river }, e.EventID);
+		ReviewViewModel review = ShowReview(ui);
+		ui.Main.ShowCommand.Execute(Page.Structures);
+		ui.Services.Scope.Set(ui.Store, e.EventID);
+		Assert.Empty(review.Rows);
+		review.NextUnreviewedCommand.Execute(null);
+		Assert.Equal(river, ui.Main.Editor.Assessment.AssessmentID);
+
+		ui.Services.Open(Path.Combine(ui.Folder, "other.sqlite"));
+		ScreenTourTests.AddSamples(ui.Store);
+		Guid other = ui.Store.ListStructures().First(x => x.AssessmentID != null).AssessmentID.Value;
+		Assert.Empty(review.Rows);
+		review.NextUnreviewedCommand.Execute(null);
+		Assert.NotNull(ui.Main.Editor);
+		Assert.NotEqual(river, ui.Main.Editor.Assessment.AssessmentID);
+		Assert.Contains(review.Rows, x => x.AssessmentID == other);
+	}
+
+	[AvaloniaFact]
+	public async Task LateReviewRead_DoesNotPublishOrApplyAfterDatabaseSwitch()
+	{
+		using UiSession ui = WithSamples();
+		using ManualResetEventSlim entered = new ManualResetEventSlim();
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		ReviewViewModel review = ui.Main.Review;
+		review.BeforeRead = () => { entered.Set(); release.Wait(); };
+		Task loading = review.ReloadAsync();
+		Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+		ui.Services.Open(Path.Combine(ui.Folder, "other.sqlite"));
+		QaResult latest = ui.Services.Quality.Latest;
+		release.Set();
+		await loading;
+		ui.Pump();
+		Assert.Empty(review.Rows);
+		Assert.False(review.IsLoading);
+		Assert.Same(latest, ui.Services.Quality.Latest);
+	}
+
+	[AvaloniaFact]
+	public async Task QueuedQualityPublication_IsRejectedAfterScopeChange()
+	{
+		using UiSession ui = WithSamples();
+		EventRecord e = ui.Store.SaveEvent(new EventRecord { Name = "Empty event" });
+		using ManualResetEventSlim read = new ManualResetEventSlim();
+		using ManualResetEventSlim release = new ManualResetEventSlim();
+		ReviewViewModel review = ui.Main.Review;
+		review.AfterRead = () => { read.Set(); release.Wait(); };
+		Task loading = review.ReloadAsync();
+		Assert.True(read.Wait(TimeSpan.FromSeconds(10)));
+		ui.Services.Scope.Set(ui.Store, e.EventID);
+		QaResult latest = ui.Services.Quality.Latest;
+		release.Set();
+		await loading;
+		ui.Pump();
+		Assert.Empty(review.Rows);
+		Assert.Same(latest, ui.Services.Quality.Latest);
+	}
+
+	[AvaloniaFact]
 	public async Task PickASample_ListsThemUnderTheSampleFilter_AndCountsThemReviewedAsTheyAreMarked()
 	{
 		BindingErrors.Instance.Messages.Clear();

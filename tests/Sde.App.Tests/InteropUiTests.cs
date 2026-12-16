@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Records;
+using Sde.Data;
 using Sde.Interop;
 
 namespace Sde.App.Tests;
@@ -106,6 +107,68 @@ public class InteropUiTests
 		await ui.Main.Editor.PrintCommand.ExecuteAsync("Detail");
 		Assert.Contains(pdf, ui.Dialogs.Opened);
 		Assert.Equal(percent, $"{ui.Store.LoadAssessment(ui.Main.Editor.Assessment.AssessmentID).Assessment.PercentDamage:0.0}%");
+	}
+
+	[AvaloniaFact]
+	public async Task Print_AbortsIfTheDatabaseChangedDuringTheSaveDialog()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase target = new TempDatabase();
+		AssessmentFileHelper.OpenRanch(ui);
+		TaskCompletionSource<string> save = new TaskCompletionSource<string>();
+		ui.Dialogs.Answers.Enqueue(save.Task);
+		Task printing = ui.Main.Editor.PrintCommand.ExecuteAsync("Summary");
+		ui.Services.Open(target.Database.FilePath);
+		await ui.Services.OpeningBackup;
+
+		string pdf = Path.Combine(ui.Folder, "report.pdf");
+		save.SetResult(pdf);
+		await printing;
+		Assert.False(File.Exists(pdf));
+		Assert.Empty(ui.Dialogs.Opened);
+		Assert.Empty(ui.Services.Errors.Shown);
+	}
+
+	[AvaloniaFact]
+	public async Task Printing_KeepsTheDatabaseOpenWhileRendering()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase target = new TempDatabase();
+		AssessmentFileHelper.OpenRanch(ui);
+		SdeStore source = ui.Store;
+		string pdf = Path.Combine(ui.Folder, "report.pdf");
+		ui.Dialogs.Answers.Enqueue(pdf);
+
+		Task printing = ui.Main.Editor.PrintCommand.ExecuteAsync("Summary");
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(target.Database.FilePath);
+		await printing;
+		await ui.Services.OpeningBackup;
+
+		Assert.Same(source, ui.Store);
+		Assert.True(File.Exists(pdf));
+		Assert.Contains(pdf, ui.Dialogs.Opened);
+	}
+
+	[AvaloniaFact]
+	public async Task AddingPhotos_KeepsTheDatabaseOpenUntilTheyAreAttached()
+	{
+		using UiSession ui = new UiSession();
+		using TempDatabase target = new TempDatabase();
+		AssessmentFileHelper.OpenRanch(ui);
+		SdeStore source = ui.Store;
+		Guid id = ui.Main.Editor.Assessment.AssessmentID;
+		string photo = Path.Combine(ui.Folder, "photo.jpg");
+		File.WriteAllBytes(photo, FieldPhotos.Jpeg(SkiaSharp.SKColors.LightBlue));
+
+		Task adding = ui.Main.Editor.AddPhotosAsync(new[] { photo });
+		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(target.Database.FilePath);
+		await adding;
+		await ui.Services.OpeningBackup;
+
+		Assert.Same(source, ui.Store);
+		Assert.Single(source.LoadAssessment(id).Attachments, a => a.Active);
+		Assert.Single(source.GetPhotoInfos(id));
+		Assert.Empty(Directory.Exists(target.Database.AttachmentsFolder) ? Directory.EnumerateFiles(target.Database.AttachmentsFolder) : Array.Empty<string>());
 	}
 
 	[AvaloniaFact]

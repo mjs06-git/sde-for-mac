@@ -61,11 +61,14 @@ public sealed class TestDialogs : IDialogs
 	public Queue<object> Answers { get; } = new();
 
 	public Task<IReadOnlyList<string>> PickFilesAsync(string title, bool multiple, string filterName, params string[] patterns) =>
-		Task.FromResult(Answers.TryDequeue(out object a) && a is IReadOnlyList<string> files ? files : (IReadOnlyList<string>)Array.Empty<string>());
+		Answers.TryDequeue(out object a) && a is Task<IReadOnlyList<string>> pending ? pending
+			: Task.FromResult(a as IReadOnlyList<string> ?? Array.Empty<string>());
 
-	public Task<string> PickFolderAsync(string title) => Task.FromResult(Answers.TryDequeue(out object a) ? a as string : null);
+	public Task<string> PickFolderAsync(string title) =>
+		Answers.TryDequeue(out object a) && a is Task<string> pending ? pending : Task.FromResult(a as string);
 
-	public Task<string> SaveFileAsync(string title, string suggestedName, string filterName, string extension) => Task.FromResult(Answers.TryDequeue(out object a) ? a as string : null);
+	public Task<string> SaveFileAsync(string title, string suggestedName, string filterName, string extension) =>
+		Answers.TryDequeue(out object a) && a is Task<string> pending ? pending : Task.FromResult(a as string);
 
 	/// <summary>Every confirmation asked, as "title: message".</summary>
 	public List<string> Confirmations { get; } = new();
@@ -73,7 +76,11 @@ public sealed class TestDialogs : IDialogs
 	public Task<bool> ConfirmAsync(string title, string message, string confirmText, bool destructive = false)
 	{
 		Confirmations.Add(title + ": " + message);
-		return Task.FromResult(!Answers.TryDequeue(out object a) || a is true);
+		if (!Answers.TryDequeue(out object a))
+		{
+			return Task.FromResult(true);
+		}
+		return a is Task<bool> pending ? pending : Task.FromResult(a is true);
 	}
 
 	public void Notify(string title, string message, bool isError = false) => Notifications.Add((isError ? "ERROR " : "") + title + ": " + message);
