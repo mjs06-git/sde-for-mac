@@ -6,7 +6,12 @@ using Sde.Interop.Online;
 
 namespace Sde.Interop.Tests;
 
+// These tests replace the process-wide delay. Concurrent look-ups would add their retries to the recorded waits.
+[CollectionDefinition(nameof(OnlineRetryTests), DisableParallelization = true)]
+public sealed class OnlineRetryCollection;
+
 /// <summary>The shared retry rules for online look-ups, with a fake handler and a fake delay: nothing sleeps.</summary>
+[Collection(nameof(OnlineRetryTests))]
 public class OnlineRetryTests
 {
 	/// <summary>No test in this assembly waits for a retry.</summary>

@@ -67,15 +67,22 @@ public class ReviewUiTests
 			}
 		};
 		ui.Main.ShowCommand.Execute(Page.Review);
-		ui.Pump();
-		SkeletonRows skeleton = ui.Window.GetVisualDescendants().OfType<SkeletonRows>().Single();
-		ErrorState error = ui.Window.GetVisualDescendants().OfType<ErrorState>().Single(e => e.Title.StartsWith("Couldn't Read the Review", StringComparison.Ordinal));
-		Assert.True(ui.Main.Review.IsLoading);
-		Assert.True(skeleton.IsEffectivelyVisible);
-		Assert.False(error.IsEffectivelyVisible);
-		Assert.Equal("Loading", Avalonia.Automation.AutomationProperties.GetName(skeleton));
-
-		release.Set();
+		SkeletonRows skeleton;
+		ErrorState error;
+		try
+		{
+			ui.PumpLayout(); // Pump would wait for the very read we're holding open.
+			skeleton = ui.Window.GetVisualDescendants().OfType<SkeletonRows>().Single();
+			error = ui.Window.GetVisualDescendants().OfType<ErrorState>().Single(e => e.Title.StartsWith("Couldn't Read the Review", StringComparison.Ordinal));
+			Assert.True(ui.Main.Review.IsLoading);
+			Assert.True(skeleton.IsEffectivelyVisible);
+			Assert.False(error.IsEffectivelyVisible);
+			Assert.Equal("Loading", Avalonia.Automation.AutomationProperties.GetName(skeleton));
+		}
+		finally
+		{
+			release.Set();
+		}
 		for (int i = 0; i < 100 && ui.Main.Review.IsLoading; i++)
 		{
 			await Task.Delay(20);

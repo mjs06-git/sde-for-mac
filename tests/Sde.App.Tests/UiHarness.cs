@@ -133,14 +133,20 @@ public sealed class UiSession : IDisposable
 	public Sde.Data.SdeStore Store => Services.Store;
 	public string Folder => _db.Folder;
 
-	/// <summary>Lets layout, bindings and timers run.</summary>
-	public void Pump()
+	/// <summary>Run layout and bindings even when a test deliberately holds a background read open.</summary>
+	public void PumpLayout()
 	{
 		for (int i = 0; i < 3; i++)
 		{
 			Dispatcher.UIThread.RunJobs();
 			AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 		}
+	}
+
+	/// <summary>Lets layout, bindings and timers run and waits for background reads.</summary>
+	public void Pump()
+	{
+		PumpLayout();
 		// Showing Review reads its queue in the background; wait for it, so a test sees the rows whatever the machine's speed.
 		System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
 		while ((Main.Review.IsLoading || Sde.App.ViewModels.Sheets.EcImportSheetViewModel.IsReading) && waited.Elapsed < TimeSpan.FromSeconds(30))
