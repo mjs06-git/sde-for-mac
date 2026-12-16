@@ -311,6 +311,41 @@ public sealed class HttpsTests : IDisposable
 	}
 
 	[Fact]
+	public async Task PreferredPort_TakenAfterProbe_RetriesWithANewListener()
+	{
+		using TempDatabase db = new TempDatabase();
+		using LocalCertificateAuthority ca = LocalCertificateAuthority.LoadOrCreate(CaPath);
+		int wanted = NetworkAccess.FreePort(IPAddress.Loopback);
+		using TcpListener competing = new TcpListener(IPAddress.Loopback, wanted);
+		await using FieldServer server = new FieldServer(() => db.Store, new DirectFieldWriter(() => db.Store));
+		X509Certificate2 first = null;
+		await server.StartAsync(new FieldServerOptions
+		{
+			BindAddress = IPAddress.Loopback,
+			PreferredPort = wanted,
+			Https = true,
+			Authority = ca,
+		}, (authority, names, life) =>
+		{
+			// Certificate creation occurs after port selection but before Kestrel binds.
+			if (first == null)
+			{
+				competing.Start();
+				first = authority.MintLeaf(names, life);
+				return first;
+			}
+			Assert.Equal(IntPtr.Zero, first.Handle);
+			return authority.MintLeaf(names, life);
+		});
+
+		Assert.NotEqual(wanted, server.BaseAddress.Port);
+		Assert.NotEqual(wanted, server.ProfileAddress.Port);
+		using HttpClient client = ClientTrusting(ca, server.BaseAddress, new CookieContainer());
+		using HttpResponseMessage response = await client.GetAsync("/pair", TestContext.Current.CancellationToken);
+		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+	}
+
+	[Fact]
 	public async Task PreferredPort_IsUsedWhenFree_AndAFreeOneWhenTaken()
 	{
 		using TempDatabase db = new TempDatabase();

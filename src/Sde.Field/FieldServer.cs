@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -179,7 +180,22 @@ public sealed partial class FieldServer : IAsyncDisposable
 		await _lifecycle.WaitAsync(cancellationToken);
 		try
 		{
-			await StartCoreAsync(options, mintLeaf, cancellationToken);
+			options ??= new FieldServerOptions();
+			bool automaticPorts = options.Port == 0 && (!options.Https || options.ProfilePort == 0);
+			for (int attempt = 1; ; attempt++)
+			{
+				try
+				{
+					await StartCoreAsync(options, mintLeaf, cancellationToken);
+					return;
+				}
+				catch (IOException ex) when (automaticPorts && attempt < 3 && ex.InnerException is AddressInUseException)
+				{
+					// A probe cannot reserve a port until Kestrel binds. StartCoreAsync has already
+					// disposed the failed host and leaf, so select the ports again under the same lock.
+					cancellationToken.ThrowIfCancellationRequested();
+				}
+			}
 		}
 		finally
 		{
@@ -190,7 +206,6 @@ public sealed partial class FieldServer : IAsyncDisposable
 	private async Task StartCoreAsync(FieldServerOptions options, Func<LocalCertificateAuthority, IEnumerable<IPAddress>, TimeSpan, X509Certificate2> mintLeaf,
 		CancellationToken cancellationToken)
 	{
-		options ??= new FieldServerOptions();
 		if (IsRunning)
 		{
 			throw new InvalidOperationException("The phone form is already running.");
