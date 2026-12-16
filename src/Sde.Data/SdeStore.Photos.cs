@@ -60,14 +60,32 @@ public sealed record AttachedPhoto(Guid AssessmentID, AttachmentRecord Attachmen
 
 public sealed partial class SdeStore
 {
+	/// <summary>True when a previous attempt already committed the photo, even in an earlier phone session.</summary>
+	public bool HasPhonePhotoReceipt(Guid assessmentId, string uploadId) => Database.Read(c => c.ExecuteScalar<bool>(
+		"SELECT EXISTS (SELECT 1 FROM PhonePhotoReceipt WHERE AssessmentID = @assessmentId AND UploadID = @uploadId)",
+		new { assessmentId, uploadId }));
+
+	/// <summary>Removes a staged copy only if no committed attachment refers to it, even after an uncertain save.</summary>
+	public void DiscardPhotoCopy(AttachmentRecord copy)
+	{
+		try
+		{
+			DeleteUnreferencedFiles(AttachmentsFolder, [copy.FileName]);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			// A cleanup failure cannot change the result of an upload.
+		}
+	}
+
 	// ───────────────────────── Photo order ─────────────────────────
 
 	/// <summary>
 	/// The order of an assessment's photos is the order of its attachment list. FEMA's tables have no order column, and
 	/// everything (loading, reports, Export.json) lists photos by AttachmentID, so when the active photos are no longer
 	/// in ID order they are given new IDs in list order: their rows are deleted here and inserted again by the save that
-	/// follows. AttachmentID is AUTOINCREMENT, so new IDs always sort after the old ones, and nothing Mac-only is keyed on
-	/// it. Photos in Recently deleted keep their IDs.
+	/// follows. AttachmentID is AUTOINCREMENT, so new IDs always sort after the old ones. Inactive photos keep
+	/// their IDs for as long as they are in Recently Deleted.
 	/// </summary>
 	internal static void RenumberPhotosInOrder(IDbConnection c, IDbTransaction tx, AssessmentFile file)
 	{

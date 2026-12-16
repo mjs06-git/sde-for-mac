@@ -191,7 +191,7 @@ public sealed partial class SdeStore
 			TableMap<RecentAssessmentRecord>.Delete(c, "PropertyID = @propertyId", new { propertyId }, tx);
 			TableMap<PropertyRecord>.Delete(c, "PropertyID = @propertyId", new { propertyId }, tx);
 		});
-		DeleteFiles(files);
+		DeleteUnreferencedFiles(AttachmentsFolder, files);
 	}
 
 	// ───────────────────────── Assessments ─────────────────────────
@@ -230,6 +230,16 @@ public sealed partial class SdeStore
 		Calculator.Recalculate(file);
 		return file;
 	}
+
+	/// <summary>Reads an existing structure and its version together for an assessment's first save.</summary>
+	public (PropertyRecord Property, VersionStamp Stamp) LoadPropertyForDraft(Guid propertyId) => Database.Read(c =>
+	{
+		using IDbTransaction tx = c.BeginTransaction(deferred: true);
+		PropertyRecord property = TableMap<PropertyRecord>.Get(c, new { PropertyID = propertyId }, tx);
+		return property?.Active == true
+			? (property, new VersionStamp(0, GetVersion(c, tx, propertyId), null, property.LastUpdate))
+			: (null, null);
+	});
 
 	public AssessmentFile LoadAssessment(Guid assessmentId) => LoadAssessments(new[] { assessmentId }).FirstOrDefault();
 
@@ -431,6 +441,15 @@ public sealed partial class SdeStore
 		return Database.InTransaction((c, tx) =>
 		{
 			AssessmentFile file = LoadAssessment(c, tx, assessmentId) ?? throw new ArgumentException("That assessment no longer exists.");
+			// Recheck inside the write transaction. A second pairing may have saved the same photo
+			// during conversion. A failed save rolls back the receipt along with the attachment.
+			if (context?.PhonePhotoUploadId is { Length: > 0 } uploadId && c.Execute("""
+				INSERT INTO PhonePhotoReceipt (AssessmentID, UploadID) VALUES (@assessmentId, @uploadId)
+				ON CONFLICT (AssessmentID, UploadID) DO NOTHING
+				""", new { assessmentId, uploadId }, tx) == 0)
+			{
+				return file;
+			}
 			change(file);
 			calc.Recalculate(file);
 			SaveTracked(c, tx, file, context ?? SaveContext.App);
@@ -497,7 +516,7 @@ public sealed partial class SdeStore
 			BumpVersion(c, tx, assessmentId, VersionKind.Assessment);
 			return removed;
 		});
-		DeleteFiles(files);
+		DeleteUnreferencedFiles(AttachmentsFolder, files);
 	}
 
 	private static List<string> DeleteAssessmentRows(IDbConnection c, IDbTransaction tx, Guid id)
@@ -505,6 +524,7 @@ public sealed partial class SdeStore
 		object args = new { id };
 		List<string> files = c.Query<string>("SELECT FileName FROM Attachment WHERE AssessmentID = @id", args, tx).Where(f => !string.IsNullOrEmpty(f)).ToList();
 		TableMap<AttachmentRecord>.Delete(c, "AssessmentID = @id", args, tx);
+		TableMap<DeletedItemRecord>.Delete(c, "AssessmentID = @id AND Kind = 'Photo'", args, tx);
 		TableMap<CostAdjustmentResultRecord>.Delete(c, "AssessmentID = @id", args, tx);
 		TableMap<AdditionalAdjustmentRecord>.Delete(c, "AssessmentID = @id", args, tx);
 		TableMap<ElementPercentageRecord>.Delete(c, "AssessmentID = @id", args, tx);
@@ -515,11 +535,22 @@ public sealed partial class SdeStore
 		return files;
 	}
 
-	private void DeleteFiles(IEnumerable<string> fileNames)
+	private void DeleteUnreferencedFiles(string folder, IEnumerable<string> fileNames)
 	{
-		foreach (string f in fileNames)
+		string[] names = fileNames.Select(Path.GetFileName).Where(f => !string.IsNullOrEmpty(f)).Distinct(StringComparer.Ordinal).ToArray();
+		if (names.Length == 0)
 		{
-			string path = Path.Combine(AttachmentsFolder, Path.GetFileName(f));
+			return;
+		}
+		// The owning rows have committed their deletes. Ignore locally orphaned photo details and markup.
+		HashSet<string> inUse = SharedFileReferences.Read(Database);
+		if (inUse == null)
+		{
+			return;
+		}
+		foreach (string f in names.Where(f => !inUse.Contains(f)))
+		{
+			string path = Path.Combine(folder, f);
 			if (File.Exists(path))
 			{
 				File.Delete(path);

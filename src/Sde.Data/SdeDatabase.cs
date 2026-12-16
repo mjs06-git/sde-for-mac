@@ -18,11 +18,11 @@ public sealed class SdeDatabase
 	public const int SchemaVersion = 1;
 
 	/// <summary>
-	/// The version of the Mac-only tables (2 = v2.0, 3 = v2.5 and v3.0, 4 = v3.5). Kept apart from
+	/// The version of the Mac-only tables (2 = v2.0, 3 = v2.5 and v3.0, 4 = v3.5, 5 = photo trash keys). Kept apart from
 	/// <see cref="SchemaVersion"/>, which an older version of this app checks before opening a file: adding Mac-only
 	/// tables never stops an older version from opening it.
 	/// </summary>
-	public const int MacSchemaVersion = 4;
+	public const int MacSchemaVersion = 5;
 
 	/// <summary>
 	/// Changes Schema.sql can't make by running again: moving or rewriting data, rebuilding a table. Each runs once, in
@@ -30,7 +30,10 @@ public sealed class SdeDatabase
 	/// so it can use the newest tables and columns. Number a step one above the last and raise <see cref="MacSchemaVersion"/>
 	/// to it. Adding a table, column or index needs no step: put it in Schema.sql.
 	/// </summary>
-	internal static readonly Migration[] Migrations = [];
+	internal static readonly Migration[] Migrations =
+	[
+		new Migration(5, "One Recently Deleted item per removed attachment", SdeStore.MigratePhotoTrash),
+	];
 
 	/// <summary>The per-database setting holding <see cref="DatabaseId"/>.</summary>
 	public const string DatabaseIdKey = "DatabaseId";
@@ -77,6 +80,16 @@ public sealed class SdeDatabase
 
 	public string FilePath { get; }
 
+	internal string RestoreFolder => FilePath + ".restoring";
+
+	internal string OriginalFiles => Path.Combine(RestoreFolder, "original");
+
+	/// <summary>True while the files are changing or a failed restore still needs recovery.</summary>
+	public bool RestorePending => Directory.Exists(OriginalFiles);
+
+	// Only the connection used to verify the replacement can open it before the restore commits.
+	internal bool VerifyingRestore { get; set; }
+
 	/// <summary>True when every connection is opened read-only (see <see cref="OpenReadOnly"/>): any write fails.</summary>
 	public bool IsReadOnly { get; }
 
@@ -114,12 +127,50 @@ public sealed class SdeDatabase
 			{
 				return id;
 			}
-			id = Read(c => ReadDatabaseId(c, null));
+			id = ReadStoredId();
 			if (id != Guid.Empty)
 			{
 				_databaseId = id;
 			}
 			return id;
+		}
+	}
+
+	private Guid ReadStoredId()
+	{
+		try
+		{
+			return Read(c => SdeStore.GetSetting<Guid>(c, DatabaseIdKey));
+		}
+		catch (SqliteException)
+		{
+			// MacSetting may predate the ID, be missing in v1.x, or be unreadable on a damaged database.
+			return Guid.Empty;
+		}
+	}
+
+	/// <summary>Checks for a different database at this path before relying on a cached or pre-upgrade ID.</summary>
+	internal Guid VerifiedDatabaseId()
+	{
+		if (!File.Exists(FilePath))
+		{
+			throw new FileNotFoundException("SDE database not found", FilePath);
+		}
+		// A background backup check must never recreate a database that moved while it was running.
+		Guid recorded = new SdeDatabase(FilePath, readOnly: true).ReadStoredId();
+		if (recorded != Guid.Empty && _databaseId != Guid.Empty && recorded != _databaseId)
+		{
+			throw new InvalidOperationException("The database at this location changed. Reopen it before continuing.");
+		}
+		return recorded == Guid.Empty ? _databaseId : recorded;
+	}
+
+	/// <summary>Recovers the backup folder identity when the live database's settings cannot be read.</summary>
+	internal void RecoverDatabaseId(Guid owner)
+	{
+		if (DatabaseId == Guid.Empty)
+		{
+			_databaseId = owner;
 		}
 	}
 
@@ -143,31 +194,24 @@ public sealed class SdeDatabase
 
 	/// <summary>Opens an existing database, first bringing its tables up to this version's (see <see cref="EnsureSchema"/>).</summary>
 	/// <param name="beforeUpgrade">
-	/// Called before the tables are changed, and only when they will be: the app backs the database up there, so an
-	/// upgrade that goes wrong can be undone from Restore.
+	/// Called with the upgrade's write lock held, before the tables are changed and only when they will be. The app
+	/// reads the database through a separate connection to make the backup that can undo the upgrade.
 	/// </param>
 	public static SdeDatabase Open(string path, Action<SdeDatabase> beforeUpgrade = null) => Open(path, beforeUpgrade, Migrations);
 
-	internal static SdeDatabase Open(string path, Action<SdeDatabase> beforeUpgrade, IReadOnlyList<Migration> migrations)
+	internal static SdeDatabase Open(string path, Action<SdeDatabase> beforeUpgrade, IReadOnlyList<Migration> migrations,
+		Guid legacyOwner = default, bool verifyingRestore = false)
 	{
 		if (!File.Exists(path))
 		{
 			throw new FileNotFoundException("SDE database not found", path);
 		}
-		SdeDatabase db = new SdeDatabase(path);
+		SdeDatabase db = new SdeDatabase(path) { VerifyingRestore = verifyingRestore };
 		using SqliteConnection c = db.Connect();
-		if (!HasSchemaInfo(c))
-		{
-			throw new InvalidOperationException($"{path} isn't an SDE database.");
-		}
-		int version = c.ExecuteScalar<int?>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'SchemaVersion'") ?? 0;
-		if (version > SchemaVersion)
-		{
-			throw new InvalidOperationException($"{path} was created by a newer version of this app (schema {version}).");
-		}
+		CheckSchema(c, path);
 		// After the checks: this changes the file, which may be another app's.
 		c.Execute("PRAGMA journal_mode = WAL;");
-		EnsureSchema(c, db, beforeUpgrade, migrations);
+		EnsureSchema(c, db, beforeUpgrade, migrations, legacyOwner);
 		return db;
 	}
 
@@ -181,7 +225,23 @@ public sealed class SdeDatabase
 		{
 			throw new FileNotFoundException("SDE database not found", path);
 		}
-		return new SdeDatabase(path, readOnly: true);
+		SdeDatabase db = new SdeDatabase(path, readOnly: true);
+		using SqliteConnection c = db.Connect();
+		CheckSchema(c, path);
+		return db;
+	}
+
+	private static void CheckSchema(SqliteConnection c, string path)
+	{
+		if (!HasSchemaInfo(c))
+		{
+			throw new InvalidOperationException($"{path} isn't an SDE database.");
+		}
+		int version = c.ExecuteScalar<int?>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'SchemaVersion'") ?? 0;
+		if (version > SchemaVersion)
+		{
+			throw new InvalidOperationException($"{path} was created by a newer version of this app (schema {version}).");
+		}
 	}
 
 	/// <summary>
@@ -193,14 +253,25 @@ public sealed class SdeDatabase
 	/// new index or column), so opening an up-to-date database doesn't write to it. A database made by a newer version is
 	/// left alone.
 	/// </summary>
-	private static void EnsureSchema(SqliteConnection c, SdeDatabase db, Action<SdeDatabase> beforeUpgrade, IReadOnlyList<Migration> migrations)
+	private static void EnsureSchema(SqliteConnection c, SdeDatabase db, Action<SdeDatabase> beforeUpgrade,
+		IReadOnlyList<Migration> migrations, Guid legacyOwner)
 	{
 		if (!NeedsSchemaUpdate(c))
 		{
 			return;
 		}
-		beforeUpgrade?.Invoke(db);
 		using SqliteTransaction tx = c.BeginTransaction(deferred: false);
+		if (!NeedsSchemaUpdate(c, tx))
+		{
+			return;   // another opener upgraded the database while this connection waited for the write lock
+		}
+		if (db.DatabaseId == Guid.Empty)
+		{
+			// A first upgrade gets its own ID, even on copies with identical creation stamps.
+			// A restored legacy snapshot stays with the database whose history it came from.
+			db._databaseId = legacyOwner == Guid.Empty ? Guid.NewGuid() : legacyOwner;
+		}
+		beforeUpgrade?.Invoke(db);
 		int from = StoredMacSchemaVersion(c, tx);
 		// Columns first: Schema.sql's indexes may name a column an older table doesn't have yet.
 		AddMissingColumns(c, tx);
@@ -209,7 +280,7 @@ public sealed class SdeDatabase
 		{
 			step.Run(c, tx);
 		}
-		WriteMacSchemaVersion(c, tx);
+		WriteMacSchemaVersion(c, tx, db._databaseId);
 		tx.Commit();
 	}
 
@@ -270,11 +341,10 @@ public sealed class SdeDatabase
 	private static string Quote(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
 
 	/// <summary>True when <see cref="EnsureSchema"/> would change the database (the AI assistant server refuses to).</summary>
-	private static bool NeedsSchemaUpdate(SqliteConnection c)
+	private static bool NeedsSchemaUpdate(SqliteConnection c, IDbTransaction tx = null)
 	{
-		bool hasInfo = HasSchemaInfo(c);
-		int mac = hasInfo ? StoredMacSchemaVersion(c, null) : 1;
-		string hash = hasInfo ? c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'") : null;
+		int mac = StoredMacSchemaVersion(c, tx);
+		string hash = c.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'", transaction: tx);
 		return mac < MacSchemaVersion || (mac == MacSchemaVersion && hash != SchemaHash);
 	}
 
@@ -295,27 +365,21 @@ public sealed class SdeDatabase
 	{
 		using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.GetFullPath(path), Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
 		c.Open();
-		if (!HasSchemaInfo(c))
-		{
-			throw new InvalidOperationException($"{path} isn't an SDE database.");
-		}
+		CheckSchema(c, path);
 		return NeedsSchemaUpdate(c);
 	}
 
-	private static void WriteMacSchemaVersion(SqliteConnection c, IDbTransaction tx)
+	private static void WriteMacSchemaVersion(SqliteConnection c, IDbTransaction tx, Guid databaseId)
 	{
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('MacSchemaVersion', @v) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
 			new { v = MacSchemaVersion.ToString(CultureInfo.InvariantCulture) }, tx);
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('MacSchemaHash', @h) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
 			new { h = SchemaHash }, tx);
-		c.Execute("INSERT INTO MacSetting (Key, Value) VALUES (@key, @value) ON CONFLICT(Key) DO NOTHING",
-			new { key = DatabaseIdKey, value = Newtonsoft.Json.JsonConvert.SerializeObject(Guid.NewGuid().ToString("D")) }, tx);
-	}
-
-	private static Guid ReadDatabaseId(IDbConnection c, IDbTransaction tx)
-	{
-		string json = c.ExecuteScalar<string>("SELECT Value FROM MacSetting WHERE Key = @key", new { key = DatabaseIdKey }, tx);
-		return json != null && Guid.TryParse(Newtonsoft.Json.JsonConvert.DeserializeObject<string>(json), out Guid id) ? id : Guid.Empty;
+		if (SdeStore.GetSetting<Guid>(c, DatabaseIdKey, tx: tx) == Guid.Empty)
+		{
+			c.Execute("INSERT INTO MacSetting (Key, Value) VALUES (@key, @value) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value",
+				new { key = DatabaseIdKey, value = Newtonsoft.Json.JsonConvert.SerializeObject(databaseId.ToString("D")) }, tx);
+		}
 	}
 
 	/// <summary>Creates a new, empty SDE database seeded with FEMA's reference data (like a fresh SDE install).</summary>
@@ -339,13 +403,17 @@ public sealed class SdeDatabase
 		}
 		c.Execute("INSERT INTO SchemaInfo (Key, Value) VALUES ('SchemaVersion', @v), ('CreatedUtc', @t), ('Source', 'FEMA SDE 3.0.0 reference data')",
 			new { v = SchemaVersion.ToString(CultureInfo.InvariantCulture), t = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) }, tx);
-		WriteMacSchemaVersion(c, tx);
+		WriteMacSchemaVersion(c, tx, Guid.NewGuid());
 		tx.Commit();
 		return db;
 	}
 
 	public SqliteConnection Connect()
 	{
+		if (!VerifyingRestore && RestorePending)
+		{
+			throw new IOException($"A restore is unfinished. Keep the files in {RestoreFolder} for recovery before using this database.");
+		}
 		SqliteConnection c = new SqliteConnection(_connectionString);
 		c.Open();
 		Interlocked.Increment(ref _connections);
@@ -365,6 +433,11 @@ public sealed class SdeDatabase
 	public bool TryOptimize(out string error)
 	{
 		error = null;
+		if (RestorePending)
+		{
+			error = "a restore is unfinished";
+			return false;
+		}
 		if (IsReadOnly || !File.Exists(FilePath))
 		{
 			// A database just moved or deleted must not be brought back as an empty file at its old path.

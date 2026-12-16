@@ -40,7 +40,7 @@ public class TagTests
 		using SqliteConnection again = reopened.Connect();
 		Assert.Equal(2, again.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('Tag', 'PropertyTag')"));
 		Assert.Equal(1, again.ExecuteScalar<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_PropertyTag_Tag'"));
-		Assert.Equal("4", again.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
+		Assert.Equal(SdeDatabase.MacSchemaVersion.ToString(), again.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
 		Assert.Equal(SdeDatabase.SchemaHash, again.ExecuteScalar<string>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaHash'"));
 		Assert.Equal(data, string.Join("|", again.Query<string>("SELECT PropertyID || OwnerLastName FROM Property")) + string.Join("|", again.Query<string>("SELECT Body FROM ReviewComment")));
 		Assert.False(SdeDatabase.NeedsUpgrade(t.Database.FilePath));
@@ -58,7 +58,7 @@ public class TagTests
 		string before;
 		using (SqliteConnection c = t.Database.Connect())
 		{
-			c.Execute("UPDATE SchemaInfo SET Value = '5' WHERE Key = 'MacSchemaVersion'; UPDATE SchemaInfo SET Value = 'v4.0 schema' WHERE Key = 'MacSchemaHash';");
+			c.Execute("UPDATE SchemaInfo SET Value = '6' WHERE Key = 'MacSchemaVersion'; UPDATE SchemaInfo SET Value = 'v4.0 schema' WHERE Key = 'MacSchemaHash';");
 			before = SchemaDump(c);
 		}
 		SqliteConnection.ClearAllPools();

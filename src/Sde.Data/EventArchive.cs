@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
+using Newtonsoft.Json;
 using Sde.Core.Records;
 
 namespace Sde.Data;
@@ -64,20 +65,34 @@ public static class EventArchive
 	{
 		path = System.IO.Path.GetFullPath(path);
 		EventRecord ev = store.GetEvent(eventId) ?? throw new ArgumentException("That event no longer exists.");
+		string folder = System.IO.Path.GetDirectoryName(path)!;
+		string attachmentsFolder = System.IO.Path.Combine(folder, "attachments");
+		string documentsFolder = System.IO.Path.Combine(folder, "documents");
+		StringComparer folderComparison = OperatingSystem.IsMacOS() || OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+		HashSet<string> liveFolders = new HashSet<string>(folderComparison)
+		{
+			ResolveFolder(System.IO.Path.GetDirectoryName(store.Database.FilePath)!),
+			ResolveFolder(store.Database.AttachmentsFolder),
+			ResolveFolder(store.Database.DocumentsFolder),
+		};
+		if (liveFolders.Overlaps(new[] { ResolveFolder(folder), ResolveFolder(attachmentsFolder), ResolveFolder(documentsFolder) }))
+		{
+			throw new IOException("Save the archive in its own folder so it has its own photos and documents.");
+		}
 		if (File.Exists(path))
 		{
 			throw new IOException("There's already a file at " + path + ". Choose another name.");
 		}
-		if (string.Equals(path, store.Database.FilePath, StringComparison.Ordinal))
+		if (Directory.Exists(folder) && SharedFileReferences.DatabasePaths(folder).Any())
 		{
-			throw new IOException("Choose a different place: that's where this database is now.");
+			throw new IOException("Save the archive in its own folder. There's already a database in this folder.");
 		}
 		int expected = store.EventCounts().GetValueOrDefault(eventId);
 		if (expected == 0)
 		{
 			throw new InvalidOperationException("This event has no assessments to archive.");
 		}
-		string folder = System.IO.Path.GetDirectoryName(path)!;
+		Guid archiveId = Guid.NewGuid();
 		string partial = path + ".partial";
 		List<string> created = new List<string>();
 		try
@@ -89,7 +104,7 @@ public static class EventArchive
 			cancel.ThrowIfCancellationRequested();
 
 			progress?.Report((0, 0, "Taking out everything outside the event…"));
-			EventArchiveResult result = Prune(partial, ev);
+			EventArchiveResult result = Prune(partial, ev, archiveId);
 			cancel.ThrowIfCancellationRequested();
 			if (result.Assessments != expected)
 			{
@@ -114,8 +129,8 @@ public static class EventArchive
 			(List<string> photos, List<string> documents) = FilesUsed(partial);
 			int total = photos.Count + documents.Count;
 			int done = 0;
-			CopyFiles(photos, store.Database.AttachmentsFolder, System.IO.Path.Combine(folder, "attachments"));
-			CopyFiles(documents, store.Database.DocumentsFolder, System.IO.Path.Combine(folder, "documents"));
+			CopyFiles(photos, store.Database.AttachmentsFolder, attachmentsFolder);
+			CopyFiles(documents, store.Database.DocumentsFolder, documentsFolder);
 			if (File.Exists(store.Database.LayersPath))
 			{
 				string layers = path + ".layers.gpkg";
@@ -123,6 +138,7 @@ public static class EventArchive
 				using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = store.Database.LayersPath, Pooling = false }.ToString());
 				c.Open();
 				c.Execute("VACUUM INTO @layers", new { layers });
+				RestampLayers(layers, store.Database.DatabaseId, archiveId);
 			}
 			cancel.ThrowIfCancellationRequested();
 			File.Move(partial, path);
@@ -186,12 +202,16 @@ public static class EventArchive
 	/// Removes from the copy everything that isn't the event's, then counts what is left against what the same rules
 	/// said should stay (a mismatch means a delete cascaded further than meant).
 	/// </summary>
-	private static EventArchiveResult Prune(string path, EventRecord ev)
+	private static EventArchiveResult Prune(string path, EventRecord ev, Guid archiveId)
 	{
 		using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
 		c.Open();
 		c.Execute("PRAGMA foreign_keys = ON;");
 		using SqliteTransaction tx = c.BeginTransaction(deferred: false);
+		c.Execute("""
+			INSERT INTO MacSetting (Key, Value) VALUES (@key, @value)
+			ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value
+			""", new { key = SdeDatabase.DatabaseIdKey, value = JsonConvert.SerializeObject(archiveId.ToString("D")) }, tx);
 		c.Execute("""
 			CREATE TEMP TABLE keepA (id TEXT PRIMARY KEY COLLATE NOCASE);
 			CREATE TEMP TABLE keepP (id TEXT PRIMARY KEY COLLATE NOCASE);
@@ -252,8 +272,8 @@ public static class EventArchive
 
 	/// <summary>
 	/// The SQL condition a row must meet to stay in the archive, or null for a table that is kept whole (reference data,
-	/// cost data, tax factors, teams, tags and map layers; settings lose only merge undo records and stale revert marks). Tables are matched by their columns, so a table
-	/// added later that names an assessment or structure is pruned without being listed here.
+	/// cost data, tax factors, teams, tags and map layers). Tables naming an assessment, structure or event are
+	/// pruned by those columns even if they are not listed here.
 	/// </summary>
 	private static string RuleFor(string table, HashSet<string> columns)
 	{
@@ -266,6 +286,8 @@ public static class EventArchive
 				return $"PropertyID COLLATE NOCASE IN {p}";
 			case "Event":
 				return $"EventID COLLATE NOCASE IN {e}";
+			case "Assignment":
+				return $"PropertyID COLLATE NOCASE IN {p} AND (EventID IS NULL OR EventID COLLATE NOCASE IN {e})";
 			case "CheckOut":
 				return "0";   // The archive is not out in the field.
 			case "HighWaterMarkSet":
@@ -287,6 +309,8 @@ public static class EventArchive
 				return $"""
 					(Key NOT LIKE 'Merge.%' AND (Key NOT LIKE 'Reverted.%' OR substr(Key, 10) IN
 						(SELECT BatchId FROM EditHistory WHERE BatchId IS NOT NULL AND {RuleFor("EditHistory", new HashSet<string> { "AssessmentID", "PropertyID" })})))
+					AND Key NOT IN ('Ui.RevertedAiChanges', 'Ui.PinnedStructures', 'Pinned.Structures')
+					AND (Key NOT IN ('Ui.EventScope', 'Ui.Event') OR COALESCE(Value, '') COLLATE NOCASE IN (SELECT json_quote(id) FROM keepE))
 					""";
 		}
 		List<string> parts = new List<string>();
@@ -298,7 +322,40 @@ public static class EventArchive
 		{
 			parts.Add($"(PropertyID IS NULL OR PropertyID COLLATE NOCASE IN {p})");
 		}
+		if (columns.Contains("EventID"))
+		{
+			parts.Add($"(EventID IS NULL OR EventID COLLATE NOCASE IN {e})");
+		}
 		return parts.Count == 0 ? null : string.Join(" AND ", parts);
+	}
+
+	private static string ResolveFolder(string folder)
+	{
+		DirectoryInfo directory = new DirectoryInfo(folder);
+		if (directory.Parent is not DirectoryInfo parent)
+		{
+			return directory.FullName;
+		}
+		string path = System.IO.Path.Combine(ResolveFolder(parent.FullName), directory.Name);
+		return Directory.Exists(path) && Directory.ResolveLinkTarget(path, returnFinalTarget: true) is FileSystemInfo target
+			? ResolveFolder(target.FullName)
+			: path;
+	}
+
+	private static void RestampLayers(string path, Guid sourceId, Guid archiveId)
+	{
+		using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+		c.Open();
+		if (c.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'gpkg_metadata'") == 0)
+		{
+			return;
+		}
+		// Update the LayersStore metadata on the copy. A GeoPackage stamped for a different database keeps its warning.
+		c.Execute("""
+			UPDATE gpkg_metadata SET metadata = json_set(metadata, '$.DatabaseId', @archive)
+			WHERE id = (SELECT id FROM gpkg_metadata WHERE md_standard_uri = 'urn:sde-for-mac:layers' ORDER BY id LIMIT 1)
+			AND CASE WHEN json_valid(metadata) THEN json_extract(metadata, '$.DatabaseId') COLLATE NOCASE = @source ELSE 0 END
+			""", new { archive = archiveId.ToString("D"), source = sourceId.ToString("D") });
 	}
 
 	/// <summary>The photo and document files the archive's rows name.</summary>

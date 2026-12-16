@@ -22,6 +22,7 @@ public class CompatibilityTests
 			INSERT INTO AssessmentStatus (AssessmentID, Status) VALUES (@aid, 'Reviewed');
 			INSERT INTO EditHistory (PropertyID, AssessmentID, ChangedOn, Label) VALUES (@pid, @aid, '2026-10-01 09:00:00', 'Test');
 			INSERT INTO SavedView (Name, State) VALUES ('v', '{}');
+			INSERT INTO PhonePhotoReceipt (AssessmentID, UploadID) VALUES (@aid, 'phone-upload');
 			INSERT INTO PhotoInfo (FileName, AssessmentID) VALUES ('x.jpg', @aid);
 			INSERT INTO DamageSuggestion (AssessmentID, ElementName, SuggestedPercent) VALUES (@aid, 'Foundation', 10);
 			INSERT INTO ContractorBid (BidID, AssessmentID, Amount) VALUES ('b1', @aid, 1000);
@@ -52,6 +53,23 @@ public class CompatibilityTests
 			INSERT INTO HighWaterMarkSet (SetID, EventID, Source, MarkCount) VALUES ('hs1', 'e1', 'File: marks.csv', 1);
 			INSERT INTO HighWaterMarkRow (SetID, Seq, Latitude, Longitude, ElevationFt) VALUES ('hs1', 1, 39.7, -84.2, 742.5);
 			""", new { aid, pid });
+	}
+
+	[Fact]
+	public void OlderDatabase_GainsPhotoReceiptsWithoutChangingTheSchemaVersion()
+	{
+		using TempDatabase t = new TempDatabase();
+		AssessmentFile file = SampleCases.RanchFlood(t.Store);
+		using (SqliteConnection c = t.Database.Connect())
+		{
+			c.Execute("DROP TABLE PhonePhotoReceipt; UPDATE SchemaInfo SET Value = 'previous' WHERE Key = 'MacSchemaHash'");
+		}
+		SdeStore reopened = new SdeStore(SdeDatabase.Open(t.Database.FilePath));
+		Assert.False(reopened.HasPhonePhotoReceipt(file.Assessment.AssessmentID, "phone-upload"));
+		Assert.NotNull(reopened.LoadAssessment(file.Assessment.AssessmentID));
+		using SqliteConnection again = reopened.Database.Connect();
+		Assert.Equal(1, again.ExecuteScalar<int>("SELECT Value FROM SchemaInfo WHERE Key = 'SchemaVersion'"));
+		Assert.Equal(SdeDatabase.MacSchemaVersion, again.ExecuteScalar<int>("SELECT Value FROM SchemaInfo WHERE Key = 'MacSchemaVersion'"));
 	}
 
 	[Fact]
@@ -86,7 +104,7 @@ public class CompatibilityTests
 			DELETE FROM Shapes WHERE PropertyID = @pid;
 			DELETE FROM Property WHERE PropertyID = @pid;
 			""", args);
-		foreach (string table in new[] { "AssessmentStatus", "EditHistory", "PhotoInfo", "DamageSuggestion", "ContractorBid", "Appeal", "LetterLog", "ImprovementProject", "SIDetermination", "StructureLink", "ExternalLink",
+		foreach (string table in new[] { "AssessmentStatus", "EditHistory", "PhonePhotoReceipt", "PhotoInfo", "DamageSuggestion", "ContractorBid", "Appeal", "LetterLog", "ImprovementProject", "SIDetermination", "StructureLink", "ExternalLink",
 			"EventAssessment", "Assignment", "ReviewComment", "ComplianceCase", "ComplianceEntry", "CheckOut", "Document", "PropertyTag", "FloodLookup" })
 		{
 			Assert.Equal(0, c.ExecuteScalar<int>($"SELECT COUNT(*) FROM {table}"));

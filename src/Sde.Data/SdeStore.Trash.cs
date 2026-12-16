@@ -20,7 +20,7 @@ public enum DeletedKind
 [Table("DeletedItem")]
 public sealed class DeletedItemRecord
 {
-	/// <summary>"S:&lt;PropertyID&gt;", "A:&lt;AssessmentID&gt;" or "P:&lt;FileName&gt;".</summary>
+	/// <summary>"S:&lt;PropertyID&gt;", "A:&lt;AssessmentID&gt;" or "Photo:&lt;AttachmentID&gt;" (formerly "P:&lt;FileName&gt;").</summary>
 	[Key] public string ItemKey { get; set; }
 
 	/// <summary>The stored kind; use <see cref="Value"/>.</summary>
@@ -89,7 +89,52 @@ public sealed partial class SdeStore
 
 	private static string AssessmentKey(Guid id) => "A:" + id.ToString("D");
 
-	private static string PhotoKey(string fileName) => "P:" + fileName;
+	private static string PhotoKey(int attachmentId) => "Photo:" + attachmentId.ToString(CultureInfo.InvariantCulture);
+
+	/// <summary>
+	/// Keep the old deletion details only when they identify one removed attachment. A second removal of the
+	/// same name could leave no record, even after the first was purged. Give each such row a full recovery
+	/// period from today, without borrowing another person's name or deletion date.
+	/// </summary>
+	internal static void MigratePhotoTrash(IDbConnection c, IDbTransaction tx)
+	{
+		DateTime now = Now();
+		c.Execute("""
+			UPDATE OR IGNORE DeletedItem AS d SET ItemKey = (
+			    SELECT 'Photo:' || MIN(t.AttachmentID) FROM Attachment t
+			    WHERE t.Active = 0 AND t.AssessmentID = d.AssessmentID AND t.FileName = d.FileName
+			    HAVING COUNT(*) = 1)
+			WHERE d.Kind = 'Photo' AND d.ItemKey = 'P:' || d.FileName;
+
+			INSERT OR IGNORE INTO DeletedItem (ItemKey, Kind, PropertyID, AssessmentID, FileName, Label, DeletedOn, PurgeAfter)
+			SELECT 'Photo:' || t.AttachmentID, 'Photo', a.PropertyID, a.AssessmentID, t.FileName,
+			       'Recovered photo (' || t.FileName || ')', @now, @expires
+			FROM Attachment t JOIN Assessment a ON a.AssessmentID = t.AssessmentID
+			WHERE t.Active = 0 AND t.FileName <> '';
+
+			DELETE FROM DeletedItem WHERE Kind = 'Photo' AND ItemKey = 'P:' || FileName
+			  AND EXISTS (SELECT 1 FROM Attachment t JOIN Assessment a ON a.AssessmentID = t.AssessmentID
+			              WHERE t.Active = 0 AND t.FileName = DeletedItem.FileName);
+			""", new { now, expires = now.AddDays(TrashKeepDays(c, tx)) }, tx);
+	}
+
+	/// <summary>Older callers used a file name. Only accept it while it identifies a single deletion.</summary>
+	private static string ResolveTrashKey(IDbConnection c, IDbTransaction tx, string key)
+	{
+		if (key?.StartsWith("P:", StringComparison.Ordinal) != true)
+		{
+			return key;
+		}
+		MigrateLegacyPhotoKeys(c, tx);
+		List<string> matches = c.Query<string>("SELECT ItemKey FROM DeletedItem WHERE Kind = 'Photo' AND FileName = @name LIMIT 2",
+			new { name = key[2..] }, tx).ToList();
+		return matches.Count switch
+		{
+			0 => key,
+			1 => matches[0],
+			_ => throw new ArgumentException("Several removed photos have this name. Choose one in Recently Deleted."),
+		};
+	}
 
 	/// <summary>Moves a structure and its assessments to Recently deleted.</summary>
 	public void TrashProperty(Guid propertyId, SaveContext context = null)
@@ -177,7 +222,7 @@ public sealed partial class SdeStore
 		int keepDays = TrashKeepDays(c, tx);
 		foreach (AttachmentRecord a in file.Attachments.Where(a => !a.Active && !string.IsNullOrEmpty(a.FileName)))
 		{
-			string key = PhotoKey(a.FileName);
+			string key = PhotoKey(a.AttachmentID);
 			if (TableMap<DeletedItemRecord>.Get(c, new { ItemKey = key }, tx) != null)
 			{
 				continue;
@@ -215,6 +260,7 @@ public sealed partial class SdeStore
 		SaveContext ctx = context ?? new SaveContext { Via = SaveVia.Restore };
 		Database.InTransaction((c, tx) =>
 		{
+			itemKey = ResolveTrashKey(c, tx, itemKey);
 			DeletedItemRecord item = TableMap<DeletedItemRecord>.Get(c, new { ItemKey = itemKey }, tx) ?? throw new ArgumentException("That's no longer in Recently deleted.");
 			switch (item.Value)
 			{
@@ -243,12 +289,15 @@ public sealed partial class SdeStore
 							throw new AssessmentLockedException(owner, status.Value,
 								new List<FieldDiff> { new FieldDiff(AssessmentDiff.PhotoKey, "Photo restored", null, item.FileName) });
 						}
-						c.Execute("UPDATE Attachment SET Active = 1 WHERE FileName = @FileName AND AssessmentID = @owner AND Active = 0", new { item.FileName, owner }, tx);
+						if (c.Execute("UPDATE Attachment SET Active = 1 WHERE " + RemovedPhoto, item, tx) != 1)
+						{
+							throw new ArgumentException("That photo is no longer in Recently Deleted.");
+						}
 						BumpVersion(c, tx, owner, VersionKind.Assessment);
 					}
 					else
 					{
-						c.Execute("UPDATE Attachment SET Active = 1 WHERE FileName = @FileName AND Active = 0", new { item.FileName }, tx);
+						throw new ArgumentException("SDE couldn't identify the assessment this photo came from.");
 					}
 					WriteEvent(c, tx, item.PropertyID!.Value, item.AssessmentID, "Photo restored", ctx);
 					break;
@@ -270,7 +319,11 @@ public sealed partial class SdeStore
 	}
 
 	/// <summary>Removes one item for good now (its rows and photo files).</summary>
-	public void Purge(string itemKey) => PurgeWhere("ItemKey = @itemKey", new { itemKey });
+	public void Purge(string itemKey) => PurgeWhere("ItemKey = @itemKey", null, itemKey);
+
+	private const string RemovedPhoto = """
+		Active = 0 AND FileName = @FileName AND AssessmentID = @AssessmentID AND 'Photo:' || AttachmentID = @ItemKey
+		""";
 
 	/// <summary>Removes everything in Recently deleted for good.</summary>
 	public void EmptyTrash() => PurgeWhere(null, null);
@@ -282,27 +335,49 @@ public sealed partial class SdeStore
 	/// </summary>
 	public int PurgeExpired()
 	{
-		Database.InTransaction((c, tx) => c.Execute("""
-			DELETE FROM DeletedItem WHERE
-			  (Kind = 'Structure' AND NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = DeletedItem.PropertyID)) OR
-			  (Kind = 'Assessment' AND NOT EXISTS (SELECT 1 FROM Assessment a WHERE a.AssessmentID = DeletedItem.AssessmentID)) OR
-			  (Kind = 'Photo' AND NOT EXISTS (SELECT 1 FROM Attachment t WHERE t.FileName = DeletedItem.FileName));
-			DELETE FROM PhotoMarkup WHERE NOT EXISTS (SELECT 1 FROM Attachment t WHERE t.FileName = PhotoMarkup.FileName);
-			DELETE FROM QaDismissal WHERE
-			  NOT EXISTS (SELECT 1 FROM Assessment a WHERE a.AssessmentID = QaDismissal.ObjectID) AND
-			  NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = QaDismissal.ObjectID) AND
-			  NOT EXISTS (SELECT 1 FROM Event e WHERE e.EventID = QaDismissal.ObjectID);
-			DELETE FROM MacSetting WHERE Key LIKE 'Merge.%' AND
-			  NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = json_extract(MacSetting.Value, '$.MergePropertyID'));
-			""", transaction: tx));
+		Database.InTransaction((c, tx) =>
+		{
+			MigrateLegacyPhotoKeys(c, tx);
+			c.Execute("""
+				DELETE FROM DeletedItem WHERE
+				  (Kind = 'Structure' AND NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = DeletedItem.PropertyID)) OR
+				  (Kind = 'Assessment' AND NOT EXISTS (SELECT 1 FROM Assessment a WHERE a.AssessmentID = DeletedItem.AssessmentID)) OR
+				  (Kind = 'Photo' AND NOT EXISTS (SELECT 1 FROM Attachment t WHERE t.FileName = DeletedItem.FileName
+				      AND t.Active = 0 AND t.AssessmentID = DeletedItem.AssessmentID AND 'Photo:' || t.AttachmentID = DeletedItem.ItemKey));
+				DELETE FROM PhotoMarkup WHERE NOT EXISTS (SELECT 1 FROM Attachment t WHERE t.FileName = PhotoMarkup.FileName);
+				DELETE FROM QaDismissal WHERE
+				  NOT EXISTS (SELECT 1 FROM Assessment a WHERE a.AssessmentID = QaDismissal.ObjectID) AND
+				  NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = QaDismissal.ObjectID) AND
+				  NOT EXISTS (SELECT 1 FROM Event e WHERE e.EventID = QaDismissal.ObjectID);
+				DELETE FROM MacSetting WHERE Key LIKE 'Merge.%' AND
+				  NOT EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = json_extract(MacSetting.Value, '$.MergePropertyID'));
+				""", transaction: tx);
+		});
 		return PurgeWhere("PurgeAfter <= @now", new { now = Clock() });
 	}
 
-	private int PurgeWhere(string where, object args)
+	// A previous release can still open this database and write filename keys after migration.
+	private static void MigrateLegacyPhotoKeys(IDbConnection c, IDbTransaction tx)
+	{
+		if (c.ExecuteScalar<bool>("SELECT EXISTS (SELECT 1 FROM DeletedItem WHERE ItemKey GLOB 'P:*')", transaction: tx))
+		{
+			MigratePhotoTrash(c, tx);
+		}
+	}
+
+	private int PurgeWhere(string where, object args, string itemKey = null)
 	{
 		List<string> files = new List<string>();
 		int count = Database.InTransaction((c, tx) =>
 		{
+			if (where == null)
+			{
+				MigrateLegacyPhotoKeys(c, tx);
+			}
+			if (itemKey != null)
+			{
+				args = new { itemKey = ResolveTrashKey(c, tx, itemKey) };
+			}
 			List<DeletedItemRecord> items = TableMap<DeletedItemRecord>.Select(c, where, args, tx).ToList();
 			foreach (DeletedItemRecord item in items)
 			{
@@ -327,21 +402,17 @@ public sealed partial class SdeStore
 						BumpVersion(c, tx, item.AssessmentID!.Value, VersionKind.Assessment);
 						break;
 					case DeletedKind.Photo:
-						c.Execute("DELETE FROM Attachment WHERE FileName = @FileName AND Active = 0", new { item.FileName }, tx);
-						files.Add(item.FileName);
+						if (c.Execute("DELETE FROM Attachment WHERE " + RemovedPhoto, item, tx) == 1)
+						{
+							files.Add(item.FileName);
+						}
 						break;
 				}
 				TableMap<DeletedItemRecord>.Delete(c, "ItemKey = @ItemKey", new { item.ItemKey }, tx);
 			}
-			// A photo file another (active) attachment still uses is kept: an import can share file names.
-			if (files.Count > 0)
-			{
-				HashSet<string> inUse = c.Query<string>("SELECT FileName FROM Attachment WHERE FileName IS NOT NULL", transaction: tx).ToHashSet(StringComparer.Ordinal);
-				files.RemoveAll(inUse.Contains);
-			}
 			return items.Count;
 		});
-		DeleteFiles(files);
+		DeleteUnreferencedFiles(AttachmentsFolder, files);
 		return count;
 	}
 
@@ -402,12 +473,7 @@ public sealed partial class SdeStore
 
 	internal void DeletePendingFiles()
 	{
-		if (_pendingFileDeletes.Count == 0)
-		{
-			return;
-		}
-		HashSet<string> inUse = Database.Read(c => c.Query<string>("SELECT FileName FROM Attachment WHERE FileName IS NOT NULL").ToHashSet(StringComparer.Ordinal));
-		DeleteFiles(_pendingFileDeletes.Where(f => !inUse.Contains(f)).ToList());
+		DeleteUnreferencedFiles(AttachmentsFolder, _pendingFileDeletes);
 		_pendingFileDeletes.Clear();
 	}
 

@@ -448,7 +448,7 @@ CREATE TABLE IF NOT EXISTS MacSetting (
 -- version of this app and every export already leaves them out. No foreign keys: rows whose target is gone are dropped
 -- when the database is opened.
 CREATE TABLE IF NOT EXISTS DeletedItem (
-	ItemKey      TEXT PRIMARY KEY NOT NULL,  -- 'S:<PropertyID>', 'A:<AssessmentID>' or 'P:<FileName>'
+	ItemKey      TEXT PRIMARY KEY NOT NULL,  -- 'S:<PropertyID>', 'A:<AssessmentID>' or 'Photo:<AttachmentID>'
 	Kind         TEXT NOT NULL,              -- Structure, Assessment, Photo
 	PropertyID   TEXT,
 	AssessmentID TEXT,
@@ -499,7 +499,8 @@ CREATE TABLE IF NOT EXISTS EditHistory (
 	Field        TEXT,                       -- field key (FieldCatalog), or NULL for an event such as "Created"
 	Label        TEXT,
 	OldValue     TEXT,
-	NewValue     TEXT
+	NewValue     TEXT,
+	OriginalPropertyID TEXT                  -- original structure of a shared field, even if a merge moves the assessment
 );
 CREATE INDEX IF NOT EXISTS IX_EditHistory_Assessment ON EditHistory(AssessmentID, ChangedOn);
 CREATE INDEX IF NOT EXISTS IX_EditHistory_Property ON EditHistory(PropertyID, ChangedOn);
@@ -511,6 +512,13 @@ CREATE TABLE IF NOT EXISTS SavedView (
 	Name      TEXT PRIMARY KEY NOT NULL COLLATE NOCASE,
 	State     TEXT NOT NULL,
 	UpdatedOn TEXT
+);
+
+-- One successful phone upload per assessment and queue entry, even across a restart and pairing.
+CREATE TABLE IF NOT EXISTS PhonePhotoReceipt (
+	AssessmentID TEXT NOT NULL REFERENCES Assessment(AssessmentID) ON DELETE CASCADE,
+	UploadID     TEXT NOT NULL,
+	PRIMARY KEY (AssessmentID, UploadID)
 );
 
 -- What a photo's own metadata says (keyed by the stored file name, which never changes).

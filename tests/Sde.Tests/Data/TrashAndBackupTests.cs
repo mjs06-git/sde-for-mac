@@ -260,6 +260,146 @@ public class TrashAndBackupTests
 	}
 
 	[Fact]
+	public void DivergedLegacyCopies_HaveIndependentUpgradesRetentionAndRestoreInBothFolders()
+	{
+		using TempDatabase original = new TempDatabase();
+		string primary = Directory.CreateDirectory(Path.Combine(original.Folder, "Primary")).FullName;
+		string second = Directory.CreateDirectory(Path.Combine(original.Folder, "Second")).FullName;
+		string clone = Path.Combine(Directory.CreateDirectory(Path.Combine(original.Folder, "Clone")).FullName, "sde.sqlite");
+		SampleCases.RanchFlood(original.Store);
+		using (SqliteConnection c = original.Database.Connect())
+		{
+			c.Execute("""
+				DELETE FROM MacSetting WHERE Key = 'DatabaseId';
+				UPDATE SchemaInfo SET Value = '2' WHERE Key = 'MacSchemaVersion';
+				VACUUM INTO @clone;
+				UPDATE Property SET OwnerLastName = 'First';
+				""", new { clone });
+		}
+		using (SqliteConnection c = new SqliteConnection($"Data Source={clone};Pooling=False"))
+		{
+			c.Open();
+			c.Execute("UPDATE Property SET OwnerLastName = 'Second'");
+		}
+		DateTime now = DateTime.Now;
+		BackupService Service(SdeDatabase db) => new BackupService(db, () => now, primary, keep: 1, secondFolder: second);
+		void BeforeUpgrade(SdeDatabase db) => Service(db).BackUp(BackupService.BeforeUpgradeReason);
+		SdeDatabase a = SdeDatabase.Open(original.Database.FilePath, BeforeUpgrade);
+		SdeDatabase b = SdeDatabase.Open(clone, BeforeUpgrade);
+		Assert.NotEqual(a.DatabaseId, b.DatabaseId);
+		Assert.NotEqual(Service(a).BackupsFolder, Service(b).BackupsFolder);
+		Assert.Throws<InvalidOperationException>(() => Service(a).Restore(Assert.Single(Service(b).Second.List())));
+		foreach ((SdeDatabase db, string expected) in new[] { (b, "Second"), (a, "First") })
+		{
+			BackupService service = Service(db);
+			foreach (BackupService folder in new[] { service, service.Second })
+			{
+				BackupInfo before = Assert.Single(folder.List(), item => item.Reason == BackupService.BeforeUpgradeReason);
+				string snapshot = Path.Combine(before.Folder, "sde.sqlite");
+				Assert.Equal(Guid.Empty, SdeDatabase.OpenReadOnly(snapshot).DatabaseId);
+				db.InTransaction((c, tx) => c.Execute("UPDATE Property SET OwnerLastName = 'Edited'", transaction: tx));
+				now = now.AddMinutes(1);
+				service.Restore(before);
+				SdeDatabase reopened = SdeDatabase.Open(db.FilePath);
+				Assert.Equal(db.DatabaseId, reopened.DatabaseId);
+				Assert.Equal(expected, reopened.Read(c => c.ExecuteScalar<string>("SELECT OwnerLastName FROM Property")));
+				Assert.True(SdeDatabase.NeedsUpgrade(snapshot));
+			}
+			now = now.AddMinutes(1);
+			service.BackUp("newest");
+			Assert.Equal("newest", Assert.Single(service.List()).Reason);
+			Assert.Equal("newest", Assert.Single(service.Second.List()).Reason);
+		}
+	}
+
+	[Fact]
+	public void LegacySnapshotWithoutOwnershipMetadata_KeepsTheLiveId()
+	{
+		using TempDatabase t = new TempDatabase();
+		BackupService service = new BackupService(t.Database);
+		Guid original = t.Database.DatabaseId;
+		BackupInfo backup = service.BackUp("old");
+		string path = Path.Combine(backup.Folder, "sde.sqlite");
+		using (SqliteConnection c = new SqliteConnection($"Data Source={path};Pooling=False"))
+		{
+			c.Open();
+			c.Execute("DELETE FROM MacSetting WHERE Key = 'DatabaseId'; UPDATE SchemaInfo SET Value = '2' WHERE Key = 'MacSchemaVersion'");
+		}
+		service.Restore(backup);
+		Assert.Equal(original, SdeDatabase.Open(t.Database.FilePath).DatabaseId);
+		Assert.Equal(Guid.Empty, SdeDatabase.OpenReadOnly(path).DatabaseId);
+	}
+
+	[Fact]
+	public void DamagedLiveSettings_DoNotClaimTheHistoricalAllZeroFolder()
+	{
+		using TempDatabase t = new TempDatabase();
+		string chosen = Directory.CreateDirectory(Path.Combine(t.Folder, "Chosen")).FullName;
+		BackupInfo backup = new BackupService(t.Database).BackUp("old");
+		string unowned = Directory.CreateDirectory(Path.Combine(chosen, "sde 00000000")).FullName;
+		string historical = Path.Combine(unowned, Path.GetFileName(backup.Folder));
+		Directory.Move(backup.Folder, historical);
+		t.Database.InTransaction((c, tx) => c.Execute("DROP TABLE MacSetting", transaction: tx));
+		BackupService cold = new BackupService(SdeDatabase.OpenReadOnly(t.Database.FilePath), folder: chosen);
+		Assert.Empty(cold.List());
+		Assert.True(Directory.Exists(historical));
+	}
+
+	[Fact]
+	public void Restore_DoesNotRelyOnACachedIdAfterTheDatabaseAtThePathChanges()
+	{
+		using TempDatabase t = new TempDatabase();
+		BackupService service = new BackupService(t.Database);
+		BackupInfo original = service.BackUp("first");
+		Guid cached = t.Database.DatabaseId;
+		Guid replacement = Guid.NewGuid();
+		t.Store.SetSetting(SdeDatabase.DatabaseIdKey, replacement);
+
+		Assert.Equal(cached, t.Database.DatabaseId);
+		Assert.False(service.CanRestore(original));
+		Assert.Throws<InvalidOperationException>(() => service.Restore(original));
+		Assert.Single(service.List());
+		Assert.Equal(replacement, SdeDatabase.OpenReadOnly(t.Database.FilePath).DatabaseId);
+	}
+
+	[Fact]
+	public void NewOwnerAtTheSamePath_NeitherReusesNorPrunesTheOtherDatabasesFiles()
+	{
+		using TempDatabase t = new TempDatabase();
+		DateTime now = DateTime.Now;
+		string live = Path.Combine(t.Database.AttachmentsFolder, "front.jpg");
+		File.WriteAllText(live, "first");
+		BackupInfo first = new BackupService(t.Database, () => now).BackUp("old");
+		t.Store.SetSetting(SdeDatabase.DatabaseIdKey, Guid.NewGuid());
+		File.Delete(live);
+		File.WriteAllText(live, "other");
+		BackupService next = new BackupService(SdeDatabase.Open(t.Database.FilePath), () => now.AddHours(1), keep: 1);
+
+		BackupInfo other = next.BackUpIfNoneToday();
+
+		Assert.NotNull(other);
+		Assert.Equal("first", File.ReadAllText(Path.Combine(first.Folder, "attachments", "front.jpg")));
+		Assert.Equal("other", File.ReadAllText(Path.Combine(other.Folder, "attachments", "front.jpg")));
+		Assert.False(next.CanRestore(first));
+		Assert.True(next.CanRestore(other));
+	}
+
+	[Fact]
+	public void Restore_RejectsAnotherDatabasesBackupBeforeMakingASafetyCopy()
+	{
+		using TempDatabase a = new TempDatabase();
+		using TempDatabase b = new TempDatabase();
+		SampleCases.RanchFlood(a.Store);
+		BackupInfo backup = new BackupService(a.Database).BackUp("A");
+		BackupService target = new BackupService(b.Database);
+		Guid id = b.Database.DatabaseId;
+		Assert.Contains("different database", Assert.Throws<InvalidOperationException>(() => target.Restore(backup)).Message);
+		Assert.Empty(target.List());
+		Assert.Equal(id, SdeDatabase.Open(b.Database.FilePath).DatabaseId);
+		Assert.Equal((0, 0), b.Store.Counts());
+	}
+
+	[Fact]
 	public void Restore_PutsTheDataBack_AfterBackingUpWhatIsThere()
 	{
 		using TempDatabase t = new TempDatabase();
@@ -324,6 +464,35 @@ public class TrashAndBackupTests
 		Assert.True(File.Exists(Path.Combine(safety.Folder, "sde.sqlite")));
 		Assert.Equal("ok", BackupService.Check(t.Database.FilePath));
 		Assert.Equal((1, 1), new SdeStore(SdeDatabase.Open(t.Database.FilePath)).Counts());
+	}
+
+	[Fact]
+	public void Restore_OverDamagedMacSettings_PreservesTheSafetyBackupInBothChosenFolders()
+	{
+		using TempDatabase t = new TempDatabase();
+		SampleCases.RanchFlood(t.Store);
+		string chosen = Directory.CreateDirectory(Path.Combine(t.Folder, "Chosen")).FullName;
+		string second = Directory.CreateDirectory(Path.Combine(t.Folder, "Second")).FullName;
+		DateTime now = DateTime.Now;
+		BackupService b = new BackupService(t.Database, () => now, chosen, keep: 1, secondFolder: second);
+		BackupInfo good = b.BackUp("healthy");
+		DamagePage(t.Database.FilePath, "SELECT rootpage FROM sqlite_master WHERE name = 'MacSetting'");
+		byte[] damaged = File.ReadAllBytes(t.Database.FilePath);
+		now = now.AddMinutes(5);
+
+		// Simulate restoring without an identity already cached in the open database object.
+		SdeDatabase cold = SdeDatabase.OpenReadOnly(t.Database.FilePath);
+		BackupInfo safety = new BackupService(cold, () => now, chosen, keep: 1, secondFolder: second).Restore(good);
+
+		Assert.NotNull(safety.Problem);
+		Assert.Equal((1, 1), new SdeStore(SdeDatabase.Open(t.Database.FilePath)).Counts());
+		foreach (BackupService folder in new[] { b, b.Second })
+		{
+			List<BackupInfo> copies = folder.List();
+			Assert.Contains(copies, copy => copy.Reason == "healthy");
+			BackupInfo before = Assert.Single(copies, copy => copy.Reason == "before restore");
+			Assert.Equal(damaged, File.ReadAllBytes(Path.Combine(before.Folder, "sde.sqlite")));
+		}
 	}
 
 	/// <summary>Breaks the b-tree page of one index in a SQLite file (its type byte), the kind of damage quick_check finds.</summary>
@@ -515,6 +684,36 @@ public class TrashAndBackupTests
 		Assert.Null(b.BackUpIfNoneToday());
 		Assert.Equal(new[] { false, true }, outcomes);
 		Assert.Single(b.Second.List());
+	}
+
+	[Theory]
+	[InlineData(true, false, false)]
+	[InlineData(false, false, false)]
+	[InlineData(true, true, false)]
+	[InlineData(false, true, false)]
+	[InlineData(true, false, true)]
+	[InlineData(false, false, true)]
+	public void CatchingUpTheSecondFolder_PrunesOnlyWhenTheBackupAndLiveFilesAreHealthy(bool onOpen, bool damagedBackup, bool damagedLive)
+	{
+		using TempDatabase t = new TempDatabase();
+		string second = Directory.CreateDirectory(Path.Combine(t.Folder, "Second")).FullName;
+		DateTime now = DateTime.Now.AddMinutes(1);
+		BackupService b = new BackupService(t.Database, () => now, keep: 1, secondFolder: second);
+		b.BackUp("older");
+		now = now.AddMinutes(1);
+		BackupInfo newest = new BackupService(t.Database, () => now, keep: 1).BackUp("newest");
+		if (damagedBackup)
+		{
+			DamageAnIndex(Path.Combine(newest.Folder, "sde.sqlite"));
+		}
+		if (damagedLive)
+		{
+			DamageAnIndex(t.Database.FilePath);
+		}
+
+		Assert.Null(onOpen ? b.BackUpIfNoneToday() : b.BackUpIfChanged());
+
+		Assert.Equal(damagedBackup || damagedLive ? new[] { "newest", "older" } : new[] { "newest" }, b.Second.List().Select(copy => copy.Reason));
 	}
 
 	[Fact]

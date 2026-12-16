@@ -127,10 +127,6 @@ public sealed partial class SdeStore
 			TableMap<DocumentRecord>.Delete(c, "DocumentID = @documentId", new { documentId }, tx);
 			WriteEvent(c, tx, d.PropertyID, d.AssessmentID, "Document removed: " + d.Title, context ?? SaveContext.App);
 		});
-		string path = DocumentPath(d);
-		if (File.Exists(path))
-		{
-			File.Delete(path);
-		}
+		DeleteUnreferencedFiles(Database.DocumentsFolder, [d.FileName]);
 	}
 }

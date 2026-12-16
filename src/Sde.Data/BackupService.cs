@@ -25,7 +25,7 @@ public sealed record BackupInfo(string Folder, DateTime TakenOn, string Reason, 
 /// The database is integrity-checked first: while it fails, backups are still made but none is removed, so the good
 /// ones before the damage are never rotated out. Restoring a backup checks it, then backs up the current state first.
 /// </summary>
-public sealed class BackupService
+public sealed partial class BackupService
 {
 	public const int DefaultKeep = 14;
 
@@ -36,6 +36,10 @@ public sealed class BackupService
 
 	/// <summary>The reason given to the backup taken before a database is upgraded for a new version.</summary>
 	public const string BeforeUpgradeReason = "before upgrade";
+
+	private const string BeforeRestoreReason = "before restore";
+
+	private const string OwnerFileName = "database-id.txt";
 
 	private const string Stamp = "yyyy-MM-dd HHmmss";
 
@@ -160,7 +164,8 @@ public sealed class BackupService
 	/// </summary>
 	public List<BackupInfo> List(bool withCounts = false)
 	{
-		if (!Directory.Exists(BackupsFolder))
+		// Historical folders with the all-zero suffix may contain unrelated pre-ID databases.
+		if ((_folder != null && _database.DatabaseId == Guid.Empty) || !Directory.Exists(BackupsFolder))
 		{
 			return new List<BackupInfo>();
 		}
@@ -225,6 +230,10 @@ public sealed class BackupService
 		try
 		{
 			BackupInfo previous = existing.FirstOrDefault();
+			if (previous != null && !SameOwner(previous))
+			{
+				previous = null;
+			}
 			string dbCopy = Path.Combine(partial, "sde.sqlite");
 			try
 			{
@@ -232,11 +241,16 @@ public sealed class BackupService
 			}
 			catch (SqliteException) when (beforeRestore && health != "ok")
 			{
-				CopyDamagedDatabase(dbCopy);
+				CopyDamagedSqliteFile(_database.FilePath, dbCopy);
 			}
 			LinkFolder(_database.AttachmentsFolder, Path.Combine(partial, "attachments"), previous == null ? null : Path.Combine(previous.Folder, "attachments"));
 			LinkFolder(_database.DocumentsFolder, Path.Combine(partial, "documents"), previous == null ? null : Path.Combine(previous.Folder, "documents"));
-			BackUpLayers(previous, Path.Combine(partial, LayersFileName));
+			BackUpLayers(previous, Path.Combine(partial, LayersFileName), beforeRestore);
+			if (reason == BeforeUpgradeReason && _database.DatabaseId != Guid.Empty)
+			{
+				// The snapshot must remain readable by the old release, including versions without MacSetting.
+				File.WriteAllText(Path.Combine(partial, OwnerFileName), _database.DatabaseId.ToString("D"));
+			}
 			Directory.Move(partial, folder);
 		}
 		catch
@@ -250,15 +264,17 @@ public sealed class BackupService
 		existing.Insert(0, made);
 		existing.Sort((a, b) => b.TakenOn.CompareTo(a.TakenOn));
 		bool damaged = health != "ok";
-		bool prune = !damaged && !beforeRestore;
+		bool prune = !damaged && CanPruneAfter(reason);
 		if (prune)
 		{
-			PruneList(existing);
+			PruneList(existing, made.Folder);
 		}
 		CopyToSecond(made, prune);
 		(int structures, int assessments) = Counts(finalDb);
 		return made with { Structures = structures, Assessments = assessments, Problem = damaged ? health : null };
 	}
+
+	private static bool CanPruneAfter(string reason) => reason is not (BeforeRestoreReason or BeforeUpgradeReason);
 
 	/// <summary>
 	/// Copies a finished backup to the second folder (when there is one and it doesn't have it yet), then removes the
@@ -266,24 +282,25 @@ public sealed class BackupService
 	/// backup is never listed. A folder that isn't there (an unplugged disk) is never created, and nothing here throws:
 	/// the main backup is already safe, so a failure is only reported through <see cref="SecondCopied"/>.
 	/// </summary>
-	private void CopyToSecond(BackupInfo backup, bool prune)
+	private void CopyToSecond(BackupInfo backup, bool prune, bool catchUp = false)
 	{
 		if (Second == null)
 		{
 			return;
 		}
-		string target = Path.Combine(Second.BackupsFolder, Path.GetFileName(backup.Folder));
-		bool exists = false;
+		bool exists;
 		try
 		{
+			string folder = Second.BackupsFolder;
+			string target = Path.Combine(folder, Path.GetFileName(backup.Folder));
 			exists = Directory.Exists(target);
 			if (!exists)
 			{
-				if (!Directory.Exists(Path.GetDirectoryName(Second.BackupsFolder)))
+				if (!Directory.Exists(Path.GetDirectoryName(folder)))
 				{
 					throw new DirectoryNotFoundException("The second backup folder isn't available.");
 				}
-				Directory.CreateDirectory(Second.BackupsFolder);
+				Directory.CreateDirectory(folder);
 				string partial = target + ".partial";
 				TryDelete(partial);
 				try
@@ -297,12 +314,13 @@ public sealed class BackupService
 					throw;
 				}
 			}
-			if (prune)
+			// Check the completed destination, including files reused from earlier backups on this disk.
+			if (prune && !exists && (!catchUp || CheckLive() == "ok"))
 			{
-				Second.Prune();
+				Second.PruneList(Second.List(), target);
 			}
 		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
 		{
 			SecondCopied?.Invoke(false);
 			return;
@@ -320,6 +338,10 @@ public sealed class BackupService
 	private void CopyFolder(string source, string target)
 	{
 		BackupInfo previous = Second.List().FirstOrDefault();
+		if (previous != null && !SameOwner(previous))
+		{
+			previous = null;
+		}
 		Directory.CreateDirectory(target);
 		foreach (string f in Directory.GetFiles(source))
 		{
@@ -341,7 +363,7 @@ public sealed class BackupService
 	public sealed record RecheckResult(int Checked, List<(BackupInfo Backup, string Problem)> NewProblems, List<(BackupInfo Backup, string Problem)> AllProblems);
 
 	/// <summary>
-	/// Runs <see cref="Check(string)"/> on every backup, in both folders, that hasn't been checked for a week (a backup
+	/// Checks the files of every backup, in both folders, that hasn't been checked for a week (a backup
 	/// counts as checked when it was made), and writes each result and time into the backup's own folder, so nothing
 	/// is stored in the database (which would make it look changed). A backup already known to fail isn't reported as
 	/// new. Stops early when <paramref name="stop"/> says so.
@@ -366,7 +388,7 @@ public sealed class BackupService
 			if (now - when >= RecheckAfter && stop?.Invoke() != true)
 			{
 				string was = result;
-				result = Check(Path.Combine(b.Folder, "sde.sqlite"));
+				result = BackupProblem(b.Folder) ?? "ok";
 				if (!Directory.Exists(b.Folder))
 				{
 					continue;   // removed while it was being checked
@@ -418,7 +440,7 @@ public sealed class BackupService
 	/// Copies the layers GeoPackage into a backup: a consistent copy (VACUUM INTO) when it changed since the previous
 	/// backup, otherwise a link to the previous backup's copy.
 	/// </summary>
-	private void BackUpLayers(BackupInfo previous, string target)
+	private void BackUpLayers(BackupInfo previous, string target, bool beforeRestore)
 	{
 		string live = _database.LayersPath;
 		if (!File.Exists(live))
@@ -426,14 +448,24 @@ public sealed class BackupService
 			return;
 		}
 		string earlier = previous == null ? null : Path.Combine(previous.Folder, LayersFileName);
-		if (earlier != null && File.Exists(earlier) && LastWrite(live) < File.GetLastWriteTime(earlier))
+		// A safety backup must capture the live file even if its timestamp looks unchanged. A previous safety
+		// backup may itself contain raw, damaged layers, so subsequent backups must read the live layers again.
+		if (!beforeRestore && previous?.Reason != BeforeRestoreReason && earlier != null
+			&& File.Exists(earlier) && LastWrite(live) < File.GetLastWriteTime(earlier) && HealthyLayers(earlier))
 		{
 			LinkOrCopy(earlier, target);
 			return;
 		}
-		using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = live, Pooling = false }.ToString());
-		c.Open();
-		c.Execute("VACUUM INTO @target", new { target });
+		try
+		{
+			using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = live, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+			c.Open();
+			c.Execute("VACUUM INTO @target", new { target });
+		}
+		catch (SqliteException) when (beforeRestore)
+		{
+			CopyDamagedSqliteFile(live, target);
+		}
 	}
 
 	/// <summary>The automatic backup when a database is opened: once a day.</summary>
@@ -441,9 +473,9 @@ public sealed class BackupService
 	{
 		List<BackupInfo> existing = List();
 		BackupInfo newest = existing.FirstOrDefault();
-		if (newest != null && newest.TakenOn.Date == Clock().Date)
+		if (newest != null && newest.TakenOn.Date == Clock().Date && SameOwner(newest))
 		{
-			CopyToSecond(newest, false);
+			CopyToSecond(newest, prune: CanPruneAfter(newest.Reason), catchUp: true);
 			return null;
 		}
 		return BackUpInternal("opened", existing);
@@ -455,9 +487,9 @@ public sealed class BackupService
 		List<BackupInfo> existing = List();
 		BackupInfo newest = existing.FirstOrDefault();
 		DateTime changed = LastWrite();
-		if (newest != null && changed <= newest.TakenOn)
+		if (newest != null && changed <= newest.TakenOn && SameOwner(newest))
 		{
-			CopyToSecond(newest, false);
+			CopyToSecond(newest, prune: CanPruneAfter(newest.Reason), catchUp: true);
 			return null;
 		}
 		return BackUpInternal("quit", existing);
@@ -491,13 +523,28 @@ public sealed class BackupService
 	}
 
 	/// <summary>Keeps the newest <see cref="Keep"/> backups.</summary>
-	public void Prune() => PruneList(List());
-
-	private void PruneList(List<BackupInfo> list)
+	public void Prune()
 	{
+		List<BackupInfo> backups = List();
+		if (CheckLive() == "ok")
+		{
+			PruneList(backups, backups.FirstOrDefault()?.Folder);
+		}
+	}
+
+	private void PruneList(List<BackupInfo> list, string candidate)
+	{
+		// A skewed clock can put the new copy outside the set that would survive pruning.
+		if (list.Count > Keep && (!list.Take(Keep).Any(b => b.Folder == candidate) || BackupProblem(candidate) != null))
+		{
+			return;
+		}
 		for (int i = Keep; i < list.Count; i++)
 		{
-			TryDelete(list[i].Folder);
+			if (SameOwner(list[i]))
+			{
+				TryDelete(list[i].Folder);
+			}
 		}
 		if (Directory.Exists(BackupsFolder))
 		{
@@ -508,124 +555,24 @@ public sealed class BackupService
 		}
 	}
 
-	/// <summary>
-	/// Replaces the database, its layers and its photos and documents with a backup. Refused while another copy of SDE
-	/// (the AI assistant server, another window) has the database open: <paramref name="lease"/> is the caller's own
-	/// lease, which must be the only one; without one, a lease is taken here. The current state is backed up first
-	/// ("before restore"), so a restore can itself be undone. That backup removes no older one, and a database too
-	/// damaged to copy cleanly is copied as it is (with <see cref="BackupInfo.Problem"/> set), so a damaged database can
-	/// still be restored over. The write-ahead log is checkpointed, then each file is
-	/// copied beside its target and renamed over it (the layers first, then the database), so a failure part-way never
-	/// leaves a half-written database. The caller must reopen the database afterwards; every connection is closed here.
-	/// Photos and documents added since the backup are kept (unused).
-	/// </summary>
-	public BackupInfo Restore(BackupInfo backup, DatabaseLease lease = null)
+	/// <summary>Copies a SQLite snapshot including any committed changes still in its write-ahead log.</summary>
+	private static void StageSqliteFile(string source, string target)
 	{
-		DatabaseLease own = lease == null ? DatabaseLease.TryExclusive(_database.LockPath) : null;
-		bool exclusive = own != null || lease?.TryUpgrade() == true || OperatingSystem.IsWindows();
-		try
-		{
-			if (!exclusive)
-			{
-				throw new InvalidOperationException("This database is also open in another copy of SDE (another window, or an AI assistant connected to it). Close that first, then restore.");
-			}
-			string health = Check(Path.Combine(backup.Folder, "sde.sqlite"));
-			if (health != "ok")
-			{
-				throw new InvalidOperationException($"This backup is damaged, so nothing was changed. Choose an earlier one. (SQLite: {health})");
-			}
-			BackupInfo before = BackUpInternal("before restore", List(), beforeRestore: true);
-			try
-			{
-				_database.Read(c => c.Execute("PRAGMA wal_checkpoint(TRUNCATE)"));
-			}
-			catch (SqliteException) when (before.Problem != null)
-			{
-				// A damaged database may not checkpoint; its log is in the raw copy and is replaced below.
-			}
-			SqliteConnection.ClearAllPools();
-
-			string layers = Path.Combine(backup.Folder, LayersFileName);
-			if (File.Exists(layers))
-			{
-				ReplaceSqliteFile(layers, _database.LayersPath);
-			}
-			else
-			{
-				DeleteSqliteFile(_database.LayersPath);
-			}
-			ReplaceSqliteFile(Path.Combine(backup.Folder, "sde.sqlite"), _database.FilePath);
-			RestoreFolder(Path.Combine(backup.Folder, "attachments"), _database.AttachmentsFolder);
-			RestoreFolder(Path.Combine(backup.Folder, "documents"), _database.DocumentsFolder);
-			return before;
-		}
-		finally
-		{
-			own?.Dispose();
-			lease?.Downgrade();
-		}
-	}
-
-	/// <summary>Copies a SQLite file beside its target, removes the target's write-ahead log, and renames the copy over it.</summary>
-	private static void ReplaceSqliteFile(string source, string target)
-	{
-		string temp = target + ".restoring";
-		File.Copy(source, temp, overwrite: true);
-		try
-		{
-			foreach (string side in new[] { target + "-wal", target + "-shm" })
-			{
-				if (File.Exists(side))
-				{
-					File.Delete(side);
-				}
-			}
-			File.Move(temp, target, overwrite: true);
-		}
-		catch
-		{
-			File.Delete(temp);
-			throw;
-		}
+		using SqliteConnection from = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+		using SqliteConnection to = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = target, Pooling = false }.ToString());
+		from.Open();
+		to.Open();
+		from.BackupDatabase(to);
 	}
 
 	/// <summary>Copies the database file and its write-ahead log as they are, for a database VACUUM INTO can't read.</summary>
-	private void CopyDamagedDatabase(string target)
+	private static void CopyDamagedSqliteFile(string source, string target)
 	{
 		SqliteConnection.ClearAllPools();
-		File.Copy(_database.FilePath, target, overwrite: true);
-		if (File.Exists(_database.FilePath + "-wal"))
+		File.Copy(source, target, overwrite: true);
+		if (File.Exists(source + "-wal"))
 		{
-			File.Copy(_database.FilePath + "-wal", target + "-wal", overwrite: true);
-		}
-	}
-
-	private static void DeleteSqliteFile(string path)
-	{
-		foreach (string f in new[] { path, path + "-wal", path + "-shm" })
-		{
-			if (File.Exists(f))
-			{
-				File.Delete(f);
-			}
-		}
-	}
-
-	/// <summary>Puts back files from a backup folder that are missing from the live one (they never change, so existing ones are the same).</summary>
-	private static void RestoreFolder(string source, string target)
-	{
-		if (!Directory.Exists(source))
-		{
-			return;
-		}
-		Directory.CreateDirectory(target);
-		foreach (string f in Directory.GetFiles(source))
-		{
-			string to = Path.Combine(target, Path.GetFileName(f));
-			if (!File.Exists(to))
-			{
-				LinkOrCopy(f, to);
-			}
+			File.Copy(source + "-wal", target + "-wal", overwrite: true);
 		}
 	}
 

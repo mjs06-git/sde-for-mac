@@ -43,9 +43,7 @@ public static class DatabaseFiles
 			string folder = full[(cloud + CloudStorage.Length)..].Split('/')[0];
 			return folder.Length == 0 ? "a cloud storage folder" : folder.Split('-')[0];
 		}
-		DriveInfo drive = DriveInfo.GetDrives()
-			.Where(d => full.StartsWith(d.RootDirectory.FullName, StringComparison.Ordinal))
-			.MaxBy(d => d.RootDirectory.FullName.Length);
+		DriveInfo drive = DriveForPath(full, DriveInfo.GetDrives());
 		try
 		{
 			return drive != null && (drive.DriveType == DriveType.Network || drive.DriveFormat is "smbfs" or "afpfs" or "nfs" or "webdav")
@@ -57,6 +55,15 @@ public static class DatabaseFiles
 			return null;   // The volume went away while asking: nothing to warn about.
 		}
 	}
+
+	internal static DriveInfo DriveForPath(string fullPath, IEnumerable<DriveInfo> drives) => drives
+		.Where(d =>
+		{
+			string root = d.RootDirectory.FullName;
+			string prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+			return string.Equals(fullPath, root, StringComparison.Ordinal) || fullPath.StartsWith(prefix, StringComparison.Ordinal);
+		})
+		.MaxBy(d => d.RootDirectory.FullName.Length);
 
 	/// <summary>
 	/// Writes a consistent copy of the database to <paramref name="newPath"/> (SQLite VACUUM INTO), with the photos and
@@ -99,9 +106,10 @@ public static class DatabaseFiles
 	/// Moves the database: copies it (see <see cref="Copy"/>), then removes the original database files and the photos
 	/// and documents no other database in the old folder uses. Needs the database to itself: refused while another copy
 	/// of SDE has it open. <paramref name="lease"/> is the caller's own lease; without one, a lease is taken here. The
-	/// caller opens the new path afterwards.
+	/// caller can open the checked copy in <paramref name="beforeRemovingSource"/> before its original files are removed.
 	/// </summary>
-	public static void Move(SdeDatabase source, string newPath, DatabaseLease lease = null, IProgress<(int Done, int Total)> progress = null)
+	public static void Move(SdeDatabase source, string newPath, DatabaseLease lease = null,
+		IProgress<(int Done, int Total)> progress = null, Action beforeRemovingSource = null)
 	{
 		DatabaseLease own = lease == null ? DatabaseLease.TryExclusive(source.LockPath) : null;
 		bool exclusive = own != null || lease?.TryUpgrade() == true || OperatingSystem.IsWindows();
@@ -112,7 +120,8 @@ public static class DatabaseFiles
 				throw new InvalidOperationException("This database is also open in another copy of SDE (another window, or an AI assistant connected to it). Close that first, then move it.");
 			}
 			(List<string> photos, List<string> documents) = CopyAndListUsed(source, newPath, progress);
-			HashSet<string> usedElsewhere = FilesUsedByOthers(source);
+			beforeRemovingSource?.Invoke();
+			HashSet<string> usedElsewhere = SharedFileReferences.Read(source, includeCurrent: false);
 			SqliteConnection.ClearAllPools();
 			foreach (string path in new[] { source.FilePath, source.LayersPath })
 			{
@@ -145,35 +154,6 @@ public static class DatabaseFiles
 	private static (List<string> Photos, List<string> Documents) FilesUsed(SdeDatabase db) => db.Read(c =>
 		(c.Query<string>("SELECT DISTINCT FileName FROM Attachment WHERE FileName IS NOT NULL AND FileName <> ''").Select(Path.GetFileName).ToList(),
 		 c.Query<string>("SELECT DISTINCT FileName FROM Document WHERE FileName IS NOT NULL AND FileName <> ''").Select(Path.GetFileName).ToList()));
-
-	/// <summary>
-	/// The photo and document files the other SDE databases in the same folder refer to (they share the attachments
-	/// folder, as FEMA's layout does). Null when one of them can't be read, so nothing is deleted.
-	/// </summary>
-	private static HashSet<string> FilesUsedByOthers(SdeDatabase db)
-	{
-		HashSet<string> used = new HashSet<string>(StringComparer.Ordinal);
-		string folder = Path.GetDirectoryName(db.FilePath)!;
-		foreach (string other in Directory.GetFiles(folder, "*.sqlite").Where(f => !string.Equals(Path.GetFullPath(f), db.FilePath, StringComparison.Ordinal)))
-		{
-			try
-			{
-				using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = other, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-				c.Open();
-				bool hasDocuments = c.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Document'") > 0;
-				used.UnionWith(c.Query<string>("SELECT DISTINCT FileName FROM Attachment WHERE FileName IS NOT NULL").Select(Path.GetFileName));
-				if (hasDocuments)
-				{
-					used.UnionWith(c.Query<string>("SELECT DISTINCT FileName FROM Document WHERE FileName IS NOT NULL").Select(Path.GetFileName));
-				}
-			}
-			catch (SqliteException)
-			{
-				return null;
-			}
-		}
-		return used;
-	}
 
 	private static void CopyFiles(IEnumerable<string> names, string from, string to, ref int done, int total, IProgress<(int Done, int Total)> progress)
 	{
