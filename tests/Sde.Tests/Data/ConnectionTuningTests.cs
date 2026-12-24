@@ -20,6 +20,14 @@ public class ConnectionTuningTests
 	}
 
 	[Fact]
+	public void SQLite_keeps_no_memory_statistics_so_threads_do_not_share_a_lock()
+	{
+		using TempDatabase t = new TempDatabase();
+		using SqliteConnection c = t.Database.Connect();
+		Assert.Equal(0, SQLitePCL.raw.sqlite3_memory_used());
+	}
+
+	[Fact]
 	public void Optimize_succeeds_on_an_open_database_and_never_throws_on_a_read_only_or_missing_one()
 	{
 		using TempDatabase t = new TempDatabase();

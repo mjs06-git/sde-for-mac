@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using Sde.Data;
+
 namespace Sde.TestSupport;
 
 /// <summary>
@@ -27,6 +30,8 @@ public static class TestHome
 		Directory.CreateDirectory(Home);
 		Environment.SetEnvironmentVariable("HOME", Home);
 		Environment.SetEnvironmentVariable("SDE_HOME", Path.Combine(Home, "Library", "Application Support", "SDE"));
+		// SdeDatabase sets SQLite up, which works only before the first connection, and some tests open one of their own.
+		RuntimeHelpers.RunClassConstructor(typeof(SdeDatabase).TypeHandle);
 		AppDomain.CurrentDomain.ProcessExit += (_, _) =>
 		{
 			try
