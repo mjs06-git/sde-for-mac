@@ -8,6 +8,10 @@
     <IsPackable>false</IsPackable>
     <!-- Avalonia.Headless.XUnit 12 runs on xUnit v3, where a test project is an executable. -->
     <OutputType>Exe</OutputType>
+    <!-- Each test process is short, and CI runs two at once. The background garbage collector and profile-guided
+         recompiling cost about a quarter of the CPU here. SDE itself keeps both. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>
