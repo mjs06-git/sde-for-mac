@@ -8,6 +8,7 @@ obj/
 *.user
 .DS_Store
 out/
+TestResults/
 
 # Claude Code agent worktrees
 .claude/worktrees/
