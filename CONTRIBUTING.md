@@ -24,6 +24,8 @@ Thanks for helping. SDE for Mac is used to make substantial damage determination
   `dotnet build tests/Sde.App.Tests -c Release`, then run `python3 tools/ci_ui_tests.py 1` for `ui-1` or
   `python3 tools/ci_ui_tests.py 2` for `ui-2`. The script discovers new tests automatically, keeps theory cases
   together and writes a TRX file per process to `TestResults/`. CI leaves tests marked `Category=Slow` to local runs.
+  `python3 tools/ci_ui_tests.py all` runs all four processes at once with the slow tests included, in about a third of
+  the time `dotnet test tests/Sde.App.Tests` takes.
 - The image regression tests (`tests/Sde.App.Tests/SnapshotTests.cs`) compare renders of Structures, the editor's
   Result step, Review, Summary, the Bulk Edit sheet and the component gallery with the PNGs in
   `tests/Sde.App.Tests/Baselines/`, in light, dark, high contrast, Compact, Larger Text and the 1100 by 680 minimum

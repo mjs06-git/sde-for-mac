@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one CI runner's share of the headless UI tests from the repository root."""
+"""Run the headless UI tests from the repository root: one CI runner's share (1 or 2), or all of them at once."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -30,10 +30,12 @@ def run_shard(command, index, methods):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runner", type=int, choices=(1, 2))
+    parser.add_argument("runner", choices=("1", "2", "all"))
     args = parser.parse_args()
     command = ["dotnet", "tests/Sde.App.Tests/bin/Release/net10.0/Sde.App.Tests.dll",
-               "-noColor", "-trait-", "Category=Slow", "-preEnumerateTheories"]
+               "-noColor", "-preEnumerateTheories"]
+    if args.runner != "all":
+        command += ["-trait-", "Category=Slow"]  # CI leaves the slow tests to local runs
     methods = json.loads(subprocess.check_output([*command, "-list", "methods/json"]))
 
     # Stable across runners and discovery order. Keep each theory's rows together.
@@ -42,9 +44,9 @@ def main():
     for method in methods:
         shards[zlib.crc32(method.encode()) % len(shards)].append(method)
 
-    start = (args.runner - 1) * 2
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        runs = [pool.submit(run_shard, command, i, shards[i]) for i in (start, start + 1)]
+    picked = range(4) if args.runner == "all" else ((int(args.runner) - 1) * 2, (int(args.runner) - 1) * 2 + 1)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        runs = [pool.submit(run_shard, command, i, shards[i]) for i in picked]
         for run in runs:
             run.result()
 
