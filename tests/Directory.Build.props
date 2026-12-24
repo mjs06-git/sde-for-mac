@@ -2,6 +2,14 @@
   <!-- MSBuild imports only the nearest Directory.Build.props, so pull in the root one. -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
+  <!--
+    The .NET analyzers took over half the CPU of a build, most of it here, and none of their warnings in test code
+    fails a build. src/ keeps them, and Sde.Core, Sde.Data and Sde.Calculation still treat them as errors.
+  -->
+  <PropertyGroup>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+  </PropertyGroup>
+
   <!-- Every test project gets IsolateHome.cs, so no test can reach the person's own SDE folders (see TestHome). -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sde.TestSupport'">
     <Compile Include="$(MSBuildThisFileDirectory)IsolateHome.cs" Link="IsolateHome.cs" />
