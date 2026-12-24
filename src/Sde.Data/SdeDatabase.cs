@@ -59,7 +59,17 @@ public sealed class SdeDatabase
 
 	private readonly string _connectionString;
 
-	static SdeDatabase() => SqliteTypeHandlers.Register();
+	/// <summary>
+	/// Also turns off SQLite's memory statistics, which nothing here reads. To keep them, SQLite takes one lock around
+	/// every allocation in the process, so threads that each have a connection of their own wait for each other. This can
+	/// only be set before SQLite is first used; after that the call is refused and changes nothing.
+	/// </summary>
+	static SdeDatabase()
+	{
+		SQLitePCL.Batteries_V2.Init();
+		SQLitePCL.raw.sqlite3_config(SQLitePCL.raw.SQLITE_CONFIG_MEMSTATUS, 0);
+		SqliteTypeHandlers.Register();
+	}
 
 	private SdeDatabase(string path, bool readOnly = false)
 	{
