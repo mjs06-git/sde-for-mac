@@ -18,6 +18,12 @@ dotnet build Sde.sln -c Release -v q
 dotnet test tests/<project you touched> -c Release --no-build
 ```
 
+For UI tests in more than one class, name them after `all` and they run in four processes. Five classes take about 20 seconds this way and about 45 with `dotnet test --filter`:
+
+```bash
+python3 tools/ci_ui_tests.py all StyleGuard Accessibility ShellLayout   # every UI test whose full name contains one of these words
+```
+
 Run every test once, at the end, not after every edit:
 
 ```bash
