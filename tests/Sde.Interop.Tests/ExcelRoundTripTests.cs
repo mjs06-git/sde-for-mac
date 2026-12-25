@@ -17,6 +17,14 @@ public class ExcelRoundTripTests
 		return path;
 	}
 
+	/// <summary>Exports a structure with two assessments; returns the first one and the workbook's path.</summary>
+	private static (AssessmentFile First, string Path) ExportTwoAssessments(TempDatabase t)
+	{
+		AssessmentFile first = SampleCases.RanchFlood(t.Store);
+		t.Store.CreateAssessment(first.Property.PropertyID, false);
+		return (first, Export(t));
+	}
+
 	/// <summary>Sets cells of one data row (row 2 unless given) of an exported file; the value is text, a number or a date, as Excel would keep it.</summary>
 	private static void Edit(string path, IReadOnlyDictionary<string, object> cells, int row = 2)
 	{
@@ -59,9 +67,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_EditsOnDifferentRowsDoNotOverwriteEachOther()
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 2);
 		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "Second row" }, 3);
 		RoundTripPreview preview = Preview(t, path);
@@ -130,9 +136,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_ResolvesCountiesAgainstTheCombinedStateInEitherOrder(bool reverse, bool compatible)
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		int stateRow = reverse ? 3 : 2;
 		int countyRow = reverse ? 2 : 3;
 		Edit(path, new Dictionary<string, object> { ["Structure State"] = "Alabama" }, stateRow);
@@ -185,9 +189,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_StoriesAndUseSeeTheCombinedType(bool reverse)
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Structure Type"] = "Non-Residential" }, reverse ? 3 : 2);
 		Edit(path, new Dictionary<string, object>
 		{
@@ -207,9 +209,7 @@ public class ExcelRoundTripTests
 	public void ATypeReset_CannotEraseAConflictingStoriesChoice()
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Structure Type"] = "Non-Residential", ["Number of Stories"] = "1 Story" }, 2);
 		Edit(path, new Dictionary<string, object> { ["Number of Stories"] = "2 thru 4", ["Structure City"] = "Newtown" }, 3);
 		RoundTripPreview preview = Preview(t, path);
@@ -300,9 +300,7 @@ public class ExcelRoundTripTests
 	public void Import_RevalidatesChoicesAfterAStateChangeOrLateLock(bool lockStateRow)
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		if (lockStateRow)
 		{
 			Edit(path, new Dictionary<string, object> { ["Structure State"] = "Alabama" }, 2);
@@ -326,9 +324,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_LockingAnEditedRowAfterPreviewDoesNotApplyItsStructureEdit()
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d }, 2);
 		Edit(path, new Dictionary<string, object> { ["Inspector Name"] = "Other" }, 3);
 		RoundTripPreview preview = Preview(t, path);
@@ -365,9 +361,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_ConflictingEditsAreReportedAndNeitherValueIsImported()
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d, ["Inspector Name"] = "First" }, 2);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 15d, ["Inspector Name"] = "Second" }, 3);
 		RoundTripPreview preview = Preview(t, path);
@@ -381,9 +375,7 @@ public class ExcelRoundTripTests
 	public void SharedStructure_ConflictsDoNotDiscardOtherStructureEdits()
 	{
 		using TempDatabase t = new TempDatabase();
-		AssessmentFile first = SampleCases.RanchFlood(t.Store);
-		t.Store.CreateAssessment(first.Property.PropertyID, false);
-		string path = Export(t);
+		(AssessmentFile first, string path) = ExportTwoAssessments(t);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 12d, ["Structure City"] = "Newtown" }, 2);
 		Edit(path, new Dictionary<string, object> { ["Base Flood Elevation"] = 15d }, 3);
 		RoundTripPreview preview = Preview(t, path);

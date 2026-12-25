@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Sde.Core.Assessments;
@@ -43,12 +42,8 @@ public class SecurityTests
 		Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
 		Assert.DoesNotContain("Sample Road", await read.Content.ReadAsStringAsync(Ct));
 
-		HttpRequestMessage change = new HttpRequestMessage(HttpMethod.Post, $"/API/assessments/{s.AssessmentId}/changes")
-		{
-			Content = JsonContent.Create(new { changes = new[] { new { key = "Property.City", value = "Elsewhere" } } }),
-		};
-		change.Headers.Add(FieldServer.CsrfHeader, "1");
-		Assert.Equal(HttpStatusCode.Unauthorized, (await s.Client.SendAsync(change, Ct)).StatusCode);
+		HttpResponseMessage change = await s.Post($"/API/assessments/{s.AssessmentId}/changes", new { changes = new[] { new { key = "Property.City", value = "Elsewhere" } } });
+		Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
 		Assert.Equal("Testville", s.Store.GetProperty(s.Assessment.Property.PropertyID).City);
 	}
 

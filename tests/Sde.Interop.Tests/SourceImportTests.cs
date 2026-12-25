@@ -257,14 +257,7 @@ public class SourceImportTests
 		using TempDatabase longDb = new TempDatabase();
 		SourceTable wide = Wide();
 		SourceTable checklist = SourceTable.Read(SourceTableTests.Fixture("checklist-long.csv"));
-		SourceProfile lp = SourceFields.Guess(checklist);
-		lp.FilterColumn = "Inspection Type";
-		lp.FilterValues.Add(Sda);
-		lp.UseDefaultValues = false;
-		lp.Map("BaseCost").Constant = "118.75";
-		lp.Map("GeographicAdjustment").Constant = "0.93";
-		lp.Map("ResidenceType").Translate["Single Family"] = "Single Family Residence";
-		lp.Map("RoofCovering").Translate["Asphalt Shingles"] = "Shingles - Asphalt, Wood (Standard)";
+		SourceProfile lp = Profile(checklist);
 
 		SourcePreview w = Preview(wideDb.Store, wide, Profile(wide));
 		SourcePreview l = Preview(longDb.Store, checklist, lp);

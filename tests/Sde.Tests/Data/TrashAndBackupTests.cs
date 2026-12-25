@@ -10,11 +10,6 @@ namespace Sde.Tests.Data;
 /// <summary>Recently deleted (soft delete with FEMA's Active flag, restore, purge after 30 days) and automatic backups.</summary>
 public class TrashAndBackupTests
 {
-	private sealed class TestClock
-	{
-		public DateTime Now { get; set; } = new DateTime(2026, 10, 1, 9, 0, 0);
-	}
-
 	private static string Photo(TempDatabase t, AssessmentFile f, string name)
 	{
 		string source = Path.Combine(t.Folder, name);
@@ -113,16 +108,16 @@ public class TrashAndBackupTests
 	public void PurgeExpired_RemovesOnlyWhatIsOlderThan30Days_WithItsFiles()
 	{
 		using TempDatabase t = new TempDatabase();
-		TestClock clock = new TestClock();
-		t.Store.Clock = () => clock.Now;
+		DateTime now = new DateTime(2026, 10, 1, 9, 0, 0);
+		t.Store.Clock = () => now;
 		AssessmentFile old = SampleCases.RanchFlood(t.Store);
 		string oldPhoto = Photo(t, old, "old.png");
 		t.Store.TrashProperty(old.Property.PropertyID);
-		clock.Now = clock.Now.AddDays(10);
+		now = now.AddDays(10);
 		AssessmentFile recent = SampleCases.RanchFlood(t.Store);
 		t.Store.TrashProperty(recent.Property.PropertyID);
 
-		clock.Now = clock.Now.AddDays(SdeStore.DefaultKeepDays - 5);
+		now = now.AddDays(SdeStore.DefaultKeepDays - 5);
 		Assert.Equal(1, t.Store.PurgeExpired());
 		Assert.False(File.Exists(oldPhoto));
 		Assert.Null(t.Store.GetProperty(old.Property.PropertyID));
@@ -134,8 +129,8 @@ public class TrashAndBackupTests
 	public void TrashKeepDays_AppliesToNewItems_AndMovesWhatIsThereNow()
 	{
 		using TempDatabase t = new TempDatabase();
-		TestClock clock = new TestClock();
-		t.Store.Clock = () => clock.Now;
+		DateTime now = new DateTime(2026, 10, 1, 9, 0, 0);
+		t.Store.Clock = () => now;
 		Assert.Equal(SdeStore.DefaultKeepDays, t.Store.GetTrashKeepDays());
 		AssessmentFile old = SampleCases.RanchFlood(t.Store);
 		t.Store.TrashProperty(old.Property.PropertyID);
@@ -148,7 +143,7 @@ public class TrashAndBackupTests
 		t.Store.TrashProperty(recent.Property.PropertyID);
 		Assert.All(t.Store.GetDeletedItems(), i => Assert.Equal(i.DeletedOn.AddDays(90), i.PurgeAfter));
 
-		clock.Now = clock.Now.AddDays(45);
+		now = now.AddDays(45);
 		Assert.Equal(0, t.Store.PurgeExpired());   // the old default would have removed both by now
 
 		t.Store.SetTrashKeepDays(7);

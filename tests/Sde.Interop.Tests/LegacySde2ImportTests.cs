@@ -1,11 +1,10 @@
 using System.Text;
-using System.Xml;
-using System.Xml.Serialization;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
 using Sde.Interop.Legacy;
+using static Sde.TestSupport.LegacyFixtures;
 
 namespace Sde.Interop.Tests;
 
@@ -15,19 +14,12 @@ namespace Sde.Interop.Tests;
 /// </summary>
 public class LegacySde2ImportTests
 {
-	private static readonly Guid P1 = LegacyFixtures.P1;
-	private static readonly Guid P2 = LegacyFixtures.P2;
-	private static readonly Guid A1 = LegacyFixtures.A1;
-	private static readonly Guid A2 = LegacyFixtures.A2;
-
-	private static string WriteFixture(string root) => LegacyFixtures.WriteSde2Export(root);
-
 	[Fact]
 	public void Read_MapsSde2Records()
 	{
 		using TempDatabase t = new TempDatabase();
 		ReferenceData r = t.Store.Reference;
-		string folder = WriteFixture(t.Folder);
+		string folder = WriteSde2Export(t.Folder);
 		string propertyXml = Path.Combine(folder, "Prop1", "PropertyData.xml");
 		byte[] before = File.ReadAllBytes(propertyXml);
 		Assert.Contains("\r\n", Encoding.UTF8.GetString(before));
@@ -121,7 +113,7 @@ public class LegacySde2ImportTests
 	public void Read_ThenExchangeImport_ProducesCalculatedAssessments()
 	{
 		using TempDatabase t = new TempDatabase();
-		string folder = WriteFixture(t.Folder);
+		string folder = WriteSde2Export(t.Folder);
 		LegacyReadResult legacy = LegacySde2Import.Read(folder, t.Store.Reference);
 		ImportResult imported;
 		using (legacy)

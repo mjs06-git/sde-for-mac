@@ -7,8 +7,6 @@ namespace Sde.Gis.Tests;
 /// <summary>Marker clustering, heat map rasters and the high-water-mark water-surface grid, on small synthetic cases worked out by hand.</summary>
 public class MapAnalysisTests
 {
-	// ---- Marker clustering ----
-
 	private static ClusterPoint P(string id, double x, double y, double value = 0, string category = "ok") => new ClusterPoint(id, x, y, value, category);
 
 	[Fact]
@@ -90,8 +88,6 @@ public class MapAnalysisTests
 		Assert.Equal(50000, clusters.Sum(c => c.Count));
 		Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Took {watch.Elapsed}.");   // a generous limit for a slow shared machine
 	}
-
-	// ---- Heat map ----
 
 	[Fact]
 	public void Heatmap_OnePoint_PeaksAtItsPixelAndFadesByTheQuarticKernel()
@@ -201,8 +197,6 @@ public class MapAnalysisTests
 		Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Took {watch.Elapsed}.");
 	}
 
-	// ---- Water-surface grid ----
-
 	private const double Lat = 39.7;
 	private const double Lon = -84.2;
 
@@ -217,8 +211,8 @@ public class MapAnalysisTests
 	};
 
 	/// <summary>A 1 by 1 grid whose single cell is centred on the test point.</summary>
-	private static WaterSurfaceGrid OneCell(IEnumerable<HighWaterMark> marks, HighWaterMarkOptions options = null) =>
-		DepthSurface.Compute(marks, Lon - 0.0005, Lat - 0.0005, Lon + 0.0005, Lat + 0.0005, 1, 1, options);
+	private static WaterSurfaceGrid OneCell(IEnumerable<HighWaterMark> marks) =>
+		DepthSurface.Compute(marks, Lon - 0.0005, Lat - 0.0005, Lon + 0.0005, Lat + 0.0005, 1, 1);
 
 	[Fact]
 	public void Surface_TwoMarks_AreWeightedByInverseDistanceSquared()
@@ -347,8 +341,6 @@ public class MapAnalysisTests
 		Assert.True(grid.CellsWithData > 0);
 		Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), $"Took {watch.Elapsed}.");
 	}
-
-	// ---- Class breaks ----
 
 	[Fact]
 	public void ClassBreaks_EqualInterval_AndQuantile_OnKnownValues()

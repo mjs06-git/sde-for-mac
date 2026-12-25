@@ -192,9 +192,7 @@ public class GeoTiffTests
 						byte[] b = (format, bits) switch
 						{
 							(SampleFormat.IEEEFP, 32) => BitConverter.GetBytes((float)v),
-							(SampleFormat.IEEEFP, 64) => BitConverter.GetBytes(v),
 							(SampleFormat.INT, 16) => BitConverter.GetBytes((short)v),
-							(SampleFormat.UINT, 16) => BitConverter.GetBytes((ushort)v),
 							(SampleFormat.UINT, 8) => new[] { (byte)v },
 							_ => BitConverter.GetBytes((int)v),
 						};
@@ -225,11 +223,11 @@ public class GeoTiffTests
 		t.WriteDirectory();
 	}
 
-	private static string OhioGrid(TempFolder temp, string name = "depth.tif", string noData = "-9999", bool bigEndian = false, Compression compression = Compression.NONE)
+	private static string OhioGrid(TempFolder temp, string name = "depth.tif", bool bigEndian = false, Compression compression = Compression.NONE)
 	{
 		string path = temp.Path(name);
 		Write(path, 4, 3, (c, r) => c == 3 && r == 2 ? -9999 : Linear(c, r), OhioSouthKeys, new[] { 0.0, 0, 0, X0, Y0, 0 }, new[] { Cell, Cell, 0 },
-			noData: noData, bigEndian: bigEndian, compression: compression);
+			noData: "-9999", bigEndian: bigEndian, compression: compression);
 		return path;
 	}
 

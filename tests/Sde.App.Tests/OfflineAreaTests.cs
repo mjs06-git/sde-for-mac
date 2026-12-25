@@ -74,7 +74,7 @@ public class OfflineAreaTests
 		}
 	}
 
-	private static async Task Finish(UiSession ui, Task task)
+	internal static async Task Finish(UiSession ui, Task task)
 	{
 		Stopwatch clock = Stopwatch.StartNew();
 		while (!task.IsCompleted && clock.ElapsedMilliseconds < 30000)

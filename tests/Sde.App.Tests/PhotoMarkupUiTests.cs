@@ -19,10 +19,7 @@ public class PhotoMarkupUiTests
 	/// <summary>Opens the first sample with a made-up wall photo added, on the Photos and notes step.</summary>
 	private static async Task<(UiSession Ui, PhotoViewModel Photo)> WithWallPhoto()
 	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		UiSession ui = WithSamples();
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value);
 		ui.Pump();
 		AssessmentEditorViewModel e = ui.Main.Editor;

@@ -113,11 +113,11 @@ public class MapAnalysisLayersTests
 	}
 
 	/// <summary>Waits for the analysis work to be drawn.</summary>
-	private static void Analyse(UiSession ui, MapView view, int timeoutMs = 15000)
+	private static void Analyse(UiSession ui, MapView view)
 	{
 		ui.Pump();
 		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-		while (view.Analysis.IsBusy && clock.ElapsedMilliseconds < timeoutMs)
+		while (view.Analysis.IsBusy && clock.ElapsedMilliseconds < 15000)
 		{
 			ui.Pump();
 			Thread.Sleep(10);

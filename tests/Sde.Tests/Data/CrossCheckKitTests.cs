@@ -6,6 +6,7 @@ using Sde.Core.Assessments;
 using Sde.Core.Exchange;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Data.Infrastructure;
 
 namespace Sde.Tests.Data;
 
@@ -76,7 +77,6 @@ public class CrossCheckKitTests
 		File.WriteAllText(Path.Combine(Kit, "WORKSHEET.md"), Worksheet(cases.Select(c => (c.Case, t.Store.LoadAssessment(c.File.Assessment.AssessmentID))).ToList(), r));
 	}
 
-	/// <summary>Each case still gives the results in expected.csv.</summary>
 	[Fact]
 	public void CasesStillGiveTheExpectedResults()
 	{
@@ -84,8 +84,8 @@ public class CrossCheckKitTests
 		{
 			return; // the kit is being rewritten
 		}
-		List<string[]> expected = File.ReadAllLines(Path.Combine(Kit, "expected.csv")).Skip(1)
-			.Select(l => CsvRow(l)).ToList();
+		List<string[]> expected = CsvReader.Read(new StringReader(File.ReadAllText(Path.Combine(Kit, "expected.csv")))).Skip(1)
+			.Select(r => r.Select(c => c.Text).ToArray()).ToList();
 		using TempDatabase t = new TempDatabase();
 		List<(string Case, AssessmentFile File)> cases = EnterCases(t.Store);
 		Assert.Equal(expected.Count, cases.Count);
@@ -114,23 +114,6 @@ public class CrossCheckKitTests
 			AssessmentRecord now = t.Store.LoadAssessment(a.AssessmentID).Assessment;
 			Assert.Equal((a.PercentDamage, a.DamageMessage, a.TotalReplacementCost, a.TotalEstimatedDamages), (now.PercentDamage, now.DamageMessage, now.TotalReplacementCost, now.TotalEstimatedDamages));
 		}
-	}
-
-	private static string[] CsvRow(string line)
-	{
-		List<string> cells = new();
-		StringBuilder cell = new();
-		bool quoted = false;
-		for (int i = 0; i < line.Length; i++)
-		{
-			char ch = line[i];
-			if (quoted && ch == '"' && i + 1 < line.Length && line[i + 1] == '"') { cell.Append('"'); i++; }
-			else if (ch == '"') { quoted = !quoted; }
-			else if (ch == ',' && !quoted) { cells.Add(cell.ToString()); cell.Clear(); }
-			else { cell.Append(ch); }
-		}
-		cells.Add(cell.ToString());
-		return cells.ToArray();
 	}
 
 	/// <summary>What to type into FEMA's SDE, screen by screen, and what it should show.</summary>

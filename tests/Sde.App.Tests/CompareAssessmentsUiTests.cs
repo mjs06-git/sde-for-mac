@@ -18,10 +18,7 @@ public class CompareAssessmentsUiTests
 	/// <summary>The first sample, with a re-inspection a week later at a lower damage, open in the editor.</summary>
 	private static (UiSession Ui, AssessmentFile First, AssessmentFile Second) WithReinspection(ThemeVariant theme = null)
 	{
-		UiSession ui = new UiSession(theme);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		UiSession ui = WithSamples(theme);
 		Guid firstId = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value;
 		AssessmentFile first = ui.Store.LoadAssessment(firstId);
 		// A copy of every field of the first, a week later, by another inspector, with less damage to one element.
@@ -116,10 +113,7 @@ public class CompareAssessmentsUiTests
 	[AvaloniaFact]
 	public void WithOneAssessment_TheCommandIsUnavailable_AndSaysWhy()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value);
 		ui.Pump();
 		AssessmentEditorViewModel editor = ui.Main.Editor;

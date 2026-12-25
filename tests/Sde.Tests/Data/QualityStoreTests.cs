@@ -1,4 +1,3 @@
-using Dapper;
 using Sde.Core.Assessments;
 using Sde.Core.Quality;
 using Sde.Data;
@@ -12,20 +11,6 @@ public class QualityStoreTests : IDisposable
 
 	public void Dispose() => _db.Dispose();
 
-	private Guid AddEvent(string name, params Guid[] assessmentIds)
-	{
-		Guid eventId = Guid.NewGuid();
-		_db.Database.InTransaction((c, tx) =>
-		{
-			c.Execute("INSERT INTO Event (EventID, Name) VALUES (@eventId, @name)", new { eventId, name }, tx);
-			foreach (Guid id in assessmentIds)
-			{
-				c.Execute("INSERT INTO EventAssessment (AssessmentID, EventID) VALUES (@id, @eventId)", new { id, eventId }, tx);
-			}
-		});
-		return eventId;
-	}
-
 	[Fact]
 	public void LoadQaInput_ReadsAssessments_Suggestions_Events_AndDismissals()
 	{
@@ -33,7 +18,8 @@ public class QualityStoreTests : IDisposable
 		AssessmentFile second = SampleCases.RanchFlood(_db.Store);
 		Guid aid = ranch.Assessment.AssessmentID;
 		Assert.Equal(1, _db.Store.AddDamageSuggestions(aid, new[] { new DamageSuggestionRecord { ElementName = "Foundation", SuggestedPercent = 10m, DepthFt = 1m, TableName = "Synthetic" } }));
-		Guid eventId = AddEvent("September flood", aid);
+		Guid eventId = _db.Store.SaveEvent(new EventRecord { Name = "September flood" }).EventID;
+		_db.Store.SetEvent(new[] { aid }, eventId);
 		_db.Store.DismissQaFinding(QaRuleIds.MissingPhotos, aid, "", "Photos are on the county drive");
 
 		QaInput all = _db.Store.LoadQaInput();

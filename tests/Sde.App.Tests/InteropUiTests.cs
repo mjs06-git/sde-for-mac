@@ -89,11 +89,7 @@ public class InteropUiTests
 	/// <summary>The report renders off the UI thread, so wait for its preview sheet to appear.</summary>
 	private static async Task<ReportPreviewSheetViewModel> PreviewSheet(UiSession ui)
 	{
-		for (int i = 0; i < 300 && ui.Services.Sheets.Current is not ReportPreviewSheetViewModel; i++)
-		{
-			await Task.Delay(50);
-			ui.Pump();
-		}
+		await Until(ui, () => ui.Services.Sheets.Current is ReportPreviewSheetViewModel);
 		return Assert.IsType<ReportPreviewSheetViewModel>(ui.Services.Sheets.Current);
 	}
 

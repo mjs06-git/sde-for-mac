@@ -9,12 +9,6 @@ namespace Sde.Interop.Tests;
 /// <summary>Excel export: FEMA's 218 columns, display text, fixed binding bugs.</summary>
 public class ExcelExportTests
 {
-	/// <summary>
-	/// The headers, in order, from the original grid's XAML (decomp/wpfSDE/wpfSDE.ImportExport/ucExcelExport.xaml,
-	/// snapshotted in tests/fixtures/fema-facts).
-	/// </summary>
-	private static List<string> XamlHeaders() => FemaFacts.ExcelHeaders();
-
 	[Theory]
 	[InlineData("=1+1")]
 	[InlineData("+cmd")]
@@ -44,7 +38,7 @@ public class ExcelExportTests
 	[Fact]
 	public void Headers_AreTheOriginal218InOrder()
 	{
-		List<string> fema = XamlHeaders();
+		List<string> fema = FemaFacts.ExcelHeaders();
 		Assert.Equal(218, fema.Count);
 		Assert.Equal(fema, ExcelExport.Headers);
 	}
@@ -68,7 +62,7 @@ public class ExcelExportTests
 		using XLWorkbook wb = new XLWorkbook(path);
 		IXLWorksheet ws = wb.Worksheet(1);
 		List<string> header = Enumerable.Range(1, 218).Select(c => ws.Cell(1, c).GetString()).ToList();
-		Assert.Equal(XamlHeaders(), header);
+		Assert.Equal(FemaFacts.ExcelHeaders(), header);
 		Assert.True(ws.Cell(1, 219).IsEmpty());
 		Assert.True(ws.Cell(1, 1).Style.Font.Bold);
 		Assert.Equal(1, ws.SheetView.SplitRow);

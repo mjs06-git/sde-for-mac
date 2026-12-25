@@ -52,9 +52,6 @@ public class StyleGuardTests
 	private static readonly Regex MoneyOrPercentBinding = new("Binding\\s+[^}]*?(?:Cost|Value|Percent|Damage)|StringFormat=[^,}]*?(?:C0|C2|P0|P1|\\$|%)|Converters\\.Money", RegexOptions.IgnoreCase);
 	private static readonly Regex TabularClass = new("Classes=\"[^\"]*\\b(?:num|money|cellFigure)\\b");
 
-	/// <summary>Columns that match by name but are not money or a percent, each with its reason. Add one only with a reason.</summary>
-	private static readonly Dictionary<string, string> TabularAllowlist = new();
-
 	/// <summary>The grid columns in <paramref name="xaml"/> that show money or a percent without a tabular class.</summary>
 	private static List<string> UntabularFigureColumns(string xaml) =>
 		GridColumn.Matches(xaml).Select(m => m.Value)
@@ -70,11 +67,7 @@ public class StyleGuardTests
 		{
 			foreach (string column in UntabularFigureColumns(File.ReadAllText(file)))
 			{
-				string key = Path.GetFileName(file) + ": " + column;
-				if (!TabularAllowlist.ContainsKey(key))
-				{
-					bad.Add(key);
-				}
+				bad.Add(Path.GetFileName(file) + ": " + column);
 			}
 		}
 		Assert.True(bad.Count == 0, "Grid columns showing money or a percent without the num, money or cellFigure class:\n" + string.Join("\n", bad));

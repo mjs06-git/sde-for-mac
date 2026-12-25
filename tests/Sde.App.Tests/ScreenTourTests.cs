@@ -127,7 +127,6 @@ public class ScreenTourTests
 		ui.Snapshot("31e-settings-ai-assistants");
 		ui.Main.Settings.Show(SettingsCategory.General);
 
-		// Empty states
 		ui.Main.ShowCommand.Execute(Page.Trash);
 		ui.Snapshot("52b-recently-deleted-empty");
 

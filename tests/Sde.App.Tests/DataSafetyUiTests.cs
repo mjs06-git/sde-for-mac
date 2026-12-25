@@ -15,9 +15,6 @@ namespace Sde.App.Tests;
 /// <summary>Recently deleted, undo, statuses with locks and history, and restoring a backup, through the app.</summary>
 public class DataSafetyUiTests
 {
-	private static TextFieldViewModel Text(AssessmentEditorViewModel e, string member) =>
-		e.Sections.SelectMany(s => s.AllFields).OfType<TextFieldViewModel>().First(f => f.Member == member);
-
 	[AvaloniaFact]
 	public void Delete_MovesToRecentlyDeleted_AndRestoreBringsItBack()
 	{
@@ -83,8 +80,8 @@ public class DataSafetyUiTests
 		using UiSession ui = new UiSession();
 		AssessmentEditorViewModel e = OpenRanch(ui);
 		Guid id = e.Assessment.AssessmentID;
-		Text(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
-		Text(e, nameof(AssessmentRecord.InspectorPhoneNumber)).Text = "555-0100";
+		Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
+		Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorPhoneNumber)).Text = "555-0100";
 		e.Save();
 		Assert.True(e.CanUndo);
 
@@ -142,7 +139,7 @@ public class DataSafetyUiTests
 		using UiSession ui = new UiSession();
 		AssessmentEditorViewModel e = OpenRanch(ui);
 		Guid property = e.Property.PropertyID;
-		Text(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
+		Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName)).Text = "Lee";
 		e.Save();
 		List<int?> ids = ui.Store.GetShapes(property).Select(s => s.ShapeID).ToList();
 

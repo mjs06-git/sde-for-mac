@@ -33,6 +33,5 @@ internal static class TestData
 	public static EventRecord Event(SdeStore store, string name = "September flood", string disasterNumber = "DR-4999") =>
 		store.SaveEvent(new EventRecord { Name = name, Kind = "Flood", DRNumber = disasterNumber, StartDate = new DateTime(2026, 9, 14) });
 
-	/// <summary>A field team.</summary>
 	public static TeamRecord Team(SdeStore store, string name) => store.SaveTeam(new TeamRecord { Name = name });
 }

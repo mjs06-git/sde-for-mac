@@ -37,10 +37,7 @@ public class ActivityUiTests
 	[AvaloniaFact]
 	public async Task Activity_ListsABulkEdit_ShowsItsChanges_AndRevertsItAfterConfirming()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		// Two of Inspector A's, picked by name: rows saved in the same second may come in either order.
 		List<Guid> ids = ui.Main.Structures.Rows.Where(r => r.Summary.InspectorName == SampleDatabase.Inspector).Take(2).Select(r => r.AssessmentID!.Value).ToList();
 		BulkResult edit = ui.Store.ApplyChanges(ids, new[] { new FieldChange("Assessment.InspectorName", "Team B") }, SaveContext.Batch(SaveVia.BulkEdit, "Set inspector"));

@@ -96,12 +96,9 @@ internal static class Fixtures
 		{
 			e.UserDamage = damage.GetValueOrDefault(e.ElementName);
 		}
-		CostAdjustmentResultRecord equipment = f.CostAdjustments.FirstOrDefault(c => store.Reference.LookupName(c.CostAdjustmentLookupID) == "Built-In Equipment");
-		if (equipment != null)
-		{
-			equipment.Quantity = 2;
-			equipment.UnitCost = 5000m;
-		}
+		CostAdjustmentResultRecord equipment = f.CostAdjustments.First(c => store.Reference.LookupName(c.CostAdjustmentLookupID) == "Built-In Equipment");
+		equipment.Quantity = 2;
+		equipment.UnitCost = 5000m;
 		store.SaveAssessment(f);
 		return f;
 	}

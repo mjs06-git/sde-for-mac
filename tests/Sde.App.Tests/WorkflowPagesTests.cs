@@ -46,11 +46,7 @@ public class WorkflowPagesTests
 		Guid original = ranch.Summary.PropertyID;
 		ui.Store.Apply(ranch.AssessmentID!.Value, f => f.Property.ParcelNumber = "12-345-678");
 		PropertyRecord source = ui.Store.GetProperty(original);
-		PropertyRecord copy = new PropertyRecord();
-		foreach (PropertyInfo p in typeof(PropertyRecord).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanRead && p.CanWrite))
-		{
-			p.SetValue(copy, p.GetValue(source));
-		}
+		PropertyRecord copy = source.Copy();
 		copy.PropertyID = Guid.Empty;
 		copy = ui.Store.SaveProperty(copy);
 		AssessmentFile f = ui.Store.CreateAssessment(copy.PropertyID, applyDefaults: false);

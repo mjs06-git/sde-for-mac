@@ -427,7 +427,6 @@ public class OutputsUiTests
 		Assert.Empty(Directory.GetDirectories(parent));
 	}
 
-	/// <summary>Settings, Reports and letters keeps a logo in the database for every PDF report, refuses other files, and removes it.</summary>
 	[AvaloniaFact]
 	public void StoredLogoPreview_RejectsOversizedDimensionsAndKeepsTheStoredLogoRemovable()
 	{
@@ -446,6 +445,7 @@ public class OutputsUiTests
 		Assert.Null(ui.Store.GetReportLogo());
 	}
 
+	/// <summary>Settings, Reports and letters keeps a logo in the database for every PDF report, refuses other files, and removes it.</summary>
 	[AvaloniaFact]
 	public async Task ReportLogo_IsKeptInTheDatabase_AndUsedForReports_UntilRemoved()
 	{
