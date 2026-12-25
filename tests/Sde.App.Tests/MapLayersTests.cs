@@ -102,6 +102,65 @@ public class MapLayersTests
 		Assert.InRange(e.MinY, 39.61, 39.64);
 	}
 
+	/// <summary>A GeoPackage with the given tables, in order, each with one feature or none.</summary>
+	private static string GeoPackageOf(UiSession ui, params (string Table, bool Filled)[] tables)
+	{
+		string path = Path.Combine(ui.Folder, "several.gpkg");
+		LayersStore file = LayersStore.Open(path, Guid.NewGuid());
+		FeatureLayer parcels = GisFile.Read(Town("parcels.geojson"));
+		foreach ((string table, bool filled) in tables)
+		{
+			FeatureLayer layer = new FeatureLayer(table);
+			if (filled)
+			{
+				layer.AddFeature(parcels.Features[0].Geometry);
+			}
+			file.WriteTable(table, layer);
+		}
+		return path;
+	}
+
+	/// <summary>The file layers saved in the database, and the ones the panel lists.</summary>
+	private static (List<string> Saved, List<string> Shown) FileLayers(UiSession ui) =>
+		(ui.Store.GetMapLayers().Where(r => r.SourceKind == MapLayerKinds.File).Select(r => r.Name).Order().ToList(),
+			ui.Main.Map.Layers.Where(l => l.IsFeatures).Select(l => l.Name).Order().ToList());
+
+	[AvaloniaFact]
+	public async Task AGeoPackageWithAnEmptyTable_AddsNoneOfItsTables()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.ShowMap(ui);
+		ui.Dialogs.Answers.Enqueue(new[] { GeoPackageOf(ui, ("filled", true), ("empty", false)) });
+		await ui.Main.Map.AddFileLayerCommand.ExecuteAsync(null);
+		ui.Pump();
+
+		(List<string> saved, List<string> shown) = FileLayers(ui);
+		Assert.Empty(saved);
+		Assert.Empty(shown);
+	}
+
+	[AvaloniaFact]
+	public async Task AGeoPackageAddStoppedPartway_ShowsTheTablesItSaved()
+	{
+		using UiSession ui = new UiSession();
+		MapTestSupport.ShowMap(ui);
+		// Stop arrives while the first table's row is being saved.
+		Func<DateTime> clock = ui.Store.Clock;
+		ui.Store.Clock = () =>
+		{
+			ui.Services.Jobs.Current?.Stop();
+			return clock();
+		};
+		ui.Dialogs.Answers.Enqueue(new[] { GeoPackageOf(ui, ("first", true), ("second", true)) });
+		await ui.Main.Map.AddFileLayerCommand.ExecuteAsync(null);
+		ui.Store.Clock = clock;
+		ui.Pump();
+
+		(List<string> saved, List<string> shown) = FileLayers(ui);
+		Assert.Equal(new[] { "first" }, saved);
+		Assert.Equal(saved, shown);
+	}
+
 	[AvaloniaFact]
 	public async Task Layers_AreKeptWithTheDatabase_InOrder_WithOpacityVisibilityAndBasemap()
 	{
