@@ -223,7 +223,9 @@ public sealed partial class EditTools
 				propertyIds.Add(p.PropertyID);
 			}
 		}
-		if (alsoSetFemaTeamName)
+		// The structures whose Team name the call writes: those the team already has too (SdeStore.AssignToTeam does the same).
+		List<Guid> naming = alsoSetFemaTeamName ? propertyIds.Where(pid => propsById[pid].TeamName != t.Name).ToList() : new List<Guid>();
+		if (naming.Count > 0)
 		{
 			Dictionary<Guid, CheckOutRecord> checkOuts = new Dictionary<Guid, CheckOutRecord>();
 			foreach (CheckOutRecord co in store.GetCheckOuts())
@@ -232,7 +234,7 @@ public sealed partial class EditTools
 			}
 			Dictionary<Guid, AssessmentStatusRecord> statuses = store.GetStatuses();
 			// Checking a work package back in replaces the structure's FEMA fields, so the team name would be lost.
-			foreach (Guid pid in propertyIds)
+			foreach (Guid pid in naming)
 			{
 				foreach (AssessmentRecord a in store.GetAssessmentsForProperty(pid))
 				{
@@ -265,23 +267,26 @@ public sealed partial class EditTools
 			throw new McpException($"{Describe.Address(propsById[first.PropertyID], store.Reference)} is already marked {first.Status} by {teamNames.GetValueOrDefault(first.TeamID) ?? "its team"}{(e == null ? "" : " for " + e.Label)}{more}, so SDE won't let an AI assistant move it to another team: that would mark it Assigned again. A person can reassign it in SDE. Nothing was assigned.");
 		}
 
-		Dictionary<Guid, string> femaNames = alsoSetFemaTeamName ? moving.ToDictionary(pid => pid, pid => propsById[pid].TeamName) : null;
+		// Everything the call writes, so revert can put a name back on a structure that did not move.
+		List<Guid> changing = propertyIds.Where(pid => moving.Contains(pid) || naming.Contains(pid)).ToList();
+		Dictionary<Guid, string> femaNames = alsoSetFemaTeamName ? changing.ToDictionary(pid => pid, pid => propsById[pid].TeamName) : null;
 		string batchId = null;
 		Dictionary<Guid, AssignmentRecord> now;
-		if (moving.Count > 0)
+		if (changing.Count > 0)
 		{
 			sde.EnsureBackup();
 			SaveContext ctx = Context(server);
 			List<AssignmentRecord> assigned = store.AssignToTeam(propertyIds, t.TeamID, e?.EventID, due, alsoSetFemaTeamName, ctx);
+			string What(List<Guid> ids) => ids.Count == 1 ? Describe.Address(propsById[ids[0]], store.Reference) : $"{ids.Count} structures";
 			AiAssistantSettings.Record(store, ctx,
-				$"Assigned {(moving.Count == 1 ? Describe.Address(propsById[moving[0]], store.Reference) : $"{moving.Count} structures")} to {t.Name}{(e == null ? "" : " for " + e.Label)}",
+				moving.Count > 0 ? $"Assigned {What(moving)} to {t.Name}{(e == null ? "" : " for " + e.Label)}" : $"Set FEMA's Team name to {t.Name} on {What(naming)}",
 				new AiChangeRecord
 				{
 					Kind = AiChangeKinds.Assignment,
 					TeamId = t.TeamID,
 					EventId = e?.EventID,
 					FemaTeamName = alsoSetFemaTeamName,
-					Moves = moving.Select(pid => new AiTeamMove
+					Moves = changing.Select(pid => new AiTeamMove
 					{
 						PropertyId = pid,
 						PreviousTeamId = before.TryGetValue(pid, out AssignmentRecord a) ? a.TeamID : null,
@@ -289,7 +294,7 @@ public sealed partial class EditTools
 					}).ToList(),
 				});
 			batchId = ctx.BatchId;
-			log.LogInformation("assign_to_team by {User}: {Count} structure(s) to {Team} (batch {Batch})", ctx.User, moving.Count, t.Name, ctx.BatchId);
+			log.LogInformation("assign_to_team by {User}: {Count} structure(s) to {Team}, {Named} named (batch {Batch})", ctx.User, moving.Count, t.Name, naming.Count, ctx.BatchId);
 			now = assigned.GroupBy(a => a.PropertyID).ToDictionary(g => g.Key, g => g.First());
 		}
 		else
@@ -299,7 +304,8 @@ public sealed partial class EditTools
 		List<AssignedStructure> rows = propertyIds.Select(pid => new AssignedStructure(pid.ToString(), Describe.Address(propsById[pid], store.Reference),
 			now.TryGetValue(pid, out AssignmentRecord a) ? a.ShortCode : null,
 			before.TryGetValue(pid, out AssignmentRecord b) && b.TeamID != t.TeamID ? teamNames.GetValueOrDefault(b.TeamID) : null)).ToList();
-		string note = moving.Count == 0 ? $"Nothing changed: {t.Name} already had {(propertyIds.Count == 1 ? "it" : "them all")}." : null;
+		string had = $"{t.Name} already had {(propertyIds.Count == 1 ? "it" : "them all")}";
+		string note = moving.Count > 0 ? null : naming.Count == 0 ? $"Nothing changed: {had}." : $"{had}. FEMA's Team name was set on {naming.Count}.";
 		return new AssignResult(sde.DatabasePath, t.Name, e?.Label, moving.Count, propertyIds.Count - moving.Count, rows, batchId, note);
 	}
 
