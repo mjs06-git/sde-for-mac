@@ -37,6 +37,25 @@ public class SourceMatchingTests
 		Assert.False(m.Same(m.KeyFor(null, a, null), m.KeyFor(null, b, null)), $"{a} ≠ {b}");
 	}
 
+	[Theory]
+	[InlineData("123", "Space Center Blvd")]
+	[InlineData("7", "No Name Rd")]
+	[InlineData("40", "Lot St")]
+	[InlineData("9", "Trailer Park Road")]
+	public void Address_AStreetNameMayStartWithAUnitWord(string number, string street)
+	{
+		using TempDatabase t = new TempDatabase();
+		AddressMatcher units = new AddressMatcher(t.Store.Reference, matchUnit: true);
+		AddressKey key = units.KeyFor(number, street, null);
+		Assert.True(key.CanMatch, $"{number} {street}");
+		Assert.Null(key.Unit);
+		Assert.True(units.Same(key, units.KeyFor(null, $"{number} {street.ToUpperInvariant()}", null)));
+		Assert.False(units.Same(key, units.KeyFor(number, "Other " + street, null)));
+		// A unit after the name is still a unit.
+		Assert.Equal("4", units.KeyFor(number, street + " Apt 4", null).Unit);
+		Assert.True(new AddressMatcher(t.Store.Reference).Same(key, units.KeyFor(number, street + " Apt 4", null)));
+	}
+
 	[Fact]
 	public void Address_UnitsAndZipCodes()
 	{
