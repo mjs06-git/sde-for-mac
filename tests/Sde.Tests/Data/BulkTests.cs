@@ -54,6 +54,32 @@ public class BulkTests
 	}
 
 	[Fact]
+	public void ASave_RewritesOnlyTheChildTablesItChanges()
+	{
+		using TempDatabase t = new TempDatabase();
+		Guid id = Three(t)[0].Assessment.AssessmentID;
+		// A row written again gets a new rowid, because later assessments' rows come after it.
+		List<long> RowIds(string table) => t.Database.Read(c => c.Query<long>($"SELECT rowid FROM {table} WHERE AssessmentID = @id ORDER BY rowid", new { id = id.ToString("D") }).ToList());
+		List<long> elements = RowIds("ElementPercentage");
+		List<long> costs = RowIds("CostAdjustmentResult");
+		List<long> extras = RowIds("AdditionalAdjustment");
+
+		t.Store.ApplyChanges(new[] { id }, new[] { new FieldChange("Assessment.InspectorName", "Team B") }, SaveContext.Batch(SaveVia.BulkEdit));
+		Assert.Equal(elements, RowIds("ElementPercentage"));
+		Assert.Equal(costs, RowIds("CostAdjustmentResult"));
+		Assert.Equal(extras, RowIds("AdditionalAdjustment"));
+
+		// Only a name that goes from none to empty text: the row is written as given, along with another change.
+		AssessmentFile file = t.Store.LoadAssessment(id);
+		file.Assessment.InspectorName = "Team C";
+		file.AdditionalAdjustments[2].AdjustmentName = "";
+		t.Store.SaveAssessments(new[] { file }, SaveContext.Batch(SaveVia.BulkEdit));
+		Assert.Equal("", t.Store.LoadAssessment(id).AdditionalAdjustments[2].AdjustmentName);
+		Assert.Empty(extras.Intersect(RowIds("AdditionalAdjustment")));
+		Assert.Equal(elements, RowIds("ElementPercentage"));
+	}
+
+	[Fact]
 	public void RevertBatch_PutsValuesBack_ButNotOnesChangedSince()
 	{
 		using TempDatabase t = new TempDatabase();
