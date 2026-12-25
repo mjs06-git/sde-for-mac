@@ -49,6 +49,6 @@ public sealed class ReportRequest
 	/// <summary>The limits the Detail report's Methods appendix prints (<c>SdeStore.GetMethods()</c>). Null: the defaults.</summary>
 	public Sde.Core.MethodsSettings Methods { get; init; }
 
-	/// <summary>Prepared photos shared by several reports made in one go, so each photo is prepared once. Null: this report's own.</summary>
+	/// <summary>Prepared photos shared by several reports made in one go. Null: this report's own.</summary>
 	internal Internal.PhotoLibrary Photos { get; init; }
 }
