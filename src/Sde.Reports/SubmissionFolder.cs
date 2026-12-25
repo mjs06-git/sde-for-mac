@@ -90,6 +90,9 @@ public static class SubmissionFolder
 	public const string ComplianceFile = "Compliance report.pdf";
 	public const string EventSummaryFile = "Event summary.pdf";
 
+	/// <summary>Assessments whose photos are prepared, and held in memory, at a time.</summary>
+	private const int PhotoBatch = 32;
+
 	private static readonly char[] InvalidFileNameChars = Path.GetInvalidFileNameChars();
 
 	/// <summary>
@@ -143,22 +146,30 @@ public static class SubmissionFolder
 			Dictionary<Guid, ExternalLinkRecord> links = store.GetExternalLinks().ToDictionary(l => l.AssessmentID);
 			List<string> names = ReportNames(files, links, store);
 			string reports = Path.Combine(folder, ReportsFolder);
-			// One set of prepared photos for every report in the folder: each photo is decoded and resized once.
 			Dictionary<string, string> markups = (options.IncludePhotos || options.IncludeMarkedUpCopies)
 				? Markups(store, files)
 				: new Dictionary<string, string>(StringComparer.Ordinal);
-			Internal.PhotoLibrary photos = new Internal.PhotoLibrary(store.AttachmentsFolder, markups);
+			Internal.PhotoLibrary photos = null;
 			Directory.CreateDirectory(reports);
 			for (int i = 0; i < files.Count; i++)
 			{
 				Step($"Report {i + 1} of {files.Count}: {Path.GetFileNameWithoutExtension(names[i])}");
+				if (i % PhotoBatch == 0)
+				{
+					// A new set each time, so the photos already printed can be freed.
+					photos = new Internal.PhotoLibrary(store.AttachmentsFolder, markups);
+					ReportGenerator.PreparePhotos(Request(options.PerAssessmentReport, files.Skip(i).Take(PhotoBatch).ToList(), options, store, now, photos), photos, ct);
+				}
 				ReportGenerator.RenderToFile(Request(options.PerAssessmentReport, new[] { files[i] }, options, store, now, photos), store.Reference, Path.Combine(reports, names[i]));
 				done++;
 			}
 
-			// The two lists, for everything in the folder.
+			// The two lists, for everything in the folder, share one set of small photos.
 			Step("Structure & percent damaged list");
-			ReportGenerator.RenderToFile(Request(ReportKind.PercentDamaged, files, options, store, now, photos), store.Reference, Path.Combine(folder, PercentDamagedFile));
+			photos = new Internal.PhotoLibrary(store.AttachmentsFolder, markups, Internal.ListReports.PhotoEdge);
+			ReportRequest list = Request(ReportKind.PercentDamaged, files, options, store, now, photos);
+			ReportGenerator.PreparePhotos(list, photos, ct);
+			ReportGenerator.RenderToFile(list, store.Reference, Path.Combine(folder, PercentDamagedFile));
 			done++;
 			Step("Community report");
 			ReportGenerator.RenderToFile(Request(ReportKind.Community, files, options, store, now, photos), store.Reference, Path.Combine(folder, CommunityFile));

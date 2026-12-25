@@ -214,7 +214,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	{
 		if (Review.IsActive)
 		{
-			Review.Reload();
+			_ = Review.ReloadAsync();
 		}
 		else
 		{
