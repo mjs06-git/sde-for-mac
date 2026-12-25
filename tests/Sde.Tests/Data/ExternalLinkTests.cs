@@ -9,7 +9,7 @@ namespace Sde.Tests.Data;
 /// <summary>The Mac-only ExternalLink table (imported inspections): migration, saving, cascading deletes, never exported.</summary>
 public class ExternalLinkTests
 {
-	private static ImportedAssessment Imported(SdeStore store, string recordId, string inspectionId = "", PropertyRecord property = null)
+	private static ImportedAssessment Imported(string recordId, string inspectionId = "", PropertyRecord property = null)
 	{
 		property ??= new PropertyRecord { Active = true, StreetNumber = "1", StreetName = recordId, StructureTypeID = 1 };
 		return new ImportedAssessment
@@ -52,8 +52,8 @@ public class ExternalLinkTests
 	{
 		using TempDatabase t = new TempDatabase();
 		PropertyRecord shared = new PropertyRecord { Active = true, StreetNumber = "5", StreetName = "Elm", StructureTypeID = 1, SquareFootage = 1200m };
-		ImportedAssessment first = Imported(t.Store, "BLD-1", "11", shared);
-		ImportedAssessment second = Imported(t.Store, "BLD-1", "12", shared);
+		ImportedAssessment first = Imported("BLD-1", "11", shared);
+		ImportedAssessment second = Imported("BLD-1", "12", shared);
 		t.Store.SaveImport(new[] { first, new ImportedAssessment { File = second.File, Link = second.Link, ShapeTotal = 1200m } });
 
 		Assert.NotEqual(Guid.Empty, shared.PropertyID);
@@ -83,8 +83,8 @@ public class ExternalLinkTests
 	public void SaveImport_IsAllOrNothing()
 	{
 		using TempDatabase t = new TempDatabase();
-		ImportedAssessment ok = Imported(t.Store, "BLD-1");
-		ImportedAssessment clash = Imported(t.Store, "bld-1");   // same record (IDs match ignoring case)
+		ImportedAssessment ok = Imported("BLD-1");
+		ImportedAssessment clash = Imported("bld-1");   // same record (IDs match ignoring case)
 		Assert.ThrowsAny<SqliteException>(() => t.Store.SaveImport(new[] { ok, clash }));
 		Assert.Empty(t.Store.GetProperties());
 		Assert.Equal((0, 0), t.Store.Counts());
@@ -95,9 +95,9 @@ public class ExternalLinkTests
 	public void DeletingAnAssessmentOrStructure_DeletesItsLink_EvenFromCodeThatDoesntKnowTheTable()
 	{
 		using TempDatabase t = new TempDatabase();
-		ImportedAssessment a = Imported(t.Store, "A");
-		ImportedAssessment b = Imported(t.Store, "B");
-		ImportedAssessment c = Imported(t.Store, "C");
+		ImportedAssessment a = Imported("A");
+		ImportedAssessment b = Imported("B");
+		ImportedAssessment c = Imported("C");
 		t.Store.SaveImport(new[] { a, b, c });
 
 		t.Store.DeleteAssessment(a.File.Assessment.AssessmentID);

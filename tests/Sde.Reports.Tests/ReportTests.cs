@@ -310,7 +310,7 @@ public sealed class ReportTests : IDisposable
 			int c1 = text.IndexOf("399990", StringComparison.Ordinal);
 			int c2 = text.IndexOf("399991", StringComparison.Ordinal);
 			Assert.True(c1 >= 0 && c2 > c1, kind + ": communities in order of first appearance");
-			Assert.Single(AllIndexes(text, "123 River Street, Exampleville, Ohio 43702"));   // one structure heading…
+			Assert.Equal(1, Regex.Count(text, Regex.Escape("123 River Street, Exampleville, Ohio 43702")));   // one structure heading…
 			Assert.Contains("09/21/2026", text);                                            // …with both assessments
 			Assert.Contains("09/30/2026", text);
 			Assert.Contains("Union County", text);
@@ -439,14 +439,4 @@ public sealed class ReportTests : IDisposable
 	}
 
 	private static string Money(decimal? v) => v.Value.ToString("C2", CultureInfo.GetCultureInfo("en-US"));
-
-	private static List<int> AllIndexes(string text, string value)
-	{
-		List<int> list = new();
-		for (int i = text.IndexOf(value, StringComparison.Ordinal); i >= 0; i = text.IndexOf(value, i + 1, StringComparison.Ordinal))
-		{
-			list.Add(i);
-		}
-		return list;
-	}
 }

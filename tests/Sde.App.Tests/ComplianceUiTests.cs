@@ -21,9 +21,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ComplianceUiTests
 {
-	private static Guid Row(UiSession ui, string addressStart) =>
-		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
-
 	private static ComplianceViewModel ShowCompliance(UiSession ui)
 	{
 		ui.Main.ShowCommand.Execute(Page.Compliance);

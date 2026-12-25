@@ -60,12 +60,10 @@ public class StructureListRefreshTests
 		RefreshAndCompare(ui, true);
 		Assert.Contains(s.Rows, r => r.Summary.Owner.EndsWith("Edited", StringComparison.Ordinal) && r.IsChecked);
 
-		// A new structure.
 		ui.Store.SaveProperty(new PropertyRecord { StreetNumber = "5", StreetName = "Elm", StructureTypeID = 1 });
 		RefreshAndCompare(ui, true);
 		Assert.Equal(9, s.Rows.Count);
 
-		// A status change and a delete.
 		ui.Store.SetStatus(ids[5], AssessmentStatus.Reviewed);
 		ui.Store.TrashAssessment(ids[7]);
 		RefreshAndCompare(ui, true);

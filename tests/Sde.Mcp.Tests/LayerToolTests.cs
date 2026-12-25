@@ -129,20 +129,12 @@ public sealed class LayerToolTests
 		}
 		LayersStore.Open(s.Db.Database.LayersPath, s.Db.Database.DatabaseId).WriteTable("notes", notes);
 
-		CallToolResultText result = new CallToolResultText(await s.CallAsync("query_layer", new { layer = "notes", pageSize = 100 }));
-		Assert.True(result.Text.Length < 150_000, $"The result is {result.Text.Length:N0} characters.");
-		JsonElement page = result.Json;
+		ModelContextProtocol.Protocol.CallToolResult result = await s.CallAsync("query_layer", new { layer = "notes", pageSize = 100 });
+		Assert.True(McpSession.Text(result).Length < 150_000, $"The result is {McpSession.Text(result).Length:N0} characters.");
+		JsonElement page = result.StructuredContent.Value;
 		Assert.Equal(100, page.List("features").Count);
 		Assert.Contains("were cut to", page.Str("note"));
 		Assert.All(page.List("features")[0].GetProperty("attributes").EnumerateObject(), v => Assert.True(v.Value.GetString().Length < 60));
-	}
-
-	/// <summary>A tool result's text and structured content.</summary>
-	private sealed class CallToolResultText(ModelContextProtocol.Protocol.CallToolResult result)
-	{
-		public string Text { get; } = McpSession.Text(result);
-
-		public JsonElement Json { get; } = result.StructuredContent.Value;
 	}
 
 	[Fact]

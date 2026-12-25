@@ -9,10 +9,7 @@ public class EventArchiveUiTests
 {
 	private static (UiSession Ui, Guid River, Guid Mill, EventRecord Event) Session()
 	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		UiSession ui = WithSamples();
 		Guid river = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value;
 		Guid mill = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal)).AssessmentID!.Value;
 		EventRecord e = ui.Store.SaveEvent(new EventRecord { Name = "September flood", DRNumber = "DR-0000" });

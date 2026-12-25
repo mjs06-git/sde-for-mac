@@ -33,97 +33,89 @@ public class ShapefileTests
 	[Fact]
 	public void ZippedShapefile_IsReadFromTheZip()
 	{
-		string dir = Path.Combine(Path.GetTempPath(), "sde-zip-test-" + Guid.NewGuid().ToString("N"));
-		Directory.CreateDirectory(dir);
-		try
+		using TempFolder temp = new TempFolder();
+		string Zip(string name, params (string Entry, string File)[] entries)
 		{
-			string Zip(string name, params (string Entry, string File)[] entries)
+			string zip = temp.Path(name);
+			using ZipArchive a = ZipFile.Open(zip, ZipArchiveMode.Create);
+			foreach ((string entry, string file) in entries)
 			{
-				string zip = Path.Combine(dir, name);
-				using ZipArchive a = ZipFile.Open(zip, ZipArchiveMode.Create);
-				foreach ((string entry, string file) in entries)
-				{
-					a.CreateEntryFromFile(file, entry);
-				}
-				return zip;
+				a.CreateEntryFromFile(file, entry);
 			}
-			(string, string)[] Parts(string folder) => new[] { ".shp", ".shx", ".dbf", ".prj" }
-				.Select(ext => (folder + "parcels-stateplane" + ext, Fixtures.Town("parcels-stateplane" + ext))).ToArray();
+			return zip;
+		}
+		(string, string)[] Parts(string folder) => new[] { ".shp", ".shx", ".dbf", ".prj" }
+			.Select(ext => (folder + "parcels-stateplane" + ext, Fixtures.Town("parcels-stateplane" + ext))).ToArray();
 
-			// Inside a folder, with a "../" entry name and macOS's __MACOSX copies: only the file names count.
-			string good = Zip("parcels.zip", Parts("County Data/").Append(("__MACOSX/County Data/._parcels-stateplane.shp", Fixtures.Town("parcels-stateplane.shp"))).ToArray());
-			FeatureLayer layer = GisFile.Read(good);
-			Assert.Equal("parcels-stateplane", layer.Name);
-			Fixtures.AssertSameParcels(layer, 1e-7);
-			FeatureLayer windows = GisFile.Read(Zip("windows.zip", Parts("County Data\\")));
-			Assert.Equal("parcels-stateplane", windows.Name);
-			Fixtures.AssertSameParcels(windows, 1e-7);
-			string sneaky = Zip("sneaky.zip", Parts("../../"));
-			Fixtures.AssertSameParcels(GisFile.Read(sneaky), 1e-7);
-			Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "..", "parcels-stateplane.shp")));
+		// Inside a folder, with a "../" entry name and macOS's __MACOSX copies: only the file names count.
+		string good = Zip("parcels.zip", Parts("County Data/").Append(("__MACOSX/County Data/._parcels-stateplane.shp", Fixtures.Town("parcels-stateplane.shp"))).ToArray());
+		FeatureLayer layer = GisFile.Read(good);
+		Assert.Equal("parcels-stateplane", layer.Name);
+		Fixtures.AssertSameParcels(layer, 1e-7);
+		FeatureLayer windows = GisFile.Read(Zip("windows.zip", Parts("County Data\\")));
+		Assert.Equal("parcels-stateplane", windows.Name);
+		Fixtures.AssertSameParcels(windows, 1e-7);
+		string sneaky = Zip("sneaky.zip", Parts("../../"));
+		Fixtures.AssertSameParcels(GisFile.Read(sneaky), 1e-7);
+		Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "..", "parcels-stateplane.shp")));
 
-			GisException none = Assert.Throws<GisException>(() => GisFile.Read(Zip("none.zip", ("readme.txt", Fixtures.Town("parcels-stateplane.prj")))));
-			Assert.Contains("no Shapefile", none.Message);
-			GisException two = Assert.Throws<GisException>(() => GisFile.Read(Zip("two.zip", Parts("a/").Concat(new[] { ("b/other.shp", Fixtures.Town("parcels-stateplane.shp")) }).ToArray())));
-			Assert.Contains("2 Shapefiles", two.Message);
-			// The same name in two folders is two Shapefiles, not one made of both.
-			GisException twoYears = Assert.Throws<GisException>(() => GisFile.Read(Zip("years.zip", Parts("2023/").Concat(Parts("2024/")).ToArray())));
-			Assert.Contains("2 Shapefiles", twoYears.Message);
-			Assert.Contains("2024/parcels-stateplane.shp", twoYears.Message);
-			string mixed = Zip("mixed.zip", Parts("North/").Concat(Parts("north/")).ToArray());
-			Assert.Contains("2 Shapefiles", Assert.Throws<GisException>(() => GisFile.Read(mixed)).Message);
-			string duplicate = Zip("duplicate.zip", Parts("A/").Append(("A\\parcels-stateplane.DBF", Fixtures.Town("parcels-stateplane.dbf"))).ToArray());
-			Assert.Contains("duplicate parts", Assert.Throws<GisException>(() => GisFile.Read(duplicate)).Message);
-			string inner = Directory.CreateDirectory(Path.Combine(dir, "inner")).FullName;
-			Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(good, temporaryRoot: Path.Combine(inner, "..")), 1e-7);
+		GisException none = Assert.Throws<GisException>(() => GisFile.Read(Zip("none.zip", ("readme.txt", Fixtures.Town("parcels-stateplane.prj")))));
+		Assert.Contains("no Shapefile", none.Message);
+		GisException two = Assert.Throws<GisException>(() => GisFile.Read(Zip("two.zip", Parts("a/").Concat(new[] { ("b/other.shp", Fixtures.Town("parcels-stateplane.shp")) }).ToArray())));
+		Assert.Contains("2 Shapefiles", two.Message);
+		// The same name in two folders is two Shapefiles, not one made of both.
+		GisException twoYears = Assert.Throws<GisException>(() => GisFile.Read(Zip("years.zip", Parts("2023/").Concat(Parts("2024/")).ToArray())));
+		Assert.Contains("2 Shapefiles", twoYears.Message);
+		Assert.Contains("2024/parcels-stateplane.shp", twoYears.Message);
+		string mixed = Zip("mixed.zip", Parts("North/").Concat(Parts("north/")).ToArray());
+		Assert.Contains("2 Shapefiles", Assert.Throws<GisException>(() => GisFile.Read(mixed)).Message);
+		string duplicate = Zip("duplicate.zip", Parts("A/").Append(("A\\parcels-stateplane.DBF", Fixtures.Town("parcels-stateplane.dbf"))).ToArray());
+		Assert.Contains("duplicate parts", Assert.Throws<GisException>(() => GisFile.Read(duplicate)).Message);
+		string inner = Directory.CreateDirectory(temp.Path("inner")).FullName;
+		Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(good, temporaryRoot: Path.Combine(inner, "..")), 1e-7);
 
-			// Stored (not compressed) entries that each claim to unpack to 1 byte. The .NET 10.0.13 runtime writes a stored
-			// entry in full whatever it declares; 10.0.16 stops at the declared size. The cap counts the bytes written, so
-			// either way no more than the cap reaches the disk.
-			string understated = Path.Combine(dir, "understated.zip");
-			using (ZipArchive a = ZipFile.Open(understated, ZipArchiveMode.Create))
+		// Stored (not compressed) entries that each claim to unpack to 1 byte. The .NET 10.0.13 runtime writes a stored
+		// entry in full whatever it declares; 10.0.16 stops at the declared size. The cap counts the bytes written, so
+		// either way no more than the cap reaches the disk.
+		string understated = temp.Path("understated.zip");
+		using (ZipArchive a = ZipFile.Open(understated, ZipArchiveMode.Create))
+		{
+			foreach ((string entry, string file) in Parts(""))
 			{
-				foreach ((string entry, string file) in Parts(""))
-				{
-					a.CreateEntryFromFile(file, entry, CompressionLevel.NoCompression);
-				}
-			}
-			byte[] bytes = File.ReadAllBytes(understated);
-			for (int i = 0; i + 4 <= bytes.Length; i++)
-			{
-				uint signature = BitConverter.ToUInt32(bytes, i);
-				int sizeAt = signature == 0x04034b50 ? i + 22 : signature == 0x02014b50 ? i + 24 : -1;
-				if (sizeAt > 0)
-				{
-					BitConverter.GetBytes(1u).CopyTo(bytes, sizeAt);
-				}
-			}
-			File.WriteAllBytes(understated, bytes);
-			long cap = 1000;
-			Assert.True(Parts("").Sum(p => new FileInfo(p.Item2).Length) > cap);
-			bool writtenInFull;
-			using (ZipArchive probe = ZipFile.OpenRead(understated))
-			using (Stream shp = probe.GetEntry("parcels-stateplane.shp").Open())
-			using (MemoryStream copy = new MemoryStream())
-			{
-				shp.CopyTo(copy);
-				writtenInFull = copy.Length > 1;
-			}
-			if (writtenInFull)
-			{
-				GisException big = Assert.Throws<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
-				Assert.Contains("more than", big.Message);
-				Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(understated, GisFile.MaxUnzippedBytes), 1e-7);
-			}
-			else
-			{
-				// Each part comes out 1 byte long, so the read fails on what it got, without writing past the cap.
-				Assert.ThrowsAny<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
+				a.CreateEntryFromFile(file, entry, CompressionLevel.NoCompression);
 			}
 		}
-		finally
+		byte[] bytes = File.ReadAllBytes(understated);
+		for (int i = 0; i + 4 <= bytes.Length; i++)
 		{
-			Directory.Delete(dir, recursive: true);
+			uint signature = BitConverter.ToUInt32(bytes, i);
+			int sizeAt = signature == 0x04034b50 ? i + 22 : signature == 0x02014b50 ? i + 24 : -1;
+			if (sizeAt > 0)
+			{
+				BitConverter.GetBytes(1u).CopyTo(bytes, sizeAt);
+			}
+		}
+		File.WriteAllBytes(understated, bytes);
+		long cap = 1000;
+		Assert.True(Parts("").Sum(p => new FileInfo(p.Item2).Length) > cap);
+		bool writtenInFull;
+		using (ZipArchive probe = ZipFile.OpenRead(understated))
+		using (Stream shp = probe.GetEntry("parcels-stateplane.shp").Open())
+		using (MemoryStream copy = new MemoryStream())
+		{
+			shp.CopyTo(copy);
+			writtenInFull = copy.Length > 1;
+		}
+		if (writtenInFull)
+		{
+			GisException big = Assert.Throws<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
+			Assert.Contains("more than", big.Message);
+			Fixtures.AssertSameParcels(GisFile.ReadZippedShapefile(understated, GisFile.MaxUnzippedBytes), 1e-7);
+		}
+		else
+		{
+			// Each part comes out 1 byte long, so the read fails on what it got, without writing past the cap.
+			Assert.ThrowsAny<GisException>(() => GisFile.ReadZippedShapefile(understated, cap));
 		}
 	}
 

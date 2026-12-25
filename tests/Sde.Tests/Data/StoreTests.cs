@@ -133,11 +133,8 @@ public class StoreTests
 		}
 		// Custom-field values with tied zOrder, saved out of ID order.
 		List<CustomFieldRecord> fields = t.Store.Reference.CustomFields.Take(3).ToList();
-		if (fields.Count > 0)
-		{
-			t.Store.SaveCustomFieldResults(second.Assessment.AssessmentID, "assessment",
-				fields.AsEnumerable().Reverse().Select(cf => new CustomFieldResultRecord { CustomFieldID = cf.CustomFieldID, Result = cf.CustomField, zOrder = 1 }).ToList());
-		}
+		t.Store.SaveCustomFieldResults(second.Assessment.AssessmentID, "assessment",
+			fields.AsEnumerable().Reverse().Select(cf => new CustomFieldResultRecord { CustomFieldID = cf.CustomFieldID, Result = cf.CustomField, zOrder = 1 }).ToList());
 
 		List<Guid> ids = new() { second.Assessment.AssessmentID, Guid.NewGuid(), first.Assessment.AssessmentID, again.Assessment.AssessmentID, second.Assessment.AssessmentID };
 		List<AssessmentFile> bulk = t.Store.LoadAssessments(ids);

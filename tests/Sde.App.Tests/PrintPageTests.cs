@@ -32,10 +32,7 @@ public class PrintPageTests
 	[AvaloniaFact]
 	public void CmdP_OnTheStructureList_SavesThePercentDamagedList()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		string pdf = Path.Combine(ui.Folder, "list.pdf");
 		ui.Dialogs.Answers.Enqueue(pdf);
 		ui.Window.KeyPressQwerty(PhysicalKey.P, RawInputModifiers.Meta);

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using NetTopologySuite.Geometries;
 using Sde.App.Maps;
@@ -19,9 +20,9 @@ namespace Sde.App.Tests;
 /// <summary>Layer styles (one colour, categories, number ranges, labels, scale range), the structures' colouring, the attribute table and the identify card.</summary>
 public class MapStylesTableTests
 {
-	internal static async Task<(UiSession Ui, MapView View, MapLayerViewModel Parcels)> OpenWithParcels()
+	internal static async Task<(UiSession Ui, MapView View, MapLayerViewModel Parcels)> OpenWithParcels(ThemeVariant theme = null)
 	{
-		UiSession ui = new UiSession();
+		UiSession ui = new UiSession(theme);
 		MapTestSupport.SetUpPlaces(ui);
 		MapView view = MapTestSupport.ShowMap(ui);
 		ui.Dialogs.Answers.Enqueue(new[] { MapLayersTests.Town("parcels.geojson") });

@@ -131,10 +131,7 @@ public class UpdateDownloaderTests : IDisposable
 		{
 			UpdateDownloader downloader = Make(Sums(zip: new byte[] { 1 }), change: _ =>
 			{
-				if (!OperatingSystem.IsWindows())
-				{
-					File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-				}
+				File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 			});
 			UpdateDownloadResult result = await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None);
 			Assert.Equal(UpdateDownloadOutcome.HashMismatch, result.Outcome);
@@ -202,10 +199,7 @@ public class UpdateDownloaderTests : IDisposable
 		UpdateDownloader downloader = Make(Sums(), zipAnswer: (request, ct) =>
 		{
 			// The downloader has already opened its partial file when it asks for the zip.
-			if (!OperatingSystem.IsWindows())
-			{
-				File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-			}
+			File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 			cancel.Cancel();
 			return Task.FromCanceled<HttpResponseMessage>(ct);
 		});

@@ -3,11 +3,12 @@ using Sde.Interop.Photos;
 
 namespace Sde.Interop.Tests;
 
-public class PhotoMetadataTests : IDisposable
+/// <summary>Gives each test a temporary folder, deleted afterwards.</summary>
+public abstract class PhotoFolderTests : IDisposable
 {
-	private readonly string _folder = Path.Combine(Path.GetTempPath(), "sde-photo-" + Guid.NewGuid().ToString("N"));
+	protected readonly string _folder = Path.Combine(Path.GetTempPath(), "sde-photo-" + Guid.NewGuid().ToString("N"));
 
-	public PhotoMetadataTests()
+	protected PhotoFolderTests()
 	{
 		Directory.CreateDirectory(_folder);
 	}
@@ -16,7 +17,10 @@ public class PhotoMetadataTests : IDisposable
 	{
 		Directory.Delete(_folder, recursive: true);
 	}
+}
 
+public class PhotoMetadataTests : PhotoFolderTests
+{
 	private string Write(string name, byte[] bytes)
 	{
 		string path = Path.Combine(_folder, name);
@@ -169,20 +173,8 @@ public class PhotoFolderMatcherTests
 	}
 }
 
-public class PhotoGpsMatchingTests : IDisposable
+public class PhotoGpsMatchingTests : PhotoFolderTests
 {
-	private readonly string _folder = Path.Combine(Path.GetTempPath(), "sde-photo-" + Guid.NewGuid().ToString("N"));
-
-	public PhotoGpsMatchingTests()
-	{
-		Directory.CreateDirectory(_folder);
-	}
-
-	public void Dispose()
-	{
-		Directory.Delete(_folder, recursive: true);
-	}
-
 	private string Photo(double lat, double lon)
 	{
 		string path = Path.Combine(_folder, Guid.NewGuid().ToString("N") + ".jpg");

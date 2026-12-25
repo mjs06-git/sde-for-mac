@@ -15,9 +15,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class WorkPackagesUiTests
 {
-	private static Guid Row(UiSession ui, string addressStart) =>
-		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
-
 	/// <summary>Checks the two River and Mill Creek assessments out to Team North; returns the package's path.</summary>
 	private static async Task<string> CheckOutTwo(UiSession ui)
 	{

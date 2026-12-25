@@ -13,10 +13,7 @@ public class ReopenPlaceUiTests
 	[AvaloniaFact]
 	public void ADatabase_ReopensOnItsPage_WithItsStructureChosen_AndAnotherHasItsOwn()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		string first = ui.Store.Database.FilePath;
 		StructureRowViewModel office = Row(ui, "48");
 		ui.Main.Structures.Selected = office;
@@ -43,10 +40,7 @@ public class ReopenPlaceUiTests
 	[AvaloniaFact]
 	public void AnOpenAssessment_ComesBackAsItsPage_WithItsStructureChosen()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		StructureRowViewModel ranch = Row(ui, "123");
 		ui.Main.Structures.Selected = Row(ui, "48");
 		ui.Main.OpenAssessment(ranch.AssessmentID!.Value);

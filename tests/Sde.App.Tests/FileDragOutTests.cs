@@ -10,7 +10,6 @@ using Avalonia.VisualTree;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.App.Views;
-using Sde.Core.Assessments;
 using Sde.Data;
 using SkiaSharp;
 
@@ -256,7 +255,7 @@ public sealed class FileDragOutTests : IDisposable
 	public async Task EditorRejectsItsOwnThumbnailDrag()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentEditorViewModel editor = OpenEditor(ui);
+		AssessmentEditorViewModel editor = OpenRanch(ui);
 		await AddPhotos(ui, editor, "front.jpg");
 		PhotoViewModel photo = Assert.Single(editor.Photos);
 		Image image = PhotoCard(ui, photo).GetVisualDescendants().OfType<Image>().Single();
@@ -286,7 +285,7 @@ public sealed class FileDragOutTests : IDisposable
 	public async Task DocumentsRejectTheirOwnRowDrag_AndStillOfferExternalFiles()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentEditorViewModel editor = OpenEditor(ui);
+		AssessmentEditorViewModel editor = OpenRanch(ui);
 		string original = Stored("Permit.pdf");
 		ui.Store.AddDocument(editor.Property.PropertyID, original, DocumentKinds.Permit, "Permit");
 		Task show = editor.ShowDocumentsCommand.ExecuteAsync(null);
@@ -323,7 +322,7 @@ public sealed class FileDragOutTests : IDisposable
 	public async Task PhotoHandleRejectsASelfDrop_AndMovesToADifferentCard()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentEditorViewModel editor = OpenEditor(ui);
+		AssessmentEditorViewModel editor = OpenRanch(ui);
 		await AddPhotos(ui, editor, "front.jpg", "side.jpg", "back.jpg");
 		PhotoViewModel[] photos = editor.Photos.ToArray();
 		Border self = PhotoCard(ui, photos[1]);
@@ -347,14 +346,6 @@ public sealed class FileDragOutTests : IDisposable
 		{
 			FileDragOut.InProgress = false;
 		}
-	}
-
-	private static AssessmentEditorViewModel OpenEditor(UiSession ui)
-	{
-		AssessmentFile file = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(file.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
 	}
 
 	private static async Task AddPhotos(UiSession ui, AssessmentEditorViewModel editor, params string[] names)

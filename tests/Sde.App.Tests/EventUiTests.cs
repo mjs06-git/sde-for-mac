@@ -19,9 +19,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class EventUiTests
 {
-	private static Guid Row(UiSession ui, string addressStart) =>
-		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
-
 	/// <summary>An event in September 2026 (the samples' damage date is in it) holding two of the three samples.</summary>
 	private static EventRecord September(UiSession ui, params Guid[] members)
 	{

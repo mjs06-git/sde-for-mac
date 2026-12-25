@@ -92,18 +92,7 @@ public class EcReaderTests
 
 		// /XFA can also be one stream holding the whole XDP document.
 		string xdp = "<xdp:xdp xmlns:xdp=\"http://ns.adobe.com/xdp/\">" + EcTestForms.Template() + EcTestForms.Datasets(values) + "</xdp:xdp>";
-		PdfDocument doc = new PdfDocument();
-		doc.AddPage();
-		PdfDictionary stream = new PdfDictionary(doc);
-		stream.CreateStream(System.Text.Encoding.UTF8.GetBytes(xdp));
-		doc.Internals.AddObject(stream);
-		PdfDictionary acro = new PdfDictionary(doc);
-		acro.Elements["/Fields"] = new PdfArray(doc);
-		acro.Elements["/XFA"] = stream.Reference;
-		doc.Internals.Catalog.Elements["/AcroForm"] = acro;
-		using MemoryStream ms = new MemoryStream();
-		doc.Save(ms);
-		EcReadResult whole = EcReader.Read(ms.ToArray());
+		EcReadResult whole = EcReader.Read(EcTestForms.WholeXdp(xdp));
 		Assert.Equal(EcSource.XfaForm, whole.Source);
 		AssertFilled(whole.Values);
 	}

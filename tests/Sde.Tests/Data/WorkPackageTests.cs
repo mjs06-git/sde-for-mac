@@ -119,7 +119,6 @@ public class WorkPackageTests
 		Assert.Equal("Inspector A", change.OldValue);
 
 		// Editable here again, and the same package can't be checked in twice.
-		trip.File.Assessment.CostData = "After";
 		trip.Office.Store.SaveAssessment(trip.Office.Store.LoadAssessment(trip.Id));
 		CheckInResult again = WorkPackages.CheckIn(trip.Office.Store, trip.BackPath);
 		Assert.Equal(0, again.CheckedIn);

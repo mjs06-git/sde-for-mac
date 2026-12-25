@@ -12,10 +12,7 @@ public class TaxFactorsUiTests
 	[AvaloniaFact]
 	public async Task SetTaxFactors_PreviewsThenFillsBlankFactors_AndKeepsTheTable()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		StructuresViewModel s = ui.Main.Structures;
 		List<Guid> ids = s.Rows.Take(2).Select(r => r.AssessmentID!.Value).ToList();
 		foreach (Guid id in ids)

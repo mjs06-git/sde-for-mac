@@ -18,11 +18,9 @@ public class CaseFileReportTests : IDisposable
 
 	private SdeStore Store => _db.Store;
 
-	private string Pdf(string name) => Path.Combine(_db.Folder, name);
-
 	private string Render(CaseFile cf, string name, CaseFileReportOptions options = null)
 	{
-		string path = Pdf(name);
+		string path = Path.Combine(_db.Folder, name);
 		CaseFileReport.RenderToFile(cf, Store.Reference, path, options ?? new CaseFileReportOptions { GeneratedOn = At });
 		return path;
 	}
@@ -161,7 +159,7 @@ public class CaseFileReportTests : IDisposable
 		Assert.DoesNotContain("/tmp", text);
 		Assert.DoesNotContain(".docx", text);
 		Assert.DoesNotContain(s.Document.FileName, text);
-		Assert.DoesNotContain(new AssessmentViewProbe(neighbour, Store).Street, text);
+		Assert.DoesNotContain(new AssessmentView(neighbour, Store.Reference).StreetAddress, text);
 	}
 
 	[Fact]
@@ -255,11 +253,5 @@ public class CaseFileReportTests : IDisposable
 		Assert.InRange(pages, 3, 12);
 		Assert.Contains($"Page {pages} of {pages}", Poppler.Text(path, pages));
 		Assert.Contains("Inspector 39", Poppler.Text(path));
-	}
-
-	/// <summary>A neighbour's street, as the reports print it.</summary>
-	private sealed class AssessmentViewProbe(AssessmentFile f, SdeStore store)
-	{
-		public string Street => new Internal.AssessmentView(f, store.Reference).StreetAddress;
 	}
 }

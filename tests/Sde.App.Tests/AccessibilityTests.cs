@@ -46,6 +46,14 @@ public class AccessibilityTests
 		string.IsNullOrWhiteSpace(name) || name.StartsWith("Avalonia.", StringComparison.Ordinal) || name.StartsWith("Sde.", StringComparison.Ordinal)
 		|| name.Contains(" { ", StringComparison.Ordinal) || name.EndsWith("ViewModel", StringComparison.Ordinal);
 
+	/// <summary>Adds the controls on screen that have no name, each after the part of the app it is in.</summary>
+	private static void AddUnnamed(UiSession ui, List<string> problems, string part, bool tabStops = false)
+	{
+		ui.Pump();
+		IEnumerable<string> unnamed = tabStops ? Unnamed(ui.Window).Concat(UnnamedTabStops(ui.Window)) : Unnamed(ui.Window);
+		problems.AddRange(unnamed.Distinct().Select(p => part + ": " + p));
+	}
+
 	[AvaloniaFact]
 	public async Task EveryInputHasAnAccessibleName()
 	{
@@ -53,11 +61,7 @@ public class AccessibilityTests
 		ScreenTourTests.AddSamples(ui.Store);
 		ui.Services.RaiseDataChanged();
 		List<string> problems = new();
-		void Check(string page)
-		{
-			ui.Pump();
-			problems.AddRange(Unnamed(ui.Window).Distinct().Select(p => page + ": " + p));
-		}
+		void Check(string page) => AddUnnamed(ui, problems, page);
 
 		Check("Structures");
 		ui.Main.Structures.OpenSubmissionCommand.Execute(null);
@@ -122,11 +126,7 @@ public class AccessibilityTests
 		ScreenTourTests.AddSamples(ui.Store);
 		ui.Services.RaiseDataChanged();
 		List<string> problems = new();
-		void Check(string part)
-		{
-			ui.Pump();
-			problems.AddRange(Unnamed(ui.Window).Distinct().Select(p => part + ": " + p));
-		}
+		void Check(string part) => AddUnnamed(ui, problems, part);
 
 		// Named for VoiceOver: each row of the source list by its title, the toolbar's search, view switch and New.
 		List<string> names = ui.Window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && (c is Button or TextBox or ListBox))
@@ -157,15 +157,12 @@ public class AccessibilityTests
 			Check(page.ToString());
 		}
 
-		foreach (string switcher in new[] { "NewButton" })
-		{
-			Button button = ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == switcher);
-			PopupFlyoutBase flyout = (PopupFlyoutBase)button.Flyout;
-			flyout.Popup.ShouldUseOverlayLayer = true;
-			flyout.ShowAt(button);
-			Check(switcher + " menu");
-			flyout.Hide();
-		}
+		Button button = ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "NewButton");
+		PopupFlyoutBase flyout = (PopupFlyoutBase)button.Flyout;
+		flyout.Popup.ShouldUseOverlayLayer = true;
+		flyout.ShowAt(button);
+		Check("NewButton menu");
+		flyout.Hide();
 
 		ui.Main.Palette.Open();
 		ui.Main.Palette.Query = "river";
@@ -199,11 +196,7 @@ public class AccessibilityTests
 		ScreenTourTests.AddSamples(ui.Store);
 		ui.Services.RaiseDataChanged();
 		List<string> problems = new();
-		void Check(string part)
-		{
-			ui.Pump();
-			problems.AddRange(Unnamed(ui.Window).Distinct().Select(p => part + ": " + p));
-		}
+		void Check(string part) => AddUnnamed(ui, problems, part);
 		Guid ranch = ui.Store.ListStructures().First(s => s.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value;
 		Sde.Data.ReviewCommentRecord question = ui.Store.AddReviewComment(ranch, "Can you confirm the HVAC damage?");
 		ui.Store.AddReviewComment(ranch, "Confirmed.", parentId: question.CommentID);
@@ -649,11 +642,7 @@ public class AccessibilityTests
 	{
 		using UiSession ui = FilledSession();
 		List<string> problems = new();
-		void Check(string part)
-		{
-			ui.Pump();
-			problems.AddRange(Unnamed(ui.Window).Concat(UnnamedTabStops(ui.Window)).Distinct().Select(p => part + ": " + p));
-		}
+		void Check(string part) => AddUnnamed(ui, problems, part, tabStops: true);
 		ui.Main.ShowCommand.Execute(ViewModels.Page.Agenda);
 		Check("Agenda");
 		ui.Main.ShowCaseFile(ui.Main.Structures.Rows[0].Summary.PropertyID);

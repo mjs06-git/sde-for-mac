@@ -13,13 +13,13 @@ public static class Malformed
 	public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
 	/// <summary>Cut at 0 bytes, 1 byte, half and the last byte removed; then bytes flipped at fixed random positions (6 in the first 64 bytes, 10 anywhere).</summary>
-	public static IEnumerable<(string Name, byte[] Bytes)> Variants(byte[] original, int seed = 96)
+	public static IEnumerable<(string Name, byte[] Bytes)> Variants(byte[] original)
 	{
 		foreach (int cut in new[] { 0, 1, original.Length / 2, original.Length - 1 }.Distinct().Where(c => c >= 0 && c < original.Length))
 		{
 			yield return ($"cut at {cut} of {original.Length}", original[..cut]);
 		}
-		Random random = new Random(seed);
+		Random random = new Random(96);
 		for (int i = 0; i < 16 && original.Length > 0; i++)
 		{
 			int at = random.Next(i < 6 ? Math.Min(64, original.Length) : original.Length);

@@ -82,11 +82,4 @@ public static class Poppler
 		Run("pdfimages", "-j", pdf, Path.Combine(outputFolder, "image"));
 		return Directory.GetFiles(outputFolder, "image-*.jpg").Order(StringComparer.Ordinal).Select(File.ReadAllBytes).ToArray();
 	}
-
-	/// <summary>Renders one page to PNG (pdftoppm) and returns the PNG path.</summary>
-	public static string PagePng(string pdf, int page, int dpi, string outPrefix)
-	{
-		Run("pdftoppm", "-png", "-r", dpi.ToString(), "-f", page.ToString(), "-l", page.ToString(), "-singlefile", pdf, outPrefix);
-		return outPrefix + ".png";
-	}
 }

@@ -311,7 +311,7 @@ public class SubmissionFolderTests : IDisposable
 	public void AMissingLetterFile_IsAWarning_NotAFailure()
 	{
 		var s = Sample();
-		(string letter, _) = AddExtras(s.Ranch, s.Office);
+		AddExtras(s.Ranch, s.Office);
 		Store.AddLetters(new[] { new LetterLogRecord { AssessmentID = s.Office.Assessment.AssessmentID, Kind = "Not substantially damaged", FileName = Path.Combine(_db.Folder, "letters", "moved away.docx") } });
 		SubmissionResult result = SubmissionFolder.Write(Store, Ids(s.Ranch, s.Office), Out, new SubmissionOptions { GeneratedOn = At, IncludeLetters = true });
 
