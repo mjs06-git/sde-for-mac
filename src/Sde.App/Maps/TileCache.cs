@@ -6,7 +6,13 @@ using Avalonia.Threading;
 namespace Sde.App.Maps;
 
 /// <summary>A tile's bytes, and in plain English why it couldn't be downloaded (null when it could).</summary>
-public readonly record struct TileFetch(byte[] Bytes, string Problem);
+/// <param name="Bytes">The picture, or null when there is none.</param>
+/// <param name="Problem">Why it couldn't be downloaded, or null.</param>
+/// <param name="Refresh">
+/// Set when <paramref name="Bytes"/> is an old copy being downloaded again in the background: ends with why that
+/// couldn't be done, or null.
+/// </param>
+public readonly record struct TileFetch(byte[] Bytes, string Problem, Task<string> Refresh = null);
 
 /// <summary>
 /// Map tiles on disk and from the web. Every tile, whoever asks for it, goes through <see cref="FetchAsync"/>: it is
@@ -17,11 +23,14 @@ public readonly record struct TileFetch(byte[] Bytes, string Problem);
 /// </summary>
 public sealed class TileCache
 {
-	/// <summary>Tiles on disk older than this are downloaded again (the old one is kept if that fails).</summary>
+	/// <summary>Tiles on disk older than this are downloaded again (the old one is kept if that fails, and shown on the map meanwhile).</summary>
 	public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
 	private const int MaxInMemory = 400;
 	private const int MaxDownloadsAtOnce = 4;
+
+	/// <summary>How many of the four may be refreshing old tiles already on screen, so a missing tile never waits behind them all.</summary>
+	private const int MaxRefreshesAtOnce = 2;
 	private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromSeconds(30);
 
 	private readonly string _folder;
@@ -31,6 +40,8 @@ public sealed class TileCache
 	private readonly HashSet<string> _loading = new();
 	private readonly Dictionary<string, DateTime> _failed = new();
 	private readonly SemaphoreSlim _slots = new SemaphoreSlim(MaxDownloadsAtOnce);
+	private readonly SemaphoreSlim _refreshSlots = new SemaphoreSlim(MaxRefreshesAtOnce);
+	private readonly Dictionary<string, Task<string>> _refreshes = new();
 	private readonly CancellationTokenSource _stop = new CancellationTokenSource();
 	private int _downloads;
 	private int _diskReads;
@@ -109,10 +120,16 @@ public sealed class TileCache
 	/// is used if there is one, and the reason is given either way. <paramref name="scale"/> 2 asks for a Retina tile
 	/// where the service draws them (they are kept apart from the ordinary ones). Safe to call from any thread.
 	/// </summary>
-	public async Task<TileFetch> FetchAsync(Basemap basemap, int z, int x, int y, int scale, CancellationToken cancel)
+	/// <param name="oldAtOnce">
+	/// For a map on screen: a tile past <see cref="MaxAge"/> is returned at once and downloaded again in the background
+	/// (<see cref="TileFetch.Refresh"/>) for the next view, so a slow connection doesn't hold up tiles that are on disk.
+	/// Printing and keeping an area offline leave it off, and wait for the new tile; FEMA's flood zones always wait.
+	/// </param>
+	public async Task<TileFetch> FetchAsync(Basemap basemap, int z, int x, int y, int scale, CancellationToken cancel, bool oldAtOnce = false)
 	{
 		int factor = basemap.HasRetinaTiles && scale > 1 ? 2 : 1;
 		string path = PathOf(Key(basemap, z, x, y) + (factor > 1 ? "@2x" : ""));
+		string url = basemap.TileUrl(z, x, y, factor);
 		byte[] stale = null;
 		if (File.Exists(path))
 		{
@@ -124,6 +141,12 @@ public sealed class TileCache
 					Interlocked.Increment(ref _diskReads);
 					return new TileFetch(onDisk, null);
 				}
+				// A flood zone map must not look current when it isn't, so its old tiles always wait for the new one.
+				if (oldAtOnce && basemap != TileOverlays.FloodZones)
+				{
+					Interlocked.Increment(ref _diskReads);
+					return new TileFetch(onDisk, null, Refresh(url, path, cancel));
+				}
 				stale = onDisk;
 			}
 			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -132,9 +155,58 @@ public sealed class TileCache
 			}
 		}
 		using CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(cancel, _stop.Token);
+		return await DownloadAndKeepAsync(url, path, stale, both.Token).ConfigureAwait(false);
+	}
+
+	/// <summary>Downloads an old tile again in the background, or joins the download already doing so.</summary>
+	private Task<string> Refresh(string url, string path, CancellationToken cancel)
+	{
+		lock (_refreshes)
+		{
+			if (!_refreshes.TryGetValue(path, out Task<string> refresh))
+			{
+				CancellationTokenSource both = CancellationTokenSource.CreateLinkedTokenSource(cancel, _stop.Token);
+				refresh = Task.Run(() => RefreshAsync(url, path, both));
+				_refreshes[path] = refresh;
+			}
+			return refresh;
+		}
+	}
+
+	private async Task<string> RefreshAsync(string url, string path, CancellationTokenSource stop)
+	{
+		using CancellationTokenSource both = stop;
 		try
 		{
-			await _slots.WaitAsync(both.Token).ConfigureAwait(false);
+			await _refreshSlots.WaitAsync(both.Token).ConfigureAwait(false);
+			try
+			{
+				return (await DownloadAndKeepAsync(url, path, null, both.Token).ConfigureAwait(false)).Problem;
+			}
+			finally
+			{
+				_refreshSlots.Release();
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			return null;
+		}
+		finally
+		{
+			lock (_refreshes)
+			{
+				_refreshes.Remove(path);
+			}
+		}
+	}
+
+	/// <summary>Downloads a tile when one of the four turns is free, and keeps it; <paramref name="stale"/> is used if that fails.</summary>
+	private async Task<TileFetch> DownloadAndKeepAsync(string url, string path, byte[] stale, CancellationToken cancel)
+	{
+		try
+		{
+			await _slots.WaitAsync(cancel).ConfigureAwait(false);
 		}
 		catch (OperationCanceledException)
 		{
@@ -143,9 +215,9 @@ public sealed class TileCache
 		byte[] bytes;
 		try
 		{
-			bytes = await _download(basemap.TileUrl(z, x, y, factor), both.Token).ConfigureAwait(false);
+			bytes = await _download(url, cancel).ConfigureAwait(false);
 		}
-		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException && !both.IsCancellationRequested)
+		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException && !cancel.IsCancellationRequested)
 		{
 			return new TileFetch(stale, DownloadProblem(ex));
 		}

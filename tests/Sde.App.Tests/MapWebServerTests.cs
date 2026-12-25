@@ -81,6 +81,13 @@ public class MapWebServerTests
 			Assert.Equal("image/png", tile.Content.Headers.ContentType?.MediaType);
 			Assert.Equal(fakePng, await tile.Content.ReadAsByteArrayAsync(ct));
 			Assert.Equal(1, cache.Downloads);
+			Assert.Equal(TimeSpan.FromHours(1), tile.Headers.CacheControl?.MaxAge);
+
+			// The page doesn't keep an old tile for an hour: a new one is on its way
+			File.SetLastWriteTimeUtc(Directory.GetFiles(tempDir, "*.tile", SearchOption.AllDirectories).Single(), DateTime.UtcNow - TileCache.MaxAge - TimeSpan.FromDays(1));
+			using HttpResponseMessage old = await client.GetAsync($"{server.EntryUrl}tiles/usgs-topo/12/1086/1566", ct);
+			Assert.Equal(fakePng, await old.Content.ReadAsByteArrayAsync(ct));
+			Assert.True(old.Headers.CacheControl?.NoCache);
 
 			// Feature layer GeoJSON includes resolved style and selection flags
 			FeatureLayer fl = new("flood", GeometryKind.Point);
