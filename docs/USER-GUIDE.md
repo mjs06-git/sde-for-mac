@@ -595,6 +595,7 @@ seconds after anything changes.
 - **Checks** (the toolbar's Queue | Checks switch) lists what the checks found, grouped by check; hold the pointer
   over a check's name to see what it looks for. Errors, such as an
   inspection dated before the damage, should be fixed before you export. Check the warnings and notes as well.
+  - A check with many findings lists the first 50. **Show 100 More** under them adds the next ones.
   - **Go to field** opens the assessment at the field to fix.
   - When something doesn't need fixing (two units on one parcel, say), click **Set Aside…** and say why.
   - Tick **Show Set Aside** in the toolbar to see them with their reasons. **Bring Back** lists one again.

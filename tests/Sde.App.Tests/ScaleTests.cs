@@ -1,5 +1,10 @@
 using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.Core.Assessments;
 
@@ -78,6 +83,51 @@ public class ScaleTests
 		await ui.Main.Review.ReloadAsync(); // a newer load: the first stands down, this one fills the page
 		Assert.False(ui.Main.Review.IsLoading);
 		Assert.Equal(50, ui.Main.Review.Rows.Count);
+	}
+
+	/// <summary>Laying out every finding at once froze the window (12 s for 2,000 structures), so a card starts with its first rows.</summary>
+	[AvaloniaFact]
+	public void ReviewChecks_LayOutTheFirstFindings_AndShowMoreReachesTheRest()
+	{
+		using UiSession ui = new UiSession();
+		Community.Populate(ui.Store, 300);
+		ui.Services.RaiseDataChanged();
+		ui.Main.ShowCommand.Execute(ViewModels.Page.Review);
+		ui.Pump();
+		ui.Main.Review.TabIndex = 1;
+		ui.Pump();
+
+		QaGroupViewModel Group() => ui.Main.Review.Groups.First(g => g.Findings.Count == 300);
+		string rule = Group().Rule.Id;
+		int RowsOnScreen() => ui.Window.GetVisualDescendants().OfType<Border>()
+			.Count(b => b.Classes.Contains("cardRow") && b.DataContext is QaFindingViewModel f && f.Rule.Id == rule);
+		Button More() => ui.Window.GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.DataContext, Group()));
+
+		Assert.Equal("300 open", Group().CountText);
+		Assert.Equal(50, RowsOnScreen());
+		Assert.Equal("Show 100 More", More().Content);
+
+		// From the keyboard, the focus goes on to the first row that was added.
+		More().Focus(NavigationMethod.Tab);
+		ui.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+		ui.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+		ui.Pump();
+		Assert.Equal(150, RowsOnScreen());
+		Assert.Same(Group().Findings[50], ((Control)ui.Window.FocusManager!.GetFocusedElement())?.DataContext);
+
+		// Reading the page again, as setting a finding aside does, keeps the rows that were added.
+		ui.Main.Review.Reload();
+		ui.Pump();
+		Assert.Equal(150, RowsOnScreen());
+
+		More().Command!.Execute(null);
+		ui.Pump();
+		Assert.Equal("Show 50 More", More().Content);
+		More().Command!.Execute(null);
+		ui.Pump();
+		Assert.Equal(300, RowsOnScreen());
+		Assert.Equal(Group().Findings, Group().Shown);
+		Assert.False(More().IsEffectivelyVisible);
 	}
 
 	[AvaloniaFact]
