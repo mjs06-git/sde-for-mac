@@ -13,6 +13,9 @@ says so.
   ([#168](https://github.com/mjs06-git/sde-for-mac/pull/168)).
 - Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
   ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
+- Add a GeoPackage's tables as map layers all together or not at all when one of them is empty, and show every table
+  that was saved when the add is stopped partway. Before, a saved table could stay hidden until the database was reopened
+  ([#171](https://github.com/mjs06-git/sde-for-mac/pull/171)).
 - Open the Review page's Checks tab without freezing. A check with many findings shows the first 50, and **Show 100
   More** adds the next ones
   ([#160](https://github.com/mjs06-git/sde-for-mac/pull/160)).
