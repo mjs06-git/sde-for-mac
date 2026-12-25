@@ -20,6 +20,18 @@ public sealed partial class SdeStore
 		WHERE a.Active = 1
 		""").ToDictionary(r => r.AssessmentID, r => AssessmentStatuses.Parse(r.Status)));
 
+	/// <summary>
+	/// How many of <see cref="ActiveAssessmentStatuses"/> are Draft or Reviewed. SQLite does the counting, so nothing is
+	/// read into memory for each assessment.
+	/// </summary>
+	public int CountAssessmentsWaiting() => Database.Read(c => c.Query<(string Status, int Count)>("""
+		SELECT s.Status, COUNT(*) FROM Assessment a
+		JOIN Property p ON p.PropertyID = a.PropertyID AND p.Active = 1
+		LEFT JOIN AssessmentStatus s ON s.AssessmentID = a.AssessmentID
+		WHERE a.Active = 1
+		GROUP BY s.Status
+		""").Where(r => AssessmentStatuses.Parse(r.Status) is AssessmentStatus.Draft or AssessmentStatus.Reviewed).Sum(r => r.Count));
+
 	/// <summary>The structures that have at least one active assessment in an event.</summary>
 	public HashSet<Guid> PropertiesInEvent(Guid eventId) => Database.Read(c => PropertiesInEvent(c, eventId));
 
@@ -36,7 +48,8 @@ public sealed partial class SdeStore
 	public List<ComplianceCaseRecord> GetActiveComplianceCases() => Database.Read(c => GetActiveComplianceCases(c));
 
 	internal static List<ComplianceCaseRecord> GetActiveComplianceCases(System.Data.IDbConnection c) => TableMap<ComplianceCaseRecord>.Select(c,
-		"PropertyID IN (SELECT PropertyID FROM Property WHERE Active = 1) AND (AssessmentID IS NULL OR AssessmentID IN (SELECT AssessmentID FROM Assessment WHERE Active = 1))",
+		// EXISTS looks up each case's own rows; IN would first list every structure and assessment in the database.
+		"EXISTS (SELECT 1 FROM Property p WHERE p.PropertyID = ComplianceCase.PropertyID AND p.Active = 1) AND (AssessmentID IS NULL OR EXISTS (SELECT 1 FROM Assessment a WHERE a.AssessmentID = ComplianceCase.AssessmentID AND a.Active = 1))",
 		orderBy: "CASE WHEN Status = 'Closed' THEN 1 ELSE 0 END, COALESCE(Deadline, '9999-12-31'), CreatedOn").ToList();
 
 	/// <summary>

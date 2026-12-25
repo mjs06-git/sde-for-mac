@@ -10,6 +10,7 @@ using Sde.App.ViewModels;
 using Sde.App.ViewModels.Shell;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
+using Sde.Core.Improvements;
 using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
@@ -451,6 +452,69 @@ public class WorkflowPagesTests
 		Assert.Equal("Next week", fromSunday.Single(g => g.Entries.Any(x => x.Entry.Date == Today.AddDays(8))).Title);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
+	}
+
+	/// <summary>The badges are what counting every assessment and case one by one gives, for all events and for one event.</summary>
+	[AvaloniaFact]
+	public void SidebarBadges_MatchCountingEachAssessmentAndCase()
+	{
+		using UiSession ui = new UiSession();
+		SdeStore store = ui.Store;
+		store.Clock = () => Today.AddHours(10);
+		List<AssessmentFile> files = Enumerable.Range(0, 24).Select(_ => SampleCases.RanchFlood(store)).ToList();
+		List<Guid> ids = files.Select(f => f.Assessment.AssessmentID).ToList();
+		for (int i = 0; i < files.Count; i++)
+		{
+			// Late, due today, due on the last day that counts as soon, due after it, no deadline, and closed though late.
+			ComplianceCaseRecord c = store.OpenComplianceCase(ids[i]);
+			c.Deadline = new DateTime?[] { Today.AddDays(-1), Today, Today.AddDays(14), Today.AddDays(15), null, Today.AddDays(-30) }[i % 6];
+			c.Status = i % 6 == 5 ? ComplianceStatuses.Closed : c.Status;
+			store.SaveComplianceCase(c);
+			// Every status, and every fifth assessment with none.
+			if (i % 5 > 0)
+			{
+				store.SetStatus(ids[i], (AssessmentStatus)(i % 5), "Test");
+			}
+			if (i % 7 == 0)
+			{
+				SIDeterminationRecord si = store.SaveSiDetermination(new SIDeterminationRecord
+				{
+					PropertyID = files[i].Property.PropertyID,
+					ThresholdPercent = 50m,
+					CumulativeCost = 90000m,
+					MarketValue = 150000m,
+					Percent = 60m,
+					Result = SiResult.SubstantialImprovement,
+				});
+				ComplianceCaseRecord improvement = store.OpenComplianceCaseForImprovement(si.DeterminationID);
+				improvement.Deadline = Today.AddDays(i - 7);
+				store.SaveComplianceCase(improvement);
+			}
+		}
+		EventRecord flood = store.SaveEvent(new EventRecord { Name = "Flood" });
+		store.SetEvent(ids.Where((_, i) => i % 4 != 0).ToList(), flood.EventID);
+		// Deleted: assessments in and out of the event, a structure, and one structure's assessment only.
+		foreach (int i in new[] { 0, 1, 6, 20 })
+		{
+			store.SetStatus(ids[i], AssessmentStatus.Draft, "Test");
+			store.TrashAssessment(ids[i]);
+		}
+		store.TrashProperty(files[10].Property.PropertyID);
+
+		foreach (Guid? eventId in new Guid?[] { null, flood.EventID, null })
+		{
+			ui.Services.Scope.Set(store, eventId);
+			HashSet<Guid> members = eventId is Guid id ? store.AssessmentsInEvent(id) : null;
+			HashSet<Guid> active = store.ListStructures().Where(s => s.AssessmentID != null).Select(s => s.AssessmentID.Value).ToHashSet();
+			HashSet<Guid> structures = store.ListStructures().Where(s => members == null || (s.AssessmentID is Guid a && members.Contains(a))).Select(s => s.PropertyID).ToHashSet();
+			int waiting = store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed && (members == null || members.Contains(s.Key)));
+			List<ComplianceCaseRecord> cases = store.GetComplianceCases().Where(c => c.IsOpen && structures.Contains(c.PropertyID)
+				&& (c.AssessmentID is not Guid a || (active.Contains(a) && (members == null || members.Contains(a))))).ToList();
+			int overdue = cases.Count(c => c.Deadline < Today);
+			int soon = cases.Count(c => c.Deadline >= Today && c.Deadline <= Today.AddDays(14));
+			Assert.True(waiting > 0 && overdue > 0 && soon > 0);
+			Assert.Equal((waiting, overdue, overdue + soon), (Sidebar(ui, Page.Review).Count, Sidebar(ui, Page.Compliance).Count, Sidebar(ui, Page.Agenda).Count));
+		}
 	}
 
 	[AvaloniaFact]

@@ -528,8 +528,9 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	public string CheckedText => CheckedCount == 1 ? "1 checked" : $"{CheckedCount:N0} checked";
 
 	/// <summary>The sidebar's count: Draft and Reviewed assessments in the chosen event (or the whole database).</summary>
-	public static int CountWaiting(AppServices app) =>
-		app.Store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed && app.Scope.Includes(s.Key));
+	public static int CountWaiting(AppServices app) => app.Scope.IsAll
+		? app.Store.CountAssessmentsWaiting()
+		: app.Store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed && app.Scope.Includes(s.Key));
 
 	/// <summary>What <see cref="Read"/> found: the assessments in scope, the check results, the comment counts and the statuses.</summary>
 	private sealed record ReviewData(List<StructureSummary> List, List<QaFinding> Findings, List<QaNotChecked> NotChecked, Dictionary<Guid, int> Comments, Dictionary<Guid, AssessmentStatus> Statuses, Dictionary<Guid, ReviewSampleRecord> Samples);

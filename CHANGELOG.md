@@ -28,6 +28,9 @@ says so.
 - Keep edits made on separate Excel rows for the same structure. The import flags conflicting values, and undoing a
   batch recalculates assessments that share the restored structure details
   ([#144](https://github.com/mjs06-git/sde-for-mac/pull/144)).
+- Open assessments, change pages and return to the Structures page about twice as fast in a database of 50,000
+  structures
+  ([#166](https://github.com/mjs06-git/sde-for-mac/pull/166)).
 - Keep tasks moving when a queued task is stopped, open links and files in the right place at startup, and keep
   Next Unreviewed in the current database and event
   ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
