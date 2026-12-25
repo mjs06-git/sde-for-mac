@@ -205,7 +205,7 @@ public sealed class MapWebServer : IAsyncDisposable
 			TileFetch fetched;
 			try
 			{
-				fetched = await cache.FetchAsync(source, z, x, y, scale, ctx.RequestAborted);
+				fetched = await cache.FetchAsync(source, z, x, y, scale, ctx.RequestAborted, oldAtOnce: true);
 			}
 			catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
 			{
@@ -217,7 +217,8 @@ public sealed class MapWebServer : IAsyncDisposable
 				return;
 			}
 			ctx.Response.ContentType = GuessImageType(fetched.Bytes);
-			ctx.Response.Headers.CacheControl = "private, max-age=3600";
+			// An old tile is being downloaded again: the page asks anew the next time it shows it.
+			ctx.Response.Headers.CacheControl = fetched.Refresh != null ? "no-cache" : "private, max-age=3600";
 			await ctx.Response.Body.WriteAsync(fetched.Bytes, ctx.RequestAborted);
 		});
 

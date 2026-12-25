@@ -355,6 +355,71 @@ public class MapDashboardUiTests
 		Assert.Equal(1, second.FailureCount);
 	}
 
+	[AvaloniaFact]
+	public async Task TileCache_AnOldTile_IsShownAtOnce_AndDownloadedAgainOnce_ForTheNextView()
+	{
+		using UiSession ui = new UiSession();
+		string folder = Path.Combine(ui.Folder, "tiles");
+		string tile = Path.Combine(folder, "test", "3", "2", "1.tile");
+		Directory.CreateDirectory(Path.GetDirectoryName(tile)!);
+		File.WriteAllBytes(tile, new byte[] { 1 });
+		File.SetLastWriteTimeUtc(tile, DateTime.UtcNow - TileCache.MaxAge - TimeSpan.FromDays(1));
+		Basemap basemap = new Basemap("test", "Test", "https://tiles.example/{z}/{x}/{y}.png", "Test", 5);
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		Task<TileFetch> View(TileCache cache) => cache.FetchAsync(basemap, 3, 2, 1, 1, ct, oldAtOnce: true).WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+		// With no connection the old tile stays, and the page is told once why there is no new one.
+		TileCache offline = new TileCache(folder, (_, _) => throw new HttpRequestException("No route to host"));
+		List<string> reasons = new();
+		offline.DownloadFailed += reasons.Add;
+		using SdeTileSource source = new SdeTileSource(basemap, offline);
+		Assert.Equal(new byte[] { 1 }, await source.GetTileAsync(new BruTile.TileInfo { Index = new BruTile.TileIndex(2, 1, 3) }));
+		await Wait(ui, () => reasons.Count > 0 ? new object() : null);
+		Assert.Equal("The map service didn't answer. Check the internet connection.", Assert.Single(reasons));
+
+		// The map service doesn't answer until the test says so: both views get the old tile, and it is asked once.
+		TaskCompletionSource<byte[]> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		int asked = 0;
+		TileCache cache = new TileCache(folder, (_, _) =>
+		{
+			Interlocked.Increment(ref asked);
+			return answer.Task;
+		});
+		TileFetch first = await View(cache);
+		TileFetch second = await View(cache);
+		Assert.Equal(new byte[] { 1 }, first.Bytes);
+		Assert.Same(first.Refresh, second.Refresh);
+
+		// Printing and keeping an area offline wait for the new tile.
+		Task<TileFetch> fresh = cache.FetchAsync(basemap, 3, 2, 1, 1, ct);
+		answer.SetResult(new byte[] { 2 });
+		Assert.Equal(new byte[] { 2 }, (await fresh).Bytes);
+		Assert.Null(await first.Refresh);
+		Assert.Equal(2, asked);
+
+		TileFetch next = await View(cache);
+		Assert.Equal(new byte[] { 2 }, next.Bytes);
+		Assert.Null(next.Refresh);
+
+		// FEMA's flood zones never show an old tile while a new one can be had.
+		string zone = Path.Combine(folder, TileOverlays.FloodZones.Id, "3", "2", "1.tile");
+		Directory.CreateDirectory(Path.GetDirectoryName(zone)!);
+		File.WriteAllBytes(zone, new byte[] { 1 });
+		File.SetLastWriteTimeUtc(zone, DateTime.UtcNow - TileCache.MaxAge - TimeSpan.FromDays(1));
+		Assert.Equal(new byte[] { 2 }, (await cache.FetchAsync(TileOverlays.FloodZones, 3, 2, 1, 1, ct, oldAtOnce: true)).Bytes);
+
+		// Stop ends a refresh that is still waiting, and that isn't a problem to report.
+		File.SetLastWriteTimeUtc(tile, DateTime.UtcNow - TileCache.MaxAge - TimeSpan.FromDays(1));
+		TileCache closing = new TileCache(folder, async (_, cancel) =>
+		{
+			await Task.Delay(Timeout.Infinite, cancel);
+			return null;
+		});
+		TileFetch last = await View(closing);
+		closing.Stop();
+		Assert.Null(await last.Refresh.WaitAsync(TimeSpan.FromSeconds(10), ct));
+	}
+
 	/// <summary>A tile server that answers every request with one status code and remembers the User-Agent sent.</summary>
 	private sealed class TileServer(HttpStatusCode status) : HttpMessageHandler
 	{

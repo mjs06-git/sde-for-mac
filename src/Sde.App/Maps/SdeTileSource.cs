@@ -55,12 +55,26 @@ public sealed class SdeTileSource : ILocalTileSource, IDisposable
 		}
 		int width = 1 << tileInfo.Index.Level;
 		int column = ((tileInfo.Index.Col % width) + width) % width;
-		TileFetch fetch = await _cache.FetchAsync(Basemap, tileInfo.Index.Level, column, tileInfo.Index.Row, Scale, _stop.Token).ConfigureAwait(false);
+		TileFetch fetch = await _cache.FetchAsync(Basemap, tileInfo.Index.Level, column, tileInfo.Index.Row, Scale, _stop.Token, oldAtOnce: true).ConfigureAwait(false);
 		if (!_stop.IsCancellationRequested)
 		{
 			_cache.ReportProblem(fetch.Problem);
 		}
+		if (fetch.Refresh != null)
+		{
+			_ = ReportRefreshAsync(fetch.Refresh);
+		}
 		return fetch.Bytes;
+	}
+
+	/// <summary>The old tile is on screen already; the page is still told when a new one couldn't be had.</summary>
+	private async Task ReportRefreshAsync(Task<string> refresh)
+	{
+		string problem = await refresh.ConfigureAwait(false);
+		if (!_stop.IsCancellationRequested)
+		{
+			_cache.ReportProblem(problem);
+		}
 	}
 
 	/// <summary>Stops the downloads this source started (when its layer goes away).</summary>
