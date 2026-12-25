@@ -45,6 +45,9 @@ says so.
 - Open assessments, change pages and return to the Structures page about twice as fast in a database of 50,000
   structures
   ([#166](https://github.com/mjs06-git/sde-for-mac/pull/166)).
+- Never pass an old map tile off as the new one when a background download replaces it while it is being read.
+  Printing and offline areas wait for the new tile, as intended
+  ([#172](https://github.com/mjs06-git/sde-for-mac/pull/172)).
 - Keep tasks moving when a queued task is stopped, open links and files in the right place at startup, and keep
   Next Unreviewed in the current database and event
   ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).

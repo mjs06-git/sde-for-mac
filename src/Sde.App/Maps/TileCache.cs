@@ -135,8 +135,11 @@ public sealed class TileCache
 		{
 			try
 			{
+				// The age first: a background refresh may replace the file during the read, and bytes read before it
+				// must not pass for the new tile.
+				DateTime written = File.GetLastWriteTimeUtc(path);
 				byte[] onDisk = await File.ReadAllBytesAsync(path, cancel).ConfigureAwait(false);
-				if (DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < MaxAge)
+				if (DateTime.UtcNow - written < MaxAge)
 				{
 					Interlocked.Increment(ref _diskReads);
 					return new TileFetch(onDisk, null);
