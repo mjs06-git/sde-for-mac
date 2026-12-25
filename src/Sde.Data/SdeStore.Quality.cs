@@ -87,7 +87,8 @@ public sealed partial class SdeStore
 				.ToDictionary(r => r.AssessmentID, r => r.EventID);
 			Dictionary<Guid, QaEvent> events = c.Query<EventNameRow>("SELECT EventID, Name FROM Event")
 				.ToDictionary(r => r.EventID, r => new QaEvent(r.EventID, r.Name));
-			List<QaDismissalRecord> dismissals = TableMap<QaDismissalRecord>.Select(c).ToList();
+			// In the order GetQaDismissals gives: the first one of a group of structures is the one its other findings show.
+			List<QaDismissalRecord> dismissals = TableMap<QaDismissalRecord>.Select(c, orderBy: "DismissedOn").ToList();
 			Dictionary<Guid, PropertyRecord> structures = new Dictionary<Guid, PropertyRecord>();
 			foreach (AssessmentFile f in files)
 			{
