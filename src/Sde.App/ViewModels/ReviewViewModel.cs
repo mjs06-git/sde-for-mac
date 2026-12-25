@@ -451,7 +451,14 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	[NotifyPropertyChangedFor(nameof(SelectedTitle), nameof(SelectedDetail))]
 	public partial ReviewRowViewModel Selected { get; set; }
 
-	partial void OnSelectedChanged(ReviewRowViewModel value) => LoadSelected();
+	partial void OnSelectedChanged(ReviewRowViewModel value)
+	{
+		// The table drops its selection while the rows are replaced; FillRows selects the row again.
+		if (!_filling)
+		{
+			LoadSelected();
+		}
+	}
 
 	/// <summary>The selected assessment's comment threads (null when none is selected).</summary>
 	[ObservableProperty]
@@ -535,9 +542,13 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>What <see cref="Read"/> found: the assessments in scope, the check results, the comment counts and the statuses.</summary>
 	private sealed record ReviewData(List<StructureSummary> List, List<QaFinding> Findings, List<QaNotChecked> NotChecked, Dictionary<Guid, int> Comments, Dictionary<Guid, AssessmentStatus> Statuses, Dictionary<Guid, ReviewSampleRecord> Samples);
 
-	/// <summary>True while <see cref="ReloadAsync"/> is reading (the page shows "Loading…").</summary>
+	/// <summary>True while <see cref="ReloadAsync"/> is reading.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(ShowsSkeleton))]
 	public partial bool IsLoading { get; private set; }
+
+	/// <summary>The page shows placeholder rows only when it has none of its own: rows already read stay up while it reads again.</summary>
+	public bool ShowsSkeleton => IsLoading && IsQueueEmpty;
 
 	/// <summary>True when the last background read failed (the page shows an error state with Try Again).</summary>
 	[ObservableProperty]
@@ -623,7 +634,10 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		return data;
 	}
 
-	/// <summary>Reads the assessments in scope, runs the quality checks and counts the comments again.</summary>
+	/// <summary>
+	/// Reads the assessments in scope, runs the quality checks and counts the comments again, now. The checks take seconds
+	/// on a large database: use <see cref="ReloadAsync"/> unless their result is current or the rows are needed at once.
+	/// </summary>
 	public void Reload()
 	{
 		int id = ++_loadId;
@@ -636,8 +650,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	}
 
 	/// <summary>
-	/// <see cref="Reload"/> for when the page is first shown: the slow reading and checking runs in the background while the
-	/// page says "Loading…", then the rows are filled on the UI thread. A newer load (or a plain Reload) makes this one stand down.
+	/// <see cref="Reload"/> with the slow reading and checking in the background, then the rows filled on the UI thread. The
+	/// page keeps the rows it has meanwhile. A newer load (or a plain Reload) makes this one stand down.
 	/// </summary>
 	public async Task ReloadAsync()
 	{
@@ -713,7 +727,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		Dictionary<Guid, int> comments = data.Comments;
 		ILookup<Guid, QaFinding> open = _findings.Where(f => !f.IsDismissed && f.AssessmentId != null).ToLookup(f => f.AssessmentId!.Value);
 		Dictionary<Guid, AssessmentStatus> statuses = data.Statuses;
-		_samples = data.Samples ?? new Dictionary<Guid, ReviewSampleRecord>();
 		_all = list.Select(s =>
 		{
 			Guid id = s.AssessmentID!.Value;
@@ -748,10 +761,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			}
 		}
 
-		int sampled = _all.Count(r => _samples.ContainsKey(r.AssessmentID));
-		int sampledReviewed = _all.Count(r => _samples.TryGetValue(r.AssessmentID, out ReviewSampleRecord sample) && sample.IsReviewed);
-		HasSample = sampled > 0;
-		SampleProgress = $"{sampledReviewed:N0} of {sampled:N0} sampled reviewed";
+		ShowSamples(data.Samples);
 		if (!HasSample)
 		{
 			SampleOnly = false;
@@ -773,6 +783,16 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		OnPropertyChanged(nameof(QueueEmptyTitle));
 		OnPropertyChanged(nameof(ChecksTabText));
 		RefreshChecked();
+	}
+
+	/// <summary>The assessments picked for second review, and how much of the sample in scope is done.</summary>
+	private void ShowSamples(Dictionary<Guid, ReviewSampleRecord> samples)
+	{
+		_samples = samples ?? new Dictionary<Guid, ReviewSampleRecord>();
+		int sampled = _all.Count(r => _samples.ContainsKey(r.AssessmentID));
+		int sampledReviewed = _all.Count(r => _samples.TryGetValue(r.AssessmentID, out ReviewSampleRecord sample) && sample.IsReviewed);
+		HasSample = sampled > 0;
+		SampleProgress = $"{sampledReviewed:N0} of {sampled:N0} sampled reviewed";
 	}
 
 	private void OnRowChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -804,6 +824,10 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		if (selected is Guid id && Rows.FirstOrDefault(r => r.AssessmentID == id) is ReviewRowViewModel again)
 		{
 			Selected = again;
+		}
+		else if (Selected == null)
+		{
+			LoadSelected();
 		}
 		OnPropertyChanged(nameof(HasRows));
 		OnPropertyChanged(nameof(IsQueueEmpty));
@@ -865,7 +889,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	private void LoadSelected()
 	{
 		_loadedFor = Selected;
-		if (SelectedComments != null)
+		bool same = Selected != null && SelectedComments?.AssessmentId == Selected.AssessmentID;
+		if (SelectedComments != null && !same)
 		{
 			SelectedComments.Changed -= OnCommentsChanged;
 		}
@@ -878,8 +903,16 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		}
 		Guid id = Selected.AssessmentID;
 		SelectedFindings.ReplaceAll(_findings.Where(f => f.AssessmentId == id && !f.IsDismissed).Select(Describe));
-		SelectedComments = new CommentThreadsViewModel(_app, id);
-		SelectedComments.Changed += OnCommentsChanged;
+		if (!same)
+		{
+			SelectedComments = new CommentThreadsViewModel(_app, id);
+			SelectedComments.Changed += OnCommentsChanged;
+		}
+		else if (!SelectedComments.Threads.Any(t => t.IsReplying))
+		{
+			// The same assessment read again: a comment being typed stays, and so does a reply.
+			SelectedComments.Reload();
+		}
 		OnPropertyChanged(nameof(HasSelectedFindings));
 	}
 
@@ -981,5 +1014,9 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	/// <summary>Check again: reads everything and runs the checks again.</summary>
 	[RelayCommand]
-	private void RunChecks() => Reload();
+	private Task RunChecks()
+	{
+		_app.Quality.MarkChanged();
+		return ReloadAsync();
+	}
 }

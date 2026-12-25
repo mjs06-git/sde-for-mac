@@ -103,6 +103,49 @@ public class ReviewUiTests
 		Assert.False(error.IsEffectivelyVisible);
 	}
 
+	/// <summary>A change while the page shows is read in the background: the rows, selection, ticks and a comment being typed stay.</summary>
+	[AvaloniaFact]
+	public void AChangeWhileShowing_KeepsTheRowsUp_AndWhatThePersonIsDoing()
+	{
+		using UiSession ui = WithSamples();
+		ReviewViewModel r = ShowReview(ui);
+		int rows = r.Rows.Count;
+		Guid river = Row(ui, "123");
+		Guid mill = Row(ui, "48");
+		using ManualResetEventSlim release = new ManualResetEventSlim(false);
+		bool onUiThread = false;
+		r.BeforeRead = () =>
+		{
+			onUiThread |= Avalonia.Threading.Dispatcher.UIThread.CheckAccess();
+			release.Wait(TimeSpan.FromSeconds(10));
+		};
+		ui.Store.SetStatus(mill, AssessmentStatus.Reviewed);
+		ui.Services.RaiseDataChanged();
+		ui.PumpLayout(); // Pump would wait for the very read we're holding open.
+		Assert.False(onUiThread);
+		Assert.True(r.IsLoading);
+		Assert.Equal(rows, r.Rows.Count);
+		Assert.False(ui.Window.GetVisualDescendants().OfType<SkeletonRows>().Single().IsEffectivelyVisible);
+		// Next Unreviewed doesn't read on the UI thread either, and skips the one just reviewed.
+		r.NextUnreviewedCommand.Execute(null);
+		Assert.False(onUiThread);
+		Assert.NotEqual(mill, ui.Main.Editor.Assessment.AssessmentID);
+		ui.Main.GoToParentCommand.Execute(null);
+		r.Selected = r.Rows.Single(x => x.AssessmentID == river);
+		r.Rows.Single(x => x.AssessmentID == mill).IsChecked = true;
+		CommentThreadsViewModel comments = r.SelectedComments;
+		comments.NewComment = "Half a sent";
+
+		release.Set();
+		ui.Pump();
+		ReviewRowViewModel after = r.Rows.Single(x => x.AssessmentID == mill);
+		Assert.Equal(AssessmentStatus.Reviewed, after.StatusValue);
+		Assert.True(after.IsChecked);
+		Assert.Equal(river, r.Selected.AssessmentID);
+		Assert.Same(comments, r.SelectedComments);
+		Assert.Equal("Half a sent", comments.NewComment);
+	}
+
 	[AvaloniaFact]
 	public void Queue_ShowsDraftAndReviewed_WithChecksAndComments_AndFollowsTheEvent()
 	{
