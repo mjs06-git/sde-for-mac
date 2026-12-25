@@ -36,6 +36,8 @@ says so.
   ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
 - Recover interrupted community profile imports and keep file previews with the database they came from
   ([#147](https://github.com/mjs06-git/sde-for-mac/pull/147), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).
+- Open the Summary page almost twice as fast in a database of 10,000 structures or more
+  ([#167](https://github.com/mjs06-git/sde-for-mac/pull/167)).
 - Use the community threshold in Case File results and gauges. Case Files omit owner changes when **Leave out owner
   details** is on, and the CLI and AI assistant use the database's report and privacy settings
   ([#145](https://github.com/mjs06-git/sde-for-mac/pull/145), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).

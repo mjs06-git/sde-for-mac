@@ -55,6 +55,24 @@ public class PointIndexTests
 		Assert.Empty(index.Within(0, 0, -1));
 	}
 
+	[Theory]
+	[InlineData(39.94, -82.01)]
+	[InlineData(0, 180)]
+	[InlineData(-89.9995, 20)]
+	public void WithinUnordered_FindsWhatWithinFinds_DownToTheEdgeOfTheRadius(double latitude, double longitude)
+	{
+		List<(int, double, double)> points = Enumerable.Range(0, 900).Select(i => (i, latitude + (i / 30 - 15) * 0.00003, longitude + (i % 30 - 15) * 0.0004)).ToList();
+		PointIndex<int> index = new PointIndex<int>(points, 30);
+		List<double> distances = index.Within(latitude, longitude, 1000).Where((_, i) => i % 40 == 0).Select(hit => hit.Meters).ToList();
+		Assert.True(distances.Count > 5);
+
+		// A radius of exactly one point's distance holds that point; the next smaller number does not.
+		foreach (double radius in distances.SelectMany(d => new[] { d, Math.BitDecrement(d) }).Concat(new[] { -1, double.NaN, double.PositiveInfinity }))
+		{
+			Assert.Equal(index.Within(latitude, longitude, radius).Select(hit => hit.Item).Order(), index.WithinUnordered(latitude, longitude, radius).Order());
+		}
+	}
+
 	[Fact]
 	public void InvalidPositions_AreNeverIndexedOrQueried()
 	{

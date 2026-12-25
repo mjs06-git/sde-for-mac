@@ -65,7 +65,7 @@ public sealed class PointIndex<T>
 				cell = new List<Entry>();
 				_cells[key] = cell;
 			}
-			cell.Add(new Entry(item, latitude, longitude, order++));
+			cell.Add(new Entry(item, latitude, longitude, x, y, z, order++));
 		}
 	}
 
@@ -77,38 +77,14 @@ public sealed class PointIndex<T>
 			return new List<(T Item, double Meters)>();
 		}
 		List<(Entry Entry, double Meters)> found = new();
-		(double x, double y, double z) = Cartesian(latitude, longitude);
-		// The chord is the straight-line distance through the sphere. Pad the box for floating-point rounding at cell boundaries.
-		double halfAngle = Math.Min(radiusMeters / (2 * GeoMath.EarthRadiusMeters), Math.PI / 2);
-		double reach = 2 * GeoMath.EarthRadiusMeters * Math.Sin(halfAngle) + 1e-8;
-		(int minX, int minY, int minZ) = Cell(x - reach, y - reach, z - reach);
-		(int maxX, int maxY, int maxZ) = Cell(x + reach, y + reach, z + reach);
-		double cellCount = (double)(maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-		if (cellCount > _cells.Count)
+		foreach (List<Entry> cell in CellsNear(Cartesian(latitude, longitude), Reach(radiusMeters)))
 		{
-			// For large radii or sparse data, look at the occupied cells instead of visiting every empty cell in the box.
-			foreach (KeyValuePair<(int X, int Y, int Z), List<Entry>> cell in _cells)
+			foreach (Entry entry in cell)
 			{
-				(int cx, int cy, int cz) = cell.Key;
-				if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY && cz >= minZ && cz <= maxZ)
+				double distance = GeoMath.Meters(latitude, longitude, entry.Latitude, entry.Longitude);
+				if (distance <= radiusMeters)
 				{
-					AddHits(cell.Value);
-				}
-			}
-		}
-		else
-		{
-			for (int cx = minX; cx <= maxX; cx++)
-			{
-				for (int cy = minY; cy <= maxY; cy++)
-				{
-					for (int cz = minZ; cz <= maxZ; cz++)
-					{
-						if (_cells.TryGetValue((cx, cy, cz), out List<Entry> cell))
-						{
-							AddHits(cell);
-						}
-					}
+					found.Add((entry, distance));
 				}
 			}
 		}
@@ -126,15 +102,73 @@ public sealed class PointIndex<T>
 			result.Add((found[i].Entry.Item, found[i].Meters));
 		}
 		return result;
+	}
 
-		void AddHits(List<Entry> cell)
+	/// <summary>
+	/// The same items as <see cref="Within"/> in no particular order and without their distances, for sums and counts:
+	/// comparing straight lines through the sphere skips the trigonometry and the sort, most of the work where structures are close together.
+	/// </summary>
+	public IEnumerable<T> WithinUnordered(double latitude, double longitude, double radiusMeters)
+	{
+		if (_cells.Count == 0 || !GeoMath.HasValidCoordinates(latitude, longitude) || !(radiusMeters >= 0))
+		{
+			yield break;
+		}
+		(double X, double Y, double Z) at = Cartesian(latitude, longitude);
+		double reach = Reach(radiusMeters);
+		// Within a millimeter of the edge, far more than the rounding, the exact distance decides as it does in Within.
+		double inside = Math.Max(reach - 0.001, 0);
+		double outside = reach + 0.001;
+		foreach (List<Entry> cell in CellsNear(at, reach))
 		{
 			foreach (Entry entry in cell)
 			{
-				double distance = GeoMath.Meters(latitude, longitude, entry.Latitude, entry.Longitude);
-				if (distance <= radiusMeters)
+				double dx = entry.X - at.X;
+				double dy = entry.Y - at.Y;
+				double dz = entry.Z - at.Z;
+				double squared = dx * dx + dy * dy + dz * dz;
+				if (squared < inside * inside
+					|| (squared <= outside * outside && GeoMath.Meters(latitude, longitude, entry.Latitude, entry.Longitude) <= radiusMeters))
 				{
-					found.Add((entry, distance));
+					yield return entry.Item;
+				}
+			}
+		}
+	}
+
+	/// <summary>The radius as a straight line through the sphere, padded for floating-point rounding at cell boundaries.</summary>
+	private static double Reach(double radiusMeters) =>
+		2 * GeoMath.EarthRadiusMeters * Math.Sin(Math.Min(radiusMeters / (2 * GeoMath.EarthRadiusMeters), Math.PI / 2)) + 1e-8;
+
+	/// <summary>The occupied cells that touch the box <paramref name="reach"/> around the point.</summary>
+	private IEnumerable<List<Entry>> CellsNear((double X, double Y, double Z) at, double reach)
+	{
+		(int minX, int minY, int minZ) = Cell(at.X - reach, at.Y - reach, at.Z - reach);
+		(int maxX, int maxY, int maxZ) = Cell(at.X + reach, at.Y + reach, at.Z + reach);
+		double cellCount = (double)(maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+		if (cellCount > _cells.Count)
+		{
+			// For large radii or sparse data, look at the occupied cells instead of visiting every empty cell in the box.
+			foreach (KeyValuePair<(int X, int Y, int Z), List<Entry>> cell in _cells)
+			{
+				(int cx, int cy, int cz) = cell.Key;
+				if (cx >= minX && cx <= maxX && cy >= minY && cy <= maxY && cz >= minZ && cz <= maxZ)
+				{
+					yield return cell.Value;
+				}
+			}
+			yield break;
+		}
+		for (int cx = minX; cx <= maxX; cx++)
+		{
+			for (int cy = minY; cy <= maxY; cy++)
+			{
+				for (int cz = minZ; cz <= maxZ; cz++)
+				{
+					if (_cells.TryGetValue((cx, cy, cz), out List<Entry> cell))
+					{
+						yield return cell;
+					}
 				}
 			}
 		}
@@ -151,5 +185,5 @@ public sealed class PointIndex<T>
 		return (equatorial * cosLon, equatorial * sinLon, GeoMath.EarthRadiusMeters * sinLat);
 	}
 
-	private readonly record struct Entry(T Item, double Latitude, double Longitude, int Order);
+	private readonly record struct Entry(T Item, double Latitude, double Longitude, double X, double Y, double Z, int Order);
 }
