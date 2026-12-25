@@ -308,7 +308,7 @@
         <c:EmptyState IsVisible="{Binding ShowsChecksEmptyState}" Title="{Binding ChecksEmptyTitle}" />
       </Grid>
     </DockPanel>
-    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding IsLoading}">
+    <Border Background="{DynamicResource BgApp}" IsVisible="{Binding ShowsSkeleton}">
       <c:SkeletonRows VerticalAlignment="Top" />
     </Border>
     <Border Background="{DynamicResource BgApp}" IsVisible="{Binding LoadFailed}">

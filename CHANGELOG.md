@@ -22,6 +22,8 @@ says so.
 - Find backups made before upgrading an older database, and restore backups over damaged database or map files.
   Database moves carry saved map edits with them
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
+- Set a finding aside, bring it back or mark assessments reviewed without the window freezing on a large database
+  ([#161](https://github.com/mjs06-git/sde-for-mac/pull/161)).
 - Check backup ownership, map layers and referenced files before retiring older backups. If restoring fails, keep
   the original database and layers together for recovery
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#149](https://github.com/mjs06-git/sde-for-mac/pull/149)).
