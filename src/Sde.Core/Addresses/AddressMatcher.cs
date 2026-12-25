@@ -98,8 +98,9 @@ public sealed class AddressMatcher
 			}
 		}
 
+		// From the second word: a unit word that comes first is the street's own name ("Space Center Blvd", "Lot St").
 		int cut = -1;
-		for (int i = 0; i < street.Count; i++)
+		for (int i = 1; i < street.Count; i++)
 		{
 			if (UnitWords.Contains(street[i]))
 			{
