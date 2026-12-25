@@ -306,7 +306,9 @@ public sealed partial class MapViewModel
 	public async Task<MapLayerViewModel> AddFileAsync(string path)
 	{
 		ReadLayers();
-		JobOutcome<List<(MapLayerRecord Row, FeatureLayer Data)>> outcome = await _app.Jobs.RunAsync("Adding " + Path.GetFileName(path), (progress, cancel) =>
+		// Filled as each table is saved: one saved before the job is stopped, or before a later one fails, is still shown.
+		List<(MapLayerRecord Row, FeatureLayer Data)> added = new List<(MapLayerRecord, FeatureLayer)>();
+		JobOutcome<int> outcome = await _app.Jobs.RunAsync("Adding " + Path.GetFileName(path), (progress, cancel) =>
 		{
 			GisSetup.EnsureInitialized();
 			List<FeatureLayer> read = new List<FeatureLayer>();
@@ -325,29 +327,29 @@ public sealed partial class MapViewModel
 			{
 				read.Add(GisFile.Read(path));
 			}
-			List<(MapLayerRecord, FeatureLayer)> added = new List<(MapLayerRecord, FeatureLayer)>();
+			// Before anything is saved, so an empty table refuses the whole file and not only the tables after it.
+			if (read.Find(l => l.Features.Count == 0) is FeatureLayer empty)
+			{
+				throw new GisException($"{empty.Name} has no features with a location, so there is nothing to show.", path);
+			}
 			foreach (FeatureLayer layer in read)
 			{
 				cancel.ThrowIfCancellationRequested();
-				if (layer.Features.Count == 0)
-				{
-					throw new GisException($"{layer.Name} has no features with a location, so there is nothing to show.", path);
-				}
 				added.Add((AddToLayersFile(layer, MapLayerKinds.File, path, null), layer));
 			}
-			return added;
+			return added.Count;
 		}, "Couldn't add the layer");
-		if (!outcome.Completed)
-		{
-			return null;
-		}
 		MapLayerViewModel last = null;
-		foreach ((MapLayerRecord row, FeatureLayer data) in outcome.Value)
+		foreach ((MapLayerRecord row, FeatureLayer data) in added)
 		{
 			last = Show(row, data, null);
 			Message = data.Warnings.Count > 0
 				? $"Added {row.Name}. {string.Join(" ", data.Warnings)}"
 				: $"Added {row.Name}.";
+		}
+		if (!outcome.Completed)
+		{
+			return null;
 		}
 		if (last?.Data != null)
 		{
