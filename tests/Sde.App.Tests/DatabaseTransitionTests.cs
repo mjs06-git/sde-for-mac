@@ -21,7 +21,7 @@ public class DatabaseTransitionTests
 		SdeStore source = ui.Store;
 		ChangeWatcher watcher = ui.Services.Watcher;
 		BackupInfo backup = ui.Services.Backups.BackUp("before editing");
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		string target = action == "restore" ? original : Path.Combine(ui.Folder, "new", "target.sqlite");
 		string block = Directory.CreateDirectory(Path.Combine(ui.Folder, "app-settings.json.tmp")).FullName;
 		try
@@ -103,7 +103,7 @@ public class DatabaseTransitionTests
 	public async Task MoveDatabase_SavesTheEditorBeforeMoving()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		AssessmentEditorViewModel editor = ui.Main.Editor;
 		editor.Elements.Single(e => e.Name == "HVAC").UserDamage = 0;
 		Assert.True(editor.IsDirty);
@@ -124,7 +124,7 @@ public class DatabaseTransitionTests
 	public async Task MoveDatabase_LeavesTheEditorOpenWhenItCannotSave()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		AssessmentEditorViewModel editor = ui.Main.Editor;
 		SdeStore source = ui.Store;
 		editor.Elements.Single(e => e.Name == "HVAC").UserDamage = 0;

@@ -1,8 +1,8 @@
-using System.IO.Compression;
 using Sde.Core;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
+using SkiaSharp;
 
 namespace Sde.Reports.Tests;
 
@@ -119,70 +119,12 @@ internal static class Fixtures
 	/// <summary>A solid-color RGB PNG of the given size (so tests can tell photos apart by pixel size).</summary>
 	public static string SolidPng(string folder, int width, int height, byte r, byte g, byte b)
 	{
-		using MemoryStream raw = new MemoryStream();
-		for (int y = 0; y < height; y++)
-		{
-			raw.WriteByte(0);
-			for (int x = 0; x < width; x++)
-			{
-				raw.WriteByte(r);
-				raw.WriteByte(g);
-				raw.WriteByte(b);
-			}
-		}
-		using MemoryStream z = new MemoryStream();
-		using (ZLibStream zs = new ZLibStream(z, CompressionLevel.Optimal, leaveOpen: true))
-		{
-			raw.Position = 0;
-			raw.CopyTo(zs);
-		}
-		using MemoryStream png = new MemoryStream();
-		png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
-		byte[] ihdr = new byte[13];
-		WriteBigEndian(ihdr, 0, (uint)width);
-		WriteBigEndian(ihdr, 4, (uint)height);
-		ihdr[8] = 8;   // bit depth
-		ihdr[9] = 2;   // RGB
-		Chunk(png, "IHDR", ihdr);
-		Chunk(png, "IDAT", z.ToArray());
-		Chunk(png, "IEND", Array.Empty<byte>());
+		using SKBitmap bitmap = new SKBitmap(width, height);
+		bitmap.Erase(new SKColor(r, g, b));
+		using SKData png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
 		Directory.CreateDirectory(folder);
 		string path = Path.Combine(folder, $"solid-{width}x{height}-{Guid.NewGuid():N}.png");
 		File.WriteAllBytes(path, png.ToArray());
 		return path;
-	}
-
-	private static void Chunk(Stream s, string type, byte[] data)
-	{
-		byte[] len = new byte[4];
-		WriteBigEndian(len, 0, (uint)data.Length);
-		s.Write(len);
-		byte[] typeAndData = System.Text.Encoding.ASCII.GetBytes(type).Concat(data).ToArray();
-		s.Write(typeAndData);
-		byte[] crc = new byte[4];
-		WriteBigEndian(crc, 0, Crc32(typeAndData));
-		s.Write(crc);
-	}
-
-	private static void WriteBigEndian(byte[] b, int at, uint v)
-	{
-		b[at] = (byte)(v >> 24);
-		b[at + 1] = (byte)(v >> 16);
-		b[at + 2] = (byte)(v >> 8);
-		b[at + 3] = (byte)v;
-	}
-
-	private static uint Crc32(byte[] data)
-	{
-		uint crc = 0xFFFFFFFF;
-		foreach (byte d in data)
-		{
-			crc ^= d;
-			for (int k = 0; k < 8; k++)
-			{
-				crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
-			}
-		}
-		return ~crc;
 	}
 }

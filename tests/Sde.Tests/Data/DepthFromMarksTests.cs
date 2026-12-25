@@ -115,11 +115,10 @@ public class DepthFromMarksTests
 	public void ManyStructures_AreEstimatedInParallel_WithTheSameRowsInTheSameOrder()
 	{
 		using TempDatabase t = new TempDatabase();
-		List<Guid> ids = new();
-		for (int i = 0; i < DepthFromMarks.ParallelThreshold + 10; i++)
-		{
-			ids.Add(Placed(t, "NAVD88", 740m).Assessment.AssessmentID);
-		}
+		Community.Populate(t.Store, DepthFromMarks.ParallelThreshold + 10);
+		t.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c,
+			"UPDATE Property SET Latitude = @Lat, Longitude = @Lon, Datum = 'NAVD88', FirstFloorElevation = 740", new { Lat, Lon }, tx));
+		List<Guid> ids = t.Store.ListStructures().Select(x => x.AssessmentID.Value).ToList();
 		HighWaterMark[] marks = { Mark(50, 742.5m), Mark(-50, 743.5m) };
 		List<DepthRow> many = DepthFromMarks.Propose(t.Store, ids, marks);
 		List<DepthRow> one = DepthFromMarks.Propose(t.Store, ids.Take(3).ToList(), marks);

@@ -23,15 +23,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ShellTests
 {
-	private static UiSession WithSamples(ThemeVariant theme = null)
-	{
-		UiSession ui = new UiSession(theme);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	/// <summary>Opens a button's flyout inside the window (not as a separate popup window), so a screenshot shows it.</summary>
 	private static void OpenFlyoutInWindow(UiSession ui, string buttonName)
 	{
@@ -58,7 +49,6 @@ public class ShellTests
 		Assert.Equal(ui.Store.Counts().Properties, structures.Count);
 		Assert.True(structures.HasCount);
 		Assert.False(trash.HasCount);
-		Assert.All(ui.Main.SidebarItems, i => Assert.True(ui.Window.TryFindResource(Icon.ResourceKey(i.Icon), out object icon) && icon is Avalonia.Media.Geometry, i.Icon));
 
 		// Moving a structure to Recently deleted counts it there; the toast's Undo puts it back.
 		StructureRowViewModel row = ui.Main.Structures.Rows.First(r => r.AssessmentID != null);

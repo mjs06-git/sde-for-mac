@@ -259,7 +259,6 @@ public class AppServicesTests
 
 		Assert.Equal(new[] { "Second", "First", "Third" }, jobs.Finished.Select(f => f.Title).ToArray());
 		FinishedJob done = jobs.Finished[0];
-		Assert.Equal("Second", done.Title);
 		Assert.Equal("Done", done.Result);
 		Assert.Equal("/tmp/second-2", done.OutputPath);
 		Assert.Equal("Stopped", jobs.Finished.Single(f => f.Title == "Third").Result);

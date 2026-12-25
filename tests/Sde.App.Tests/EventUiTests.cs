@@ -19,21 +19,8 @@ namespace Sde.App.Tests;
 /// </summary>
 public class EventUiTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static Guid Row(UiSession ui, string addressStart) =>
 		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
-
-	private static T Field<T>(AssessmentEditorViewModel e, string member)
-		where T : FieldViewModel =>
-		e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
 
 	/// <summary>An event in September 2026 (the samples' damage date is in it) holding two of the three samples.</summary>
 	private static EventRecord September(UiSession ui, params Guid[] members)

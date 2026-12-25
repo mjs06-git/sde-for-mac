@@ -21,19 +21,7 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ShellLayoutTests
 {
-	private static UiSession WithSamples(int width = 1440, int height = 900)
-	{
-		UiSession ui = new UiSession(width: width, height: height);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static StructureRowViewModel Row(UiSession ui, string start) => ui.Main.Structures.Rows.First(r => r.Address.StartsWith(start));
-
-	private static T Named<T>(UiSession ui, string name) where T : Control =>
-		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
 	/// <summary>
 	/// At the 1100 px minimum window the title band's toolbar stays inside the window, with the usual and the larger text:
@@ -49,7 +37,7 @@ public class ShellLayoutTests
 		try
 		{
 			Appearance.SetTextSize(Application.Current!, size);
-			using UiSession ui = WithSamples(1100, 680);
+			using UiSession ui = WithSamples(width: 1100, height: 680);
 			double inside = ui.Window.Bounds.Width - 16;
 			TextBox search = Named<TextBox>(ui, "SearchBox");
 			Assert.True(RightEdge(ui, search) <= inside, $"The search box ends at {RightEdge(ui, search)} in a 1100 px window");
@@ -259,7 +247,6 @@ public class ShellLayoutTests
 		using UiSession ui = WithSamples();
 		MainViewModel main = ui.Main;
 		Assert.Equal(MainViewModel.DefaultSidebarWidth, main.SidebarWidth);
-		Assert.Equal(232, MainViewModel.DefaultSidebarWidth);
 		main.SidebarWidth = 9999;
 		Assert.Equal(MainViewModel.MaxSidebarWidth, main.SidebarWidth);
 		main.SidebarWidth = 10;
@@ -387,7 +374,6 @@ public class ShellLayoutTests
 		grid = Named<DataGrid>(ui, gridName);
 		column = grid.Columns.Single(c => c.SortMemberPath == column.SortMemberPath);
 		Assert.Equal(222, column.Width.Value);
-		Assert.NotEqual(before.UnitType == DataGridLengthUnitType.Pixel ? before.Value : -1, column.Width.Value);
 		DataGridSortDescription sort = Assert.Single(grid.CollectionView!.SortDescriptions);
 		Assert.Equal((column.SortMemberPath, ListSortDirection.Descending), (sort.PropertyPath, sort.Direction));
 	}

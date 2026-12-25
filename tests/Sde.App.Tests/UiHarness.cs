@@ -1,3 +1,4 @@
+global using static Sde.App.Tests.UiSteps;
 using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Controls;
@@ -6,9 +7,13 @@ using Avalonia.Logging;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Sde.App.Services;
 using Sde.App.ViewModels;
+using Sde.App.ViewModels.Editor;
+using Sde.App.ViewModels.Fields;
 using Sde.App.Views;
+using Sde.Core.Assessments;
 
 [assembly: AvaloniaTestApplication(typeof(Sde.App.Tests.TestAppBuilder))]
 [assembly: Avalonia.Headless.XUnit.AvaloniaTestFramework]
@@ -181,5 +186,49 @@ public sealed class UiSession : IDisposable
 		Environment.SetEnvironmentVariable("SDE_DATABASE", null);
 		AppLog.FolderOverride.Value = null;
 		_db.Dispose();
+	}
+}
+
+/// <summary>Steps many UI tests start with (a global using, so every test class can call them).</summary>
+internal static class UiSteps
+{
+	/// <summary>A window with the three sample structures in its database.</summary>
+	public static UiSession WithSamples(ThemeVariant theme = null, int width = 1440, int height = 900)
+	{
+		UiSession ui = new UiSession(theme, width, height);
+		ScreenTourTests.AddSamples(ui.Store);
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		return ui;
+	}
+
+	/// <summary>Adds the sample ranch (75.0%, Substantially Damaged) and opens it in the editor.</summary>
+	public static AssessmentEditorViewModel OpenRanch(UiSession ui)
+	{
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
+		ui.Pump();
+		return ui.Main.Editor;
+	}
+
+	/// <summary>The editor's field for a record's member.</summary>
+	public static T Field<T>(AssessmentEditorViewModel e, string member) where T : FieldViewModel =>
+		e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
+
+	/// <summary>The control with this name, on screen or not.</summary>
+	public static T Named<T>(UiSession ui, string name) where T : Control =>
+		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+	/// <summary>Runs the window until <paramref name="done"/>, however slow the machine is.</summary>
+	public static async Task Until(UiSession ui, Func<bool> done, int timeoutMs = 15000)
+	{
+		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+		while (!done())
+		{
+			Assert.True(clock.ElapsedMilliseconds < timeoutMs, "Timed out waiting for the UI.");
+			ui.Pump();
+			await Task.Delay(10);
+		}
+		ui.Pump();
 	}
 }

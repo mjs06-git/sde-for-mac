@@ -1054,7 +1054,6 @@ public class FieldServerTests
 		Assert.Equal(expected.Assessment.ComputedDamages, view.GetProperty("totals").GetProperty("computedDamages").GetDecimal());
 
 		EditHistoryRecord h = Assert.Single(s.Store.GetHistory(id), x => x.Field == FieldCatalog.ElementKey(foundation.ElementName) && x.Via == SaveVia.Phone);
-		Assert.Equal(SaveVia.Phone, h.Via);
 		Assert.Equal("Test Inspector", h.ChangedBy);
 		Assert.Equal("85.5", h.NewValue);
 	}

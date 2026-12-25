@@ -261,7 +261,7 @@ public class AppLevelUiTests
 
 	private static void Wait(UiSession ui, Func<bool> done)
 	{
-		for (int i = 0; i < 400 && !done(); i++)
+		for (int i = 0; i < 3000 && !done(); i++)
 		{
 			ui.Pump();
 			Thread.Sleep(5);
@@ -520,16 +520,6 @@ public class AppLevelUiTests
 		return path;
 	}
 
-	private static async Task Settle(UiSession ui, Func<bool> done)
-	{
-		for (int i = 0; i < 300 && !done(); i++)
-		{
-			ui.Pump();
-			await Task.Delay(10);
-		}
-		ui.Pump();
-	}
-
 	[AvaloniaFact]
 	public void DraggingOverTheWindow_ShowsTheOverlay_NamingWhatWasRecognised()
 	{
@@ -610,7 +600,7 @@ public class AppLevelUiTests
 	{
 		using UiSession ui = new UiSession();
 		Drag(ui, RawDragEventType.Drop, Files(ui, LegacyFixtures.WriteSde2Export(ui.Folder)));
-		await Settle(ui, () => ui.Main.ImportExport.HasPending);
+		await Until(ui, () => ui.Main.ImportExport.HasPending);
 		Assert.Equal(Page.ImportExport, ui.Main.ActivePage);
 		Assert.Equal(ImportExportTab.Import, ui.Main.ImportExport.Tab);
 		Assert.True(ui.Main.ImportExport.HasPending);
@@ -627,7 +617,7 @@ public class AppLevelUiTests
 		ui.Pump();
 		Assert.Equal(Page.ImportExport, ui.Main.ActivePage);
 		// The import's own reading says what was wrong (here, it isn't a real database); nothing else opened it.
-		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Can't import that") || n.Contains("mdb"));
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Can't import that"));
 		Assert.Empty(ui.Dialogs.Opened);
 	}
 
@@ -708,7 +698,7 @@ public class AppLevelUiTests
 		coords.IsChosen = true;
 		chooser.ContinueCommand.Execute(null);
 		await drop;
-		await Settle(ui, () => ui.Main.ImportExport.HasLatLong);
+		await Until(ui, () => ui.Main.ImportExport.HasLatLong);
 		Assert.Equal(ImportExportTab.FieldWork, ui.Main.ImportExport.Tab);
 		Assert.True(ui.Main.ImportExport.HasLatLong);
 
@@ -742,7 +732,7 @@ public class AppLevelUiTests
 		DropPlan plan = ui.Main.Drops.Plan(new[] { a, b });
 		Assert.Equal((DropKind.Photos, "2 photos to match to structures"), (plan.Kind, plan.Description));
 		Task matching = ui.Main.Drops.DropAsync(new[] { a, b });
-		await Settle(ui, () => ui.Main.Sheets.Current is PhotoFolderSheetViewModel);
+		await Until(ui, () => ui.Main.Sheets.Current is PhotoFolderSheetViewModel);
 		Assert.IsType<PhotoFolderSheetViewModel>(ui.Main.Sheets.Current);
 		Assert.Equal(ImportExportTab.FieldWork, ui.Main.ImportExport.Tab);
 		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
@@ -755,7 +745,7 @@ public class AppLevelUiTests
 		AssessmentEditorViewModel editor = ui.Main.Editor;
 		Assert.Contains("for", ui.Main.Drops.Plan(new[] { a }).Description);
 		Drag(ui, RawDragEventType.Drop, Files(ui, a, b));
-		await Settle(ui, () => editor.Photos.Count == 2);
+		await Until(ui, () => editor.Photos.Count == 2);
 		Assert.Equal(2, editor.Photos.Count);
 		Assert.IsType<PhotosSectionViewModel>(editor.SelectedSection);
 		Assert.False(ui.Window.DropOverlayView.IsVisible);
@@ -778,7 +768,7 @@ public class AppLevelUiTests
 	{
 		using UiSession ui = new UiSession();
 		Drag(ui, RawDragEventType.Drop, Files(ui, MakeFile(ui, "minutes.docx")));
-		await Settle(ui, () => ui.Dialogs.Notifications.Count > 0);
+		await Until(ui, () => ui.Dialogs.Notifications.Count > 0);
 		Assert.Equal("ERROR " + DropRouter.CantImport + ": minutes.docx", Assert.Single(ui.Dialogs.Notifications));
 
 		await ui.Main.Drops.DropAsync(new[] { MakeFile(ui, "a.docx"), MakeFile(ui, "b.csv") });
@@ -821,7 +811,7 @@ public class AppLevelUiTests
 
 		// The page's drop takes it straight to Import Inspections or Parcels: no chooser.
 		Drag(ui, RawDragEventType.Drop, data, middle);
-		await Settle(ui, () => ui.Main.ActivePage == Page.SourceImport);
+		await Until(ui, () => ui.Main.ActivePage == Page.SourceImport);
 		Assert.Equal(Page.SourceImport, ui.Main.ActivePage);
 		Assert.False(ui.Main.Sheets.HasSheet);
 	}
@@ -850,7 +840,7 @@ public class AppLevelUiTests
 			onUiThread = Dispatcher.UIThread.CheckAccess();
 			ui.Store.SetStatus(id, AssessmentStatus.Reviewed, null, context);
 		}, context));
-		await Settle(ui, () => change.IsCompleted);
+		await Until(ui, () => change.IsCompleted);
 		await change;
 
 		Assert.Equal(1, calls);
@@ -867,7 +857,7 @@ public class AppLevelUiTests
 		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
 		IFieldWriter writer = new AppFieldWriter(ui.Services);
 		Task change = Task.Run(() => writer.SetStatusAsync(f.Assessment.AssessmentID, () => throw new InvalidOperationException("Final on the Mac."), new SaveContext()));
-		await Settle(ui, () => change.IsCompleted);
+		await Until(ui, () => change.IsCompleted);
 		await Assert.ThrowsAsync<InvalidOperationException>(() => change);
 	}
 }

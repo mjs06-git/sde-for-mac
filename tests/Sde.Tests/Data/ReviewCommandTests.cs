@@ -31,25 +31,7 @@ public class ReviewCommandTests : IDisposable
 
 	private string Path_ => _t.Database.FilePath;
 
-	private (int Code, string Output, string Errors) Run(params string[] args)
-	{
-		TextWriter oldOut = Console.Out;
-		TextWriter oldError = Console.Error;
-		StringWriter output = new StringWriter();
-		StringWriter errors = new StringWriter();
-		Console.SetOut(output);
-		Console.SetError(errors);
-		try
-		{
-			string[] full = new[] { "--db", Path_ }.Concat(args).ToArray();
-			return (Program.Main(full), output.ToString(), errors.ToString());
-		}
-		finally
-		{
-			Console.SetOut(oldOut);
-			Console.SetError(oldError);
-		}
-	}
+	private (int Code, string Output, string Errors) Run(params string[] args) => CommandLineTests.Run(new[] { "--db", Path_ }.Concat(args).ToArray());
 
 	/// <summary>One substantially damaged structure in an event, with an open compliance case due on <paramref name="deadline"/>.</summary>
 	private AssessmentFile Seed(DateTime? deadline, string eventName = "September flood")
@@ -250,18 +232,9 @@ public class ReviewCommandTests : IDisposable
 	[Fact]
 	public void ReadOnlyCommands_WithAMistypedPath_StillSayThereIsNoDatabase()
 	{
-		TextWriter oldError = Console.Error;
-		StringWriter errors = new StringWriter();
-		Console.SetError(errors);
-		try
-		{
-			Assert.Equal(2, Program.Main(new[] { "--db", System.IO.Path.Combine(_t.Folder, "missing.sqlite"), "events" }));
-		}
-		finally
-		{
-			Console.SetError(oldError);
-		}
-		Assert.Contains("There is no SDE database at", errors.ToString());
+		(int code, _, string errors) = CommandLineTests.Run("--db", System.IO.Path.Combine(_t.Folder, "missing.sqlite"), "events");
+		Assert.Equal(2, code);
+		Assert.Contains("There is no SDE database at", errors);
 	}
 
 	[Theory]

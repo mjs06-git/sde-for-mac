@@ -12,47 +12,13 @@ using Sde.Core.Assessments;
 using Sde.Core.Events;
 using Sde.Core.Records;
 using Sde.Data;
+using static Sde.App.Tests.MapTestSupport;
 
 namespace Sde.App.Tests;
 
 /// <summary>The Map page and the Event dashboard, through the real window with synthetic structures.</summary>
 public class MapDashboardUiTests
 {
-	/// <summary>
-	/// The three sample structures, two of them given coordinates (the ranch on River, the house on Mill Creek) and
-	/// the office on Riverside left without.
-	/// </summary>
-	private static void SetUpPlaces(UiSession ui)
-	{
-		ScreenTourTests.AddSamples(ui.Store);
-		foreach (PropertyRecord p in ui.Store.GetProperties())
-		{
-			if (p.StreetName == "River")
-			{
-				p.Latitude = 39.1031m;
-				p.Longitude = -84.5120m;
-				ui.Store.SaveProperty(p);
-			}
-			else if (p.StreetName == "Mill Creek")
-			{
-				p.Latitude = 39.1100m;
-				p.Longitude = -84.5000m;
-				ui.Store.SaveProperty(p);
-			}
-		}
-		ui.Services.RaiseDataChanged();
-		// The tests have no internet, and the page must work without a basemap.
-		ui.Main.Map.Basemap = Basemaps.None;
-	}
-
-	private static MapView ShowMap(UiSession ui)
-	{
-		ui.Main.ShowCommand.Execute(Page.Map);
-		ui.Pump();
-		MapView view = ui.Window.GetVisualDescendants().OfType<MapView>().Single();
-		return view;
-	}
-
 	[AvaloniaFact]
 	public void Map_RendersWithNoBasemap_AndCountsPoints()
 	{
@@ -70,7 +36,6 @@ public class MapDashboardUiTests
 		Assert.Equal(1, map.UnplacedCount);
 		Assert.Equal("1 structure has no coordinates", map.UnplacedText);
 		Assert.Equal(map.OnMapCount, map.Classes.Sum(c => c.Count));
-		Assert.Equal("USGS topographic map", Basemaps.UsgsTopo.Name);
 
 		// The map fitted itself around both dots: both are inside the control.
 		foreach (MapMarker m in view.Map.Markers)

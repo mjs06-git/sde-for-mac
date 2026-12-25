@@ -18,18 +18,6 @@ namespace Sde.App.Tests;
 /// <summary>What happens when someone actually uses the editor: live results, saving, switching building type, photos.</summary>
 public class EditorBehaviourTests
 {
-	private static AssessmentEditorViewModel OpenRanch(UiSession ui)
-	{
-		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
-	}
-
-	private static T Field<T>(AssessmentEditorViewModel e, string member)
-		where T : FieldViewModel =>
-		e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
-
 	[AvaloniaFact]
 	public void EditingAnInput_UpdatesTheResultImmediately_AndSaves()
 	{
@@ -335,7 +323,6 @@ public class EditorBehaviourTests
 		AssessmentEditorViewModel ranch = OpenRanch(ui);
 		int? foundation = ranch.Property.FoundationTypeID;
 		int? quality = ranch.Property.StructureQualityID;
-		string notes = ranch.Property.StructureInformation;
 
 		// Save: asks for a name.
 		ranch.SaveBuildingPresetCommand.Execute(null);
@@ -377,7 +364,6 @@ public class EditorBehaviourTests
 		created.ApplyBuildingPreset(new BuildingPreset { Name = "Only quality", Values = { [nameof(PropertyRecord.StructureQualityID)] = ranch.Property.StructureQualityID.ToString() } });
 		Assert.Equal(1999, created.Property.YearOfConstruction);
 		Assert.Equal(foundation, created.Property.FoundationTypeID);
-		Assert.Equal(notes, ranch.Property.StructureInformation);
 	}
 
 	[Fact]

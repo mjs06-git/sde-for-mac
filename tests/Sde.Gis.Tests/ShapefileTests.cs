@@ -242,8 +242,7 @@ public class ShapefileTests
 		Assert.Equal(target.IsGeographic, CoordinateSystem.FromWkt(File.ReadAllText(temp.Path("out.prj"))).IsGeographic);
 		FeatureLayer back = ShapefileFormat.Read(temp.Path("out.shp"));
 		Fixtures.AssertSameParcels(back, 1e-9);
-		Feature élan = back.Features.First(f => (string)f["street"] == "Rue Élan");
-		Assert.NotNull(élan);
+		Assert.Contains(back.Features, f => (string)f["street"] == "Rue Élan");
 		Assert.Equal(FieldType.Boolean, back.Fields["has_garage"].Type);
 		Assert.Equal(FieldType.Integer, back.Fields["year_built"].Type);
 		if (Gdal.OgrInfo != null)

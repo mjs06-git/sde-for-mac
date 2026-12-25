@@ -19,15 +19,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class OutputsUiTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	/// <summary>The sample ranch (75.0%, Substantially Damaged).</summary>
 	private static AssessmentFile Ranch(UiSession ui) => ui.Store.LoadAllAssessments().Single(f => f.Property.StreetName == "River");
 

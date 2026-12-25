@@ -140,7 +140,6 @@ public class PrjParserTests
 	{
 		UnsupportedCoordinateSystemException ex = Assert.Throws<UnsupportedCoordinateSystemException>(() => CoordinateSystem.FromWkt(Prj(file)));
 		Assert.Equal($"This file's coordinate system ({name}) isn't supported. Reproject it to NAD83 or WGS 84 in QGIS first.", ex.Message);
-		Assert.DoesNotContain("—", ex.Message);
 	}
 
 	[Fact]

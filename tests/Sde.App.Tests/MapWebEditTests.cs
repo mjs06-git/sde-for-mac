@@ -193,8 +193,8 @@ public class MapWebEditTests
 	public void HitLookup_UsesCurrentDrawnFeaturesAndExcludesHiddenOriginals()
 	{
 		FeatureLayer data = new FeatureLayer("synthetic", GeometryKind.Point);
-		Feature original = data.AddFeature(new NetTopologySuite.Geometries.Point(1, 1), 1);
-		Feature deleted = data.AddFeature(new NetTopologySuite.Geometries.Point(2, 2), 2);
+		data.AddFeature(new NetTopologySuite.Geometries.Point(1, 1), 1);
+		data.AddFeature(new NetTopologySuite.Geometries.Point(2, 2), 2);
 		Feature unchanged = data.AddFeature(new NetTopologySuite.Geometries.Point(3, 3), 3);
 		FeatureLayer changed = new FeatureLayer("changed", GeometryKind.Point);
 		Feature edited = changed.AddFeature(new NetTopologySuite.Geometries.Point(4, 4), 1);
@@ -202,8 +202,6 @@ public class MapWebEditTests
 		MapFeatureLayer layer = new MapFeatureLayer { Data = data, Edits = new MapLayerEdits { Hidden = new long[] { 1, 2 }, Drawn = new[] { edited, added } } };
 		List<Feature> found = MapView.VisibleFeatures(layer, new HashSet<long> { 1, 2, 3, -1 });
 		Assert.Equal(new[] { edited, added, unchanged }, found);
-		Assert.DoesNotContain(original, found);
-		Assert.DoesNotContain(deleted, found);
 		Assert.Same(edited, Assert.Single(MapView.VisibleFeatures(layer, new HashSet<long> { 1 })));
 	}
 

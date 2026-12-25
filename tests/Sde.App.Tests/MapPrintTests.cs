@@ -45,10 +45,7 @@ public class MapPrintTests
 			sheet.OrientationIndex = 0;
 			string pdf = Path.Combine(ui.Folder, "Mill Creek- flood damage.pdf");
 			ui.Dialogs.Answers.Enqueue(pdf);
-			lock (FakeTiles.Requested)
-			{
-				FakeTiles.Requested.Clear();
-			}
+			FakeTiles.Forget();
 			sheet.PrintCommand.Execute(null);
 			Stopwatch clock = Stopwatch.StartNew();
 			while (!printing.IsCompleted && clock.ElapsedMilliseconds < 30000)

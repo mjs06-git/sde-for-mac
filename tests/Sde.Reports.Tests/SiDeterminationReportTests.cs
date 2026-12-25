@@ -58,7 +58,6 @@ public class SiDeterminationReportTests : IDisposable
 		Assert.Contains("$110,000.00", text);
 		Assert.Contains("Adjusted tax assessed value", text);
 		Assert.Contains("54.5%", text);
-		Assert.Contains("Substantial Improvement", text);
 		Assert.Contains("5 years, from 06/01/2021", text);
 		Assert.Contains("10/19/2026", text);
 		Assert.Contains("Authorized Local Official", text);

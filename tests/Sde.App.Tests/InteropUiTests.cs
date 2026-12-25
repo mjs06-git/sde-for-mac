@@ -1,6 +1,8 @@
 using Avalonia.Headless.XUnit;
 using ClosedXML.Excel;
+using Sde.App.Services;
 using Sde.App.ViewModels;
+using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Records;
 using Sde.Data;
@@ -99,7 +101,7 @@ public class InteropUiTests
 	public async Task Print_FromTheEditor_IncludesUnsavedEdits()
 	{
 		using UiSession ui = new UiSession();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		ui.Main.Editor.Elements.Single(x => x.Name == "HVAC").UserDamage = 0; // not autosaved yet
 		string percent = ui.Main.Editor.PercentText;
 		string pdf = Path.Combine(ui.Folder, "detail.pdf");
@@ -114,7 +116,7 @@ public class InteropUiTests
 	{
 		using UiSession ui = new UiSession();
 		using TempDatabase target = new TempDatabase();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		TaskCompletionSource<string> save = new TaskCompletionSource<string>();
 		ui.Dialogs.Answers.Enqueue(save.Task);
 		Task printing = ui.Main.Editor.PrintCommand.ExecuteAsync("Summary");
@@ -134,15 +136,25 @@ public class InteropUiTests
 	{
 		using UiSession ui = new UiSession();
 		using TempDatabase target = new TempDatabase();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		SdeStore source = ui.Store;
 		string pdf = Path.Combine(ui.Folder, "report.pdf");
 		ui.Dialogs.Answers.Enqueue(pdf);
 
-		Task printing = ui.Main.Editor.PrintCommand.ExecuteAsync("Summary");
-		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(target.Database.FilePath);
-		await printing;
+		// The report can be ready before this method's next line, so the switch is tried from inside the job.
+		int tries = 0;
+		ui.Services.Jobs.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName == nameof(JobRunner.Current) && ui.Services.Jobs.IsBusy)
+			{
+				tries++;
+				ui.Main.Settings.OpenRecentCommand.Execute(target.Database.FilePath);
+			}
+		};
+		await ui.Main.Editor.PrintCommand.ExecuteAsync("Summary");
 		await ui.Services.OpeningBackup;
+
+		Assert.Equal(1, tries);
 
 		Assert.Same(source, ui.Store);
 		Assert.True(File.Exists(pdf));
@@ -154,16 +166,27 @@ public class InteropUiTests
 	{
 		using UiSession ui = new UiSession();
 		using TempDatabase target = new TempDatabase();
-		AssessmentFileHelper.OpenRanch(ui);
+		OpenRanch(ui);
 		SdeStore source = ui.Store;
 		Guid id = ui.Main.Editor.Assessment.AssessmentID;
 		string photo = Path.Combine(ui.Folder, "photo.jpg");
 		File.WriteAllBytes(photo, FieldPhotos.Jpeg(SkiaSharp.SKColors.LightBlue));
 
-		Task adding = ui.Main.Editor.AddPhotosAsync(new[] { photo });
-		await ui.Main.Settings.OpenRecentCommand.ExecuteAsync(target.Database.FilePath);
-		await adding;
+		// The photo can be attached before this method's next line, so the switch is tried as the copying starts and ends.
+		List<bool> tries = new List<bool>();
+		AssessmentEditorViewModel editor = ui.Main.Editor;
+		editor.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName == nameof(editor.IsAddingPhotos))
+			{
+				tries.Add(editor.IsAddingPhotos);
+				ui.Main.Settings.OpenRecentCommand.Execute(target.Database.FilePath);
+			}
+		};
+		await editor.AddPhotosAsync(new[] { photo });
 		await ui.Services.OpeningBackup;
+
+		Assert.Equal(new[] { true, false }, tries);
 
 		Assert.Same(source, ui.Store);
 		Assert.Single(source.LoadAssessment(id).Attachments, a => a.Active);
@@ -325,15 +348,5 @@ public class InteropUiTests
 		Assert.Contains(b.Dialogs.Notifications, n => n.StartsWith("Settings imported"));
 		Assert.Single(b.Store.GetNotes(), n => n.NoteName == "Flood note");
 		Assert.Equal("Exampleville", b.Store.GetDefaults().City);
-	}
-}
-
-internal static class AssessmentFileHelper
-{
-	public static void OpenRanch(UiSession ui)
-	{
-		Core.Assessments.AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
 	}
 }

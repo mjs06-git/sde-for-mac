@@ -54,14 +54,6 @@ public class HelpUiTests
 		b.Command.Execute(b.CommandParameter);
 	}
 
-	private static AssessmentEditorViewModel OpenRanch(UiSession ui)
-	{
-		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
-	}
-
 	// ───────────── Field help ─────────────
 
 	[Fact]
@@ -351,9 +343,7 @@ public class HelpUiTests
 		Assert.DoesNotContain(ui.Store.Database.FilePath, ui.Services.Settings.RecentDatabases);
 		Assert.Null(ui.Services.Backups);
 
-		TextBlock banner = ui.Window.GetVisualDescendants().OfType<TextBlock>()
-			.Single(t => t.IsEffectivelyVisible && t.Text == "Sample database. Changes here are practice only.");
-		Assert.NotNull(banner);
+		Assert.Single(ui.Window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Sample database. Changes here are practice only.");
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		ui.Snapshot("71-sample-banner");
 		foreach (ViewModels.Page page in new[] { ViewModels.Page.ImportExport, ViewModels.Page.Settings, ViewModels.Page.Map, ViewModels.Page.Structures })

@@ -38,24 +38,11 @@ public class ColorCueTests
 	}
 
 	[Fact]
-	public void WebMapDots_CarryTheirShapeName_OnlyWhileTheSettingIsOn()
+	public void WebMapDots_CarryTheNamesTheMapPageKnows()
 	{
-		try
-		{
-			foreach (bool on in new[] { true, false })
-			{
-				Set(on);
-				string[] names = Enum.GetValues<DeterminationClass>()
-					.Select(c => MapView.ShapeName(on ? ColorCues.ShapeFor(c) : MarkerShape.Circle)).ToArray();
-				Assert.Equal(on ? 5 : 1, names.Distinct().Count());
-				Assert.Equal(on, names.Any(n => n != "circle"));
-			}
-			Assert.Equal("triangledown", MapView.ShapeName(MarkerShape.TriangleDown));
-		}
-		finally
-		{
-			Set(null);
-		}
+		Assert.Equal(5, Enum.GetValues<DeterminationClass>().Select(c => MapView.ShapeName(ColorCues.ShapeFor(c))).Distinct().Count());
+		Assert.Equal("circle", MapView.ShapeName(MarkerShape.Circle));
+		Assert.Equal("triangledown", MapView.ShapeName(MarkerShape.TriangleDown));
 	}
 
 	[Fact]

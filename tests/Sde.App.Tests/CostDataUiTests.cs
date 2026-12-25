@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
@@ -10,18 +9,6 @@ namespace Sde.App.Tests;
 /// <summary>Cost data sets: Settings lists, imports and deletes them; Structures previews and applies one.</summary>
 public class CostDataUiTests
 {
-	private static async Task Until(UiSession ui, Func<bool> done, int timeoutMs = 15000)
-	{
-		Stopwatch clock = Stopwatch.StartNew();
-		while (!done())
-		{
-			Assert.True(clock.ElapsedMilliseconds < timeoutMs, "Timed out waiting for the UI.");
-			ui.Pump();
-			await Task.Delay(10);
-		}
-		ui.Pump();
-	}
-
 	[AvaloniaFact]
 	public async Task CostData_ImportInSettings_ThenPreviewAndApplyFromStructures()
 	{

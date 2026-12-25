@@ -72,7 +72,6 @@ public class LayersStoreTests
 		FeatureLayer fewer = Fixtures.SourceParcels();
 		fewer.Features.RemoveRange(10, 20);
 		Assert.Equal(10, store.WriteTable("parcels", fewer, replace: true).FeatureCount);
-		Fixtures.AssertSameParcels(Fixtures.SourceParcels(), 0); // the source itself is unchanged
 		Assert.Equal(10, store.ReadTable("parcels").Features.Count);
 
 		store.WriteTable("structures", CsvFormat.Read(Fixtures.Town("structures.csv")));

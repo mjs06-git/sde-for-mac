@@ -15,14 +15,6 @@ namespace Sde.App.Tests;
 /// <summary>Recently deleted, undo, statuses with locks and history, and restoring a backup, through the app.</summary>
 public class DataSafetyUiTests
 {
-	private static AssessmentEditorViewModel OpenRanch(UiSession ui)
-	{
-		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
-	}
-
 	private static TextFieldViewModel Text(AssessmentEditorViewModel e, string member) =>
 		e.Sections.SelectMany(s => s.AllFields).OfType<TextFieldViewModel>().First(f => f.Member == member);
 

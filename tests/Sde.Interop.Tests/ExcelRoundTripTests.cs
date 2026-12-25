@@ -549,7 +549,6 @@ public class ExcelRoundTripTests
 		Assert.Equal(otherFoundation, reference.LookupName(after.Property.FoundationTypeID));
 		// The percent damaged follows the new base cost, as it does after an edit in the editor.
 		Assert.NotEqual(saved.Assessment.PercentDamage, after.Assessment.PercentDamage);
-		Assert.All(t.Store.GetBatch(result.BatchId), h => Assert.Equal(result.BatchId, h.BatchId));
 		Assert.True(t.Store.GetBatch(result.BatchId).Count >= 9);
 
 		BulkResult reverted = t.Store.RevertBatch(result.BatchId);

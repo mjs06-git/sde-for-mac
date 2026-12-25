@@ -17,18 +17,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ConcurrencyUiTests
 {
-	private static AssessmentEditorViewModel OpenRanch(UiSession ui)
-	{
-		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
-	}
-
-	private static T Field<T>(AssessmentEditorViewModel e, string member)
-		where T : FieldViewModel =>
-		e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
-
 	/// <summary>Another program with the same database open (the AI assistant server, SDE on another Mac).</summary>
 	private static SdeStore OtherWriter(UiSession ui) => new SdeStore(SdeDatabase.Open(ui.Store.Database.FilePath));
 
@@ -138,7 +126,7 @@ public class ConcurrencyUiTests
 	{
 		using UiSession ui = new UiSession();
 		AssessmentFile older = SampleCases.RanchFlood(ui.Store);
-		AssessmentFile newer = ui.Store.CreateAssessment(older.Property.PropertyID, applyDefaults: false);
+		ui.Store.CreateAssessment(older.Property.PropertyID, applyDefaults: false);
 		ui.Main.OpenAssessment(older.Assessment.AssessmentID);
 		ui.Pump();
 
@@ -152,7 +140,6 @@ public class ConcurrencyUiTests
 		Field<TextFieldViewModel>(ui.Main.Editor, nameof(AssessmentRecord.InspectorName)).Text = "After";
 		ui.Main.Editor.Save();
 		Assert.Equal(39.7m, ui.Store.GetProperty(p.PropertyID).Latitude);
-		Assert.NotEqual(Guid.Empty, newer.Assessment.AssessmentID);
 	}
 
 	[AvaloniaFact]

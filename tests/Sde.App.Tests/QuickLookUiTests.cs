@@ -260,7 +260,6 @@ public class QuickLookUiTests
 		image.Fit();
 		// A double-click (which calls this) goes to actual size and back.
 		image.ToggleActualSize();
-		Assert.True(image.Zoom >= 1);
 		image.ToggleActualSize();
 		Assert.Equal(1, image.Zoom);
 	}

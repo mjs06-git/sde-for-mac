@@ -164,7 +164,7 @@ public class SubmissionFolderTests : IDisposable
 		var s = Sample();
 		SubmissionResult result = SubmissionFolder.Write(Store, Ids(s.Ranch, s.RanchAgain), Out, new SubmissionOptions { GeneratedOn = At, IncludeIncomplete = true, IncludePhotos = false });
 		Assert.Empty(result.Skipped);
-		Assert.Equal(new[] { $"123 River Street (inspected {DateTime.Today:yyyy-MM-dd}).pdf", "BLD-2026-00123 – 123 River Street (inspected 2026-09-21).pdf" },
+		Assert.Equal(new[] { $"123 River Street (inspected {s.RanchAgain.Assessment.DateofInspection:yyyy-MM-dd}).pdf", "BLD-2026-00123 – 123 River Street (inspected 2026-09-21).pdf" },
 			Directory.GetFiles(Path.Combine(result.Folder, "Reports")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 	}
 
