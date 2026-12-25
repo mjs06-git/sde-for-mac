@@ -237,6 +237,46 @@ public sealed class PlanningEditToolTests
 	}
 
 	[Fact]
+	public async Task Assign_to_team_sets_femas_team_name_on_a_structure_the_team_already_has()
+	{
+		await using McpSession s = await McpSession.StartAsync(allowEdits: true);
+		TeamRecord north = TestData.Team(s.Store, "North");
+		AssessmentFile a = TestData.Structure(s.Store, "1");
+		s.Store.AssignToTeam(new[] { a.Property.PropertyID }, north.TeamID);
+
+		JsonElement named = await s.CallOkAsync("assign_to_team", new { team = "North", structures = new[] { a.Id().ToString() }, alsoSetFemaTeamName = true });
+		Assert.Equal("North", s.Store.GetProperty(a.Property.PropertyID).TeamName);
+		Assert.Equal((0, 1), (named.Int("assigned"), named.Int("alreadyOnTeam")));
+		Assert.Contains("FEMA's Team name was set", named.Str("note"));
+		Assert.Equal("Set FEMA's Team name to North on 1 Sample", Assert.Single(AiAssistantSettings.RecentChanges(s.Store)).Summary);
+
+		// Revert puts the name back and leaves the structure with its team.
+		AiAssistantSettings.Revert(s.Store, named.Str("batchId"), "Tester");
+		Assert.Null(s.Store.GetProperty(a.Property.PropertyID).TeamName);
+		Assert.Equal(north.TeamID, Assert.Single(s.Store.GetAssignments()).TeamID);
+	}
+
+	[Fact]
+	public async Task Assign_to_team_is_not_refused_over_a_structure_whose_team_name_it_would_not_write()
+	{
+		await using McpSession s = await McpSession.StartAsync(allowEdits: true);
+		TeamRecord north = TestData.Team(s.Store, "North");
+		AssessmentFile a = TestData.Structure(s.Store, "1");
+		AssessmentFile b = TestData.Structure(s.Store, "2");
+		s.Store.AssignToTeam(new[] { a.Property.PropertyID }, north.TeamID, alsoSetFemaTeamName: true);
+		WorkPackages.CheckOut(s.Store, new[] { a.Id() }, Path.Combine(s.Db.Folder, "out" + WorkPackages.Extension), "Team 1");
+
+		// a is checked out, but it is already North's and already carries the name: only b is written.
+		JsonElement r = await s.CallOkAsync("assign_to_team", new { team = "North", structures = new[] { a.Id().ToString(), b.Id().ToString() }, alsoSetFemaTeamName = true });
+		Assert.Equal((1, 1), (r.Int("assigned"), r.Int("alreadyOnTeam")));
+		Assert.Equal("North", s.Store.GetProperty(b.Property.PropertyID).TeamName);
+
+		// A checked-out structure whose name would change is still refused.
+		TestData.Team(s.Store, "South");
+		Assert.Contains("checked out to Team 1", await s.CallErrorAsync("assign_to_team", new { team = "South", structures = new[] { a.Id().ToString() }, alsoSetFemaTeamName = true }));
+	}
+
+	[Fact]
 	public async Task Create_event_and_what_revert_does_with_it()
 	{
 		await using McpSession s = await McpSession.StartAsync(allowEdits: true);

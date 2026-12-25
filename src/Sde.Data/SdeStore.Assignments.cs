@@ -168,20 +168,19 @@ public sealed partial class SdeStore
 				continue;
 			}
 			AssignmentRecord a = TableMap<AssignmentRecord>.Select(c, "PropertyID = @pid AND EventID IS @eventId", new { pid, eventId }, tx).FirstOrDefault();
-			if (a != null && a.TeamID == teamId)
+			// A structure the team already has keeps its assignment as it is; FEMA's Team name is still set when asked for.
+			if (a == null || a.TeamID != teamId)
 			{
-				result.Add(a);
-				continue;
+				a ??= new AssignmentRecord { AssignmentID = Guid.NewGuid(), PropertyID = pid, EventID = eventId, ShortCode = NewShortCode(c, tx) };
+				a.TeamID = teamId;
+				a.AssignedOn = Clock();
+				a.AssignedBy = ctx.User ?? UserName;
+				a.DueDate = dueDate ?? a.DueDate;
+				a.RouteOrder = null;
+				a.Status = AssignmentStatuses.Assigned;
+				TableMap<AssignmentRecord>.Upsert(c, a, tx);
+				WriteEvent(c, tx, pid, null, "Assigned to " + team.Name, ctx);
 			}
-			a ??= new AssignmentRecord { AssignmentID = Guid.NewGuid(), PropertyID = pid, EventID = eventId, ShortCode = NewShortCode(c, tx) };
-			a.TeamID = teamId;
-			a.AssignedOn = Clock();
-			a.AssignedBy = ctx.User ?? UserName;
-			a.DueDate = dueDate ?? a.DueDate;
-			a.RouteOrder = null;
-			a.Status = AssignmentStatuses.Assigned;
-			TableMap<AssignmentRecord>.Upsert(c, a, tx);
-			WriteEvent(c, tx, pid, null, "Assigned to " + team.Name, ctx);
 			if (alsoSetFemaTeamName && p.TeamName != team.Name)
 			{
 				p.TeamName = team.Name;
