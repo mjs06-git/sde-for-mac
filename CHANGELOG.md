@@ -8,6 +8,9 @@ says so.
 
 - Add a folder of iPhone photos about six times faster. SDE converts several HEIC photos at a time
   ([#164](https://github.com/mjs06-git/sde-for-mac/pull/164)).
+- Match imported records by address on a street whose name starts with a unit word, such as Space Center Blvd, Lot St
+  or No Name Rd. These structures could not be matched before
+  ([#168](https://github.com/mjs06-git/sde-for-mac/pull/168)).
 - Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
   ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
 - Open the Review page's Checks tab without freezing. A check with many findings shows the first 50, and **Show 100
