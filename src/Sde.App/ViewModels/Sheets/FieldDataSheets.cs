@@ -510,29 +510,45 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 		SaveContext ctx = SaveContext.Batch(SaveVia.PhotoFolder, "Photos added from the folder " + FolderName);
 		JobOutcome<BulkResult> outcome = await _app.Writes.WriteAsync(ids, () => _app.Jobs.RunAsync("Attaching photos", (progress, ct) =>
 		{
-			List<AttachedPhoto> photos = new List<AttachedPhoto>();
+			// Each photo at its row's place, whichever is copied first; a gap is one that wasn't copied.
+			AttachedPhoto[] photos = new AttachedPhoto[chosen.Count];
+			int done = 0;
 			try
 			{
-				for (int i = 0; i < chosen.Count; i++)
+				// Several at a time: converting an iPhone photo takes a tenth of a second. When one fails or the job is
+				// stopped, this returns only after the copies under way have ended, so all of them are cleaned up.
+				Parallel.ForEachAsync(Enumerable.Range(0, chosen.Count), new ParallelOptions { MaxDegreeOfParallelism = PhotoConversion.AtOnce, CancellationToken = ct }, (i, _) =>
 				{
-					ct.ThrowIfCancellationRequested();
 					PhotoMatchRowViewModel row = chosen[i];
-					progress.Report(new JobProgress(i, chosen.Count, "Copying " + row.FileName));
+					lock (photos)
+					{
+						// One report at a time, so the count never goes back.
+						progress.Report(new JobProgress(done, chosen.Count, "Copying " + row.FileName));
+					}
 					Sde.Interop.Photos.PhotoInfo info = ReadDetails(row.Path);
 					string stored = PhotoConversion.Compatible(row.Path, temp);
-					AttachmentRecord a = store.ImportPhoto(row.AssessmentId!.Value, stored, Path.GetFileNameWithoutExtension(row.Path));
-					if (stored != row.Path)
+					AttachmentRecord a;
+					try
 					{
-						File.Delete(stored);
+						a = store.ImportPhoto(row.AssessmentId!.Value, stored, Path.GetFileNameWithoutExtension(row.Path));
 					}
-					photos.Add(new AttachedPhoto(row.AssessmentId.Value, a, new PhotoInfoRecord
+					finally
+					{
+						if (stored != row.Path)
+						{
+							File.Delete(stored);
+						}
+					}
+					photos[i] = new AttachedPhoto(row.AssessmentId.Value, a, new PhotoInfoRecord
 					{
 						TakenOn = info.TakenOn,
 						Latitude = info.Latitude,
 						Longitude = info.Longitude,
 						OriginalName = row.FileName,
-					}));
-				}
+					});
+					Interlocked.Increment(ref done);
+					return ValueTask.CompletedTask;
+				}).GetAwaiter().GetResult();
 				progress.Report(new JobProgress(chosen.Count, chosen.Count, "Saving"));
 				BulkResult result = store.AttachPhotos(photos, ctx);
 				DeleteCopies(store, photos.Where(p => result.Locked.Contains(p.AssessmentID)));
@@ -541,7 +557,7 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 			}
 			catch
 			{
-				DeleteCopies(store, photos);
+				DeleteCopies(store, photos.Where(p => p != null));
 				throw;
 			}
 		}, "Couldn't attach the photos"));

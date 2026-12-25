@@ -152,7 +152,7 @@ public sealed partial class AssessmentEditorViewModel
 			try
 			{
 				List<(AttachedPhoto Photo, string Error)> copied = await Task.Run(() =>
-					selected.Select(path => ImportPhoto(assessmentId, path)).ToList());
+					selected.AsParallel().AsOrdered().WithDegreeOfParallelism(PhotoConversion.AtOnce).Select(path => ImportPhoto(assessmentId, path)).ToList());
 				foreach (string error in copied.Where(x => x.Error != null).Select(x => x.Error))
 				{
 					_app.Dialogs.Notify("Photo not added", error, isError: true);

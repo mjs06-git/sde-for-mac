@@ -10,14 +10,15 @@ public static class PhotoConversion
 {
 	private static readonly string[] Convertible = { ".heic", ".heif" };
 
-	/// <summary>How long one conversion, or the wait for a turn, may take.</summary>
+	/// <summary>How long one conversion may take.</summary>
 	private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
 	/// <summary>
-	/// A few conversions at a time: the phone form converts on web-server threads, so many uploads at once mustn't
-	/// start many copies of sips.
+	/// How many photos a batch (a folder, or a pile dropped on the editor) copies and converts at a time: half the
+	/// Mac's cores, as sips keeps about one busy. The phone form has a limit of its own (two, in FieldServer), so
+	/// neither waits for the other.
 	/// </summary>
-	private static readonly SemaphoreSlim Slots = new SemaphoreSlim(2);
+	public static int AtOnce { get; } = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
 
 	/// <summary>
 	/// The file to store: <paramref name="path"/> itself, or a JPEG copy in <paramref name="tempFolder"/>.
@@ -36,40 +37,29 @@ public static class PhotoConversion
 		{
 			psi.ArgumentList.Add(a);
 		}
-		if (!Slots.Wait(Timeout))
+		using Process p = Process.Start(psi) ?? throw new IOException("Couldn't start sips to convert " + Path.GetFileName(path));
+		// Both streams are read as sips writes them, so neither can fill up and stall it, and the wait can time out.
+		Task<string> output = p.StandardOutput.ReadToEndAsync();
+		Task<string> error = p.StandardError.ReadToEndAsync();
+		if (!p.WaitForExit(Timeout))
 		{
-			throw new IOException($"Couldn't convert {Path.GetFileName(path)} to JPEG: the Mac is busy converting other photos. Try again.");
-		}
-		try
-		{
-			using Process p = Process.Start(psi) ?? throw new IOException("Couldn't start sips to convert " + Path.GetFileName(path));
-			// Both streams are read as sips writes them, so neither can fill up and stall it, and the wait can time out.
-			Task<string> output = p.StandardOutput.ReadToEndAsync();
-			Task<string> error = p.StandardError.ReadToEndAsync();
-			if (!p.WaitForExit(Timeout))
+			try
 			{
-				try
-				{
-					p.Kill(entireProcessTree: true);
-				}
-				catch (InvalidOperationException)
-				{
-					// It ended just now.
-				}
-				File.Delete(jpeg);
-				throw new IOException($"Couldn't convert {Path.GetFileName(path)} to JPEG: it took longer than a minute.");
+				p.Kill(entireProcessTree: true);
 			}
-			p.WaitForExit();
-			_ = output.Result;
-			if (p.ExitCode != 0 || !File.Exists(jpeg))
+			catch (InvalidOperationException)
 			{
-				throw new IOException($"Couldn't convert {Path.GetFileName(path)} to JPEG. {error.Result.Trim()}");
+				// It ended just now.
 			}
-			return jpeg;
+			File.Delete(jpeg);
+			throw new IOException($"Couldn't convert {Path.GetFileName(path)} to JPEG: it took longer than a minute.");
 		}
-		finally
+		p.WaitForExit();
+		_ = output.Result;
+		if (p.ExitCode != 0 || !File.Exists(jpeg))
 		{
-			Slots.Release();
+			throw new IOException($"Couldn't convert {Path.GetFileName(path)} to JPEG. {error.Result.Trim()}");
 		}
+		return jpeg;
 	}
 }

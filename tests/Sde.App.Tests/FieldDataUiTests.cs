@@ -10,6 +10,7 @@ using Sde.Core.Assessments;
 using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Interop.Photos;
 
 namespace Sde.App.Tests;
 
@@ -250,6 +251,72 @@ public class FieldDataUiTests
 		Assert.Equal(39.15001, ui.Store.GetPhotoInfo(gps.FileName).Latitude!.Value, 5);
 		Assert.Contains(ui.Store.GetHistory(ranch.Assessment.AssessmentID), h => h.Label == "Photos added from the folder Field photos" && h.Via == SaveVia.PhotoFolder);
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
+	}
+
+	/// <summary>The sheet for photos already matched, all of them to the one structure's assessment.</summary>
+	private static PhotoFolderSheetViewModel FolderSheet(UiSession ui, AssessmentFile f, string folder, params string[] photos)
+	{
+		PhotoMatchCandidate house = new PhotoMatchCandidate(f.Property.PropertyID, "123 River Street", null, null, null, null);
+		return new PhotoFolderSheetViewModel(ui.Services, folder, photos.Select(p => new PhotoMatch(p, house, "", null)).ToList(),
+			new Dictionary<Guid, Guid> { [f.Property.PropertyID] = f.Assessment.AssessmentID });
+	}
+
+	[AvaloniaFact]
+	public async Task PhotoFolder_CopiesSeveralAtOnce()
+	{
+		Assert.SkipUnless(OperatingSystem.IsMacOS(), "Uses named pipes, which only macOS refuses to copy.");
+		using UiSession ui = new UiSession();
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		string folder = Path.Combine(ui.Folder, "slow");
+		Directory.CreateDirectory(folder);
+		string first = Path.Combine(folder, "first.jpg");
+		string second = Path.Combine(folder, "second.jpg");
+		// Opening a pipe waits until the other end is opened too: the first photo is stuck while the second is read.
+		// (Pipes can't be copied, so the job itself then fails.)
+		Process.Start("mkfifo", new[] { first, second })!.WaitForExit();
+		static FileStream OtherEnd(string pipe) => new FileStream(pipe, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		Task attach = FolderSheet(ui, f, folder, first, second).AttachCommand.ExecuteAsync(null);
+		Task<FileStream> secondRead = Task.Run(() => OtherEnd(second), ct);
+		bool together = await Task.WhenAny(secondRead, Task.Delay(10000, ct)) == secondRead;
+		using FileStream firstRead = OtherEnd(first);
+		await Until(ui, () => attach.IsCompleted);
+		Assert.True(together, "The second photo waited for the first.");
+		(await secondRead).Dispose();
+	}
+
+	[AvaloniaFact]
+	public async Task PhotoFolder_OfIphonePhotos_KeepsTheRowsOrder_AndLeavesNoCopyWhenOneFails()
+	{
+		Assert.SkipUnless(OperatingSystem.IsMacOS(), "HEIC conversion uses macOS's sips.");
+		using UiSession ui = new UiSession();
+		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
+		int had = f.Attachments.Count;
+		string folder = Path.Combine(ui.Folder, "mixed");
+		string tag = Guid.NewGuid().ToString("N");
+		string jpeg = WritePhoto(folder, "z.jpg", SKColors.Tan);
+		string[] photos = Enumerable.Range(0, 12).Select(i => Path.Combine(folder, $"{tag}-{i}.heic")).ToArray();
+		Process.Start("/usr/bin/sips", new[] { "-s", "format", "heic", jpeg, "--out", photos[0] })!.WaitForExit();
+		foreach (string copy in photos.Skip(1))
+		{
+			File.Copy(photos[0], copy);
+		}
+		photos[4] = jpeg;   // needs no converting, so it is done before the ones above it
+		string[] Copies() => Directory.GetFiles(ui.Store.AttachmentsFolder);
+		string[] Temporary() => Directory.GetFiles(Path.Combine(Path.GetTempPath(), "sde-photos"), tag + "*");
+
+		await FolderSheet(ui, f, folder, photos).AttachCommand.ExecuteAsync(null);
+		List<AttachmentRecord> attached = ui.Store.LoadAssessment(f.Assessment.AssessmentID).Attachments.Skip(had).ToList();
+		Assert.Equal(photos.Select(Path.GetFileNameWithoutExtension), attached.Select(a => a.Description));
+		Assert.All(attached, a => Assert.EndsWith(".jpg", a.FileName));
+		Assert.Empty(Temporary());
+
+		string[] before = Copies();
+		File.WriteAllText(photos[8], "not a photo");
+		await FolderSheet(ui, f, folder, photos).AttachCommand.ExecuteAsync(null);
+		Assert.Contains($"Couldn't convert {tag}-8.heic to JPEG", Assert.Single(ui.Services.Errors.Shown).Details);
+		Assert.Equal(before.Order(), Copies().Order());
+		Assert.Empty(Temporary());
 	}
 
 	// ───────────── Online look-up ─────────────
