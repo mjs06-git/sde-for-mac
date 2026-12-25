@@ -25,6 +25,9 @@ says so.
 - Check backup ownership, map layers and referenced files before retiring older backups. If restoring fails, keep
   the original database and layers together for recovery
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#149](https://github.com/mjs06-git/sde-for-mac/pull/149)).
+- Write reports and submission folders with photos faster and with less memory. The two list reports make PDFs a fifth
+  of the size
+  ([#162](https://github.com/mjs06-git/sde-for-mac/pull/162)).
 - Keep edits made on separate Excel rows for the same structure. The import flags conflicting values, and undoing a
   batch recalculates assessments that share the restored structure details
   ([#144](https://github.com/mjs06-git/sde-for-mac/pull/144)).

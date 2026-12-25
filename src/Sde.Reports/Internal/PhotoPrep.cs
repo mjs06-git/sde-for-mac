@@ -52,7 +52,12 @@ internal static class PhotoPrep
 			canvas.SetMatrix(Orientation(origin, outW, outH));
 			decoded.SetImmutable();   // so the image shares the decoded pixels instead of copying them (about 48 MB for 12 MP)
 			using SKImage image = SKImage.FromBitmap(decoded);
-			canvas.DrawImage(image, SKRect.Create(0, 0, w, h), new SKSamplingOptions(SKCubicResampler.Mitchell));
+			// The cubic filter reads 4 pixels across. Shrinking further than that (a big PNG) would skip pixels and turn
+			// siding or shingles into stripes, so average first.
+			SKSamplingOptions sampling = decoded.Width > w * 4
+				? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+				: new SKSamplingOptions(SKCubicResampler.Mitchell);
+			canvas.DrawImage(image, SKRect.Create(0, 0, w, h), sampling);
 			canvas.ResetMatrix();
 			PhotoMarkupRenderer.Draw(canvas, markup, outW, outH);
 		}
