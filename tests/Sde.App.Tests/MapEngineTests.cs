@@ -20,11 +20,11 @@ namespace Sde.App.Tests;
 /// </summary>
 public class MapEngineTests
 {
-	private static void Click(UiSession ui, MapView view, Point onMap, RawInputModifiers modifiers = RawInputModifiers.None)
+	private static void Click(UiSession ui, MapView view, Point onMap)
 	{
 		Point p = MapTestSupport.InWindow(ui, view, onMap);
-		ui.Window.MouseDown(p, MouseButton.Left, modifiers);
-		ui.Window.MouseUp(p, MouseButton.Left, modifiers);
+		ui.Window.MouseDown(p, MouseButton.Left);
+		ui.Window.MouseUp(p, MouseButton.Left);
 		ui.Pump();
 	}
 
@@ -165,7 +165,6 @@ public class MapEngineTests
 		using UiSession ui = new UiSession();
 		MapTestSupport.SetUpPlaces(ui);
 		MapView view = MapTestSupport.ShowMap(ui);
-		ui.Main.Map.Visible.First();
 		Point a = view.Map.ToScreen(39.1031, -84.5120);
 		Point b = view.Map.ToScreen(39.1100, -84.5000);
 		double lat = view.Map.CenterLatitude;

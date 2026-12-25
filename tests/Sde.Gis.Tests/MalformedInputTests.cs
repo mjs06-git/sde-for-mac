@@ -25,24 +25,12 @@ public class MalformedInputTests
 	[Fact]
 	public void Shapefile_CutShort_IsRefused()
 	{
-		string shp = Fixtures.Town("parcels-stateplane.shp");
-		string folder = Path.Combine(Path.GetTempPath(), "sde-cut-" + Guid.NewGuid().ToString("N"));
-		Directory.CreateDirectory(folder);
-		try
-		{
-			foreach (string part in Directory.GetFiles(Path.GetDirectoryName(shp), "parcels-stateplane.*"))
-			{
-				File.Copy(part, Path.Combine(folder, Path.GetFileName(part)));
-			}
-			string copy = Path.Combine(folder, "parcels-stateplane.shp");
-			byte[] bytes = File.ReadAllBytes(copy);
-			File.WriteAllBytes(copy, bytes[..(bytes.Length / 2)]);
-			Assert.Contains("cut short", Assert.Throws<GisException>(() => ShapefileFormat.Read(copy)).Message);
-		}
-		finally
-		{
-			Directory.Delete(folder, recursive: true);
-		}
+		using TempFolder temp = new TempFolder();
+		temp.CopyTown("parcels-stateplane", ".shp", ".shx", ".dbf", ".prj", ".cpg");
+		string copy = temp.Path("parcels-stateplane.shp");
+		byte[] bytes = File.ReadAllBytes(copy);
+		File.WriteAllBytes(copy, bytes[..(bytes.Length / 2)]);
+		Assert.Contains("cut short", Assert.Throws<GisException>(() => ShapefileFormat.Read(copy)).Message);
 	}
 
 	[Theory]

@@ -26,10 +26,7 @@ public class QuickLookUiTests
 	/// <summary>The first sample with three made-up photos, on the Photos and notes step.</summary>
 	private static async Task<(UiSession Ui, AssessmentEditorViewModel Editor)> WithPhotos(ThemeVariant theme = null)
 	{
-		UiSession ui = new UiSession(theme);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		UiSession ui = WithSamples(theme);
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value);
 		ui.Pump();
 		AssessmentEditorViewModel e = ui.Main.Editor;

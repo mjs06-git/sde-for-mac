@@ -8,7 +8,7 @@ using Sde.Gis.Styles;
 namespace Sde.App.Tests;
 
 /// <summary>
-/// Loopback server behind the Option B native WKWebView map: strict token/host checks, bundled offline MapLibre
+/// Loopback server behind the native WKWebView map: strict token/host checks, bundled offline MapLibre
 /// assets, TileCache tile proxying, and styled GeoJSON feature-layer streaming.
 /// </summary>
 public class MapWebServerTests
@@ -20,15 +20,12 @@ public class MapWebServerTests
 		await using MapWebServer server = await MapWebServer.StartAsync();
 		using HttpClient client = new();
 
-		// No token -> 403
 		using HttpResponseMessage noToken = await client.GetAsync(server.BaseUrl + "/", ct);
 		Assert.Equal(HttpStatusCode.Forbidden, noToken.StatusCode);
 
-		// Wrong token -> 403
 		using HttpResponseMessage badToken = await client.GetAsync(server.BaseUrl + "/wrong/", ct);
 		Assert.Equal(HttpStatusCode.Forbidden, badToken.StatusCode);
 
-		// Valid entry URL -> 200 HTML
 		using HttpResponseMessage html = await client.GetAsync(server.EntryUrl, ct);
 		Assert.Equal(HttpStatusCode.OK, html.StatusCode);
 		string body = await html.Content.ReadAsStringAsync(ct);
@@ -38,7 +35,6 @@ public class MapWebServerTests
 		Assert.Equal(MapWebServer.ContentSecurityPolicy, string.Join(";", html.Headers.GetValues("Content-Security-Policy")));
 		Assert.Equal("nosniff", Assert.Single(html.Headers.GetValues("X-Content-Type-Options")));
 
-		// Valid token prefix serves bundled MapLibre, HUD, map script, styles and Public Sans fonts
 		foreach (string path in new[] { "maplibre-gl.js", "maplibre-gl.css", "errors.js", "edit.js", "hud.js", "map.js", "map.css", "fonts/PublicSans-Regular.ttf", "fonts/PublicSans-SemiBold.ttf" })
 		{
 			using HttpResponseMessage res = await client.GetAsync($"{server.EntryUrl}{path}", ct);
@@ -75,7 +71,6 @@ public class MapWebServerTests
 
 			using HttpClient client = new();
 
-			// Tile proxy hits our fake TileCache downloader and returns image/png
 			using HttpResponseMessage tile = await client.GetAsync($"{server.EntryUrl}tiles/usgs-topo/12/1086/1566", ct);
 			Assert.Equal(HttpStatusCode.OK, tile.StatusCode);
 			Assert.Equal("image/png", tile.Content.Headers.ContentType?.MediaType);
@@ -89,7 +84,6 @@ public class MapWebServerTests
 			Assert.Equal(fakePng, await old.Content.ReadAsByteArrayAsync(ct));
 			Assert.True(old.Headers.CacheControl?.NoCache);
 
-			// Feature layer GeoJSON includes resolved style and selection flags
 			FeatureLayer fl = new("flood", GeometryKind.Point);
 			fl.AddField("Zone", FieldType.Text);
 			Feature feat = fl.AddFeature(new Point(-84.512, 39.103), id: 42);

@@ -47,13 +47,7 @@ public class MapPrintTests
 			ui.Dialogs.Answers.Enqueue(pdf);
 			FakeTiles.Forget();
 			sheet.PrintCommand.Execute(null);
-			Stopwatch clock = Stopwatch.StartNew();
-			while (!printing.IsCompleted && clock.ElapsedMilliseconds < 30000)
-			{
-				ui.Pump();
-				Thread.Sleep(10);
-			}
-			await printing;
+			await OfflineAreaTests.Finish(ui, printing);
 
 			Assert.True(File.Exists(pdf), map.Message + " | " + string.Join("; ", ui.Dialogs.Notifications));
 			Assert.Contains(pdf, ui.Dialogs.Opened);
@@ -226,12 +220,7 @@ public class MapPrintTests
 			MapTestSupport.Settle(ui, view);
 			string pdf = Path.Combine(ui.Folder, "map.pdf");
 			Task<MapPrintImage> printing = map.PrintToAsync(new PrintMapSheetViewModel.Result("Mill Creek: flood damage", true), pdf);
-			Stopwatch clock = Stopwatch.StartNew();
-			while (!printing.IsCompleted && clock.ElapsedMilliseconds < 30000)
-			{
-				ui.Pump();
-				Thread.Sleep(10);
-			}
+			await OfflineAreaTests.Finish(ui, printing);
 			MapPrintImage image = await printing;
 			Assert.True(image != null, string.Join("\n", Directory.Exists(Path.Combine(ui.Folder, "Logs")) ? Directory.GetFiles(Path.Combine(ui.Folder, "Logs")).Select(File.ReadAllText) : new[] { "no logs" }));
 			bool forDocs = OperatingSystem.IsMacOS() || Environment.GetEnvironmentVariable("SDE_WRITE_SCREENSHOTS") == "1";

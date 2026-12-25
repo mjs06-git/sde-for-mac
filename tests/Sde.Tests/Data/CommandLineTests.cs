@@ -10,7 +10,6 @@ namespace Sde.Tests.Data;
 [Collection("CommandLine")]
 public class CommandLineTests
 {
-	/// <summary>Runs sde with <paramref name="args"/> and returns its exit code with what it printed.</summary>
 	internal static (int Code, string Output, string Errors) Run(params string[] args) => Capture(() => Program.Main(args));
 
 	internal static (int Code, string Output, string Errors) Capture(Func<int> command)

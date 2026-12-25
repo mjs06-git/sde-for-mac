@@ -139,7 +139,7 @@ public sealed class UiSession : IDisposable
 	public string Folder => _db.Folder;
 
 	/// <summary>Run layout and bindings even when a test deliberately holds a background read open.</summary>
-	public void PumpLayout()
+	public static void PumpLayout()
 	{
 		for (int i = 0; i < 3; i++)
 		{
@@ -214,6 +214,10 @@ internal static class UiSteps
 	/// <summary>The editor's field for a record's member.</summary>
 	public static T Field<T>(AssessmentEditorViewModel e, string member) where T : FieldViewModel =>
 		e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
+
+	/// <summary>The assessment of the first structure listed whose address starts with this.</summary>
+	public static Guid Row(UiSession ui, string addressStart) =>
+		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
 
 	/// <summary>The control with this name, on screen or not.</summary>
 	public static T Named<T>(UiSession ui, string name) where T : Control =>

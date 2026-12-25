@@ -26,8 +26,7 @@ public class EditorBehaviourTests
 		Assert.Equal("75.0%", e.PercentText);
 		Assert.Equal(ResultState.Substantial, e.State);
 
-		// Raise the base cost: the building is worth more, so the same damage is a smaller share... and so is the damage. Ratio unchanged.
-		// Instead lower the damage: make HVAC undamaged.
+		// An element's damage, because a higher base cost raises the damage with it and leaves the percent unchanged.
 		ElementRowViewModel hvac = e.Elements.Single(x => x.Name == "HVAC");
 		hvac.UserDamage = 0;
 		Assert.NotEqual("75.0%", e.PercentText);

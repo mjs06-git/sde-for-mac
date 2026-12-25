@@ -19,18 +19,23 @@ internal static class Fixtures
 	/// <summary>The largest distance between two shapes (discrete Hausdorff), in their units.</summary>
 	public static double Distance(Geometry a, Geometry b) => DiscreteHausdorffDistance.Distance(a, b);
 
+	public static Polygon Square(double x, double y, double size) => GisSetup.Factory.CreatePolygon(new[]
+	{
+		new Coordinate(x, y), new Coordinate(x + size, y), new Coordinate(x + size, y + size), new Coordinate(x, y + size), new Coordinate(x, y),
+	});
+
 	/// <summary>Asserts that every parcel in <paramref name="layer"/> has the source parcel's shape to within <paramref name="degrees"/>.</summary>
-	public static void AssertSameParcels(FeatureLayer layer, double degrees = 1e-7, string idField = "parcel_id")
+	public static void AssertSameParcels(FeatureLayer layer, double degrees)
 	{
 		FeatureLayer source = SourceParcels();
 		Assert.Equal(source.Features.Count, layer.Features.Count);
 		Dictionary<string, Feature> byId = source.Features.ToDictionary(f => (string)f["parcel_id"]);
 		foreach (Feature f in layer.Features)
 		{
-			Feature expected = byId[(string)f[idField]];
+			Feature expected = byId[(string)f["parcel_id"]];
 			Assert.NotNull(f.Geometry);
 			double d = Distance(expected.Geometry, f.Geometry);
-			Assert.True(d <= degrees, $"{f[idField]} is {d} degrees from the source.");
+			Assert.True(d <= degrees, $"{f["parcel_id"]} is {d} degrees from the source.");
 			Assert.Equal(expected.Geometry.NumGeometries, f.Geometry.NumGeometries);
 			Assert.Equal(((Polygon)expected.Geometry.GetGeometryN(0)).NumInteriorRings, ((Polygon)f.Geometry.GetGeometryN(0)).NumInteriorRings);
 		}

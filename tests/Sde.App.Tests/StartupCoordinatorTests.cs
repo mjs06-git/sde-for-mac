@@ -68,10 +68,7 @@ public class StartupCoordinatorTests
 	[AvaloniaFact]
 	public async Task ColdLinkWinsOverSavedPlaceAndOptionalSheets()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		Guid id = ui.Main.Structures.Rows.First().Summary.PropertyID;
 		ui.Services.Settings.SetPlace(ui.Store.Database.FilePath, new PlaceState { Page = nameof(Page.Review) });
 		int optional = 0;
@@ -87,10 +84,7 @@ public class StartupCoordinatorTests
 	[AvaloniaFact]
 	public async Task ActivationDuringCrashRecoveryWaitsAndPreventsReopen()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		Guid id = ui.Main.Structures.Rows.First().Summary.PropertyID;
 		ui.Services.Settings.SetPlace(ui.Store.Database.FilePath, new PlaceState { Page = nameof(Page.Review) });
 		StartupCoordinator startup = new StartupCoordinator(ui.Main.OpenExternalAsync,

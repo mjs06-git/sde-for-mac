@@ -21,9 +21,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class ReviewUiTests
 {
-	private static Guid Row(UiSession ui, string addressStart) =>
-		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
-
 	private static ReviewViewModel ShowReview(UiSession ui)
 	{
 		ui.Main.ShowCommand.Execute(Page.Review);
@@ -62,7 +59,7 @@ public class ReviewUiTests
 		ErrorState error;
 		try
 		{
-			ui.PumpLayout(); // Pump would wait for the very read we're holding open.
+			UiSession.PumpLayout(); // Pump would wait for the very read we're holding open.
 			skeleton = ui.Window.GetVisualDescendants().OfType<SkeletonRows>().Single();
 			error = ui.Window.GetVisualDescendants().OfType<ErrorState>().Single(e => e.Title.StartsWith("Couldn't Read the Review", StringComparison.Ordinal));
 			Assert.True(ui.Main.Review.IsLoading);
@@ -112,7 +109,7 @@ public class ReviewUiTests
 		};
 		ui.Store.SetStatus(mill, AssessmentStatus.Reviewed);
 		ui.Services.RaiseDataChanged();
-		ui.PumpLayout(); // Pump would wait for the very read we're holding open.
+		UiSession.PumpLayout(); // Pump would wait for the very read we're holding open.
 		Assert.False(onUiThread);
 		Assert.True(r.IsLoading);
 		Assert.Equal(rows, r.Rows.Count);

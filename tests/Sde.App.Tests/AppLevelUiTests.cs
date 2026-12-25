@@ -275,31 +275,21 @@ public class AppLevelUiTests
 		using UiSession ui = new UiSession();
 		string hash = Convert.ToHexString(SHA256.HashData(ZipBytes)).ToLowerInvariant();
 		UpdateSheetViewModel sheet = Check(ui, ReleaseWithFiles(hash, out string zipName));
-		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
-		try
-		{
-			sheet.PrimaryCommand.Execute(null);
-			Wait(ui, () => !sheet.IsDownloading);
+		sheet.DownloadFolder = Path.Combine(ui.Folder, "update");
+		sheet.PrimaryCommand.Execute(null);
+		Wait(ui, () => !sheet.IsDownloading);
 
-			Assert.True(sheet.IsDownloaded);
-			Assert.Equal("SDE 3.5.1 was downloaded and checked", sheet.Headline);
-			Assert.Contains("matched the release's SHA256SUMS", sheet.Detail);
-			Assert.Contains("shown in Finder", sheet.Detail);
-			Assert.Contains("If macOS says it can't check SDE for malicious software", sheet.OpeningNote);
-			Assert.Contains("Open Anyway", sheet.OpeningNote);
-			string saved = Path.Combine(sheet.DownloadFolder, zipName);
-			Assert.Equal(ZipBytes, File.ReadAllBytes(saved));
-			Assert.Equal("reveal:" + saved, ui.Dialogs.Opened.Last());
-			Assert.True(sheet.IsDoneButton);
-			ui.Snapshot("94d-update-downloaded");
-		}
-		finally
-		{
-			if (Directory.Exists(sheet.DownloadFolder))
-			{
-				Directory.Delete(sheet.DownloadFolder, true);
-			}
-		}
+		Assert.True(sheet.IsDownloaded);
+		Assert.Equal("SDE 3.5.1 was downloaded and checked", sheet.Headline);
+		Assert.Contains("matched the release's SHA256SUMS", sheet.Detail);
+		Assert.Contains("shown in Finder", sheet.Detail);
+		Assert.Contains("If macOS says it can't check SDE for malicious software", sheet.OpeningNote);
+		Assert.Contains("Open Anyway", sheet.OpeningNote);
+		string saved = Path.Combine(sheet.DownloadFolder, zipName);
+		Assert.Equal(ZipBytes, File.ReadAllBytes(saved));
+		Assert.Equal("reveal:" + saved, ui.Dialogs.Opened.Last());
+		Assert.True(sheet.IsDoneButton);
+		ui.Snapshot("94d-update-downloaded");
 	}
 
 	[AvaloniaFact]
@@ -307,28 +297,18 @@ public class AppLevelUiTests
 	{
 		using UiSession ui = new UiSession();
 		UpdateSheetViewModel sheet = Check(ui, ReleaseWithFiles(new string('0', 64), out _));
-		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
-		try
-		{
-			sheet.PrimaryCommand.Execute(null);
-			Wait(ui, () => !sheet.IsDownloading);
+		sheet.DownloadFolder = Path.Combine(ui.Folder, "update");
+		sheet.PrimaryCommand.Execute(null);
+		Wait(ui, () => !sheet.IsDownloading);
 
-			Assert.True(sheet.IsDownloadFailed);
-			Assert.Equal("SDE wasn't downloaded", sheet.Headline);
-			Assert.Contains("did not match the checksum", sheet.Detail);
-			Assert.Equal("Try Again", sheet.PrimaryText);
-			Assert.True(sheet.IsOffering);
-			Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
-			Assert.DoesNotContain(ui.Dialogs.Opened, o => o.StartsWith("reveal:"));
-			ui.Snapshot("94e-update-download-failed");
-		}
-		finally
-		{
-			if (Directory.Exists(sheet.DownloadFolder))
-			{
-				Directory.Delete(sheet.DownloadFolder, true);
-			}
-		}
+		Assert.True(sheet.IsDownloadFailed);
+		Assert.Equal("SDE wasn't downloaded", sheet.Headline);
+		Assert.Contains("did not match the checksum", sheet.Detail);
+		Assert.Equal("Try Again", sheet.PrimaryText);
+		Assert.True(sheet.IsOffering);
+		Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
+		Assert.DoesNotContain(ui.Dialogs.Opened, o => o.StartsWith("reveal:"));
+		ui.Snapshot("94e-update-download-failed");
 	}
 
 	[AvaloniaFact]
@@ -339,28 +319,18 @@ public class AppLevelUiTests
 		TaskCompletionSource<HttpResponseMessage> never = new TaskCompletionSource<HttpResponseMessage>();
 		GitHubFake github = new GitHubFake(request => request.RequestUri.AbsolutePath.EndsWith(".zip") ? never.Task : inner.Answer(request));
 		UpdateSheetViewModel sheet = Check(ui, github);
-		sheet.DownloadFolder = Path.Combine(Path.GetTempPath(), "sde-update-ui-" + Guid.NewGuid().ToString("N"));
-		try
-		{
-			sheet.PrimaryCommand.Execute(null);
-			Wait(ui, () => github.Requests >= 3);
-			Assert.True(sheet.IsDownloading);
-			Assert.Equal("Downloading SDE 3.5.1…", sheet.Headline);
+		sheet.DownloadFolder = Path.Combine(ui.Folder, "update");
+		sheet.PrimaryCommand.Execute(null);
+		Wait(ui, () => github.Requests >= 3);
+		Assert.True(sheet.IsDownloading);
+		Assert.Equal("Downloading SDE 3.5.1…", sheet.Headline);
 
-			sheet.StopDownloadCommand.Execute(null);
-			never.TrySetCanceled();   // this fake handler ignores the cancel token, as the network would not
-			Wait(ui, () => !sheet.IsDownloading);
-			Assert.True(sheet.IsDownloadFailed);
-			Assert.Contains("cancelled", sheet.Detail);
-			Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
-		}
-		finally
-		{
-			if (Directory.Exists(sheet.DownloadFolder))
-			{
-				Directory.Delete(sheet.DownloadFolder, true);
-			}
-		}
+		sheet.StopDownloadCommand.Execute(null);
+		never.TrySetCanceled();   // this fake handler ignores the cancel token, as the network would not
+		Wait(ui, () => !sheet.IsDownloading);
+		Assert.True(sheet.IsDownloadFailed);
+		Assert.Contains("cancelled", sheet.Detail);
+		Assert.Empty(Directory.GetFileSystemEntries(sheet.DownloadFolder));
 	}
 
 	[AvaloniaTheory]
@@ -410,11 +380,7 @@ public class AppLevelUiTests
 		Assert.True(sheet.IsFailed);
 		Assert.Contains("Couldn't reach GitHub", sheet.Detail);
 		sheet.PrimaryCommand.Execute(null);
-		for (int i = 0; i < 200 && github.Requests < 2; i++)
-		{
-			ui.Pump();
-			Thread.Sleep(5);
-		}
+		Wait(ui, () => github.Requests >= 2);
 		Assert.Equal(2, github.Requests);
 	}
 
@@ -453,11 +419,8 @@ public class AppLevelUiTests
 			MainViewModel main = new MainViewModel(services);
 			window = new MainWindow { DataContext = main, Width = 1440, Height = 900 };
 			window.Show();
-			for (int i = 0; i < 5; i++)
-			{
-				Dispatcher.UIThread.RunJobs();
-				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-			}
+			UiSession.PumpLayout();
+			UiSession.PumpLayout();
 			_ = main.ShowWhatsNewIfUpdated("3.5.0", isFirstRun: false);
 			_ = main.ShowSetupChecklistIfEmpty();
 			_ = main.ShowWhatsNewIfUpdated();

@@ -15,10 +15,7 @@ public class DocumentsUiTests
 {
 	private static (UiSession Ui, AssessmentEditorViewModel Editor) WithEditor(ThemeVariant theme = null)
 	{
-		UiSession ui = new UiSession(theme);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		UiSession ui = WithSamples(theme);
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value);
 		ui.Pump();
 		return (ui, ui.Main.Editor);

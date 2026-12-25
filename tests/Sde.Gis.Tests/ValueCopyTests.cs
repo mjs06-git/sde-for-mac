@@ -12,27 +12,22 @@ public class ValueCopyTests
 {
 	private static readonly GeometryFactory F = GisSetup.Factory;
 
-	private static Polygon Square(double x, double y, double size) => F.CreatePolygon(new[]
-	{
-		new Coordinate(x, y), new Coordinate(x + size, y), new Coordinate(x + size, y + size), new Coordinate(x, y + size), new Coordinate(x, y),
-	});
-
 	private static FeatureLayer Zones()
 	{
 		FeatureLayer zones = new FeatureLayer("zones", GeometryKind.Polygon);
 		zones.AddField("FLD_ZONE", FieldType.Text);
 		zones.AddField("DFIRM_ID", FieldType.Text);
 		zones.AddField("STATIC_BFE", FieldType.Real);
-		Feature ae = zones.AddFeature(Square(0, 0, 10), 1);
+		Feature ae = zones.AddFeature(Fixtures.Square(0, 0, 10), 1);
 		ae["FLD_ZONE"] = "AE";
 		ae["DFIRM_ID"] = "39113C";
 		ae["STATIC_BFE"] = 742.5;
-		Feature a12 = zones.AddFeature(Square(10, 0, 10), 2);
+		Feature a12 = zones.AddFeature(Fixtures.Square(10, 0, 10), 2);
 		a12["FLD_ZONE"] = "A12";
-		Feature x = zones.AddFeature(Square(2, 2, 2), 3);
+		Feature x = zones.AddFeature(Fixtures.Square(2, 2, 2), 3);
 		x["FLD_ZONE"] = "X";
 		x["STATIC_BFE"] = -9999.0;
-		Feature odd = zones.AddFeature(Square(20, 0, 10), 4);
+		Feature odd = zones.AddFeature(Fixtures.Square(20, 0, 10), 4);
 		odd["FLD_ZONE"] = "AREA NOT INCLUDED";
 		return zones;
 	}
