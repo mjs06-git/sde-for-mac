@@ -159,6 +159,12 @@ public class TagTests
 		ILookup<Guid, TagRecord> many = t.Store.GetTagsForMany(new[] { a.PropertyID, b.PropertyID, c.PropertyID });
 		Assert.Equal(new[] { "Revisit", "Owner called" }, many[a.PropertyID].Select(x => x.Name));
 		Assert.Empty(many[b.PropertyID]);
+		// Asking for many structures reads the whole table; the answer still holds only the ones asked for.
+		t.Store.AddTag(called.TagID, new[] { c.PropertyID });
+		ILookup<Guid, TagRecord> most = t.Store.GetTagsForMany(Enumerable.Range(0, 501).Select(_ => Guid.NewGuid()).Append(a.PropertyID));
+		Assert.Equal(a.PropertyID, Assert.Single(most).Key);
+		Assert.Equal(new[] { "Revisit", "Owner called" }, most[a.PropertyID].Select(x => x.Name));
+		t.Store.RemoveTag(called.TagID, new[] { c.PropertyID });
 		Dictionary<long, int> counts = t.Store.GetTagCounts();
 		Assert.Equal(1, counts[revisit.TagID]);
 		Assert.Equal(1, counts[called.TagID]);

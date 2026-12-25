@@ -142,23 +142,17 @@ public sealed partial class SdeStore
 	/// </summary>
 	public ILookup<Guid, TagRecord> GetTagsForMany(IEnumerable<Guid> propertyIds)
 	{
-		List<string> ids = propertyIds.Distinct().Select(g => g.ToString("D")).ToList();
+		HashSet<Guid> ids = propertyIds.ToHashSet();
 		return Database.Read(c =>
 		{
 			Dictionary<long, TagRecord> tags = TableMap<TagRecord>.Select(c).ToDictionary(t => t.TagID);
-			List<(Guid PropertyID, TagRecord Tag)> pairs = new List<(Guid, TagRecord)>();
-			// IDs go as text, in chunks well under SQLite's limit on parameters.
-			foreach (string[] chunk in ids.Chunk(500))
-			{
-				foreach (PropertyTagRecord pt in c.Query<PropertyTagRecord>("SELECT PropertyID, TagID FROM PropertyTag WHERE PropertyID IN @chunk", new { chunk }))
-				{
-					if (tags.TryGetValue(pt.TagID, out TagRecord tag))
-					{
-						pairs.Add((pt.PropertyID, tag));
-					}
-				}
-			}
-			return pairs
+			// A few IDs are looked up (as text). For more, one read of the whole table costs less than looking each one up,
+			// and next to nothing when no structure has a tag.
+			IEnumerable<PropertyTagRecord> stored = ids.Count <= 500
+				? c.Query<PropertyTagRecord>("SELECT PropertyID, TagID FROM PropertyTag WHERE PropertyID IN @text", new { text = IdText(ids) })
+				: TableMap<PropertyTagRecord>.Select(c).Where(pt => ids.Contains(pt.PropertyID));
+			return stored
+				.Where(pt => tags.ContainsKey(pt.TagID)).Select(pt => (pt.PropertyID, Tag: tags[pt.TagID]))
 				.OrderBy(p => p.Tag.SortOrder ?? int.MaxValue).ThenBy(p => p.Tag.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Tag.TagID)
 				.ToLookup(p => p.PropertyID, p => p.Tag);
 		});

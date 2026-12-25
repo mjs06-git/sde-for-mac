@@ -1,3 +1,4 @@
+using Dapper;
 using Sde.Core.Assessments;
 using Sde.Core.Improvements;
 using Sde.Data;
@@ -24,6 +25,28 @@ public class OfficeStoreTests
 		Assert.Equal(ranch.Assessment.AssessmentID, Assert.Single(t.Store.ActiveAssessmentStatuses()).Key);
 		t.Store.TrashProperty(ranch.Property.PropertyID);
 		Assert.Empty(t.Store.ActiveAssessmentStatuses());
+	}
+
+	/// <summary>The sidebar's count is the one the statuses read one by one give, whatever text a status holds.</summary>
+	[Fact]
+	public void CountAssessmentsWaiting_MatchesTheStatuses()
+	{
+		using TempDatabase t = new TempDatabase();
+		Assert.Equal(0, t.Store.CountAssessmentsWaiting());
+		foreach (string status in new[] { null, "Draft", "Reviewed", "reviewed", "Final", "final", "LetterSent", "Appeal", "2", "1", "Unknown" })
+		{
+			Guid id = SampleCases.RanchFlood(t.Store).Assessment.AssessmentID;
+			if (status != null)
+			{
+				t.Store.SetStatus(id, AssessmentStatus.Reviewed);
+				t.Database.InTransaction((c, tx) => c.Execute("UPDATE AssessmentStatus SET Status = @status WHERE AssessmentID = @id", new { status, id }, tx));
+			}
+		}
+		t.Store.TrashAssessment(SampleCases.RanchFlood(t.Store).Assessment.AssessmentID);
+		t.Store.TrashProperty(SampleCases.RanchFlood(t.Store).Property.PropertyID);
+
+		Assert.Equal(6, t.Store.CountAssessmentsWaiting());
+		Assert.Equal(t.Store.ActiveAssessmentStatuses().Count(s => s.Value is AssessmentStatus.Draft or AssessmentStatus.Reviewed), t.Store.CountAssessmentsWaiting());
 	}
 
 	[Fact]
