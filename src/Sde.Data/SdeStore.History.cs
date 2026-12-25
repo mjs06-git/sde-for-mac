@@ -75,7 +75,7 @@ public sealed partial class SdeStore
 			return GetStamp(c, tx, id, before.Property.PropertyID);
 		}
 
-		SaveAssessment(c, tx, file, propertyChanged);
+		SaveAssessment(c, tx, file, propertyChanged, before);
 		Guid propertyId = file.Property.PropertyID;
 		Guid assessmentId = file.Assessment.AssessmentID;
 		if (shapesChanged)
