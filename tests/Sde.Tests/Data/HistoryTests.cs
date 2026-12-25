@@ -297,6 +297,39 @@ public class HistoryTests
 	}
 
 	[Fact]
+	public void OverwriteImport_RecordsTheStructureFieldsItChanges_AndSaysSoForAFinalAssessment()
+	{
+		(TempDatabase t, _, AssessmentFile f) = Setup();
+		using TempDatabase _db = t;
+		Guid id = f.Assessment.AssessmentID;
+		Guid structure = f.Property.PropertyID;
+		string street = f.Property.StreetName;
+		ExchangeService x = new ExchangeService(t.Store);
+		SdeDataset data = x.ReadDataset();
+
+		// Not locked: the assessment is replaced, and the structure's new street name is in edit history.
+		data.Properties.Single().StreetName = "First Changed Rd";
+		ImportResult first = x.Import(data, null, ExistingRecordAction.Overwrite, "office copy");
+		Assert.Equal((1, 1), (first.PropertiesUpdated, first.AssessmentsUpdated));
+		EditHistoryRecord change = Assert.Single(t.Store.GetPropertyHistory(structure), h => h.Field == "Property.StreetName");
+		Assert.Equal((street, "First Changed Rd", SaveVia.Import), (change.OldValue, change.NewValue, change.Via));
+		Assert.Single(t.Store.GetHistory(id), h => h.Label == "Imported from office copy");
+
+		// Final: the assessment stays, the structure's own fields are not locked, and both the history and the warning say so.
+		t.Store.SetStatus(id, AssessmentStatus.Final);
+		data.Properties.Single().StreetName = "Second Changed Rd";
+		ImportResult second = x.Import(data, null, ExistingRecordAction.Overwrite, "office copy");
+		Assert.Equal(0, second.AssessmentsUpdated);
+		Assert.Equal("Second Changed Rd", t.Store.GetProperty(structure).StreetName);
+		Assert.Contains(t.Store.GetPropertyHistory(structure), h => h.Field == "Property.StreetName" && h.NewValue == "Second Changed Rd");
+		Assert.Contains(second.Warnings, w => w.Contains("Final") && w.Contains("structure"));
+
+		// Undoing the import puts the street name back.
+		t.Store.RevertBatch(t.Store.GetPropertyHistory(structure).First(h => h.NewValue == "Second Changed Rd").BatchId);
+		Assert.Equal("First Changed Rd", t.Store.GetProperty(structure).StreetName);
+	}
+
+	[Fact]
 	public void Settings_AndSavedViews_RoundTrip()
 	{
 		using TempDatabase t = new TempDatabase();

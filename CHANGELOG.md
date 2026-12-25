@@ -16,6 +16,9 @@ says so.
 - Open the Review page's Checks tab without freezing. A check with many findings shows the first 50, and **Show 100
   More** adds the next ones
   ([#160](https://github.com/mjs06-git/sde-for-mac/pull/160)).
+- Record the structure fields an overwrite import changes in edit history, so undoing the import puts them back. The
+  warning for a Final or checked-out assessment that was not replaced now says when its structure was updated
+  ([#169](https://github.com/mjs06-git/sde-for-mac/pull/169)).
 - Save each event archive in its own folder. Archives keep the selected event's assignments, and storage cleanup
   protects photos and documents still in use by another database in the same folder
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143)).
