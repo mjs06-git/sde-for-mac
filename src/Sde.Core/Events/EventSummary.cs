@@ -261,12 +261,20 @@ public sealed class EventSummary
 		Dictionary<Guid, (decimal Diff, int Neighbors)> against = new Dictionary<Guid, (decimal, int)>();
 		foreach (Row r in placed)
 		{
-			List<decimal> near = index.Within(r.Position.Value.Latitude, r.Position.Value.Longitude, radiusMeters)
-				.Where(n => n.Item.AssessmentId != r.AssessmentId && !string.Equals(n.Item.Inspector, r.Inspector, StringComparison.OrdinalIgnoreCase))
-				.Select(n => n.Item.Percent.Value).ToList();
-			if (near.Count > 0)
+			// A dense community has hundreds of neighbors for each structure, so they are summed as they are found.
+			decimal sum = 0m;
+			int near = 0;
+			foreach (Row n in index.WithinUnordered(r.Position.Value.Latitude, r.Position.Value.Longitude, radiusMeters))
 			{
-				against[r.AssessmentId] = (r.Percent.Value - near.Average(), near.Count);
+				if (n.AssessmentId != r.AssessmentId && !string.Equals(n.Inspector, r.Inspector, StringComparison.OrdinalIgnoreCase))
+				{
+					sum += n.Percent.Value;
+					near++;
+				}
+			}
+			if (near > 0)
+			{
+				against[r.AssessmentId] = (r.Percent.Value - sum / near, near);
 			}
 		}
 		Dictionary<string, Calibration> result = new Dictionary<string, Calibration>(StringComparer.OrdinalIgnoreCase);

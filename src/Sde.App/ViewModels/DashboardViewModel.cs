@@ -258,7 +258,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		}
 		List<AssessmentFile> files = _app.Store.LoadAssessmentHeaders(ids);
 		Sde.Core.MethodsSettings methods = _app.Store.GetMethods();
-		EventSummary summary = EventSummary.Build(files, ev == null ? _app.Store.GetProperties() : null, title, _app.Store.Reference,
+		EventSummary summary = EventSummary.Build(files, ev == null ? _app.Store.GetPropertyPositions() : null, title, _app.Store.Reference,
 			methods.SubstantialPercent, methods.ClosePercent, details: ev?.ToDetails(), qa: methods.Qa);
 		return (summary, files, inEvent);
 	}
