@@ -191,7 +191,7 @@ public sealed partial class AssessmentEditorViewModel
 		HasPhotoOffer = lines.Count > 0;
 	}
 
-	private static Sde.Interop.Photos.PhotoInfo ReadDetails(string path)
+	internal static Sde.Interop.Photos.PhotoInfo ReadDetails(string path)
 	{
 		try
 		{
@@ -274,12 +274,7 @@ public sealed partial class AssessmentEditorViewModel
 	private void ApplyOnline(AutoFillChoice choice)
 	{
 		ApplyChanges(choice.Values.Select(OnlineLookup.Change).ToList());
-		if (IsDraft)
-		{
-			_dirty = true;
-		}
-		Save();
-		if (IsDraft || SaveState != "Saved")
+		if (!SaveForStructure())
 		{
 			return;
 		}
@@ -414,12 +409,7 @@ public sealed partial class AssessmentEditorViewModel
 		}
 		if (rows.Count > 0)
 		{
-			if (IsDraft)
-			{
-				_dirty = true;
-			}
-			Save();
-			if (IsDraft || SaveState != "Saved")
+			if (!SaveForStructure())
 			{
 				return;
 			}

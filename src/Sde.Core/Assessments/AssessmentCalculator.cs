@@ -406,41 +406,14 @@ public sealed class AssessmentCalculator
 		}
 	}
 
-	private static CostAdjustment FindCostAdjustment(List<CostAdjustment> list, int lookupId)
-	{
-		for (int i = 0; i < list.Count; i++)
-		{
-			if (list[i].CostAdjustmentLookupID == lookupId)
-			{
-				return list[i];
-			}
-		}
-		return null;
-	}
+	private static CostAdjustment FindCostAdjustment(List<CostAdjustment> list, int lookupId) =>
+		list.Find(x => x.CostAdjustmentLookupID == lookupId);
 
-	private static AdditionalAdjustment FindAdditionalAdjustment(List<AdditionalAdjustment> list, int? zOrder)
-	{
-		for (int i = 0; i < list.Count; i++)
-		{
-			if (list[i].zOrder == zOrder)
-			{
-				return list[i];
-			}
-		}
-		return null;
-	}
+	private static AdditionalAdjustment FindAdditionalAdjustment(List<AdditionalAdjustment> list, int? zOrder) =>
+		list.Find(x => x.zOrder == zOrder);
 
-	private static ElementPercentage FindElement(List<ElementPercentage> list, int calcId)
-	{
-		for (int i = 0; i < list.Count; i++)
-		{
-			if (list[i].CalcID == calcId)
-			{
-				return list[i];
-			}
-		}
-		return null;
-	}
+	private static ElementPercentage FindElement(List<ElementPercentage> list, int calcId) =>
+		list.Find(x => x.CalcID == calcId);
 
 	/// <summary>"{0:C}" then parse: 2 decimals, midpoint away from zero; null stays null.</summary>
 	public static decimal? Money(decimal? v) => v is decimal d ? Math.Round(d, 2, MidpointRounding.AwayFromZero) : null;

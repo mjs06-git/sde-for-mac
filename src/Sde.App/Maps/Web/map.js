@@ -871,8 +871,7 @@
     }
     if (lassoDrag) {
       lassoEnd();
-      suppressNextClick = true;
-      setTimeout(() => { suppressNextClick = false; }, 0);
+      suppressClick();
       if (sketchPoints.length >= 3) {
         sketchFinished = true;
         renderSketch();
@@ -886,8 +885,7 @@
     if (draggingMarkerId) {
       const id = draggingMarkerId;
       draggingMarkerId = null;
-      suppressNextClick = true;
-      setTimeout(() => { suppressNextClick = false; }, 0);
+      suppressClick();
       map.dragPan.enable();
       const rect = mapEl.getBoundingClientRect();
       const ll = map.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
@@ -907,8 +905,7 @@
     map.dragPan.enable();
 
     if (Math.hypot(end.x - start.x, end.y - start.y) < 5) return;
-    suppressNextClick = true;
-    setTimeout(() => { suppressNextClick = false; }, 0);
+    suppressClick();
 
     const bbox = [[Math.min(start.x, end.x), Math.min(start.y, end.y)], [Math.max(start.x, end.x), Math.max(start.y, end.y)]];
     if (state.selectLayer) {
@@ -975,7 +972,7 @@
       }
       sketchPoints.push([e.lngLat.lng, e.lngLat.lat]);
       renderSketch();
-      post({ type: "sketchChanged", points: wrapPoints(sketchPoints), finished: false });
+      postSketch(false);
       return;
     }
     if (editor.click(e)) return;
@@ -1041,7 +1038,7 @@
       }
       sketchFinished = true;
       renderSketch();
-      post({ type: "sketchChanged", points: wrapPoints(sketchPoints), finished: true });
+      postSketch(true);
     }
   });
 

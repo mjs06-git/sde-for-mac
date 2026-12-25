@@ -7,7 +7,7 @@
       Border.card (a grouped box, RadiusCard, CardPadding); Border.sheetBlock (a white sheet on the paper page, for a
       page's blocks: hairline border, RadiusCard); card.flush (no padding, for a table);
       card.compact (CardPaddingCompact); Border.subtle (an inset inside a card);
-      Border.divider (a 1 px line); Border.rule (a line above its content).
+      Border.hairline (a 1 px line); Border.rule (a line above its content).
       StackPanel.field (one labelled input, 240 wide; field.wide 496) with a fieldHead row (TextBlock.fieldLabel and
       the help button), help and issue. In an ItemsControl.fields (whose panel is a c:FieldGrid) a field fills its column instead (field.wide, the whole
       row).
@@ -102,10 +102,6 @@
     <Setter Property="Background" Value="{DynamicResource BgApp}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="Padding" Value="12,10" />
-  </Style>
-  <Style Selector="Border.divider">
-    <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource BorderDefault}" />
   </Style>
   <Style Selector="Border.rule">
     <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />

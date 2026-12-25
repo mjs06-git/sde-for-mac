@@ -106,8 +106,7 @@ public static class Epsg
 			int code = int.Parse(line.AsSpan(0, q1 - 1), NumberStyles.Integer, CultureInfo.InvariantCulture);
 			string name = line.Substring(q1 + 1, q2 - q1 - 1);
 			ReadOnlySpan<char> rest = line.AsSpan(q2 + 2);
-			ReadOnlySpan<char> datumSpan = NextField(ref rest);
-			string datum = InternDatum(datumSpan);
+			string datum = NextField(ref rest).ToString();
 			ReadOnlySpan<char> methodSpan = NextField(ref rest);
 			ProjectionMethod method = methodSpan switch
 			{
@@ -152,14 +151,4 @@ public static class Epsg
 
 	private static double ParseDouble(ReadOnlySpan<char> span) =>
 		span.Length == 0 ? 0.0 : double.Parse(span, NumberStyles.Float, CultureInfo.InvariantCulture);
-
-	private static string InternDatum(ReadOnlySpan<char> span) => span switch
-	{
-		"NAD83" => "NAD83",
-		"NAD83(HARN)" => "NAD83(HARN)",
-		"NAD83(NSRS2007)" => "NAD83(NSRS2007)",
-		"NAD83(2011)" => "NAD83(2011)",
-		"WGS 84" => "WGS 84",
-		_ => span.ToString(),
-	};
 }

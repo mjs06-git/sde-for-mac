@@ -169,19 +169,9 @@ internal static class SheetReader
 		{
 			string[] rowArr = grid[r];
 			List<string> values = new List<string>(colCount);
-			if (rowArr == null)
+			for (int c = 0; c < colCount; c++)
 			{
-				for (int c = 0; c < colCount; c++)
-				{
-					values.Add("");
-				}
-			}
-			else
-			{
-				for (int c = 0; c < colCount; c++)
-				{
-					values.Add(rowArr[c] ?? "");
-				}
+				values.Add(rowArr?[c] ?? "");
 			}
 			rows.Add((firstRow + r, values));
 		}

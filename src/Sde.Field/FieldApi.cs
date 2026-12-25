@@ -114,12 +114,6 @@ public static class FieldApi
 
 	private static readonly ConditionalWeakTable<ReferenceData, LookupsDto> LookupsCache = new ConditionalWeakTable<ReferenceData, LookupsDto>();
 
-	private static readonly IReadOnlyList<OptionDto> PhoneStatusOptions = new[]
-	{
-		new OptionDto(AssessmentStatus.Draft.ToString(), AssessmentStatuses.Label(AssessmentStatus.Draft)),
-		new OptionDto(AssessmentStatus.Reviewed.ToString(), AssessmentStatuses.Label(AssessmentStatus.Reviewed)),
-	};
-
 	public static LookupsDto Lookups(ReferenceData reference) => LookupsCache.GetValue(reference, static r =>
 	{
 		// Choices for a blank residential assessment; counties depend on the state, so they come with each assessment.
@@ -332,6 +326,10 @@ public static class FieldApi
 	/// the Mac, and Appeal goes with the appeal record kept on the Mac. The phone can move an assessment only between these two.
 	/// </summary>
 	public static readonly IReadOnlyList<AssessmentStatus> PhoneStatuses = new[] { AssessmentStatus.Draft, AssessmentStatus.Reviewed };
+
+	// Below PhoneStatuses: static fields initialize in text order.
+	private static readonly IReadOnlyList<OptionDto> PhoneStatusOptions =
+		PhoneStatuses.Select(s => new OptionDto(s.ToString(), AssessmentStatuses.Label(s))).ToArray();
 
 	/// <summary>
 	/// The status the phone asked for, checked: it must be one of <see cref="PhoneStatuses"/>, by its exact stored name.

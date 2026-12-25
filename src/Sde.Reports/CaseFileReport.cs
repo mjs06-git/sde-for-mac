@@ -139,13 +139,13 @@ public static class CaseFileReport
 		meta.Format.SpaceBefore = 6;
 		if (!leaveOutOwner)
 		{
-			AddMeta(meta, "Owner", v.OwnerName);
+			Kit.AddMeta(meta, "Owner", v.OwnerName);
 		}
-		AddMeta(meta, "Parcel", v.P.ParcelNumber);
-		AddMeta(meta, "NFIP Community", Fmt.Join(" ", v.P.NFIPCID, v.P.NFIPCommunityName));
+		Kit.AddMeta(meta, "Parcel", v.P.ParcelNumber);
+		Kit.AddMeta(meta, "NFIP Community", Fmt.Join(" ", v.P.NFIPCID, v.P.NFIPCommunityName));
 		int trashed = cf.Assessments.Count(x => x.IsTrashed);
 		int inUse = cf.Assessments.Count - trashed;
-		AddMeta(meta, "Assessments", Count(inUse, "assessment") + (trashed > 0 ? $", {trashed} in Recently deleted" : ""));
+		Kit.AddMeta(meta, "Assessments", Count(inUse, "assessment") + (trashed > 0 ? $", {trashed} in Recently deleted" : ""));
 
 		CaseFileAssessment latest = cf.Latest;
 		Determination tone = latest == null ? Determination.Other : v.Determination;
@@ -449,18 +449,6 @@ public static class CaseFileReport
 		null or "" or DocumentKinds.Other => "Other",
 		_ => kind,
 	};
-
-	private static void AddMeta(Paragraph p, string label, string value)
-	{
-		if (p.Elements.Count > 0)
-		{
-			p.AddLineBreak();
-		}
-		p.AddText(label + "  ");
-		FormattedText f = p.AddFormattedText(string.IsNullOrEmpty(value) ? "–" : value);
-		f.Color = Theme.Ink;
-		f.Size = 8;
-	}
 
 	private static string Count(int n, string noun) => n == 1 ? "1 " + noun : $"{n:N0} {noun}s";
 

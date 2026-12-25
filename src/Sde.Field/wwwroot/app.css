@@ -162,11 +162,9 @@ h3 { font-size: 17px; font-weight: 600; margin: 16px 0 6px; }
   box-shadow: var(--shadow);
 }
 #pair { margin: 16px 0 0; padding: 2px 16px 18px; }
-#pair > h2 { margin-top: 16px; }
 #mine { margin: 16px 0 0; padding: 2px 16px 16px; }
-#mine > h2 { margin-top: 16px; }
 #add-form { margin: 12px 0 0; padding: 2px 16px 16px; }
-#add-form > h2 { margin-top: 16px; }
+#pair > h2, #mine > h2, #add-form > h2 { margin-top: 16px; }
 
 /* Labels and help */
 label { display: block; margin: 16px 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -425,11 +423,9 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 #others .results button[aria-current="true"]::after { display: none; }
 #others .results button[aria-current="true"] .addr::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--accent-fill); }
 #another { width: 100%; }
-#another-confirm .row { margin-top: 14px; }
-#another-confirm .row button { flex: 1; }
 #earlier { margin: 14px 16px 0; }
-#earlier .row { margin-top: 14px; }
-#earlier .row button { flex: 1; }
+#another-confirm .row, #earlier .row { margin-top: 14px; }
+#another-confirm .row button, #earlier .row button { flex: 1; }
 
 /* Text only a screen reader reads */
 .sr-only {

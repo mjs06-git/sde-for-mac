@@ -66,14 +66,7 @@ public sealed partial class MainViewModel
 	[RelayCommand]
 	private async Task CopyStructureLink(object structure)
 	{
-		Guid? id = structure switch
-		{
-			Guid g => g,
-			StructureRowViewModel row => row.Summary.PropertyID,
-			StructureSummary summary => summary.PropertyID,
-			_ => CurrentStructureId,
-		};
-		if (id is not Guid propertyId || propertyId == Guid.Empty)
+		if (StructureIdOf(structure) is not Guid propertyId || propertyId == Guid.Empty)
 		{
 			_app.Dialogs.Notify("No structure", "Choose a structure first.");
 			return;

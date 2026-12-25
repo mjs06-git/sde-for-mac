@@ -297,15 +297,6 @@ public sealed class LayerStyle
 					case long l:
 						v = l;
 						break;
-					case int i:
-						v = i;
-						break;
-					case float fl:
-						v = fl;
-						break;
-					case decimal m:
-						v = (double)m;
-						break;
 					default:
 						if (!FieldValues.TryConvert(FieldType.Real, value, out object n) || n == null)
 						{

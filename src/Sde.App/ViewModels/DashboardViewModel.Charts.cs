@@ -115,19 +115,8 @@ public sealed partial class DashboardViewModel
 		{
 			return points;
 		}
-		DateTime minDay = DateTime.MaxValue;
-		DateTime maxDay = DateTime.MinValue;
-		foreach (DateTime d in perDay.Keys)
-		{
-			if (d < minDay)
-			{
-				minDay = d;
-			}
-			if (d > maxDay)
-			{
-				maxDay = d;
-			}
-		}
+		DateTime minDay = perDay.Keys.Min();
+		DateTime maxDay = perDay.Keys.Max();
 		int total = 0;
 		for (DateTime day = minDay; day <= maxDay; day = day.AddDays(1))
 		{

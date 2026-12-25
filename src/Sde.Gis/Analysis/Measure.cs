@@ -188,30 +188,7 @@ public static class Measure
 			}).Area;
 		}
 		AlbersEqualArea albers = new AlbersEqualArea(Ellipsoid.Wgs84, e.MinY, e.Centre.X, sp1, Math.Abs(sp2 - sp1) < 1e-9 ? sp1 + 1e-6 : sp2, 0, 0);
-		Geometry projected = Densifier.Densify(geometry, 0.001).Copy();
-		projected.Apply(new AlbersForwardFilter(albers));
-		return projected.Area;
-	}
-
-	private sealed class AlbersForwardFilter : ICoordinateSequenceFilter
-	{
-		private readonly AlbersEqualArea _albers;
-
-		public AlbersForwardFilter(AlbersEqualArea albers)
-		{
-			_albers = albers;
-		}
-
-		public bool Done => false;
-
-		public bool GeometryChanged => true;
-
-		public void Filter(CoordinateSequence seq, int i)
-		{
-			(double x, double y) = _albers.Forward(seq.GetX(i), seq.GetY(i));
-			seq.SetX(i, x);
-			seq.SetY(i, y);
-		}
+		return Reproject.Transform(Densifier.Densify(geometry, 0.001), albers.Forward).Area;
 	}
 
 	public static double MetresToFeet(double metres) => metres / MetresPerFoot;

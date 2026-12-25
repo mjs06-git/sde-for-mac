@@ -23,12 +23,7 @@ public sealed partial class AssessmentEditorViewModel
 		{
 			return;
 		}
-		if (IsDraft)
-		{
-			_dirty = true;
-		}
-		Save();
-		if (IsDraft || SaveState != "Saved")
+		if (!SaveForStructure())
 		{
 			return;
 		}
@@ -51,12 +46,7 @@ public sealed partial class AssessmentEditorViewModel
 	/// </summary>
 	public async Task FloodDepthAsync(string marksFile)
 	{
-		if (IsDraft)
-		{
-			_dirty = true;
-		}
-		Save();
-		if (IsDraft || SaveState != "Saved")
+		if (!SaveForStructure())
 		{
 			return;
 		}

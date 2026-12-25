@@ -661,7 +661,7 @@ public class MapAnalysisLayersTests
 			{
 				IBrush fill = ThemeBrush(MapAnalysis.DotKey(c));
 				IBrush ink = MapAnalysis.InkFor(fill, light, dark);
-				double ratio = MapAnalysis.Contrast(((ISolidColorBrush)fill).Color, ((ISolidColorBrush)ink).Color);
+				double ratio = SystemAccent.Ratio(((ISolidColorBrush)fill).Color, ((ISolidColorBrush)ink).Color);
 				// The count is bold; the purple of "undetermined" is the hardest at 4.47:1.
 				Assert.True(ratio >= 4.4, $"{c} in {theme}: {ratio:0.00}");
 			}

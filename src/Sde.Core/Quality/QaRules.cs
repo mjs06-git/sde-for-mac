@@ -1,6 +1,7 @@
 using System.Globalization;
 using Sde.Core.Addresses;
 using Sde.Core.Assessments;
+using Sde.Core.Depth;
 using Sde.Core.Geo;
 using Sde.Core.Records;
 
@@ -82,10 +83,6 @@ public static class QaRules
 	/// </summary>
 	public static List<QaFinding> Check(QaInput input)
 	{
-		if (input?.Reference == null)
-		{
-			throw new ArgumentException("The quality checks need the reference data.", nameof(input));
-		}
 		return Check(new Context(input));
 	}
 
@@ -128,10 +125,6 @@ public static class QaRules
 	/// </summary>
 	public static QaResult CheckWithStatus(QaInput input)
 	{
-		if (input?.Reference == null)
-		{
-			throw new ArgumentException("The quality checks need the reference data.", nameof(input));
-		}
 		Context ctx = new Context(input);
 		return new QaResult(Check(ctx), NotChecked(ctx));
 	}
@@ -139,10 +132,6 @@ public static class QaRules
 	/// <summary>The checks that cannot run, or cannot run for every structure, with the data they are missing.</summary>
 	public static List<QaNotChecked> NotChecked(QaInput input)
 	{
-		if (input?.Reference == null)
-		{
-			throw new ArgumentException("The quality checks need the reference data.", nameof(input));
-		}
 		return NotChecked(new Context(input));
 	}
 
@@ -858,6 +847,10 @@ public static class QaRules
 	{
 		public Context(QaInput input)
 		{
+			if (input?.Reference == null)
+			{
+				throw new ArgumentException("The quality checks need the reference data.", nameof(input));
+			}
 			Input = input;
 			Options = input.Options ?? new QaOptions();
 			Files = (input.Assessments ?? Array.Empty<AssessmentFile>()).Where(f => f?.Assessment != null && f.Property != null).ToList();
@@ -944,28 +937,9 @@ public static class QaRules
 
 	private static bool DifferentCities(PropertyRecord a, PropertyRecord b)
 	{
-		string ca = Squash(a.City);
-		string cb = Squash(b.City);
+		string ca = HighWaterMarkFiles.Squash(a.City);
+		string cb = HighWaterMarkFiles.Squash(b.City);
 		return ca.Length > 0 && cb.Length > 0 && ca != cb;
-	}
-
-	private static string Squash(string s)
-	{
-		if (string.IsNullOrEmpty(s))
-		{
-			return "";
-		}
-		Span<char> buf = s.Length <= 128 ? stackalloc char[s.Length] : new char[s.Length];
-		int len = 0;
-		for (int i = 0; i < s.Length; i++)
-		{
-			char c = s[i];
-			if (char.IsLetterOrDigit(c))
-			{
-				buf[len++] = char.ToLowerInvariant(c);
-			}
-		}
-		return len == 0 ? "" : new string(buf.Slice(0, len));
 	}
 
 	/// <summary>"Another structure, 125 River Road," or "2 other structures (125 River Road and 127 River Road)".</summary>

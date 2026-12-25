@@ -66,10 +66,7 @@ public sealed partial class MainViewModel
 		}
 		Editor?.Save();
 		string name = (string.IsNullOrWhiteSpace(m.CheckedOutTo) ? "Field" : m.CheckedOutTo.Trim()) + " work done" + WorkPackages.Extension;
-		foreach (char c in Path.GetInvalidFileNameChars())
-		{
-			name = name.Replace(c, '-');
-		}
+		name = string.Join('-', name.Split(Path.GetInvalidFileNameChars()));
 		string path = await _app.Dialogs.SaveFileAsync("Send the work back", name, "SDE work package", WorkPackages.Extension.TrimStart('.'));
 		if (path == null)
 		{

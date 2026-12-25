@@ -192,22 +192,7 @@
   </Style>
 
   <!-- The pane's small check boxes (what to show, the layers): Mac-size 14 px, not the 20 px form ones -->
-  <Style Selector="Border.mapPane CheckBox.compact /template/ Border#NormalRectangle">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
-  </Style>
-
-  <Style Selector="Border.mapPane CheckBox.compact /template/ Viewbox">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
-  </Style>
-
-  <Style Selector="Border.mapDrawer CheckBox.compact /template/ Border#NormalRectangle">
-    <Setter Property="Width" Value="14" />
-    <Setter Property="Height" Value="14" />
-  </Style>
-
-  <Style Selector="Border.mapDrawer CheckBox.compact /template/ Viewbox">
+  <Style Selector="Border.mapPane CheckBox.compact /template/ Border#NormalRectangle, Border.mapPane CheckBox.compact /template/ Viewbox, Border.mapDrawer CheckBox.compact /template/ Border#NormalRectangle, Border.mapDrawer CheckBox.compact /template/ Viewbox">
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
   </Style>
