@@ -110,10 +110,6 @@ internal static class Describe
 	public static string Shorten(string text, int max = ShortTextLength) =>
 		text == null || text.Length <= max ? text : text[..max] + "… (shortened)";
 
-	public static string Money(decimal? value) => value is decimal d ? d.ToString("C2", Us) : "not entered";
-
-	public static string Number(decimal? value, string format = "#,##0.##") => value is decimal d ? d.ToString(format, Us) : "not entered";
-
 	public static string Percent(decimal? value) => value is decimal d ? d.ToString("0.0", Us) + "%" : "not entered";
 
 	public static string Date(DateTime? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

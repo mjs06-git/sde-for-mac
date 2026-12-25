@@ -35,7 +35,6 @@ public sealed class DamageHistogram : ChartBase
 
 	public DamageHistogram() => UpdateSpokenName();
 
-	/// <inheritdoc cref="BinsProperty"/>
 	public IReadOnlyList<HistogramBin> Bins
 	{
 		get => GetValue(BinsProperty);

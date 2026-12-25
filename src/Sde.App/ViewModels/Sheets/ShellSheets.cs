@@ -17,8 +17,6 @@ public sealed partial class ConfirmSheetViewModel(string title, string message, 
 	/// <summary>The confirm button is red (deleting, restoring over the current data) rather than the accent.</summary>
 	public bool IsDestructive { get; } = destructive;
 
-	public bool IsNotDestructive => !IsDestructive;
-
 	public override SheetSize Size => SheetSize.Small;
 
 	[RelayCommand]

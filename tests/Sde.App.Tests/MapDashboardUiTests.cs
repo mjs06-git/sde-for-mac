@@ -256,7 +256,7 @@ public class MapDashboardUiTests
 		Assert.Empty(problems);
 		ui.Main.Map.Basemap = Basemaps.OpenStreetMap;
 		Assert.Equal("© OpenStreetMap contributors", ui.Main.Map.Attribution);
-		Assert.True(ui.Main.Map.UsesInternet);
+		Assert.True(ui.Main.Map.Basemap.HasTiles);
 	}
 
 	[AvaloniaFact]

@@ -83,9 +83,6 @@ internal sealed class PhotoLibrary
 	/// <summary>The photo printed on the summary, percent-damaged and community reports (and "Default Image" on the detail report).</summary>
 	public Photo Primary(AssessmentFile file) => At(file, 0);
 
-	/// <summary>The detail report's "Additional Image": the next photo after the primary one.</summary>
-	public Photo Additional(AssessmentFile file) => At(file, 1);
-
 	/// <summary>Both the primary and additional photos for the detail report in a single pass over the attachments.</summary>
 	public (Photo Primary, Photo Additional) Pair(AssessmentFile file)
 	{

@@ -38,7 +38,6 @@ public static class SdeLink
 		}
 		if (!Guid.TryParse(parts[0], out structureId) || structureId == Guid.Empty)
 		{
-			structureId = Guid.Empty;
 			problem = "That SDE link has no valid structure ID.";
 			return false;
 		}

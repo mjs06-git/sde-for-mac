@@ -111,9 +111,6 @@ public sealed class TileCache
 	/// <summary>Tiles read from the folder on disk so far (all callers).</summary>
 	public int DiskReads => _diskReads;
 
-	/// <summary>Where the tiles are kept.</summary>
-	public string Folder => _folder;
-
 	/// <summary>
 	/// The disk-or-download step: tile z/x/y of <paramref name="basemap"/> from the folder while it is younger than
 	/// <see cref="MaxAge"/>, otherwise downloaded (at most four at a time) and kept. When a download fails, an older copy

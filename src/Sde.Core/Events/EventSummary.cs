@@ -118,9 +118,6 @@ public sealed class EventSummary
 
 	public int Count(DeterminationClass c) => ClassCounts[c];
 
-	/// <summary>
-	/// Builds the summary.
-	/// </summary>
 	/// <param name="assessments">The assessments to count.</param>
 	/// <param name="allProperties">Every structure that should have been assessed; those without an assessment in
 	/// <paramref name="assessments"/> count as not yet assessed. Null when unknown.</param>

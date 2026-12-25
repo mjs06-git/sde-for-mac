@@ -27,7 +27,6 @@
     </Grid>
 
     <StackPanel Spacing="{StaticResource Space16}" IsVisible="{Binding HasFile}">
-      <!-- Sheet, header row, saved mapping -->
       <WrapPanel>
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" Margin="0,0,24,8" IsVisible="{Binding HasSeveralSheets}">
           <TextBlock Text="Sheet" VerticalAlignment="Center" />
@@ -92,7 +91,6 @@
         <ItemsControl Grid.Column="1" ItemsSource="{Binding RightGroups}" />
       </Grid>
 
-      <!-- Preview -->
       <StackPanel Spacing="{StaticResource Space10}">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="cardHeading" Text="What will be created" />

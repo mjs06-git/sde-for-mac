@@ -48,16 +48,6 @@ public static class Epsg
 	/// <summary>The system for an EPSG code, or false when SDE doesn't know it.</summary>
 	public static bool TryGet(int code, out CoordinateSystem cs)
 	{
-		if (code == 4326)
-		{
-			cs = CoordinateSystem.Wgs84;
-			return true;
-		}
-		if (code == 4269)
-		{
-			cs = CoordinateSystem.Nad83;
-			return true;
-		}
 		if (Geographic.TryGetValue(code, out cs))
 		{
 			return true;
@@ -65,10 +55,6 @@ public static class Epsg
 		if (code is 3857 or 900913 or 102100 or 102113 or 3785)
 		{
 			cs = CoordinateSystem.WebMercator;
-			return true;
-		}
-		if (_cache.TryGetValue(code, out cs))
-		{
 			return true;
 		}
 		if (!_entries.Value.TryGetValue(code, out EpsgEntry entry))

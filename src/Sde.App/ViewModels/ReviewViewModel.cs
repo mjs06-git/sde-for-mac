@@ -281,13 +281,6 @@ public sealed partial class QaGroupViewModel(QaRuleInfo rule, IReadOnlyList<QaFi
 		_ => "Note",
 	};
 
-	public Tone Tone => Rule.Severity switch
-	{
-		QaSeverity.Error => Tone.Danger,
-		QaSeverity.Warning => Tone.Warning,
-		_ => Tone.Info,
-	};
-
 	/// <summary>The icon before the check's title, by its severity (the same as its findings').</summary>
 	public string Icon => Rule.Severity switch
 	{
@@ -448,7 +441,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(MarkReviewedCommand), nameof(OpenSelectedCommand))]
-	[NotifyPropertyChangedFor(nameof(SelectedTitle), nameof(SelectedDetail))]
 	public partial ReviewRowViewModel Selected { get; set; }
 
 	partial void OnSelectedChanged(ReviewRowViewModel value)
@@ -466,12 +458,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	public partial CommentThreadsViewModel SelectedComments { get; private set; }
 
 	public bool HasSelection => SelectedComments != null;
-
-	/// <summary>The selected assessment's address, for the panel beside the queue.</summary>
-	public string SelectedTitle => Selected?.Address;
-
-	/// <summary>"Draft · Substantially Damaged".</summary>
-	public string SelectedDetail => Selected == null ? null : Selected.Status + " · " + Selected.Result;
 
 	public bool HasSelectedFindings => SelectedFindings.Count > 0;
 
@@ -518,15 +504,9 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	public string QueueEmptyTitle => _app.Scope.IsAll ? "No Assessments to Review" : $"Nothing in {_app.Scope.Event.Label}";
 
-	public string QueueEmptyText => null;
-
-	public bool HasGroups => Groups.Count > 0;
-
 	public bool ChecksEmpty => Groups.Count == 0;
 
 	public string ChecksEmptyTitle => _findings.Count == 0 ? "No Problems Found" : "No Matches";
-
-	public string ChecksEmptyText => _findings.Count == 0 ? null : "Show every check, or the ones set aside.";
 
 	public int CheckedCount => _all.Count(r => r.IsChecked);
 
@@ -866,10 +846,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			}
 		}
 		Groups.ReplaceAll(groups);
-		OnPropertyChanged(nameof(HasGroups));
 		OnPropertyChanged(nameof(ChecksEmpty));
 		OnPropertyChanged(nameof(ChecksEmptyTitle));
-		OnPropertyChanged(nameof(ChecksEmptyText));
 		OnPropertyChanged(nameof(ShowsNoFindingsLine));
 		OnPropertyChanged(nameof(ShowsChecksEmptyState));
 	}

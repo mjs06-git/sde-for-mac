@@ -56,10 +56,6 @@ public static class MarkerClusterer
 		sorted.Sort(Compare);
 		int n = sorted.Count;
 		List<MarkerCluster> clusters = new List<MarkerCluster>();
-		if (n == 0)
-		{
-			return clusters;
-		}
 
 		bool single = !(radius > 0) || !double.IsFinite(radius);
 		if (single)

@@ -135,10 +135,6 @@ public sealed class AssessmentWriteCoordinator(AppServices app)
 	public AssessmentFile Apply(Guid assessmentId, Action<AssessmentFile> change, SaveContext context) =>
 		Write(new[] { assessmentId }, () => app.Store.Apply(assessmentId, change, context));
 
-	/// <summary>The same, from a background thread (the phone form's web server): runs on the UI thread and waits.</summary>
-	public Task<AssessmentFile> ApplyFromBackgroundAsync(Guid assessmentId, Action<AssessmentFile> change, SaveContext context) =>
-		WriteFromPhoneAsync(assessmentId, () => app.Store.Apply(assessmentId, change, context));
-
 	/// <summary>Waits for the phone's database write on the UI thread. A failed screen refresh is logged separately.</summary>
 	internal Task<T> WriteFromPhoneAsync<T>(Guid? assessmentId, Func<T> write) =>
 		Dispatcher.UIThread.InvokeAsync(() => Write(assessmentId is Guid id ? [id] : Array.Empty<Guid>(), null, write, fromPhone: true)).GetTask();

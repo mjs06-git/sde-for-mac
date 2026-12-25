@@ -484,10 +484,7 @@ public sealed class AppServices
 		// Marks kept with the chosen event (in the Depth tool) are offered on the map once it is chosen.
 		Scope.Changed += () =>
 		{
-			if (Store != null)
-			{
-				HighWaterMarks.LoadStored(Store, Scope.EventId);
-			}
+			HighWaterMarks.LoadStored(Store, Scope.EventId);
 		};
 		// SDE_DATABASE=/path/x.sqlite opens a specific database without changing the remembered one (testing, training).
 		string forced = Environment.GetEnvironmentVariable("SDE_DATABASE");
@@ -752,7 +749,7 @@ public sealed class AppServices
 	/// <summary>Prepares the open store before generating a database such as the sample or a work package.</summary>
 	internal bool Open(Func<string> path)
 	{
-		if (!CanSwitchDatabase() || !PrepareDatabaseSwitch(restoring: false, out _))
+		if (!CanSwitchDatabase() || !PrepareDatabaseSwitch(restoring: false, out _, out _))
 		{
 			return false;
 		}
@@ -763,9 +760,6 @@ public sealed class AppServices
 		UseStore(CreateStore(SdeDatabase.OpenOrCreate(path(), BackUpBeforeUpgrade)));
 		return true;
 	}
-
-	private bool PrepareDatabaseSwitch(bool restoring, out Action resumeMapEdits) =>
-		PrepareDatabaseSwitch(restoring, out resumeMapEdits, out _);
 
 	private bool PrepareDatabaseSwitch(bool restoring, out Action resumeMapEdits, out Action<string> preserveMapEdits)
 	{
@@ -1236,7 +1230,7 @@ public sealed class AppServices
 		JobOutcome<bool> outcome = await Jobs.RunWithUiAsync(move ? "Moving the database" : "Copying the database", async (progress, token) =>
 		{
 			await OpeningBackup.WaitAsync(TimeSpan.FromSeconds(30));
-			if (!PrepareDatabaseSwitch(restoring: false, out _))
+			if (!PrepareDatabaseSwitch(restoring: false, out _, out _))
 			{
 				return false;
 			}
@@ -1304,7 +1298,6 @@ public sealed class AppServices
 		_heartbeatTimer.Start();
 	}
 
-	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
 	/// <summary>
 	/// The window has closed and SDE is quitting: stops the phone form, then closes the database, which removes this
 	/// Mac's marker beside it so another Mac isn't told it is still open here.
@@ -1315,6 +1308,7 @@ public sealed class AppServices
 		Close();
 	}
 
+	/// <summary>Lets go of the open database's lease and connection (on quitting; tests call it for each window).</summary>
 	public void Close()
 	{
 		Changes.IsActive = false;
@@ -1326,10 +1320,7 @@ public sealed class AppServices
 		_heartbeatTimer?.Stop();
 		_heartbeat?.Dispose();
 		_heartbeat = null;
-		if (Store != null)
-		{
-			Optimize(Store.Database);
-		}
+		Optimize(Store.Database);
 	}
 
 	private static void Optimize(SdeDatabase database)

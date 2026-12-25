@@ -18,11 +18,11 @@ public sealed partial class OnlineLayerSheetViewModel : SheetViewModel
 {
 	private readonly AppServices _app;
 	private readonly MapExtent _extent;
-	private readonly Func<FeatureLayer, string, string, Task<MapLayerViewModel>> _add;
+	private readonly Func<FeatureLayer, string, string, MapLayerViewModel> _add;
 
 	/// <param name="extent">The area the map shows now.</param>
 	/// <param name="add">Saves and shows the downloaded layer (features, address, copyright).</param>
-	public OnlineLayerSheetViewModel(AppServices app, MapExtent extent, Func<FeatureLayer, string, string, Task<MapLayerViewModel>> add)
+	public OnlineLayerSheetViewModel(AppServices app, MapExtent extent, Func<FeatureLayer, string, string, MapLayerViewModel> add)
 		: base("Add a layer from ArcGIS")
 	{
 		_app = app;
@@ -141,7 +141,7 @@ public sealed partial class OnlineLayerSheetViewModel : SheetViewModel
 				download.Layer.Warnings.Add("Only part of the layer was downloaded: the service stopped sending features. Zoom in and add it again for a smaller area.");
 			}
 			Status = "Saving…";
-			MapLayerViewModel added = await _add(download.Layer, url, Info.Copyright);
+			MapLayerViewModel added = _add(download.Layer, url, Info.Copyright);
 			IsBusy = false;
 			Close(added);
 		}
@@ -421,7 +421,7 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 		{
 			foreach (LegendEntry e in _built.Legend())
 			{
-				RangeLegend.Add(new LegendLineViewModel(e.Label, e.Symbol.Fill, e.Symbol.Stroke, _layer.GeometryKind));
+				RangeLegend.Add(new LegendLineViewModel(e.Label, e.Symbol.Fill, e.Symbol.Stroke));
 			}
 		}
 	}

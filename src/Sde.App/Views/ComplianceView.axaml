@@ -11,8 +11,6 @@
     <StyleInclude Source="avares://SDE/Styles/Scope.Records.axaml" />
   </UserControl.Styles>
 
-
-  <!-- In the window's toolbar: the page's actions -->
   <v:PageChrome.Toolbar>
     <StackPanel Classes="pageToolbar">
       <Button Content="Open Missing Cases…" Command="{Binding OpenMissingCasesCommand}" IsVisible="{Binding HasMissing}"

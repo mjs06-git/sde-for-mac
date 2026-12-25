@@ -28,7 +28,7 @@ public static class FieldInput
 	/// <summary>
 	/// Applies changes in order: each key must be a known field that applies to the assessment at that point (after the
 	/// changes before it), and each value must suit the field. Every change then goes through
-	/// <see cref="FieldRules.Apply"/>, so dependent fields reset as they do in the editor. Throws
+	/// <see cref="FieldRules.AfterChange"/>, so dependent fields reset as they do in the editor. Throws
 	/// <see cref="FieldInputException"/> for the first problem; <paramref name="unknownFieldMessage"/> replaces the
 	/// message for a key that isn't a field.
 	/// </summary>

@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace Sde.App.Views;
 
-/// <summary>The Map page's "Add to web map" sheet.</summary>
+/// <summary>The web map sheet, opened from Map and from Structures.</summary>
 public partial class WebMapSheetView : UserControl
 {
 	public WebMapSheetView() => InitializeComponent();

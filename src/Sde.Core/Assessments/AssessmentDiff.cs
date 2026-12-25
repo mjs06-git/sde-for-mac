@@ -78,52 +78,46 @@ public static class AssessmentDiff
 		}
 
 		// Custom fields, labelled with their current names.
-		if (before.CustomFields.Count > 0 || after.CustomFields.Count > 0)
+		Dictionary<Guid, string> oldCustom = before.CustomFields.GroupBy(c => c.CustomFieldID).ToDictionary(g => g.Key, g => g.First().Result);
+		Dictionary<Guid, string> newCustom = after.CustomFields.GroupBy(c => c.CustomFieldID).ToDictionary(g => g.Key, g => g.First().Result);
+		foreach (Guid id in oldCustom.Keys.Union(newCustom.Keys))
 		{
-			Dictionary<Guid, string> oldCustom = before.CustomFields.GroupBy(c => c.CustomFieldID).ToDictionary(g => g.Key, g => g.First().Result);
-			Dictionary<Guid, string> newCustom = after.CustomFields.GroupBy(c => c.CustomFieldID).ToDictionary(g => g.Key, g => g.First().Result);
-			foreach (Guid id in oldCustom.Keys.Union(newCustom.Keys))
-			{
-				CustomFieldRecord cf = reference.CustomField(id);
-				Add("Custom." + (cf?.zOrder ?? 0).ToString(CultureInfo.InvariantCulture), cf?.CustomField ?? "Custom field",
-					oldCustom.GetValueOrDefault(id), newCustom.GetValueOrDefault(id));
-			}
+			CustomFieldRecord cf = reference.CustomField(id);
+			Add("Custom." + (cf?.zOrder ?? 0).ToString(CultureInfo.InvariantCulture), cf?.CustomField ?? "Custom field",
+				oldCustom.GetValueOrDefault(id), newCustom.GetValueOrDefault(id));
 		}
 
 		// Photos, matched by their stored file name.
-		if (before.Attachments.Count > 0 || after.Attachments.Count > 0)
+		Dictionary<string, AttachmentRecord> oldPhotos = before.Attachments.Where(a => a.Active).GroupBy(a => a.FileName ?? "").ToDictionary(g => g.Key, g => g.First());
+		Dictionary<string, AttachmentRecord> newPhotos = after.Attachments.Where(a => a.Active).GroupBy(a => a.FileName ?? "").ToDictionary(g => g.Key, g => g.First());
+		foreach (string file in oldPhotos.Keys.Union(newPhotos.Keys))
 		{
-			Dictionary<string, AttachmentRecord> oldPhotos = before.Attachments.Where(a => a.Active).GroupBy(a => a.FileName ?? "").ToDictionary(g => g.Key, g => g.First());
-			Dictionary<string, AttachmentRecord> newPhotos = after.Attachments.Where(a => a.Active).GroupBy(a => a.FileName ?? "").ToDictionary(g => g.Key, g => g.First());
-			foreach (string file in oldPhotos.Keys.Union(newPhotos.Keys))
+			oldPhotos.TryGetValue(file, out AttachmentRecord o);
+			newPhotos.TryGetValue(file, out AttachmentRecord n);
+			if (o == null)
 			{
-				oldPhotos.TryGetValue(file, out AttachmentRecord o);
-				newPhotos.TryGetValue(file, out AttachmentRecord n);
-				if (o == null)
+				diffs.Add(new FieldDiff(PhotoKey, "Photo added", null, PhotoName(n)));
+			}
+			else if (n == null)
+			{
+				diffs.Add(new FieldDiff(PhotoKey, "Photo removed", PhotoName(o), null));
+			}
+			else
+			{
+				Add(PhotoKey + ".Description", "Photo description", o.Description, n.Description);
+				if (n.DefaultImage && !o.DefaultImage)
 				{
-					diffs.Add(new FieldDiff(PhotoKey, "Photo added", null, PhotoName(n)));
-				}
-				else if (n == null)
-				{
-					diffs.Add(new FieldDiff(PhotoKey, "Photo removed", PhotoName(o), null));
-				}
-				else
-				{
-					Add(PhotoKey + ".Description", "Photo description", o.Description, n.Description);
-					if (n.DefaultImage && !o.DefaultImage)
-					{
-						diffs.Add(new FieldDiff(PhotoKey + ".Report", "Report photo", null, PhotoName(n)));
-					}
+					diffs.Add(new FieldDiff(PhotoKey + ".Report", "Report photo", null, PhotoName(n)));
 				}
 			}
+		}
 
-			// The order of the photos both versions have (the order reports print them in).
-			List<AttachmentRecord> oldOrder = before.Attachments.Where(a => a.Active && newPhotos.ContainsKey(a.FileName ?? "")).ToList();
-			List<AttachmentRecord> newOrder = after.Attachments.Where(a => a.Active && oldPhotos.ContainsKey(a.FileName ?? "")).ToList();
-			if (!oldOrder.Select(a => a.FileName).SequenceEqual(newOrder.Select(a => a.FileName)))
-			{
-				diffs.Add(new FieldDiff(PhotoKey + ".Order", "Photo order", string.Join(", ", oldOrder.Select(PhotoName)), string.Join(", ", newOrder.Select(PhotoName))));
-			}
+		// The order of the photos both versions have (the order reports print them in).
+		List<AttachmentRecord> oldOrder = before.Attachments.Where(a => a.Active && newPhotos.ContainsKey(a.FileName ?? "")).ToList();
+		List<AttachmentRecord> newOrder = after.Attachments.Where(a => a.Active && oldPhotos.ContainsKey(a.FileName ?? "")).ToList();
+		if (!oldOrder.Select(a => a.FileName).SequenceEqual(newOrder.Select(a => a.FileName)))
+		{
+			diffs.Add(new FieldDiff(PhotoKey + ".Order", "Photo order", string.Join(", ", oldOrder.Select(PhotoName)), string.Join(", ", newOrder.Select(PhotoName))));
 		}
 		return diffs;
 	}

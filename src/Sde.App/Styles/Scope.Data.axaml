@@ -7,7 +7,6 @@
     App.axaml keeps the Structures table and the map quick to draw. Put a style here only when its classes are used
     nowhere else.
   -->
-  <!-- From Styles/Editor.axaml -->
   <!-- The step's icon, tinted like the sidebar's (no tile) -->
   <Style Selector="Border.stepIcon">
     <Setter Property="Width" Value="18" />

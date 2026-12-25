@@ -7,7 +7,6 @@
     control, so keeping these out of App.axaml keeps the Structures table and the map quick to draw. Put a style here
     only when its classes are used nowhere else.
   -->
-  <!-- From Styles/CaseFile.axaml -->
   <!-- ───────────── The case file's hero band ───────────── -->
   <!-- A fact under the address in the hero band (owner, parcel, community): the value in white over its label -->
   <Style Selector="TextBlock.heroValue">
@@ -136,7 +135,6 @@
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
   </Style>
 
-  <!-- From Styles/Workflow.axaml -->
   <!-- The status line's text (its content belongs to the page, so it is marked pageStatus rather than found under the
        status bar): the status bar's small grey type -->
   <Style Selector=":is(Control).pageStatus TextBlock, TextBlock.pageStatus">

@@ -81,12 +81,12 @@ public partial class MapView
 		return true;
 	}
 
-	/// <summary>One of the page's edit messages; false when <paramref name="type"/> isn't one of them.</summary>
-	private bool HandleWebEditMessage(string type, JsonElement root)
+	/// <summary>Handles one of the page's edit messages.</summary>
+	private void HandleWebEditMessage(string type, JsonElement root)
 	{
 		if (_vm == null || !type.StartsWith("edit", StringComparison.Ordinal) || !_vm.IsEdit)
 		{
-			return false;
+			return;
 		}
 		switch (type)
 		{
@@ -140,10 +140,7 @@ public partial class MapView
 			case "editDiscard":
 				_vm.DiscardEditsCommand.Execute(null);
 				break;
-			default:
-				return false;
 		}
-		return true;
 	}
 
 	private void MoveShape(JsonElement root)

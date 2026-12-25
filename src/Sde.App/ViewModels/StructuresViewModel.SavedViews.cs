@@ -212,9 +212,6 @@ public sealed partial class StructuresViewModel
 	// ───────────── Commands ─────────────
 
 	[RelayCommand]
-	private void SetFilter(StructureFilter filter) => Filter = Filter == filter ? StructureFilter.All : filter;
-
-	[RelayCommand]
 	private void Open(StructureRowViewModel row)
 	{
 		if (row == null)
@@ -266,9 +263,6 @@ public sealed partial class StructuresViewModel
 
 	/// <summary>The checked assessments, or every one shown when none is checked, in the list's order.</summary>
 	public IReadOnlyList<Guid> TargetIds() => CheckedCount > 0 ? CheckedAssessmentIds() : VisibleAssessmentIds();
-
-	[RelayCommand]
-	private void CheckAllVisible() => AllChecked = Rows.Any(r => !r.IsChecked);
 
 	/// <summary>Reports for the checked structures (or, when none are checked, everything in the current list).</summary>
 	[RelayCommand]

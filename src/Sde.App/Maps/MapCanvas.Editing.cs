@@ -511,10 +511,6 @@ public sealed partial class MapCanvas
 	/// <summary>The middle dot of an edge of the picked shape within reach of a point (the edge and the middle, in metres), or null.</summary>
 	private (VertexRef Edge, Coordinate Middle)? MiddleAt(Point at)
 	{
-		if (_editMetres == null)
-		{
-			return null;
-		}
 		double maxDistSq = HandleHitRadius * HandleHitRadius;
 		foreach ((VertexRef from, Coordinate a, Coordinate b) in GeometryEdit.Edges(_editMetres))
 		{

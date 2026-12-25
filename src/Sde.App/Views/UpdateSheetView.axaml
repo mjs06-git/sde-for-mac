@@ -31,10 +31,10 @@
         </Border>
       </Panel>
       <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}" VerticalAlignment="Center">
-        <TextBlock Classes="statusHeadline" Text="{Binding Headline}" Name="UpdateHeadline" />
-        <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" Name="UpdateDetail" />
+        <TextBlock Classes="statusHeadline" Text="{Binding Headline}" />
+        <TextBlock Classes="secondary" Text="{Binding Detail}" TextWrapping="Wrap" />
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsChecking}" Margin="{StaticResource SpaceAbove8}" AutomationProperties.Name="Checking" />
-        <TextBlock Classes="secondary" Text="{Binding OpeningNote}" TextWrapping="Wrap" IsVisible="{Binding IsDownloaded}" Margin="{StaticResource SpaceAbove8}" Name="UpdateOpeningNote" />
+        <TextBlock Classes="secondary" Text="{Binding OpeningNote}" TextWrapping="Wrap" IsVisible="{Binding IsDownloaded}" Margin="{StaticResource SpaceAbove8}" />
       </StackPanel>
     </Grid>
     <!-- Checking: Cancel. Up to date: Done. Newer: Not Now, Open the Download Page and Download and Verify. Downloading: progress and Cancel. Downloaded: Done. -->

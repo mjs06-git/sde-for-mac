@@ -124,8 +124,6 @@ public sealed partial class SdeStore
 		public int Count { get; set; }
 	}
 
-	// ───────────── Photo markup ─────────────
-
 	/// <summary>A photo's markup JSON, or null.</summary>
 	public string GetPhotoMarkup(string fileName) =>
 		Database.Read(c => TableMap<PhotoMarkupRecord>.Get(c, new { FileName = Path.GetFileName(fileName ?? "") })?.Markup);

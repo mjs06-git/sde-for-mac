@@ -57,10 +57,6 @@ internal static class Text
 	/// <summary>Non-empty parts, trimmed, joined by single spaces (null-safe, unlike the original "+" concatenations).</summary>
 	public static string Join(string a, string b, string c) => Join(Join(a, b), c);
 
-	/// <summary>Non-empty parts, trimmed, joined by single spaces (null-safe, unlike the original "+" concatenations).</summary>
-	public static string Join(params string[] parts) =>
-		string.Join(" ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()));
-
 	public static string Clean(string value)
 	{
 		if (string.IsNullOrEmpty(value))

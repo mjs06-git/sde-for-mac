@@ -88,14 +88,11 @@ public sealed class PointIndex<T>
 				}
 			}
 		}
-		if (found.Count > 1)
+		found.Sort(static (a, b) =>
 		{
-			found.Sort(static (a, b) =>
-			{
-				int cmp = a.Meters.CompareTo(b.Meters);
-				return cmp != 0 ? cmp : a.Entry.Order.CompareTo(b.Entry.Order);
-			});
-		}
+			int cmp = a.Meters.CompareTo(b.Meters);
+			return cmp != 0 ? cmp : a.Entry.Order.CompareTo(b.Entry.Order);
+		});
 		List<(T Item, double Meters)> result = new List<(T Item, double Meters)>(found.Count);
 		for (int i = 0; i < found.Count; i++)
 		{

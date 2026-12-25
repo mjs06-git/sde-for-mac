@@ -50,17 +50,11 @@ public sealed record VersionStamp(long Assessment, long Property, DateTime? Asse
 /// </summary>
 public sealed class ConcurrencyException : InvalidOperationException
 {
-	public ConcurrencyException(Guid assessmentId, Guid propertyId, VersionStamp current)
+	public ConcurrencyException(VersionStamp current)
 		: base("Someone else saved changes to this assessment while it was open. Reload it to see their changes, then make yours again.")
 	{
-		AssessmentID = assessmentId;
-		PropertyID = propertyId;
 		Current = current;
 	}
-
-	public Guid AssessmentID { get; }
-
-	public Guid PropertyID { get; }
 
 	/// <summary>The versions in the database now.</summary>
 	public VersionStamp Current { get; }
@@ -157,9 +151,6 @@ public sealed partial class SdeStore
 		public DateTime? PropertyLastUpdate { get; set; }
 	}
 
-	/// <summary>The newest sequence number in the database (0 when nothing has been versioned yet).</summary>
-	public long LastSeq() => Database.Read(c => c.ExecuteScalar<long?>("SELECT MAX(Seq) FROM RowVersion") ?? 0);
-
 	/// <summary>Every structure and assessment saved after sequence number <paramref name="seq"/>, oldest first.</summary>
 	public List<RowVersionRecord> ChangesSince(long seq) =>
 		Database.Read(c => TableMap<RowVersionRecord>.Select(c, "Seq > @seq", new { seq }, orderBy: "Seq").ToList());
@@ -188,7 +179,7 @@ public sealed partial class SdeStore
 		}
 		if (conflict)
 		{
-			throw new ConcurrencyException(assessmentId, propertyId, current);
+			throw new ConcurrencyException(current);
 		}
 	}
 

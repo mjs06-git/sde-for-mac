@@ -72,10 +72,7 @@ public partial class QuickLookSheetView : UserControl
 	/// <summary>The stage takes the window's height less its chrome, so the photo is as large as the window allows.</summary>
 	private void FitStage()
 	{
-		if (_top != null)
-		{
-			Stage.Height = Math.Max(Stage.MinHeight, _top.ClientSize.Height - Chrome - (Vm?.HasFilmstrip == true ? FilmstripRoom : 0));
-		}
+		Stage.Height = Math.Max(Stage.MinHeight, _top.ClientSize.Height - Chrome - (Vm?.HasFilmstrip == true ? FilmstripRoom : 0));
 	}
 
 	private void OnThumbnailClick(object sender, RoutedEventArgs e)
@@ -125,7 +122,7 @@ public partial class QuickLookSheetView : UserControl
 			e.Handled = true;
 			return;
 		}
-		if (vm == null || e.KeyModifiers != KeyModifiers.None || e.Source is TextBox)
+		if (vm == null || e.KeyModifiers != KeyModifiers.None)
 		{
 			return;
 		}

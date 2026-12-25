@@ -23,7 +23,7 @@ public sealed class MapClusterStyle : BaseStyle
 	/// <summary>The ring round the circle (the card colour, so clusters stand out on any basemap).</summary>
 	public Color Ring { get; init; } = Color.White;
 
-	/// <summary>The circle's diameter in points for a cluster of <paramref name="count"/>: 26 for 2, growing slowly to 54.</summary>
+	/// <summary>The circle's diameter in points for a cluster of <paramref name="count"/>: 27 for 2, growing slowly to 54.</summary>
 	public static double DiameterFor(int count) => Math.Min(54, 22 + 8 * Math.Log10(Math.Max(2, count)) * 2.2);
 }
 

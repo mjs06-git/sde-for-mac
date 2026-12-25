@@ -78,8 +78,6 @@ public sealed partial class SdeStore
 		}
 	}
 
-	// ───────────────────────── Photo order ─────────────────────────
-
 	/// <summary>
 	/// The order of an assessment's photos is the order of its attachment list. FEMA's tables have no order column, and
 	/// everything (loading, reports, Export.json) lists photos by AttachmentID, so when the active photos are no longer
@@ -114,8 +112,6 @@ public sealed partial class SdeStore
 			a.AttachmentID = 0;
 		}
 	}
-
-	// ───────────────────────── Photo details (EXIF) ─────────────────────────
 
 	/// <summary>Records (or replaces) what a photo's embedded data said.</summary>
 	public void SavePhotoInfo(PhotoInfoRecord info) => Database.InTransaction((c, tx) => TableMap<PhotoInfoRecord>.Upsert(c, info, tx));
@@ -172,8 +168,6 @@ public sealed partial class SdeStore
 		});
 		return result;
 	}
-
-	// ───────────────────────── Depth-table suggestions ─────────────────────────
 
 	/// <summary>The suggestions on an assessment that nobody has accepted or changed yet.</summary>
 	public List<DamageSuggestionRecord> GetDamageSuggestions(Guid assessmentId) =>

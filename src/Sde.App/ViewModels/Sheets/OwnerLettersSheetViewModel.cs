@@ -64,7 +64,6 @@ public sealed partial class LetterKindRowViewModel : ObservableObject
 /// </summary>
 public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	private readonly AppServices _app;
@@ -108,7 +107,7 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 
 	public int LetterCount => _letters.Count;
 
-	/// <summary>"4 letters for the checked structures".</summary>
+	/// <summary>"4 letters, one per assessment:".</summary>
 	public string CountText => _letters.Count == 0 ? "None of these assessments has a result to write to the owner about." : $"{_letters.Count} letter{(_letters.Count == 1 ? "" : "s")}, one per assessment:";
 
 	public string LeftOutText { get; }

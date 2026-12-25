@@ -11,9 +11,6 @@ namespace Sde.App.ViewModels;
 /// </summary>
 public sealed partial class SettingsViewModel
 {
-	/// <summary>The theme choices, in the order of the tiles: match the Mac (no setting), light, dark.</summary>
-	public static IReadOnlyList<string> ThemeChoices { get; } = new[] { "Match System", "Light", "Dark" };
-
 	/// <summary>The one line under Density.</summary>
 	public const string DensityNote = "Compact fits more rows and fields on the screen.";
 
@@ -29,7 +26,7 @@ public sealed partial class SettingsViewModel
 	/// <summary>The Mac's accent colour can only be followed on a Mac.</summary>
 	public bool CanUseMacAccent => OperatingSystem.IsMacOS();
 
-	/// <summary>Why the Mac's accent can't be chosen here, for the disabled choice's tooltip; null on a Mac.</summary>
+	/// <summary>Where the Mac's accent comes from, or why it can't be chosen here, for the choice's tooltip.</summary>
 	public string MacAccentNote => CanUseMacAccent ? "Follows the accent color chosen in System Settings" : "Only on a Mac";
 
 	/// <summary>0 = match the Mac, 1 = light, 2 = dark.</summary>

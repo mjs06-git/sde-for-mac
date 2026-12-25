@@ -396,7 +396,6 @@ public sealed partial class MapCanvas : Panel, IDisposable
 				maxLat = m.Latitude;
 			}
 		}
-		// A wide margin: the page's floating controls sit in the corners and along the edges.
 		FitTo(new MapExtent(minLon, minLat, maxLon, maxLat), 17, FitMargin);
 	}
 
@@ -855,12 +854,6 @@ public sealed partial class MapCanvas : Panel, IDisposable
 			Refresh();
 		}
 	}
-
-	/// <summary>The engine's own tile counts, for tests: the basemap source (null without one).</summary>
-	internal SdeTileSource BasemapSource => _basemapSource;
-
-	/// <summary>An overlay's tile source by layer key (for tests).</summary>
-	internal SdeTileSource OverlaySource(string key) => _overlays.TryGetValue(key, out (TileLayer Layer, SdeTileSource Source) o) ? o.Source : null;
 
 	/// <summary>True when a feature layer is drawn as raster tiles (for tests).</summary>
 	internal bool IsRasterized(string key) => _built.TryGetValue(key, out BuiltFeatureLayer b) && b.IsRasterized;

@@ -33,9 +33,6 @@ public sealed class MapLabelStyle : BaseStyle
 
 	/// <summary>How far above the feature's label point the text sits, in points (for labels on dots).</summary>
 	public double Rise { get; init; }
-
-	/// <summary>Where the label goes for each feature, in Web Mercator metres; null uses the feature's middle.</summary>
-	public Func<IFeature, MPoint> Anchor { get; init; }
 }
 
 /// <summary>
@@ -140,7 +137,7 @@ public sealed class MapLabelRenderer : ISkiaStyleRenderer
 		{
 			return false;
 		}
-		MPoint at = label.Anchor?.Invoke(feature) ?? feature.Extent?.Centroid;
+		MPoint at = feature.Extent?.Centroid;
 		if (at == null)
 		{
 			return false;

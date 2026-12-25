@@ -169,7 +169,7 @@ public sealed partial class MapViewModel
 	}
 
 	/// <summary>Selects what lies in (or touches) an area drawn on the map, in the select target.</summary>
-	public void SelectInside(IReadOnlyList<LatLon> corners, bool add = false)
+	public void SelectInside(IReadOnlyList<LatLon> corners)
 	{
 		if (corners.Count < 3)
 		{
@@ -193,13 +193,13 @@ public sealed partial class MapViewModel
 		MapLayerViewModel target = SelectTarget ?? StructuresLayer;
 		if (target == null || target.IsStructures)
 		{
-			SelectArea(StructuresIn(area), add);
+			SelectArea(StructuresIn(area), add: false);
 			NoteArea(corners);
 			return;
 		}
 		if (target.Data != null)
 		{
-			SelectFeatures(target.Key, SpatialSelect.ByLocation(target.Data.Features, MapDateLine.SelectionIntersections(area), SpatialRelation.Intersects), add);
+			SelectFeatures(target.Key, SpatialSelect.ByLocation(target.Data.Features, MapDateLine.SelectionIntersections(area), SpatialRelation.Intersects), add: false);
 		}
 	}
 
@@ -212,7 +212,7 @@ public sealed partial class MapViewModel
 	{
 		if (Mode == MapMode.Measure)
 		{
-			UpdateMeasurement(points, finished);
+			UpdateMeasurement(points);
 		}
 		else if (Mode == MapMode.Edit && finished)
 		{
@@ -271,14 +271,11 @@ public sealed partial class MapViewModel
 
 	// ───────────── What to do with the selected structures ─────────────
 
-	/// <summary>The checked assessments (the selected structures' latest assessments).</summary>
-	private IReadOnlyList<Guid> SelectedAssessments() => _main.Structures.CheckedAssessmentIds();
-
 	/// <summary>Selection bar, then Set a field: bulk edit on the selected structures.</summary>
 	[RelayCommand]
 	private async Task SetFieldOnSelection()
 	{
-		IReadOnlyList<Guid> ids = SelectedAssessments();
+		IReadOnlyList<Guid> ids = _main.Structures.CheckedAssessmentIds();
 		if (ids.Count > 0)
 		{
 			await _app.Sheets.ShowAsync(new BulkEditSheetViewModel(_app, ids));
@@ -306,7 +303,7 @@ public sealed partial class MapViewModel
 	[RelayCommand]
 	private async Task PrintSelection(string kind)
 	{
-		IReadOnlyList<Guid> ids = SelectedAssessments();
+		IReadOnlyList<Guid> ids = _main.Structures.CheckedAssessmentIds();
 		if (ids.Count > 0)
 		{
 			await _main.PrintAsync(kind, ids);
@@ -317,7 +314,7 @@ public sealed partial class MapViewModel
 	[RelayCommand]
 	private async Task WebMapOfSelection()
 	{
-		IReadOnlyList<Guid> ids = SelectedAssessments();
+		IReadOnlyList<Guid> ids = _main.Structures.CheckedAssessmentIds();
 		if (ids.Count == 0)
 		{
 			return;

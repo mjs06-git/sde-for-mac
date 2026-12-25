@@ -4,14 +4,12 @@
   const render = (state, opts) => {
     const { post, onClearSketch, canvas, draggingMarkerId, lasso, setLasso } = opts;
 
-    // Active tool button
     document.querySelectorAll(".tool-palette .tool-btn").forEach((btn) => {
       const on = btn.dataset.mode === state.mode;
       btn.classList.toggle("active", on);
       btn.setAttribute("aria-pressed", String(on));
     });
 
-    // Cursor
     if (canvas) {
       const isCross = state.mode === "SetLocation" || state.sketch !== "None" || state.edit?.tool === "AddPoint";
       canvas.style.cursor = draggingMarkerId ? "grabbing" : isCross ? "crosshair" : "";
@@ -134,7 +132,6 @@
       modeBar.hidden = true;
     }
 
-    // Empty state
     document.getElementById("empty-state").hidden = (state.onMapCount || 0) > 0;
 
     // Legend card: the Show as switch stays visible while the legend is folded
@@ -320,7 +317,6 @@
       selBar.hidden = true;
     }
 
-    // Attribution
     const attr = document.getElementById("attribution");
     if (state.attribution) {
       attr.textContent = state.attribution;

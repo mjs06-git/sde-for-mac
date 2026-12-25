@@ -18,7 +18,6 @@
 
     <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
       <Grid ColumnDefinitions="*,260" ColumnSpacing="{StaticResource Space20}" Margin="{StaticResource GapAfter12}">
-        <!-- The case -->
         <StackPanel Spacing="{StaticResource Space12}">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space10}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space4}">
             <TextBlock Classes="fieldLabel" Text="Path" />

@@ -134,8 +134,6 @@ public class KpiTile : Button
 /// </summary>
 public class Banner : ContentControl
 {
-	public static readonly StyledProperty<string> TitleProperty = AvaloniaProperty.Register<Banner, string>(nameof(Title));
-
 	public static readonly StyledProperty<string> TextProperty = AvaloniaProperty.Register<Banner, string>(nameof(Text));
 
 	public static readonly StyledProperty<Tone> ToneProperty = AvaloniaProperty.Register<Banner, Tone>(nameof(Tone), Tone.Info);
@@ -147,12 +145,6 @@ public class Banner : ContentControl
 	{
 		TonePseudoClasses.Apply(PseudoClasses, Tone.Info);
 		SetCurrentValue(IconProperty, DefaultIcon(Tone.Info));
-	}
-
-	public string Title
-	{
-		get => GetValue(TitleProperty);
-		set => SetValue(TitleProperty, value);
 	}
 
 	public string Text

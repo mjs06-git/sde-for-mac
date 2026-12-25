@@ -15,7 +15,6 @@
 
     <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="{StaticResource Space16}" Margin="{StaticResource GapAfter12}">
-        <!-- The appeal -->
         <Border Classes="card">
           <StackPanel Spacing="{StaticResource Space10}">
             <TextBlock Classes="sheetSection" Text="The appeal" />
@@ -42,7 +41,6 @@
           </StackPanel>
         </Border>
 
-        <!-- Bids -->
         <StackPanel Spacing="{StaticResource Space8}">
           <TextBlock Classes="sheetSection" Text="Contractor bids"
                      ToolTip.Tip="Percent damaged with each bid as the repair cost. Nothing changes until you choose Use this bid." />

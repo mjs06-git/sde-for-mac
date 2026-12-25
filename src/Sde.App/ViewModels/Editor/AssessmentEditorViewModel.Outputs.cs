@@ -17,8 +17,6 @@ public sealed partial class AssessmentEditorViewModel
 	private CumulativeSettings _cumulativeSettings;
 	private List<AssessmentRecord> _otherEvents;
 
-	// ───────────── Cumulative damage ─────────────
-
 	/// <summary>True when cumulative damage is turned on in Settings (the card is hidden otherwise).</summary>
 	[ObservableProperty]
 	public partial bool ShowCumulative { get; private set; }
@@ -39,9 +37,6 @@ public sealed partial class AssessmentEditorViewModel
 	[ObservableProperty]
 	public partial IReadOnlyList<string> CumulativeLines { get; private set; } = Array.Empty<string>();
 
-	/// <summary>The result <see cref="UpdateCumulative"/> worked out last (null while the card is hidden).</summary>
-	public CumulativeResult Cumulative { get; private set; }
-
 	/// <summary>
 	/// Works out cumulative damage over the structure's assessments, using this assessment as it is on screen. The
 	/// settings and the other assessments are read once per editor; called after every recalculation.
@@ -52,7 +47,6 @@ public sealed partial class AssessmentEditorViewModel
 		if (!_cumulativeSettings.Enabled)
 		{
 			ShowCumulative = false;
-			Cumulative = null;
 			return;
 		}
 		_otherEvents ??= Property.PropertyID == Guid.Empty
@@ -67,10 +61,8 @@ public sealed partial class AssessmentEditorViewModel
 		catch (ArgumentException)
 		{
 			ShowCumulative = false;
-			Cumulative = null;
 			return;
 		}
-		Cumulative = r;
 		CultureInfo us = CultureInfo.GetCultureInfo("en-US");
 		string period = r.LookbackYears == 0 ? "all events" : r.LookbackYears == 1 ? "1 year" : r.LookbackYears + " years";
 		string threshold = r.ThresholdPercent.ToString("0.##", us) + "%";
@@ -103,8 +95,6 @@ public sealed partial class AssessmentEditorViewModel
 		CumulativeLines = lines;
 		ShowCumulative = true;
 	}
-
-	// ───────────── Improvements, appeals, letters ─────────────
 
 	/// <summary>⋯, then Improvements and SI: the structure's improvement projects and substantial improvement determinations.</summary>
 	[RelayCommand]

@@ -71,9 +71,6 @@ public sealed class ToastHost
 
 	public void Dismiss(ToastViewModel toast)
 	{
-		if (toast != null)
-		{
-			Items.Remove(toast);
-		}
+		Items.Remove(toast);
 	}
 }

@@ -46,27 +46,17 @@ public static class Converters
 		_ => "StatusIncompleteBg",
 	});
 
-	/// <summary>"$1,234.56" or "—" for null.</summary>
+	/// <summary>"$1,234.56" or "–" for null.</summary>
 	public static readonly IValueConverter Money = new FuncValueConverter<decimal?, string>(v => v is decimal d ? d.ToString("C2", Us) : "–");
 
-	/// <summary>"$1,235" (whole dollars) or "—".</summary>
+	/// <summary>"$1,235" (whole dollars) or "–".</summary>
 	public static readonly IValueConverter MoneyWhole = new FuncValueConverter<decimal?, string>(v => v is decimal d ? d.ToString("C0", Us) : "–");
 
-	/// <summary>"12.5%" or "—".</summary>
+	/// <summary>"12.5%" or "–".</summary>
 	public static readonly IValueConverter Percent = new FuncValueConverter<decimal?, string>(v => v is decimal d ? d.ToString("0.#", CultureInfo.InvariantCulture) + "%" : "–");
 
-	/// <summary>"1,450 sq ft" or "—".</summary>
+	/// <summary>"1,450 sq ft" or "–".</summary>
 	public static readonly IValueConverter SquareFeet = new FuncValueConverter<decimal?, string>(v => v is decimal d ? d.ToString("N0", Us) + " sq ft" : "–");
-
-	/// <summary>True when the structure-list filter equals the parameter (e.g. "Substantial").</summary>
-	public static readonly IValueConverter FilterIs = new FuncValueConverter<Sde.App.ViewModels.StructureFilter, string, bool>((f, p) => (f switch
-	{
-		Sde.App.ViewModels.StructureFilter.All => nameof(Sde.App.ViewModels.StructureFilter.All),
-		Sde.App.ViewModels.StructureFilter.Substantial => nameof(Sde.App.ViewModels.StructureFilter.Substantial),
-		Sde.App.ViewModels.StructureFilter.Close => nameof(Sde.App.ViewModels.StructureFilter.Close),
-		Sde.App.ViewModels.StructureFilter.Below => nameof(Sde.App.ViewModels.StructureFilter.Below),
-		_ => nameof(Sde.App.ViewModels.StructureFilter.Incomplete),
-	}) == p);
 
 	public static readonly IValueConverter BoldIf = new FuncValueConverter<bool, FontWeight>(b => b ? FontWeight.SemiBold : FontWeight.Normal);
 
@@ -76,14 +66,6 @@ public static class Converters
 	public static readonly IValueConverter LeftInset = new FuncValueConverter<double, Avalonia.Thickness>(v => new Avalonia.Thickness(v, 0, 0, 0));
 
 	public static readonly IValueConverter IsZero = new FuncValueConverter<int, bool>(v => v == 0);
-
-	/// <summary>The name of the issue's colour, required (red) / recommended (amber) / suggested (green), for <see cref="ThemeBrush"/>.</summary>
-	public static readonly IValueConverter IssueBrushKey = new FuncValueConverter<Sde.Core.Assessments.IssueSeverity, string>(s => s switch
-	{
-		Sde.Core.Assessments.IssueSeverity.Required => "RequiredFg",
-		Sde.Core.Assessments.IssueSeverity.Recommended => "RecommendedFg",
-		_ => "SuggestedFg",
-	});
 
 	/// <summary>A shortcut as a Mac menu shows it: ⌃⌥⇧⌘ then the key, with no plus signs ("⇧⌘N").</summary>
 	public static readonly IValueConverter MacKeyGesture = new FuncValueConverter<Avalonia.Input.KeyGesture, string>(MacGesture);

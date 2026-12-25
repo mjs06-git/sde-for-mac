@@ -22,7 +22,6 @@
           <TextBlock TextWrapping="Wrap" Text="Public: counts in grid squares, no owners or exact locations." />
         </RadioButton>
 
-        <!-- Internal: popup fields -->
         <StackPanel Spacing="{StaticResource Space6}" IsVisible="{Binding IsInternal}" Margin="{StaticResource SpaceAbove6}">
           <TextBlock Classes="fieldLabel" Text="Also show in each structure's popup" ToolTip.Tip="Address, result and percent damaged always show." />
           <ItemsControl ItemsSource="{Binding PopupFields}">
@@ -37,7 +36,6 @@
           </ItemsControl>
         </StackPanel>
 
-        <!-- Public: addresses and grid -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space16}" IsVisible="{Binding IsPublic}" Margin="{StaticResource SpaceAbove6}">
           <StackPanel Spacing="{StaticResource Space4}">
             <TextBlock Classes="fieldLabel" Text="Addresses" />

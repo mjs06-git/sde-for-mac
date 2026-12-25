@@ -47,7 +47,6 @@
   </v:PageChrome.Toolbar>
 
   <Panel>
-    <!-- No teams yet -->
     <c:EmptyState IsVisible="{Binding HasNoTeams}" Title="No Teams" ToolTip.Tip="Make a team, then assign structures from Structures or the map">
       <Button Classes="primary" Content="New Team…" Command="{Binding NewTeamCommand}" AutomationProperties.Name="Make the first team" />
     </c:EmptyState>

@@ -12,7 +12,6 @@ public sealed class SdeTileSource : ILocalTileSource, IDisposable
 {
 	private readonly TileCache _cache;
 	private readonly CancellationTokenSource _stop = new CancellationTokenSource();
-	private int _requests;
 
 	/// <param name="basemap">The tiles to show.</param>
 	/// <param name="cache">Where tiles are kept and how they are downloaded.</param>
@@ -43,12 +42,8 @@ public sealed class SdeTileSource : ILocalTileSource, IDisposable
 
 	public Attribution Attribution { get; }
 
-	/// <summary>Tiles the engine has asked for (for the tests that check how many a view needs).</summary>
-	public int Requests => _requests;
-
 	public async Task<byte[]> GetTileAsync(TileInfo tileInfo)
 	{
-		Interlocked.Increment(ref _requests);
 		if (_stop.IsCancellationRequested)
 		{
 			return null;

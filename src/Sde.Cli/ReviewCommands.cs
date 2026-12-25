@@ -82,9 +82,6 @@ public static class ReviewCommands
 		return 0;
 	}
 
-	/// <summary>Runs the quality checks and prints the findings.</summary>
-	public static int Qa(SdeStore s, string eventText, bool includeDismissed) => Qa(s, eventText, includeDismissed, null);
-
 	/// <summary>
 	/// Runs the quality checks and prints the findings. A marks file turns on the high-water mark check; checks that
 	/// have nothing to compare with are named on a "Not checked" line. Nothing goes online.

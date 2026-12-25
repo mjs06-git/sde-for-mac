@@ -108,10 +108,6 @@ public sealed partial class SdeStore
 		{
 			return c.ExecuteScalar<DateTime?>("SELECT MIN(GeneratedOn) FROM LetterLog WHERE AssessmentID = @id AND Kind = 'Substantial damage'", new { id }, tx);
 		}
-		if (trigger != DeadlineTriggers.AssessmentFinal)
-		{
-			return null;
-		}
 		AssessmentStatusRecord status = GetStatus(c, tx, id);
 		if (!status.IsLocked)
 		{

@@ -698,10 +698,7 @@ public static class WorkPackages
 	private static void Zip(string folder, string packagePath)
 	{
 		string temp = packagePath + ".partial";
-		if (File.Exists(temp))
-		{
-			File.Delete(temp);
-		}
+		File.Delete(temp);
 		ZipFile.CreateFromDirectory(folder, temp, CompressionLevel.Optimal, includeBaseDirectory: false);
 		File.Move(temp, packagePath, overwrite: true);
 	}

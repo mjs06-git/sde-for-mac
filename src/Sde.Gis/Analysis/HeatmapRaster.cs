@@ -119,10 +119,7 @@ public static class HeatmapRaster
 				}
 				bins[idx] += p.Weight;
 			}
-			if (activeBins.Count > 1)
-			{
-				activeBins.Sort();
-			}
+			activeBins.Sort();
 
 			// The kernel as a table of (2r+1) square, plus circular row half-widths to skip zero corners.
 			int k = 2 * r + 1;

@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sh="using:Sde.App.ViewModels.Sheets"
-             xmlns:svc="using:Sde.App.Services"
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.WhatsNewSheetView"
              x:DataType="sh:WhatsNewSheetViewModel">
@@ -9,9 +8,9 @@
   <StackPanel Spacing="{StaticResource Space20}" Name="WhatsNewPanel">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space16}">
       <c:Icon Classes="whatsNewMark" Kind="BrandMark" AutomationProperties.Name="SDE" />
-      <TextBlock Grid.Column="1" Classes="whatsNewHeading" Text="{Binding Heading}" Name="WhatsNewHeading" />
+      <TextBlock Grid.Column="1" Classes="whatsNewHeading" Text="{Binding Heading}" />
     </Grid>
-    <ItemsControl Classes="whatsNewGroups" ItemsSource="{Binding Groups}" Margin="0,0,0,-16" Name="WhatsNewGroups">
+    <ItemsControl Classes="whatsNewGroups" ItemsSource="{Binding Groups}" Margin="0,0,0,-16">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <UniformGrid Columns="2" />

@@ -15,7 +15,7 @@ public enum JobOutcomeKind
 	Failed,
 }
 
-public sealed record JobOutcome<T>(JobOutcomeKind Kind, T Value, Exception Error)
+public sealed record JobOutcome<T>(JobOutcomeKind Kind, T Value)
 {
 	public bool Completed => Kind == JobOutcomeKind.Completed;
 }
@@ -164,7 +164,7 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 	{
 		if (IsExclusive || (exclusive && (IsBusy || Waiting.Count > 0)))
 		{
-			return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
+			return new JobOutcome<T>(JobOutcomeKind.Stopped, default);
 		}
 		if (exclusive)
 		{
@@ -194,17 +194,17 @@ public sealed partial class JobRunner(ErrorPresenter errors, Action<string> reve
 			T value = await work(progress, token);
 			kind = JobOutcomeKind.Completed;
 			path = resultPath?.Invoke(value);
-			return new JobOutcome<T>(JobOutcomeKind.Completed, value, null);
+			return new JobOutcome<T>(JobOutcomeKind.Completed, value);
 		}
 		catch (OperationCanceledException) when (token.IsCancellationRequested)
 		{
 			kind = JobOutcomeKind.Stopped;
-			return new JobOutcome<T>(JobOutcomeKind.Stopped, default, null);
+			return new JobOutcome<T>(JobOutcomeKind.Stopped, default);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			errors.Show(failureTitle ?? "Couldn't finish " + title.ToLowerInvariant(), ex, guideSection);
-			return new JobOutcome<T>(JobOutcomeKind.Failed, default, ex);
+			return new JobOutcome<T>(JobOutcomeKind.Failed, default);
 		}
 		finally
 		{

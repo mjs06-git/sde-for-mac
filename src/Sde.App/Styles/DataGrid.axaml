@@ -167,13 +167,6 @@
   <Style Selector="Border.statusBar Button.link">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
   </Style>
-  <!-- A panel that opens in place above a table (the submission folder): a quiet band, not a card -->
-  <Style Selector="Border.inlinePanel">
-    <Setter Property="Background" Value="{DynamicResource BgSubtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="16,12" />
-  </Style>
   <!-- A result in a table: a coloured dot and its name -->
   <Style Selector="Ellipse.dot">
     <Setter Property="Width" Value="8" />
@@ -184,16 +177,5 @@
   <Style Selector="DataGridRow c|Badge">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="0" />
-  </Style>
-
-  <!-- The strip above a table: counts and sort on the left; the "N selected" bar covers it while rows are checked -->
-  <Style Selector="Border.tableBar">
-    <Setter Property="Background" Value="{DynamicResource BgSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="14,0" />
-  </Style>
-  <Style Selector="Border.tableBar.selection">
-    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
   </Style>
 </Styles>

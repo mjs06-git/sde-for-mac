@@ -259,7 +259,7 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 
 	// ───────────── Check the marks ─────────────
 
-	/// <summary>The marks that disagree with their neighbors: "VT 027 BW 29: 1.4 ft too high".</summary>
+	/// <summary>The marks that disagree with their neighbors: "VT 027 BW 29: 1.4 ft above its neighbors suggest".</summary>
 	public ObservableCollection<string> DisagreeingMarks { get; } = new();
 
 	/// <summary>"Each mark, estimated from the others, is off by 0.4 ft on average (12 checked)."; null when there is nothing to check.</summary>
@@ -482,7 +482,6 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 	public bool HasError => !string.IsNullOrEmpty(Error);
 
 	/// <summary>Estimates every structure again from the current source and options.</summary>
-	[RelayCommand]
 	private void Estimate()
 	{
 		Error = null;

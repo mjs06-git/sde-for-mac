@@ -85,7 +85,6 @@ for (const scheme of ["light", "dark"]) {
   await waitFor("document.querySelectorAll('#assignments li').length > 0", "the assignments");
   await js("window.scrollTo(0, 0); true");
   await shot("90-phone-find" + suffix);
-  // Open the first structure.
   await js("document.querySelector('#assignments li button').click(); true");
   await waitFor("!document.getElementById('edit').hidden && document.getElementById('edit-heading').textContent.length > 0", "the edit screen");
   await js("window.scrollTo(0, 0); true");

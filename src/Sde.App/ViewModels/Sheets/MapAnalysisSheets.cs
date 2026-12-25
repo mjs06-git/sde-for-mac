@@ -317,7 +317,7 @@ public sealed partial class CopyValuesSheetViewModel : SheetViewModel
 
 	public bool HasRows => Rows.Count > 0;
 
-	/// <summary>"12 to change, 3 already the same, 2 not inside any area, 1 locked."</summary>
+	/// <summary>"12 to change, 3 already the same, 2 can't be changed."</summary>
 	[ObservableProperty]
 	public partial string SummaryText { get; set; }
 

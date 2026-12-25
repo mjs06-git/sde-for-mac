@@ -12,7 +12,6 @@ public enum OnlineSource
 {
 	CensusGeocoder,
 	FemaNfhl,
-	NoaaVdatum,
 }
 
 /// <summary>A suggested value and the service that gave it.</summary>

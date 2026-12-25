@@ -44,9 +44,6 @@ public static class WebMercator
 		return Math.Atan(Math.Sinh(n)) * 180.0 / Math.PI;
 	}
 
-	/// <summary>The width of the whole world in pixels at a zoom level (which may be fractional).</summary>
-	public static double WorldPixels(double zoom) => TileSize * Math.Pow(2.0, zoom);
-
 	/// <summary>Web Mercator metres from a longitude and latitude.</summary>
 	public static (double X, double Y) ToMetres(double longitude, double latitude) =>
 		((U(longitude) - 0.5) * 2 * HalfWorld, (0.5 - V(latitude)) * 2 * HalfWorld);

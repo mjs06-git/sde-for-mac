@@ -28,7 +28,6 @@ internal sealed class BuiltFeatureLayer : IDisposable
 
 	internal static readonly GeometryFactory PlanarFactory = new GeometryFactory();
 	private static readonly MercatorFilter MercatorFilterInstance = new MercatorFilter();
-	private static readonly LatLonFilter LatLonFilterInstance = new LatLonFilter();
 
 	private readonly STRtree<int> _index = new STRtree<int>();
 
@@ -192,9 +191,6 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		EditRevision = edits?.Revision ?? 0;
 	}
 
-	/// <summary>True when the layer's own copy of a feature is hidden (the editor draws its new version).</summary>
-	public bool IsHidden(long id) => _hidden.Contains(id);
-
 	/// <summary>
 	/// The features drawn now whose bounding boxes meet a Web Mercator rectangle, with their shapes in metres: edited
 	/// ones first (they are on top), then the layer's own (not the hidden ones).
@@ -241,9 +237,6 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		Selection.Features = selected;
 		Selection.DataHasChanged();
 	}
-
-	/// <summary>The drawn features whose bounding boxes meet a Web Mercator rectangle (indexes into <see cref="Features"/>).</summary>
-	public IList<int> Query(Envelope metres) => _index.Query(metres);
 
 	/// <summary>
 	/// The topmost feature under a point (Web Mercator metres), within <paramref name="tolerance"/> metres of a point or
@@ -340,14 +333,6 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		return copy;
 	}
 
-	/// <summary>A Web Mercator geometry in WGS 84 longitude and latitude (a copy, with the WGS 84 factory).</summary>
-	public static Geometry ToWgs84(Geometry metres)
-	{
-		Geometry copy = Sde.Gis.GisSetup.Factory.CreateGeometry(metres);
-		copy.Apply(LatLonFilterInstance);
-		return copy;
-	}
-
 	private static MemoryLayer BuildLabels(MapFeatureLayer spec, BuiltFeatureLayer built)
 	{
 		Sde.Gis.Styles.LabelStyle labels = spec.Labels;
@@ -397,21 +382,6 @@ internal sealed class BuiltFeatureLayer : IDisposable
 		Labels?.Dispose();
 		Selection?.Dispose();
 		Edits?.Dispose();
-	}
-
-	/// <summary>Turns Web Mercator metres into longitude and latitude, coordinate by coordinate.</summary>
-	private sealed class LatLonFilter : ICoordinateSequenceFilter
-	{
-		public bool Done => false;
-
-		public bool GeometryChanged => true;
-
-		public void Filter(CoordinateSequence seq, int i)
-		{
-			(double lon, double lat) = WebMercator.FromMetres(seq.GetX(i), seq.GetY(i));
-			seq.SetX(i, lon);
-			seq.SetY(i, lat);
-		}
 	}
 
 	/// <summary>Turns longitude and latitude into Web Mercator metres, coordinate by coordinate.</summary>

@@ -179,7 +179,7 @@ public sealed class AttributeQuery
 		{
 			AttributeCondition c = Conditions[i];
 			int index = fields.IndexOf(c.Field);
-			FieldType type = index >= 0 ? fields[index].Type : FieldType.Text;
+			FieldType type = fields[index].Type;
 			bool ordering = c.Operator is not (AttributeOperator.Equals or AttributeOperator.NotEquals);
 			double? num = null;
 			bool? flag = null;
@@ -246,10 +246,6 @@ public sealed class AttributeQuery
 
 	private static bool TestCompiled(Feature feature, in CompiledCondition c)
 	{
-		if (c.FieldIndex < 0)
-		{
-			return false;
-		}
 		object value = feature[c.FieldIndex];
 		bool empty = value == null || (value is string s && string.IsNullOrWhiteSpace(s));
 		switch (c.Operator)

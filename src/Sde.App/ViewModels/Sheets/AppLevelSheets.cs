@@ -143,7 +143,6 @@ public sealed partial class UpdateSheetViewModel : SheetViewModel
 	public const string OpeningNoteText = "If macOS says it can't check SDE for malicious software, open System Settings, choose Privacy & Security, "
 		+ "scroll to Security and choose Open Anyway. On macOS 14 and earlier you can Control-click SDE and choose Open instead.";
 
-	/// <summary>The footer's main button: Open the Download Page for a newer version, Try Again when the check failed.</summary>
 	public string PrimaryText => State switch
 	{
 		UpdateSheetState.Newer => "Download and Verify",

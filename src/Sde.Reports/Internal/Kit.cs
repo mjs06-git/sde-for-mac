@@ -415,7 +415,7 @@ internal static class Kit
 	/// staff gauge once there is a determination, and the value and repair cost it was computed from (the RDLC's
 	/// "Percent Damaged" box).
 	/// </summary>
-	public static Table Hero(Section sec, AssessmentView v, bool showAmounts)
+	public static Table Hero(Section sec, AssessmentView v)
 	{
 		Table t = NewTable(sec, new[] { 2.7, 0.15, 2.25, 2.2 });
 		Row row = t.AddRow();
@@ -471,8 +471,8 @@ internal static class Kit
 
 		Cell b = row.Cells[3];
 		b.Shading.Color = fill;
-		AddBasis(b, "Basis for Value of Structure", showAmounts ? v.ValueOfBuilding : null, v.BasisValue, 0);
-		AddBasis(b, "Basis for Cost of Repairs", showAmounts ? v.CostOfRepair : null, v.BasisCost, 7);
+		AddBasis(b, "Basis for Value of Structure", v.ValueOfBuilding, v.BasisValue, 0);
+		AddBasis(b, "Basis for Cost of Repairs", v.CostOfRepair, v.BasisCost, 7);
 		Pad(b, 4, 8);
 		return t;
 	}
@@ -494,18 +494,11 @@ internal static class Kit
 		Paragraph l = c.AddParagraph(label);
 		l.Style = Theme.LabelStyle;
 		l.Format.SpaceBefore = Unit.FromPoint(spaceBefore);
-		if (amount != null)
-		{
-			Paragraph a = c.AddParagraph(amount);
-			a.Format.Font.Size = 10;
-			a.Format.Font.Bold = true;
-		}
+		Paragraph a = c.AddParagraph(amount);
+		a.Format.Font.Size = 10;
+		a.Format.Font.Bold = true;
 		Paragraph b = c.AddParagraph(string.IsNullOrEmpty(basis) ? "–" : basis);
-		b.Format.Font.Size = amount != null ? 7.5 : 9;
-		if (amount == null)
-		{
-			b.Format.Font.Bold = true;
-		}
+		b.Format.Font.Size = 7.5;
 	}
 
 	/// <summary>

@@ -43,7 +43,6 @@ public partial class DocumentsSheetView : UserControl
 		}
 	}
 
-	/// <summary>A double-click on a row opens the document.</summary>
 	private void OnRowDoubleTapped(object sender, TappedEventArgs e)
 	{
 		if (sender is Control { DataContext: DocumentRowViewModel row } && Vm != null)

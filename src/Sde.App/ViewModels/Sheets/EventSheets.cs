@@ -222,8 +222,6 @@ public sealed partial class EventSheetViewModel : SheetViewModel
 /// <summary>One event in the Manage events list.</summary>
 public sealed class EventRowViewModel(EventRecord e, int count, Func<EventRecord, Task> edit)
 {
-	public EventRecord Event { get; } = e;
-
 	public string Name { get; } = e.Label;
 
 	/// <summary>"Flood · Sep 14 to Sep 20, 2026 · 12 assessments".</summary>

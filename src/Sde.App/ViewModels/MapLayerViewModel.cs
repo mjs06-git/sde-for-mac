@@ -9,7 +9,7 @@ using Sde.Gis.Styles;
 namespace Sde.App.ViewModels;
 
 /// <summary>One line of a layer's legend in the Layers panel: a swatch and what it stands for.</summary>
-public sealed class LegendLineViewModel(string label, string fill, string stroke, GeometryKind kind)
+public sealed class LegendLineViewModel(string label, string fill, string stroke)
 {
 	public string Label { get; } = label;
 
@@ -24,12 +24,6 @@ public sealed class LegendLineViewModel(string label, string fill, string stroke
 		Rgba c = Rgba.Parse(hex, new Rgba(128, 128, 128));
 		return new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
 	}
-
-	public bool IsLine => kind == GeometryKind.Line;
-
-	public bool IsPoint => kind == GeometryKind.Point;
-
-	public bool IsArea => !IsLine && !IsPoint;
 }
 
 /// <summary>
@@ -72,7 +66,7 @@ public sealed partial class MapLayerViewModel : ObservableObject
 	/// <summary>A layer of features from a file or an ArcGIS service.</summary>
 	public bool IsFeatures => Kind is MapLayerKinds.File or MapLayerKinds.ArcGisRest;
 
-	/// <summary>Structures and the flood zones stay; other layers can be removed.</summary>
+	/// <summary>The structures layer stays; other layers can be removed.</summary>
 	public bool CanRemove => !IsStructures;
 
 	/// <summary>
@@ -238,8 +232,7 @@ public sealed partial class MapLayerViewModel : ObservableObject
 
 	private void UpdateLegend()
 	{
-		GeometryKind kind = GeometryKind;
-		Legend = Style.Legend(Name).Select(e => new LegendLineViewModel(e.Label, e.Symbol?.Fill ?? MapColors.LegendFill, e.Symbol?.Stroke ?? MapColors.LegendStroke, kind)).ToList();
+		Legend = Style.Legend(Name).Select(e => new LegendLineViewModel(e.Label, e.Symbol?.Fill ?? MapColors.LegendFill, e.Symbol?.Stroke ?? MapColors.LegendStroke)).ToList();
 		OnPropertyChanged(nameof(Legend));
 		OnPropertyChanged(nameof(HasLegend));
 		OnPropertyChanged(nameof(SwatchFill));

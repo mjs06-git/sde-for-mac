@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Assignments = Timed(nameof(Assignments), () => new AssignmentsViewModel(app, this));
 		Agenda = Timed(nameof(Agenda), () => new AgendaViewModel(app, this));
 		SidebarItems = BuildPages();
-		Events = new EventSwitcherViewModel { NewEventCommand = NewEventCommand, ManageEventsCommand = ManageEventsCommand };
+		Events = new EventSwitcherViewModel();
 		Events.SelectionChanged += choice => _app.Scope.Set(_app.Store, choice.Id);
 		LoadPins();
 		SourceSections = BuildSourceList();
@@ -289,10 +289,10 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	public string WindowSubtitle => ActivePage == Page.Editor && Editor != null ? Editor.Subtitle
 		: Events?.Selected?.Id == null ? DatabaseName : $"{DatabaseName} · {Events.Label}";
 
-	/// <summary>The event switcher at the top of the sidebar.</summary>
+	/// <summary>The events to choose from, and the chosen one.</summary>
 	public EventSwitcherViewModel Events { get; }
 
-	/// <summary>The database switcher at the bottom of the sidebar.</summary>
+	/// <summary>The open database's name, the recent ones and the database actions.</summary>
 	public DatabaseSwitcherViewModel DatabaseSwitcher { get; }
 
 	/// <summary>The ⌘K command palette.</summary>
@@ -633,27 +633,14 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	public partial ViewModelBase CurrentPage { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsStructuresPage), nameof(IsImportExportPage), nameof(IsSettingsPage), nameof(IsTrashPage), nameof(IsMapPage), nameof(IsDashboardPage),
-		nameof(IsReviewPage), nameof(IsCompliancePage), nameof(IsAssignmentsPage))]
+	[NotifyPropertyChangedFor(nameof(IsStructuresPage), nameof(IsImportExportPage), nameof(IsMapPage))]
 	public partial Page ActivePage { get; set; }
 
 	public bool IsStructuresPage => ActivePage is Page.Structures or Page.Editor;
 
 	public bool IsImportExportPage => ActivePage is Page.ImportExport or Page.SourceImport;
 
-	public bool IsSettingsPage => ActivePage == Page.Settings;
-
-	public bool IsTrashPage => ActivePage == Page.Trash;
-
 	public bool IsMapPage => ActivePage == Page.Map;
-
-	public bool IsDashboardPage => ActivePage == Page.Dashboard;
-
-	public bool IsReviewPage => ActivePage == Page.Review;
-
-	public bool IsCompliancePage => ActivePage == Page.Compliance;
-
-	public bool IsAssignmentsPage => ActivePage == Page.Assignments;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(WindowSubtitle))]
@@ -663,17 +650,12 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[ObservableProperty]
 	public partial string CountsText { get; set; }
 
-	/// <summary>"3 structures", under the database's name in the switcher.</summary>
-	[ObservableProperty]
-	public partial string StructureCountText { get; set; }
-
 	/// <summary>The sidebar's database name, counts and badges, read again from the database.</summary>
 	public void RefreshStatus()
 	{
 		DatabaseName = Path.GetFileName(_app.Store.Database.FilePath);
 		(int p, int a) = _app.Store.Counts();
 		CountsText = $"{p} structure{(p == 1 ? "" : "s")} · {a} assessment{(a == 1 ? "" : "s")}";
-		StructureCountText = p.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US")) + (p == 1 ? " structure" : " structures");
 		int deleted = 0;
 		try
 		{
@@ -1050,7 +1032,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[RelayCommand]
 	private async Task ReportProblem()
 	{
-		_app.Dialogs.Open(ReportProblemUrl);
+		_app.Dialogs.Open("https://github.com/" + Sde.Interop.Online.UpdateChecker.Repository + "/issues/new");
 		Directory.CreateDirectory(AppLog.Folder);
 		string path = Path.Combine(AppLog.Folder, "SDE diagnostics " + DateTime.Now.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip");
 		System.Text.Json.Nodes.JsonNode settings = Diagnostics.Snapshot(_app.Settings);
@@ -1065,9 +1047,6 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			_app.Dialogs.Reveal(path);
 		}
 	}
-
-	/// <summary>The repository's new-issue form.</summary>
-	public static string ReportProblemUrl => "https://github.com/" + Sde.Interop.Online.UpdateChecker.Repository + "/issues/new";
 
 	/// <summary>Help, then Export Diagnostics: the logs, settings and versions in one zip, shown in Finder.</summary>
 	[RelayCommand]
@@ -1268,7 +1247,4 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 			CurrentPage = Editor;
 		}
 	}
-
-	/// <summary>Opens a PDF report for the given assessments. Implemented in MainViewModel.Reports.cs.</summary>
-	public Task PrintAsync(string kind, IReadOnlyList<Guid> assessmentIds) => PrintReportAsync(kind, assessmentIds);
 }

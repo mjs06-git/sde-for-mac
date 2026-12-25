@@ -15,8 +15,6 @@ namespace Sde.App.ViewModels;
 /// <summary>The preview of what each record will do, and running the import.</summary>
 public sealed partial class SourceImportViewModel
 {
-	// ───────────── Preview ─────────────
-
 	public ObservableCollection<SourcePreviewRowViewModel> PreviewRows { get; } = new();
 
 	[ObservableProperty]
@@ -264,7 +262,7 @@ public sealed partial class SourceImportViewModel
 			SourcePreview preview = await ReadPreviewAsync(store);
 			if (preview == null || preview != _preview || !ReferenceEquals(store, _app.Store) || preview.MappingProblems.Count > 0)
 			{
-				return new JobOutcome<SourceImportResult>(JobOutcomeKind.Stopped, null, null);
+				return new JobOutcome<SourceImportResult>(JobOutcomeKind.Stopped, null);
 			}
 			foreach (SourcePreviewRowViewModel r in PreviewRows)
 			{

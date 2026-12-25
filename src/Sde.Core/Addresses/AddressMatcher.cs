@@ -12,9 +12,6 @@ public sealed record AddressKey(string HouseNumber, string Street, int? SuffixId
 {
 	/// <summary>Without both a house number and a street name an address can't be matched.</summary>
 	public bool CanMatch => HouseNumber != null && Street != null;
-
-	/// <summary>The house number and street, the part every match must share.</summary>
-	internal string IndexKey => HouseNumber + "|" + Street;
 }
 
 /// <summary>

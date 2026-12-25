@@ -32,9 +32,6 @@ public sealed class SessionHighWaterMarks
 		Changed?.Invoke();
 	}
 
-	/// <summary>Forgets the marks (another database was opened).</summary>
-	public void Clear() => Set(null, null);
-
 	/// <summary>
 	/// Takes up the marks kept in the database for an event (its own, or else those kept for every event); for all events
 	/// (null), the set loaded most recently. Nothing changes when none are kept, so marks loaded this session stay.

@@ -70,7 +70,7 @@
   <DockPanel>
     <!-- The filter bar: Add Filter, a chip for each filter in use (click it to change the value, × to take it off) and
          Clear; saved views and the column choice at the right -->
-    <Border DockPanel.Dock="Top" Classes="scopeBar onPaper filterBar" Name="FilterBar">
+    <Border DockPanel.Dock="Top" Classes="scopeBar onPaper filterBar">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
         <WrapPanel Classes="filterChips" VerticalAlignment="Center">
           <DropDownButton Classes="sm" Name="AddFilterButton" AutomationProperties.Name="Add a filter" ToolTip.Tip="Show only structures that match">
@@ -442,7 +442,6 @@
           </Border>
           </Border>
 
-          <!-- Empty states -->
           <c:EmptyState IsVisible="{Binding IsEmpty}" Title="{Binding EmptyTitle}" MaxWidth="640">
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
               <Button Classes="primary" Content="New Residential" Command="{Binding NewStructureCommand}" CommandParameter="1" />
@@ -502,7 +501,7 @@
 
                 <!-- The structure's tags: each with a ×, and Add Tag (type to find one, or to make a new one) -->
                 <Border Classes="hairline" />
-                <StackPanel Spacing="{StaticResource Space8}" Name="InspectorTags">
+                <StackPanel Spacing="{StaticResource Space8}">
                   <DockPanel>
                     <DropDownButton DockPanel.Dock="Right" Classes="sm" Name="AddTagButton" AutomationProperties.Name="Add a tag" ToolTip.Tip="Add a Tag to This Structure">
                       <StackPanel Orientation="Horizontal" Spacing="5">
@@ -512,7 +511,7 @@
                       <DropDownButton.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight" Opened="OnAddTagOpened">
                           <StackPanel Spacing="{StaticResource Space8}" Width="248">
-                            <TextBox Name="TagQueryBox" Text="{Binding TagQuery}" PlaceholderText="Find or make a tag" AutomationProperties.Name="Tag name"
+                            <TextBox Text="{Binding TagQuery}" PlaceholderText="Find or make a tag" AutomationProperties.Name="Tag name"
                                      KeyDown="OnTagQueryKeyDown" />
                             <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasTagSuggestions}">
                               <ItemsControl ItemsSource="{Binding TagSuggestions}">

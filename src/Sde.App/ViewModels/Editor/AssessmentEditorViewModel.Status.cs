@@ -288,17 +288,12 @@ public sealed partial class AssessmentEditorViewModel
 	public partial int RequiredIssueCount { get; set; }
 
 	[ObservableProperty]
-	public partial int OtherIssueCount { get; set; }
-
-	[ObservableProperty]
 	public partial int SuggestionCount { get; set; }
 
 	public decimal? Cost => Raw?.Cost is decimal c ? AssessmentCalculator.Money(c) : null;
 
 	/// <summary>Square footage from the calculator shapes (or typed directly).</summary>
 	public decimal? SquareFootage => Property.SquareFootage;
-
-	public bool IsResidential => Property.StructureTypeID == 1;
 
 	public bool IsUndetermined => Assessment.PhysicalDamage;
 

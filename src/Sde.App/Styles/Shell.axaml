@@ -4,7 +4,8 @@
         xmlns:app="using:Sde.App">
   <!--
     The window's frame: the sidebar (its sections, rows, foot and resizable edge), the title band and its search
-    field, inspector edges and keyboard-key labels (Border.kbd); sheets and the command palette are in Sheets.axaml.
+    field, inspector edges and keyboard-key labels (Border.kbd); sheets are in Sheets.axaml, the command palette in
+    Scope.Overlays.axaml.
     Every colour is a token, so the shell's look changes here and in Tokens.axaml.
   -->
 
@@ -465,7 +466,7 @@
   <Style Selector="Border.onFrame ListBox.segmented">
     <Setter Property="Background" Value="{DynamicResource BgFrameField}" />
   </Style>
-  <Style Selector="Border.onFrame Border.segmentedGroup, Border.onFrame Border.toolbarGroup">
+  <Style Selector="Border.onFrame Border.toolbarGroup">
     <Setter Property="Background" Value="{DynamicResource BgFrameField}" />
   </Style>
   <Style Selector="Border.onFrame ListBox.segmented ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, Border.onFrame ListBox.segmented ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -479,15 +480,6 @@
     <Setter Property="Background" Value="{DynamicResource BgFrameSelected}" />
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrame}" />
     <Setter Property="BoxShadow" Value="0 1 2 0 #40000000" />
-  </Style>
-  <Style Selector="Border.onFrame RadioButton.segment /template/ ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />
-  </Style>
-  <Style Selector="Border.onFrame RadioButton.segment:checked /template/ Border#PART_Segment">
-    <Setter Property="Background" Value="{DynamicResource BgFrameSelected}" />
-  </Style>
-  <Style Selector="Border.onFrame RadioButton.segment:checked /template/ ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource TextOnFrame}" />
   </Style>
 
   <!-- Text boxes on the frame (the search field): a darker field, a frame border, white text, quiet placeholder -->
@@ -528,8 +520,6 @@
   <Style Selector="Border.onFrame StackPanel.pageToolbar TextBlock.fieldLabel, Border.onFrame StackPanel.pageToolbar TextBlock.secondary">
     <Setter Property="Foreground" Value="{DynamicResource TextOnFrameSecondary}" />
   </Style>
-
-  <!-- The step outline on the frame (the sidebar while an assessment is open): see Editor.axaml -->
 
   <!-- What a flyout opened from the frame holds keeps the light or dark theme: the on-frame looks above stop at its edge -->
   <Style Selector="Border.onFrame FlyoutPresenter Button.icon /template/ ContentPresenter#PART_ContentPresenter">
@@ -608,8 +598,6 @@
   <Style Selector="MenuItem:not(:disabled) /template/ TextBlock#PART_InputGestureText, MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
     <Setter Property="Text" Value="{Binding $parent[MenuItem].InputGesture, Converter={x:Static app:Converters.MacKeyGesture}}" />
   </Style>
-
-  <!-- Sheets, their scrim and the command palette are styled in Styles/Sheets.axaml -->
 
   <!-- A text box with no box (the palette's search) -->
   <Style Selector="TextBox.bare">

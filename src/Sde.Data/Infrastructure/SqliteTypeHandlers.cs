@@ -103,11 +103,7 @@ internal static class SqliteTypeHandlers
 
 	public static DateTime ParseDate(string s)
 	{
-		if (DateTime.TryParseExact(s, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d))
-		{
-			return d;
-		}
-		return DateTime.TryParseExact(s, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out d)
+		return DateTime.TryParseExact(s, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d)
 			? d
 			: DateTime.Parse(s, CultureInfo.InvariantCulture);
 	}

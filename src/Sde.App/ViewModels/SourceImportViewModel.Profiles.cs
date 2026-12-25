@@ -14,8 +14,6 @@ namespace Sde.App.ViewModels;
 /// <summary>Saved profiles for the import: listing, loading, saving, deleting, importing and applying them.</summary>
 public sealed partial class SourceImportViewModel
 {
-	// ───────────── Profiles ─────────────
-
 	public ObservableCollection<string> SavedProfiles { get; } = new();
 
 	[ObservableProperty]
@@ -151,7 +149,7 @@ public sealed partial class SourceImportViewModel
 		_app.Dialogs.Reveal(ProfilesFolder);
 	}
 
-	/// <summary>Shows a profile on screen and works out the export with it.</summary>
+	/// <summary>Shows a profile on screen and works out the import preview with it.</summary>
 	private void ApplyProfile(SourceProfile p)
 	{
 		_profile = p;

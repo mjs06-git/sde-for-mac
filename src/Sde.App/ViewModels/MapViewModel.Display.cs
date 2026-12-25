@@ -11,10 +11,7 @@ using Sde.Gis.Raster;
 namespace Sde.App.ViewModels;
 
 /// <summary>One line of the map's legend card: a colour (a theme brush's name) and what it means.</summary>
-public sealed record MapLegendLine(string Label, string ColourKey, string Count = null)
-{
-	public bool HasCount => Count != null;
-}
+public sealed record MapLegendLine(string Label, string ColourKey, string Count = null);
 
 /// <summary>
 /// How the structures are shown (dots, clusters or a heat map), the water surface from high-water marks, the legend

@@ -15,10 +15,6 @@
     that area is shown; this file keeps the ones used elsewhere too.
   -->
 
-  <Style Selector="Border.cardHead">
-    <Setter Property="Margin" Value="0,0,0,8" />
-  </Style>
-
   <Style Selector="TextBlock.unchanged">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
   </Style>

@@ -108,10 +108,8 @@ public sealed partial class MapViewModel
 
 	/// <summary>What clicks and drags do to the layer being edited.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Sketch), nameof(Hint), nameof(SelectedEditTool), nameof(IsChangeTool))]
+	[NotifyPropertyChangedFor(nameof(Sketch), nameof(Hint), nameof(SelectedEditTool))]
 	public partial MapEditTool EditTool { get; set; }
-
-	public bool IsChangeTool => EditTool == MapEditTool.Change;
 
 	partial void OnEditToolChanged(MapEditTool value)
 	{

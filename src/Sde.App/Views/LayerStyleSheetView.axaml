@@ -7,7 +7,6 @@
              x:DataType="sh:LayerStyleSheetViewModel">
   <!-- A map layer's style: its colours, its labels and when it shows, each in a grouped box -->
   <StackPanel Spacing="{StaticResource Space16}">
-    <!-- Colours -->
     <Border Classes="card">
     <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="Color" />
@@ -85,7 +84,6 @@
     </StackPanel>
     </Border>
 
-    <!-- Labels -->
     <Border Classes="card">
     <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="Labels" />
@@ -105,7 +103,6 @@
     </StackPanel>
     </Border>
 
-    <!-- Scale range -->
     <Border Classes="card">
     <StackPanel Spacing="{StaticResource Space8}">
       <TextBlock Classes="sheetSection" Text="When to show the layer" />

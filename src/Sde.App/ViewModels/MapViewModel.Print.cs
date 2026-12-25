@@ -44,10 +44,10 @@ public sealed partial class MapViewModel
 	}
 
 	/// <summary>
-	/// Prints the map to a PDF: the picture at print resolution (waiting up to <paramref name="tileTimeout"/> for map
+	/// Prints the map to a PDF: the picture at print resolution (waiting up to <see cref="MapPrinter.TileTimeout"/> for map
 	/// tiles), then the page. Opens the PDF and returns the picture's details; null when it couldn't be made.
 	/// </summary>
-	public async Task<MapPrintImage> PrintToAsync(PrintMapSheetViewModel.Result choice, string path, TimeSpan? tileTimeout = null)
+	public async Task<MapPrintImage> PrintToAsync(PrintMapSheetViewModel.Result choice, string path)
 	{
 		MapPrintScene scene = PrintScene?.Invoke();
 		if (scene == null)
@@ -59,7 +59,7 @@ public sealed partial class MapViewModel
 		string subtitle = _app.Scope.IsAll ? null : _app.Scope.Event.Label == choice.Title ? null : _app.Scope.Event.Label;
 		JobOutcome<MapPrintImage> outcome = await _app.Jobs.RunTaskAsync("Printing the map", async (progress, cancel) =>
 		{
-			MapPrintImage image = await MapPrinter.RenderAsync(scene, Tiles, width, height, tileTimeout ?? MapPrinter.TileTimeout, cancel);
+			MapPrintImage image = await MapPrinter.RenderAsync(scene, Tiles, width, height, MapPrinter.TileTimeout, cancel);
 			MapPrintReport.RenderToFile(new MapPrintPage
 			{
 				Title = choice.Title,

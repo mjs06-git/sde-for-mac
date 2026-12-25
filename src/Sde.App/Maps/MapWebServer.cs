@@ -34,7 +34,6 @@ public sealed class MapWebServer : IAsyncDisposable
 	private static readonly Dictionary<string, (string Resource, string ContentType)> StaticFiles = new(StringComparer.Ordinal)
 	{
 		["/"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
-		["/index.html"] = ("Sde.App.Maps.Web.index.html", "text/html; charset=utf-8"),
 		["/map.css"] = ("Sde.App.Maps.Web.map.css", "text/css; charset=utf-8"),
 		["/errors.js"] = ("Sde.App.Maps.Web.errors.js", "application/javascript; charset=utf-8"),
 		["/edit.js"] = ("Sde.App.Maps.Web.edit.js", "application/javascript; charset=utf-8"),
@@ -57,14 +56,11 @@ public sealed class MapWebServer : IAsyncDisposable
 	private MapWebServer(WebApplication app, int port, string token)
 	{
 		_app = app;
-		Port = port;
 		_token = token;
 		_expectedHost = $"127.0.0.1:{port}";
 		BaseUrl = $"http://127.0.0.1:{port}";
 		EntryUrl = $"{BaseUrl}/{token}/";
 	}
-
-	public int Port { get; }
 
 	public string BaseUrl { get; }
 
@@ -222,7 +218,6 @@ public sealed class MapWebServer : IAsyncDisposable
 			await ctx.Response.Body.WriteAsync(fetched.Bytes, ctx.RequestAborted);
 		});
 
-		// GIS feature layers serialized as styled GeoJSON.
 		routes.MapGet("/layers/{key}.geojson", async (HttpContext ctx, string key) =>
 		{
 			if (!server._featureLayers.TryGetValue(key, out MapFeatureLayer layer) || layer.Data == null)
@@ -236,7 +231,6 @@ public sealed class MapWebServer : IAsyncDisposable
 			await ctx.Response.Body.WriteAsync(json, ctx.RequestAborted);
 		});
 
-		// Raster overlays (water surface, etc.).
 		routes.MapGet("/rasters/{key}.png", async (HttpContext ctx, string key) =>
 		{
 			if (!server._rasters.TryGetValue(key, out MapRasterOverlay raster) || raster.Png == null)

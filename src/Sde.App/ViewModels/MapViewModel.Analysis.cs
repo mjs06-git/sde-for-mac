@@ -47,7 +47,6 @@ public sealed partial class MapViewModel
 		}
 		if (query.FromDrawnArea)
 		{
-			_pendingLocation = query;
 			SelectTarget = query.Target.IsStructures ? null : query.Target;
 			if (Mode != MapMode.Select)
 			{
@@ -231,12 +230,12 @@ public sealed partial class MapViewModel
 	/// change in edit history (Via Map), so History can revert it; the toast offers Undo. Locked and checked-out
 	/// assessments (also ones locked since the preview) are skipped and counted.
 	/// </summary>
-	public (int Copied, int Skipped, string BatchId) ApplyValueCopy(MapLayerViewModel layer, string sourceLabel, FieldInfo target, IReadOnlyList<CopyValueRowViewModel> rows)
+	public void ApplyValueCopy(MapLayerViewModel layer, string sourceLabel, FieldInfo target, IReadOnlyList<CopyValueRowViewModel> rows)
 	{
 		List<CopyValueRowViewModel> todo = rows.Where(r => r.CanCopy && r.AssessmentId != null && r.Input != null).ToList();
 		if (todo.Count == 0)
 		{
-			return (0, 0, null);
+			return;
 		}
 		SaveContext context = SaveContext.Batch(SaveVia.Map);
 		int copied = 0;
@@ -262,7 +261,7 @@ public sealed partial class MapViewModel
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			_app.Errors.Show("Couldn't copy the values", ex);
-			return (copied, skipped, context.BatchId);
+			return;
 		}
 		_structureFeatures = null;
 		RefreshTable();
@@ -274,7 +273,6 @@ public sealed partial class MapViewModel
 		Message = what;
 		string batch = context.BatchId;
 		_app.Dialogs.Notify("Values copied", what, "Undo", () => UndoValueCopy(batch));
-		return (copied, skipped, batch);
 	}
 
 	/// <summary>The toast's Undo after copying values: the batch is reverted (as History's Revert does).</summary>

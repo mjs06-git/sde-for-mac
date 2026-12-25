@@ -75,10 +75,6 @@ public static class EcImport
 		foreach (FieldInputChange c in proposal.Changes)
 		{
 			FieldInfo f = FieldCatalog.Get(c.Key);
-			if (f == null)
-			{
-				continue;
-			}
 			string current = FieldCatalog.Display(f, FieldCatalog.GetValue(file, f), r);
 			try
 			{

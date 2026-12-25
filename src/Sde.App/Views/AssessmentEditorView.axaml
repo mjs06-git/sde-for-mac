@@ -263,7 +263,7 @@
                 <TextBlock Classes="colHead" Text="Element" ToolTip.Tip="0% untouched, 100% must be fully replaced" />
                 <TextBlock Grid.Column="1" Classes="colHead" Text="Share" TextAlignment="Right" Margin="0,0,10,0" ToolTip.Tip="Share of the replacement cost (FEMA's table)" />
                 <TextBlock Grid.Column="2" Classes="colHead" Text="Damaged" TextAlignment="Right" />
-                <c:TickPanel Grid.Column="3" Inset="7" Margin="12,0,6,0" Name="DamageRuler">
+                <c:TickPanel Grid.Column="3" Inset="7" Margin="12,0,6,0">
                   <TextBlock Classes="colHead num" Text="0" />
                   <TextBlock Classes="colHead num" Text="25" />
                   <TextBlock Classes="colHead num" Text="50" />
@@ -505,7 +505,7 @@
   <DockPanel>
     <!-- The window's toolbar shows the address, what the structure is and the editor's actions (MainWindow.axaml). -->
     <!-- The sections are listed in the window's sidebar (MainWindow.axaml); here, the current one and the live result -->
-    <Grid Name="EditorGrid" ColumnDefinitions="*,Auto">
+    <Grid ColumnDefinitions="*,Auto">
       <!-- Current step -->
       <ScrollViewer Name="StepScroller" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="28,24,28,32" MaxWidth="900" HorizontalAlignment="Stretch">
@@ -547,7 +547,7 @@
                           LineText="{Binding LineText}" Value="{Binding PercentValue}" Threshold="{Binding Threshold}" Hint="{Binding StateHint}" ShowHint="{Binding ShowStateHint}"
                           ToolTip.Tip="{Binding StateHint}" />
 
-            <Border Classes="sideCard" Name="MarginCard" IsVisible="{Binding MarginLines.Count, Converter={x:Static app:Converters.IsPositive}}">
+            <Border Classes="sideCard" IsVisible="{Binding MarginLines.Count, Converter={x:Static app:Converters.IsPositive}}">
               <StackPanel Spacing="{StaticResource Space4}">
                 <TextBlock Classes="cardTitle" Text="What would make it substantial" />
                 <ItemsControl ItemsSource="{Binding MarginLines}">
@@ -561,7 +561,7 @@
               </StackPanel>
             </Border>
 
-            <Border Classes="sideCard" Name="WhyCard">
+            <Border Classes="sideCard">
               <Expander Header="Why this number" HorizontalAlignment="Stretch" AutomationProperties.Name="Why this number">
                 <ItemsControl ItemsSource="{Binding WhyLines}">
                   <ItemsControl.ItemTemplate>
@@ -655,7 +655,7 @@
         </ScrollViewer>
       </Border>
       <!-- The result panel's leading edge drags its width (the same width as Structures' inspector) -->
-      <c:ResizeHandle Grid.Column="1" Classes="inspectorEdge" Name="ResultResizer"
+      <c:ResizeHandle Grid.Column="1" Classes="inspectorEdge"
                       Value="{Binding Shell.InspectorWidth}" ResetCommand="{Binding Shell.ResetInspectorWidthCommand}" GrowsRight="False" />
     </Grid>
   </DockPanel>

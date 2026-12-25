@@ -122,7 +122,6 @@ public sealed partial class GeocodeReviewViewModel : ObservableObject
 /// </summary>
 public sealed partial class AutoFillSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	private readonly AppServices _app;
@@ -315,7 +314,6 @@ public sealed partial class StructureProposalsViewModel : ObservableObject
 /// </summary>
 public sealed partial class BulkAutoFillSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	private readonly AppServices _app;
@@ -462,7 +460,6 @@ public sealed partial class PhotoMatchRowViewModel : ObservableObject
 /// </summary>
 public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	private readonly AppServices _app;

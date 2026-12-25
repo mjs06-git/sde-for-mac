@@ -21,7 +21,7 @@
                 ToolTip.Tip="A Marked-up photos folder with the marks drawn on. FEMA's package keeps the original photos either way." />
     </StackPanel>
 
-    <StackPanel Classes="sheetGroup" IsEnabled="{Binding !Submission.IsWriting}" Name="AlsoInclude">
+    <StackPanel Classes="sheetGroup" IsEnabled="{Binding !Submission.IsWriting}">
       <TextBlock Classes="fieldLabel" Text="Also include" />
       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="{StaticResource Space16}">
         <CheckBox Content="Owner letters" IsChecked="{Binding Submission.IncludeLetters}" ToolTip.Tip="The letters written for these assessments, in Letters" />
@@ -30,7 +30,7 @@
         <CheckBox Grid.Row="1" Grid.Column="1" Content="Event summary" IsChecked="{Binding Submission.IncludeEventSummary}" ToolTip.Tip="The event summary of these assessments" />
         <CheckBox Grid.Row="2" Content="Case files" IsChecked="{Binding Submission.IncludeCaseFiles}" ToolTip.Tip="Each structure's case file, in Case files" />
       </Grid>
-      <CheckBox Content="Leave out owner details" IsChecked="{Binding Submission.Privacy.LeaveOutOwnerDetails}" Name="LeaveOutOwnerDetails"
+      <CheckBox Content="Leave out owner details" IsChecked="{Binding Submission.Privacy.LeaveOutOwnerDetails}"
                 ToolTip.Tip="Reports and results.csv omit owner names, mailing addresses and phone numbers. The structure's address stays." />
       <TextBlock Classes="muted" TextWrapping="Wrap" Name="SubmissionPrivacyScope"
                  Text="This applies to reports and results.csv. The FEMA package, letters, photos and documents can still contain owner details." />

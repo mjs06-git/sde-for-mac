@@ -15,8 +15,9 @@ namespace Sde.App.Views;
 /// Remembers a table's column widths: give the DataGrid a name with <c>v:TableLayout.Key="Structures"</c> and the widths
 /// the user drags are kept in the window's layout (<see cref="MainViewModel.SetColumnWidths"/>) and put back each time the
 /// table is shown. Only columns whose width differs from the one in the view are kept, so a later change to the view's
-/// defaults still reaches everyone else. Columns are known by their sort key, or their header text. Which columns show
-/// and the sort are a separate setting (the list's own remembered view) and are left alone.
+/// defaults still reaches everyone else. Columns are known by their sort key, or their header text. The sort is
+/// kept and put back too, except on Structures, whose list remembers its own. Which columns show is a separate setting
+/// (the list's own remembered view) and is left alone.
 /// </summary>
 public static class TableLayout
 {

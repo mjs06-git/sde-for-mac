@@ -289,7 +289,7 @@ public class MapStylesTableTests
 			ui.Pump();
 			view.Map.Click(Middle(view, first));
 			ui.Pump();
-			Assert.True(map.HasIdentified);
+			Assert.NotNull(map.Identified);
 			Assert.Equal("parcels", map.Identified.LayerName);
 			Assert.Equal("CF-0001", map.Identified.Title);
 			Assert.Contains(map.Identified.Lines, l => l.Field == "street" && l.Value == "Mill Race Road");
@@ -306,7 +306,7 @@ public class MapStylesTableTests
 			view.Map.Click(Middle(view, second), add: true);
 			Assert.Equal(new[] { first.Id, second.Id }, parcels.Selected.OrderBy(i => i));
 			map.CloseIdentifyCommand.Execute(null);
-			Assert.False(map.HasIdentified);
+			Assert.Null(map.Identified);
 		}
 	}
 }

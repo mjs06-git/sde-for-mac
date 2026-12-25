@@ -113,7 +113,6 @@ public sealed partial class AiAssistantsViewModel : ObservableObject
 		}
 		OnPropertyChanged(nameof(HasChanges));
 		OnPropertyChanged(nameof(HasNoChanges));
-		OnPropertyChanged(nameof(DatabasePath));
 		OnPropertyChanged(nameof(ClaudeCodeCommand));
 		OnPropertyChanged(nameof(ClaudeDesktopConfig));
 		OnPropertyChanged(nameof(TranslocationWarning));

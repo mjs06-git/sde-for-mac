@@ -37,7 +37,6 @@ public enum WebMapBasemap
 	None,
 }
 
-/// <summary>Choices for a web map.</summary>
 public sealed class WebMapOptions
 {
 	public string Title { get; init; } = "Damage assessments";
@@ -64,7 +63,6 @@ public sealed class WebMapOptions
 	public DateTime? GeneratedOn { get; init; }
 }
 
-/// <summary>What a web map export wrote.</summary>
 public sealed class WebMapResult
 {
 	/// <summary>The folder's index.html, which opens the map in any browser.</summary>

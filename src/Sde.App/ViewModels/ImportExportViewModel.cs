@@ -94,8 +94,6 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 	[RelayCommand]
 	private Task OpenSourceImport() => _main.OpenSourceImportCommand.ExecuteAsync(null);
 
-	// ───────────── Export ─────────────
-
 	[RelayCommand]
 	private Task ExportAll()
 	{
@@ -149,8 +147,6 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 		_app.Dialogs.Notify(check.IsClean ? "Export complete" : "Export written, but the check found differences", LastResult, isError: !check.IsClean);
 		_app.Dialogs.Reveal(folderWritten);
 	}
-
-	// ───────────── Import ─────────────
 
 	[RelayCommand]
 	private async Task ChooseSdeFolder()

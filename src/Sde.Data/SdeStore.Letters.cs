@@ -89,10 +89,7 @@ public sealed partial class SdeStore
 		{
 			found.AddRange(GetLetters(c, chunk));
 		}
-		if (found.Count > 1)
-		{
-			found.Sort((a, b) => Nullable.Compare(b.GeneratedOn, a.GeneratedOn));
-		}
+		found.Sort((a, b) => Nullable.Compare(b.GeneratedOn, a.GeneratedOn));
 		return found;
 	});
 

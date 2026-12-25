@@ -34,17 +34,17 @@
   <!-- In the window's toolbar -->
   <v:PageChrome.Toolbar>
     <StackPanel Classes="pageToolbar">
-      <Button Content="Print Case File…" Command="{Binding PrintCommand}" Name="PrintCaseFileButton"
+      <Button Content="Print Case File…" Command="{Binding PrintCommand}"
               ToolTip.Tip="A PDF of the case file, with or without the timeline" />
-      <Button Content="Open Latest Assessment" Command="{Binding OpenLatestCommand}" Name="OpenLatestButton"
+      <Button Content="Open Latest Assessment" Command="{Binding OpenLatestCommand}"
               ToolTip.Tip="The assessment whose result is the structure's current result" />
     </StackPanel>
   </v:PageChrome.Toolbar>
 
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled" Name="CaseFileScroll">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Margin="{StaticResource PagePadding}" Spacing="{StaticResource Space20}">
       <!-- The hero band: who and where the structure is, and its current result -->
-      <Border Classes="heroBand" Name="CaseFileHero">
+      <Border Classes="heroBand">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
           <StackPanel Spacing="22" VerticalAlignment="Center">
             <StackPanel Spacing="{StaticResource Space4}">
@@ -103,14 +103,14 @@
 
       <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{StaticResource Space20}">
         <!-- The timeline, newest first, under month headings -->
-        <Border Classes="sheetBlock" Name="TimelineCard" VerticalAlignment="Top">
+        <Border Classes="sheetBlock" VerticalAlignment="Top">
           <StackPanel>
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
               <TextBlock Classes="sheetTitle" Text="Timeline" Margin="0" VerticalAlignment="Center" />
               <ToggleSwitch Grid.Column="1" Name="ShowEditsSwitch" Content="Show edits" OnContent="" OffContent="" IsChecked="{Binding ShowEdits}"
                             IsVisible="{Binding HasEdits}" ToolTip.Tip="{Binding EditsTip}" AutomationProperties.Name="Show edits" />
             </Grid>
-            <ItemsControl ItemsSource="{Binding Timeline}" Name="TimelineList">
+            <ItemsControl ItemsSource="{Binding Timeline}">
               <ItemsControl.DataTemplates>
                 <DataTemplate DataType="vm:CaseFileMonthViewModel">
                   <TextBlock Classes="timelineMonth" Text="{Binding Title}" />
@@ -160,7 +160,7 @@
                 <Button Grid.Column="1" Classes="link" Content="Compare…" Command="{Binding CompareCommand}" IsVisible="{Binding CanCompare}"
                         Name="CompareButton" AutomationProperties.Name="Compare assessments" VerticalAlignment="Top" />
               </Grid>
-              <ItemsControl ItemsSource="{Binding Assessments}" Name="AssessmentRows">
+              <ItemsControl ItemsSource="{Binding Assessments}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:CaseFileAssessmentRowViewModel">
                     <Button Classes="subtle caseRow" Classes.trashed="{Binding IsTrashed}" Command="{Binding Open}" CommandParameter="{Binding}"
@@ -229,7 +229,7 @@
               <Grid Classes="cardHead" ColumnDefinitions="*,Auto">
                 <TextBlock Classes="cardTitle" Text="Documents" />
                 <Button Grid.Column="1" Classes="link" Content="Manage…" Command="{Binding ShowDocumentsCommand}" VerticalAlignment="Top"
-                        Name="ManageDocumentsButton" AutomationProperties.Name="Manage documents" />
+                        AutomationProperties.Name="Manage documents" />
               </Grid>
               <ItemsControl ItemsSource="{Binding Documents}" ItemTemplate="{StaticResource CaseLine}" />
             </StackPanel>
@@ -246,8 +246,7 @@
           </Border>
 
           <!-- With no documents yet, the way to add one -->
-          <Button Content="Add a Document…" Command="{Binding ShowDocumentsCommand}" IsVisible="{Binding !HasDocuments}" HorizontalAlignment="Left"
-                  Name="AddDocumentButton" />
+          <Button Content="Add a Document…" Command="{Binding ShowDocumentsCommand}" IsVisible="{Binding !HasDocuments}" HorizontalAlignment="Left" />
         </StackPanel>
       </Grid>
     </StackPanel>

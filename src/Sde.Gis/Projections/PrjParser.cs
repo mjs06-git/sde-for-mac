@@ -365,9 +365,6 @@ internal sealed class WktNode
 	/// <summary>The number at an item position, or NaN.</summary>
 	public double Number(int index) => index < Items.Count && Items[index] is double d ? d : double.NaN;
 
-	/// <summary>Every number among the items.</summary>
-	public double[] Numbers() => Items.OfType<double>().ToArray();
-
 	/// <summary>The first nested element with the keyword (any case), or null.</summary>
 	public WktNode Child(string keyword) => Children(keyword).FirstOrDefault();
 

@@ -45,7 +45,7 @@
             <Border Grid.Column="1" Classes="heroFigures">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space32}" VerticalAlignment="Center">
                 <StackPanel Spacing="{StaticResource Space2}">
-                  <TextBlock Classes="heroLabel" Text="{Binding OverdueLabel}" />
+                  <TextBlock Classes="heroLabel" Text="Overdue" />
                   <TextBlock Classes="heroFigure" Classes.danger="{Binding HasOverdue}" Text="{Binding OverdueCount}" Name="OverdueFigure" />
                 </StackPanel>
                 <StackPanel Spacing="{StaticResource Space2}">

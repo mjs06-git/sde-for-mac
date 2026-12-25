@@ -6,7 +6,7 @@
     Surfaces and forms.
       Border.card (a grouped box, RadiusCard, CardPadding); Border.sheetBlock (a white sheet on the paper page, for a
       page's blocks: hairline border, RadiusCard); card.flush (no padding, for a table);
-      card.compact (CardPaddingCompact); Border.subtle (an inset inside a card); Border.pill (a status pill);
+      card.compact (CardPaddingCompact); Border.subtle (an inset inside a card);
       Border.divider (a 1 px line); Border.rule (a line above its content).
       StackPanel.field (one labelled input, 240 wide; field.wide 496) with a fieldHead row (TextBlock.fieldLabel and
       the help button), help and issue. In an ItemsControl.fields (whose panel is a c:FieldGrid) a field fills its column instead (field.wide, the whole
@@ -33,12 +33,6 @@
     <Setter Property="Padding" Value="0" />
   </Style>
 
-  <!-- The KPI tiles' row: small filter buttons side by side -->
-  <Style Selector="StackPanel.kpiBar">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="2" />
-    <Setter Property="Margin" Value="-8,-4,0,8" />
-  </Style>
   <Style Selector="Border.card.compact">
     <Setter Property="Padding" Value="{StaticResource CardPaddingCompact}" />
   </Style>
@@ -150,34 +144,9 @@
     <Setter Property="Height" Value="1" />
     <Setter Property="Background" Value="{DynamicResource BorderDefault}" />
   </Style>
-  <!-- In an inspector: the big figure (the percent damaged) and label/value lists at footnote size -->
-  <Style Selector="TextBlock.inspectorFigure">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="FontFeatures" Value="+tnum" />
-    <Setter Property="LineHeight" Value="34" />
-  </Style>
-  <!-- The result in words beside or under the figure ("Substantially Damaged") -->
-  <Style Selector="TextBlock.verdict">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <!-- A labelled group in an inspector or the result panel ("Structure", "Costs"): small semibold label, a little open -->
-  <Style Selector="TextBlock.groupLabel">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="LetterSpacing" Value="0.3" />
-    <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-  </Style>
   <!-- A label and value list (facts, costs): label quiet on the left, value in ink -->
   <Style Selector="Grid.facts TextBlock.factLabel">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-  </Style>
-  <!-- The structure's staff gauge in an inspector -->
-  <Style Selector="c|StaffGauge.inspectorGauge">
-    <Setter Property="ShowLabels" Value="True" />
-    <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
   <Style Selector="Grid.facts">
     <Setter Property="RowSpacing" Value="9" />
@@ -198,34 +167,6 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}" />
     <Setter Property="BorderThickness" Value="2,0,0,0" />
     <Setter Property="Padding" Value="10,0,0,0" />
-  </Style>
-
-  <!-- Summary tiles on the Structures page: a coloured border when their filter is on -->
-  <Style Selector="Border.tile.active">
-    <Setter Property="BorderThickness" Value="2" />
-  </Style>
-  <Style Selector="Border.tile.substantial.active">
-    <Setter Property="BorderBrush" Value="{DynamicResource StatusSubstantialFg}" />
-  </Style>
-  <Style Selector="Border.tile.close.active">
-    <Setter Property="BorderBrush" Value="{DynamicResource StatusCloseFg}" />
-  </Style>
-  <Style Selector="Border.tile.below.active">
-    <Setter Property="BorderBrush" Value="{DynamicResource StatusNotSubstantialFg}" />
-  </Style>
-  <Style Selector="Border.tile.incomplete.active">
-    <Setter Property="BorderBrush" Value="{DynamicResource StatusIncompleteFg}" />
-  </Style>
-
-  <!-- Status pills (coloured with app:ThemeBrush from the result) -->
-  <Style Selector="Border.pill">
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
-    <Setter Property="Padding" Value="8,2" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-  <Style Selector="Border.pill TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
-    <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
   <!-- Form fields -->

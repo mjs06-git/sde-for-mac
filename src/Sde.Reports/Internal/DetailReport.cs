@@ -21,7 +21,7 @@ internal static class DetailReport
 	/// <param name="explain">Print the "Why This Number" page even when the layout leaves it out (the menu's "-Explained" reports).</param>
 	/// <param name="methods">The limits printed in the Methods appendix.</param>
 	public static void Build(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed,
-		ReferenceData reference = null, DetailLayout layout = null, bool explain = false, MethodsSettings methods = null)
+		ReferenceData reference, DetailLayout layout, bool explain, MethodsSettings methods)
 	{
 		List<DetailSection> order = (layout ?? new DetailLayout()).Printed().ToList();
 		if (explain && !order.Contains(DetailSection.WhyThisNumber))
@@ -29,7 +29,7 @@ internal static class DetailReport
 			order.Add(DetailSection.WhyThisNumber);
 		}
 		int perPage = layout?.PhotosPerPage ?? 2;
-		AssessmentCalculator calculator = order.Contains(DetailSection.WhyThisNumber) && reference != null ? new AssessmentCalculator(reference) : null;
+		AssessmentCalculator calculator = order.Contains(DetailSection.WhyThisNumber) ? new AssessmentCalculator(reference) : null;
 		foreach (AssessmentView v in items)
 		{
 			string name = v.IsResidential ? "Residential Detail Report" : "Non-Residential Detail Report";
@@ -58,7 +58,7 @@ internal static class DetailReport
 		PropertyRecord p = v.P;
 		AssessmentRecord a = v.A;
 
-		Kit.Hero(sec, v, showAmounts: true);
+		Kit.Hero(sec, v);
 		Kit.Gap(sec, 2);
 
 		Kit.Panels(sec,
@@ -250,10 +250,7 @@ internal static class DetailReport
 					});
 					break;
 				case DetailSection.WhyThisNumber:
-					if (calculator != null)
-					{
-						WhyThisNumber(sec, v, calculator, reference, methods);
-					}
+					WhyThisNumber(sec, v, calculator, reference, methods);
 					break;
 				case DetailSection.Methods:
 					EventSummaryReport.MethodsSection(sec, methods);

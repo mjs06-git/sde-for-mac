@@ -30,16 +30,13 @@ public sealed class DatabaseLease : IDisposable
 	private static extern int Flock(int fd, int operation);
 
 	/// <summary>A shared lease, as every copy of SDE takes while a database is open; null while someone has it to themselves (a restore is running).</summary>
-	public static DatabaseLease TryShared(string lockPath) => TryTake(lockPath, exclusive: false);
+	public static DatabaseLease TryShared(string lockPath) => TryTake(lockPath, exclusive: false, out _);
 
 	/// <summary>Acquires a shared lease and reports file access errors separately from lock contention.</summary>
 	public static DatabaseLease TryShared(string lockPath, out Exception error) => TryTake(lockPath, exclusive: false, out error);
 
 	/// <summary>The lease to itself; null while any other copy of SDE has the database open.</summary>
-	public static DatabaseLease TryExclusive(string lockPath) => TryTake(lockPath, exclusive: true);
-
-	private static DatabaseLease TryTake(string lockPath, bool exclusive)
-		=> TryTake(lockPath, exclusive, out _);
+	public static DatabaseLease TryExclusive(string lockPath) => TryTake(lockPath, exclusive: true, out _);
 
 	private static DatabaseLease TryTake(string lockPath, bool exclusive, out Exception error)
 	{

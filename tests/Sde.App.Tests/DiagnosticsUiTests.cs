@@ -87,7 +87,7 @@ public class DiagnosticsUiTests
 			File.WriteAllText(Path.Combine(AppLog.FolderOverride.Value, "sde-2026-12-14.log"), "Opened " + database + "\n");
 			string path = Path.Combine(folder, "diagnostics.zip");
 
-			Diagnostics.Write(path, new AppSettings { DatabasePath = database, RecentDatabases = { database } }, null);
+			Diagnostics.Write(path, Diagnostics.Snapshot(new AppSettings { DatabasePath = database, RecentDatabases = { database } }), null);
 
 			using ZipArchive zip = ZipFile.OpenRead(path);
 			string all = string.Concat(zip.Entries.Select(e =>

@@ -60,7 +60,6 @@ public static class EcReader
 	/// <summary>The message when there's nothing to read, so the entry sheet takes over.</summary>
 	public const string NoDataMessage = "No fillable data in this PDF: enter the values by hand.";
 
-	/// <summary>Reads the certificate at <paramref name="path"/>.</summary>
 	public static EcReadResult Read(string path)
 	{
 		byte[] bytes;
@@ -79,7 +78,6 @@ public static class EcReader
 	private static readonly XmlReaderSettings DefaultXmlSettings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true };
 	private static readonly Regex BracketIndexRegex = new Regex(@"\[\d+\]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-	/// <summary>Reads a certificate from the PDF's bytes.</summary>
 	public static EcReadResult Read(byte[] pdf)
 	{
 		PdfDocument doc;
@@ -103,15 +101,7 @@ public static class EcReader
 				(byte[] datasets, byte[] template) = acroForm == null ? (null, null) : XfaPackets(acroForm);
 				if (datasets != null)
 				{
-					Dictionary<string, string> fields;
-					try
-					{
-						fields = XfaFields(datasets);
-					}
-					catch (XmlException ex)
-					{
-						return new EcReadResult { Source = EcSource.Unreadable, Message = "This PDF's form data is damaged, so SDE couldn't read it. Enter the values by hand.", Detail = ex.Message };
-					}
+					Dictionary<string, string> fields = XfaFields(datasets);
 					if (IsElevationCertificate(fields.Keys))
 					{
 						// Unticked check boxes hold "0" (or "2", the neutral state): they aren't values anyone entered.
@@ -234,33 +224,6 @@ public static class EcReader
 				tpl == null ? null : System.Text.Encoding.UTF8.GetBytes(tpl.ToString(SaveOptions.DisableFormatting)));
 		}
 		return (null, null);
-	}
-
-	/// <summary>
-	/// One packet of an XFA form ("datasets", "template"), decoded. /XFA is either an array of name and stream pairs or
-	/// one stream holding the whole XDP document, from which the packet's element is cut out.
-	/// </summary>
-	internal static byte[] XfaPacket(PdfDictionary acroForm, string packet)
-	{
-		PdfItem xfa = Resolve(acroForm.Elements["/XFA"]);
-		if (xfa is PdfArray array)
-		{
-			for (int i = 0; i + 1 < array.Elements.Count; i += 2)
-			{
-				if (Resolve(array.Elements[i]) is PdfString name && name.Value == packet && Resolve(array.Elements[i + 1]) is PdfDictionary stream)
-				{
-					return stream.Stream?.UnfilteredValue;
-				}
-			}
-			return null;
-		}
-		if (xfa is PdfDictionary whole && whole.Stream?.UnfilteredValue is byte[] xdp)
-		{
-			XDocument doc = LoadXml(xdp);
-			XElement element = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == packet);
-			return element == null ? null : System.Text.Encoding.UTF8.GetBytes(element.ToString(SaveOptions.DisableFormatting));
-		}
-		return null;
 	}
 
 	/// <summary>

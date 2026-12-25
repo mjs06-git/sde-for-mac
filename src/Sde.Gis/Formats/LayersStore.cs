@@ -87,10 +87,7 @@ public sealed class LayersStore
 		if (!exists)
 		{
 			string dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path));
-			if (!string.IsNullOrEmpty(dir))
-			{
-				Directory.CreateDirectory(dir);
-			}
+			Directory.CreateDirectory(dir);
 		}
 		Guid stored;
 		try

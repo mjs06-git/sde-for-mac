@@ -1164,7 +1164,7 @@
       }
     },
 
-    fitBounds(minLon, minLat, maxLon, maxLat, maxZoom = 17, padding = 48) {
+    fitBounds(minLon, minLat, maxLon, maxLat, maxZoom, padding) {
       if (!mapReady || !Number.isFinite(minLon) || !Number.isFinite(maxLon) || minLon > maxLon || minLat > maxLat) return;
       if (Math.abs(maxLon - minLon) < 1e-6 && Math.abs(maxLat - minLat) < 1e-6) {
         map.easeTo({ center: [minLon, minLat], zoom: Math.min(maxZoom, 16), duration: dur(240) });
@@ -1173,11 +1173,10 @@
       }
     },
 
-    centerOn(lat, lon, zoom) {
+    centerOn(lat, lon) {
       if (!mapReady) return;
       const opts = { center: [lon, lat], duration: dur(240) };
-      if (typeof zoom === "number" && Number.isFinite(zoom)) opts.zoom = zoom;
-      else if (map.getZoom() < 15) opts.zoom = 16;
+      if (map.getZoom() < 15) opts.zoom = 16;
       map.easeTo(opts);
     },
 

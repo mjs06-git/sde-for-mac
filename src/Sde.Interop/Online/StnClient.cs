@@ -100,10 +100,6 @@ public sealed class StnClient
 		List<StnEvent> events = new List<StnEvent>(array.GetArrayLength());
 		foreach (JsonElement e in array.EnumerateArray())
 		{
-			if (e.ValueKind != JsonValueKind.Object)
-			{
-				continue;
-			}
 			double? id = OnlineHttp.Number(e, "id") ?? OnlineHttp.Number(e, "event_id");
 			string name = OnlineHttp.Text(e, "event_name") ?? OnlineHttp.Text(e, "name");
 			if (id == null || name == null)
@@ -198,7 +194,6 @@ public sealed class StnClient
 
 	private string Url(string path) => (BaseUrl ?? DefaultBaseUrl).TrimEnd('/') + "/" + path;
 
-	/// <summary>Ensures the response root is a JSON array.</summary>
 	private static JsonElement RequireArray(JsonElement root, string url)
 	{
 		if (root.ValueKind != JsonValueKind.Array)

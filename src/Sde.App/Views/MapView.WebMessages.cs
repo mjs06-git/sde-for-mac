@@ -19,8 +19,6 @@ namespace Sde.App.Views;
 
 public partial class MapView
 {
-	// ───────────── JS → C# Message Handling ─────────────
-
 	internal void OnWebMessage(string json)
 	{
 		if (string.IsNullOrWhiteSpace(json))

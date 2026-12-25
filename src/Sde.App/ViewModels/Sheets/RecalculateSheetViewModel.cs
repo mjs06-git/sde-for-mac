@@ -13,7 +13,7 @@ using Sde.Data;
 namespace Sde.App.ViewModels.Sheets;
 
 /// <summary>One assessment Recalculate Event would change: "12.3% Not substantial → 75.0% Substantial" and the fields that change.</summary>
-public sealed record RecalculateRow(Guid AssessmentID, string Address, string Change, string Fields);
+public sealed record RecalculateRow(string Address, string Change, string Fields);
 
 /// <summary>
 /// Summary, then Recalculate Event…: every assessment the Summary page counts is recalculated in memory, after reference
@@ -76,7 +76,7 @@ public sealed partial class RecalculateSheetViewModel : SheetViewModel
 				continue;
 			}
 			_changing.Add(id);
-			Rows.Add(new RecalculateRow(id, AssessmentEditorViewModel.Address(row.Stored.Property, reference, "(no address)"), Describe(row), Fields(row)));
+			Rows.Add(new RecalculateRow(AssessmentEditorViewModel.Address(row.Stored.Property, reference, "(no address)"), Describe(row), Fields(row)));
 		}
 		SkippedCount = skipped;
 		HasChanges = Rows.Count > 0;

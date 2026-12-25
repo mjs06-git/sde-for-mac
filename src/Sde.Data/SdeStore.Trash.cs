@@ -416,10 +416,6 @@ public sealed partial class SdeStore
 		return count;
 	}
 
-	/// <summary>Assessment and structure IDs in Recently deleted (an import of the same IDs replaces them).</summary>
-	public HashSet<Guid> TrashedIds() => Database.Read(c => c.Query<Guid>(
-		"SELECT PropertyID FROM Property WHERE Active = 0 UNION SELECT AssessmentID FROM Assessment WHERE Active = 0").ToHashSet());
-
 	/// <summary>
 	/// Removes trashed rows for good when an import brings in the same IDs, so the import isn't blocked by something
 	/// nobody can see. Returns what was removed (for the import's notes). Runs inside the import's transaction.

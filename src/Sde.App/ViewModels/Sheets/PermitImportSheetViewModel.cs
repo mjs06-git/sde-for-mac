@@ -133,9 +133,6 @@ public sealed partial class PermitImportSheetViewModel : SheetViewModel
 		OnPropertyChanged(nameof(HasProblems));
 		OnPropertyChanged(nameof(HasMoreRows));
 		OnPropertyChanged(nameof(MoreRowsText));
-		OnPropertyChanged(nameof(Matched));
-		OnPropertyChanged(nameof(Unmatched));
-		OnPropertyChanged(nameof(AlreadyPresent));
 		AddCommand.NotifyCanExecuteChanged();
 	}
 

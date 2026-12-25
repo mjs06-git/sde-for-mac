@@ -9,8 +9,8 @@ using Sde.Gis.Features;
 
 namespace Sde.App.ViewModels;
 
-/// <summary>A column of the attribute table: the field's position, its header, and whether it sorts as a number.</summary>
-public sealed record AttributeColumn(int Index, string Header, bool IsNumber);
+/// <summary>A column of the attribute table: the field's position and its header.</summary>
+public sealed record AttributeColumn(int Index, string Header);
 
 /// <summary>
 /// One row of the attribute table: a feature, with its values as text for the cells. While its layer is being edited,
@@ -50,9 +50,6 @@ public sealed class AttributeRowViewModel : INotifyPropertyChanged
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
 		}
 	}
-
-	/// <summary>Every cell's text, in column order.</summary>
-	public IReadOnlyList<string> Texts => _texts;
 
 	/// <summary>True when any cell contains the text (ignoring case).</summary>
 	public bool Contains(string text) => _texts.Any(t => t != null && t.Contains(text, StringComparison.OrdinalIgnoreCase));
@@ -190,7 +187,7 @@ public sealed partial class MapViewModel
 		{
 			_tableData = data;
 			_tableEditable = editable;
-			TableColumns = data.Fields.Select((f, i) => new AttributeColumn(i, f.DisplayName, f.Type is FieldType.Integer or FieldType.Real)).ToList();
+			TableColumns = data.Fields.Select((f, i) => new AttributeColumn(i, f.DisplayName)).ToList();
 			OnPropertyChanged(nameof(TableEditable));
 			TableColumnsChanged?.Invoke();
 		}
@@ -276,10 +273,7 @@ public sealed partial class MapViewModel
 
 	/// <summary>The feature whose values the identify card shows, or null.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasIdentified))]
 	public partial IdentifyViewModel Identified { get; set; }
-
-	public bool HasIdentified => Identified != null;
 
 	/// <summary>Shows a layer's feature in the identify card.</summary>
 	public void Identify(string layerKey, Feature feature)

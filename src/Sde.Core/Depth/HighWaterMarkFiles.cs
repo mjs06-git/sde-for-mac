@@ -68,7 +68,7 @@ public static class HighWaterMarkFiles
 		int elev = Find(header, ElevationNames);
 		if (lat < 0 || lon < 0 || elev < 0)
 		{
-			result.Problems.Add(MissingColumns(lat < 0, lon < 0, elev < 0, "column"));
+			result.Problems.Add(MissingColumns(lat < 0, lon < 0, elev < 0));
 			return result;
 		}
 		int datum = Find(header, DatumNames);
@@ -246,7 +246,7 @@ public static class HighWaterMarkFiles
 		}
 	}
 
-	private static string MissingColumns(bool lat, bool lon, bool elev, string what)
+	private static string MissingColumns(bool lat, bool lon, bool elev)
 	{
 		List<string> missing = new List<string>();
 		if (lat)
@@ -261,7 +261,7 @@ public static class HighWaterMarkFiles
 		{
 			missing.Add("elevation in feet (elev_ft or elevation)");
 		}
-		return $"Couldn't find a {what} for {string.Join(", ", missing)}.";
+		return $"Couldn't find a column for {string.Join(", ", missing)}.";
 	}
 
 	private static bool IsLongitudeLatitude(JsonElement crs)

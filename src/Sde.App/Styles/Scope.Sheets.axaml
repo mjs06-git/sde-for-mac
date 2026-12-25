@@ -116,7 +116,6 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <!-- From Styles/CaseFile.axaml -->
   <!-- ───────────── Tables in the sheets ───────────── -->
   <Style Selector="Border.sheetTable">
     <Setter Property="Background" Value="{DynamicResource BgSurface}" />
@@ -256,7 +255,6 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- From Styles/Workflow.axaml -->
   <!-- The merge sheet: the two structures side by side, each a choosable card -->
   <Style Selector="RadioButton.mergeChoice">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -281,7 +279,6 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
 
-  <!-- From Styles/StructuresPage.axaml -->
   <!-- Manage Tags: one row per tag -->
   <Style Selector="Border.tagRow">
     <Setter Property="Padding" Value="12,8" />
@@ -321,7 +318,6 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningFg}" />
   </Style>
 
-  <!-- From Styles/Sheets.axaml -->
   <!-- Inside a sheet -->
   <!-- A group's heading ("From", "Bids") over its fields or rows -->
   <Style Selector="TextBlock.sheetSection">
