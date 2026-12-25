@@ -144,7 +144,7 @@ The app saves the PDF through the macOS save dialog and opens it in Preview, whe
 | A 4th custom field crashed the report (3 fixed boxes) | All custom fields are listed |
 | At most 7 cost adjustments, in no set order | All rows, in the lookup's display order |
 | A missing value-of-building amount threw an error | "Not Provided" |
-| Photos embedded at full size; phone photos printed sideways (EXIF orientation ignored) | Turned upright and resized to 1,600 px on the long side at render time (`PhotoPrep`, SkiaSharp); the stored photo is untouched |
+| Photos embedded at full size; phone photos printed sideways (EXIF orientation ignored) | Turned upright and resized to 1,600 px on the long side (600 px in the two lists) at render time (`PhotoPrep`, SkiaSharp); the stored photo is untouched |
 | GIF/TIFF or a missing file crashed or printed a broken image | GIF and WebP print; anything unreadable gets a "Photo format not supported" / "Photo file not found" box |
 | Factor Adjustment printed as a whole number (1.15 → "1") on the summary | Decimals kept |
 
