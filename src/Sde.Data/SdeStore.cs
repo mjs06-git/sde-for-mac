@@ -362,14 +362,15 @@ public sealed partial class SdeStore
 
 	/// <summary>
 	/// The same as <see cref="LoadAssessment(IDbConnection, IDbTransaction, Guid)"/> for each ID in turn (skipping IDs
-	/// that don't exist), but one query per table for each 500 IDs instead of seven per assessment. Child rows come in
+	/// that don't exist), but one query per table for each 100 IDs instead of seven per assessment. Child rows come in
 	/// the same order as the single load's; each file gets its own records, even two assessments of one structure.
 	/// </summary>
 	internal static List<AssessmentFile> LoadAssessments(IDbConnection c, IDbTransaction tx, IReadOnlyList<Guid> ids)
 	{
 		List<AssessmentFile> files = new List<AssessmentFile>(ids.Count);
 		HashSet<Guid> seen = new HashSet<Guid>();
-		foreach (Guid[] chunk in ids.Chunk(500))
+		// 100, not the usual 500: binding a list takes time that grows with its square, about a third of a load at 500.
+		foreach (Guid[] chunk in ids.Chunk(100))
 		{
 			object args = new { ids = IdText(chunk) };
 			Dictionary<Guid, AssessmentRecord> assessments = TableMap<AssessmentRecord>.Select(c, "AssessmentID IN @ids", args, tx).ToDictionary(a => a.AssessmentID);
@@ -457,8 +458,11 @@ public sealed partial class SdeStore
 		});
 	}
 
-	/// <summary>Writes an assessment's rows: the structure row only when it changed, then the assessment and its child rows.</summary>
-	internal static void SaveAssessment(IDbConnection c, IDbTransaction tx, AssessmentFile file, bool writeProperty)
+	/// <summary>
+	/// Writes an assessment's rows: the structure row only when it changed, then the assessment and its child rows.
+	/// <paramref name="stored"/> is the copy in the database (null for a new assessment).
+	/// </summary>
+	private static void SaveAssessment(IDbConnection c, IDbTransaction tx, AssessmentFile file, bool writeProperty, AssessmentFile stored)
 	{
 		AssessmentRecord a = file.Assessment;
 		if (writeProperty || file.Property.PropertyID == Guid.Empty)
@@ -468,26 +472,13 @@ public sealed partial class SdeStore
 		a.PropertyID = file.Property.PropertyID;
 		a.LastUpdate = Now();
 		TableMap<AssessmentRecord>.Upsert(c, a, tx);
-		object args = new { id = a.AssessmentID };
-		TableMap<CostAdjustmentResultRecord>.Delete(c, "AssessmentID = @id", args, tx);
-		TableMap<AdditionalAdjustmentRecord>.Delete(c, "AssessmentID = @id", args, tx);
-		TableMap<ElementPercentageRecord>.Delete(c, "AssessmentID = @id", args, tx);
-		TableMap<CustomFieldResultRecord>.Delete(c, "ObjectIdentifier = @id", args, tx);
-		foreach (CostAdjustmentResultRecord r in file.CostAdjustments)
-		{
-			r.AssessmentID = a.AssessmentID;
-			TableMap<CostAdjustmentResultRecord>.Insert(c, r, tx);
-		}
-		foreach (AdditionalAdjustmentRecord r in file.AdditionalAdjustments)
-		{
-			r.AssessmentID = a.AssessmentID;
-			TableMap<AdditionalAdjustmentRecord>.Insert(c, r, tx);
-		}
-		foreach (ElementPercentageRecord r in file.ElementPercentages)
-		{
-			r.AssessmentID = a.AssessmentID;
-			TableMap<ElementPercentageRecord>.Insert(c, r, tx);
-		}
+		file.CostAdjustments.ForEach(r => r.AssessmentID = a.AssessmentID);
+		file.AdditionalAdjustments.ForEach(r => r.AssessmentID = a.AssessmentID);
+		file.ElementPercentages.ForEach(r => r.AssessmentID = a.AssessmentID);
+		ReplaceRows(c, tx, a.AssessmentID, stored?.CostAdjustments, file.CostAdjustments);
+		ReplaceRows(c, tx, a.AssessmentID, stored?.AdditionalAdjustments, file.AdditionalAdjustments);
+		ReplaceRows(c, tx, a.AssessmentID, stored?.ElementPercentages, file.ElementPercentages);
+		TableMap<CustomFieldResultRecord>.Delete(c, "ObjectIdentifier = @id", new { id = a.AssessmentID }, tx);
 		foreach (CustomFieldResultRecord r in file.CustomFields)
 		{
 			r.ObjectIdentifier = a.AssessmentID;
@@ -505,6 +496,26 @@ public sealed partial class SdeStore
 		List<int> keep = file.Attachments.Select(x => x.AttachmentID).ToList();
 		TableMap<AttachmentRecord>.Delete(c, "AssessmentID = @id AND Active = 1" + (keep.Count > 0 ? " AND AttachmentID NOT IN @keep" : ""), new { id = a.AssessmentID, keep }, tx);
 		RememberRecent(c, tx, file);
+	}
+
+	/// <summary>
+	/// Replaces an assessment's rows in one child table, or leaves them alone when every column of every row is already
+	/// stored, in this order: most edits change none of them, and writing all 25 again was nearly half the time of a save.
+	/// </summary>
+	private static void ReplaceRows<T>(IDbConnection c, IDbTransaction tx, Guid assessmentId, List<T> stored, List<T> rows)
+		where T : class, new()
+	{
+		// Exact, unlike SameRows: an empty text and no text are different values here, because the rows would be.
+		if (stored?.Count == rows.Count && stored.Zip(rows, (a, b) => (a, b: JetScaling.Apply(b)))
+			.All(r => TableMap<T>.Columns.All(p => Equals(p.GetValue(r.a), p.GetValue(r.b)))))
+		{
+			return;
+		}
+		TableMap<T>.Delete(c, "AssessmentID = @assessmentId", new { assessmentId }, tx);
+		foreach (T r in rows)
+		{
+			TableMap<T>.Insert(c, r, tx);
+		}
 	}
 
 	/// <summary>Permanently deletes one assessment, its rows and its photo files.</summary>
