@@ -300,15 +300,25 @@ public sealed partial class ExchangeService
 				result.Copied++;
 			}
 			bool writeProperty = !propertyExists || existing != ExistingRecordAction.Skip;
-			if (writeProperty)
+			bool structureChanged = false;
+			if (writeProperty && propertyExists && !copyAll)
+			{
+				// Overwriting a stored structure goes through the tracked save, so edit history lists the fields the
+				// import changed and undoing the import puts them back. The import itself is recorded on its assessments.
+				structureChanged = _store.SavePropertyTracked(c, tx, target, new SaveContext { User = ctx.User, Via = ctx.Via, BatchId = ctx.BatchId });
+				if (!structureChanged)
+				{
+					// Its shapes and custom fields are replaced below either way.
+					_store.BumpVersion(c, tx, target.PropertyID, VersionKind.Property);
+				}
+				result.PropertiesUpdated++;
+				ReplacePropertyChildren(c, tx, index, sourceId, target.PropertyID);
+			}
+			else if (writeProperty)
 			{
 				TableMap<PropertyRecord>.Upsert(c, target, tx);
 				_store.BumpVersion(c, tx, target.PropertyID, VersionKind.Property);
-				if (!copyAll && propertyExists)
-				{
-					result.PropertiesUpdated++;
-				}
-				else if (!copyAll)
+				if (!copyAll)
 				{
 					result.PropertiesAdded++;
 				}
@@ -323,7 +333,8 @@ public sealed partial class ExchangeService
 				}
 			}
 
-			// Its assessments.
+			// Its assessments. A structure's own fields are not locked, so a skipped assessment's warning says when they changed.
+			string structureNote = structureChanged ? " Its structure's own fields (address, owner, flood zone, elevations) were updated from the import." : "";
 			foreach (AssessmentRecord sourceAssessment in assessments)
 			{
 				bool assessmentExists = dbAssessments.Contains(sourceAssessment.AssessmentID);
@@ -336,13 +347,13 @@ public sealed partial class ExchangeService
 				if (assessmentExists && !newIds && lockedAssessments.Contains(sourceAssessment.AssessmentID))
 				{
 					result.Skipped++;
-					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is Final or its letter was sent. Reopen it first to import over it.");
+					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is Final or its letter was sent. Reopen it first to import over it.{structureNote}");
 					continue;
 				}
 				if (assessmentExists && !newIds && ctx.Via != SaveVia.WorkPackage && checkedOut.Contains(sourceAssessment.AssessmentID))
 				{
 					result.Skipped++;
-					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is checked out to another Mac in a work package.");
+					result.Warnings.Add($"Assessment {sourceAssessment.AssessmentID} wasn't replaced: it is checked out to another Mac in a work package.{structureNote}");
 					continue;
 				}
 				AssessmentFile file = BuildFile(index, sourceAssessment, target, newIds, photoCopies, photoOwners);
