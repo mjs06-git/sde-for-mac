@@ -111,6 +111,30 @@ public class PhotoPrepTests : IDisposable
 	}
 
 	[Fact]
+	public void BigPng_ShrunkFar_KeepsEveryLine()
+	{
+		string path = Path.Combine(_folder, "siding.png");
+		using (SKBitmap bmp = new SKBitmap(3000, 2000))
+		{
+			using (SKCanvas c = new SKCanvas(bmp))
+			using (SKPaint black = new SKPaint { Color = SKColors.Black })
+			{
+				c.Clear(SKColors.White);
+				for (int y = 0; y < 2000; y += 5)
+				{
+					c.DrawRect(0, y, 3000, 1, black);
+				}
+			}
+			using SKData png = bmp.Encode(SKEncodedImageFormat.Png, 100);
+			File.WriteAllBytes(path, png.ToArray());
+		}
+		// A black row every 5: at a sixth of the size each output row covers at least one, so all come out about the same gray.
+		using SKBitmap small = SKBitmap.Decode(PhotoPrep.Prepare(path, maxEdge: 500)!.Value.Jpeg);
+		int[] rows = Enumerable.Range(0, small.Height).Select(y => (int)small.GetPixel(250, y).Red).ToArray();
+		Assert.InRange(rows.Max() - rows.Min(), 0, 90);
+	}
+
+	[Fact]
 	public void NotAnImage_IsNull()
 	{
 		string path = Path.Combine(_folder, "notes.jpg");

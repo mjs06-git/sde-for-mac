@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Sde.Core.Assessments;
 using Sde.Core.Photos;
 using Sde.Core.Records;
@@ -51,14 +52,26 @@ internal sealed class PhotoLibrary
 {
 	private readonly string _folder;
 	private readonly IReadOnlyDictionary<string, string> _markups;
-	private readonly Dictionary<string, Photo> _cache = new(StringComparer.Ordinal);
+	private readonly int _maxEdge;
+	private readonly ConcurrentDictionary<string, Photo> _cache = new(StringComparer.Ordinal);
 
 	/// <param name="markups">Markup JSON by photo file name, drawn on the printed photos; null for none.</param>
-	public PhotoLibrary(string folder, IReadOnlyDictionary<string, string> markups = null)
+	/// <param name="maxEdge">Long edge of the prepared photos in pixels.</param>
+	public PhotoLibrary(string folder, IReadOnlyDictionary<string, string> markups = null, int maxEdge = PhotoPrep.MaxEdge)
 	{
 		_folder = folder;
 		_markups = markups;
+		_maxEdge = maxEdge;
 	}
+
+	/// <summary>
+	/// Prepares the first <paramref name="perAssessment"/> photos of each assessment, several at a time, so the layout
+	/// (one at a time) finds them ready. At most eight at once: a PNG decodes at full size, about 50 MB for 12 MP.
+	/// </summary>
+	public void Prepare(IEnumerable<AssessmentFile> files, int perAssessment, CancellationToken ct = default) =>
+		Parallel.ForEach(files.SelectMany(f => Ordered(f).Take(perAssessment)).DistinctBy(a => System.IO.Path.GetFileName(a.FileName)),
+			new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, Environment.ProcessorCount), CancellationToken = ct },
+			a => Load(a));
 
 	/// <summary>Active attachments, the default photo first, otherwise in their existing (AttachmentID) order.</summary>
 	public static IReadOnlyList<AttachmentRecord> Ordered(AssessmentFile file) =>
@@ -114,7 +127,7 @@ internal sealed class PhotoLibrary
 		{
 			// Upright and print-sized (see PhotoPrep); MigraDoc takes the bytes as a "base64:" image source.
 			PhotoMarkup markup = _markups != null && _markups.TryGetValue(fileName, out string json) ? PhotoMarkup.Parse(json) : null;
-			photo = PhotoPrep.Prepare(path, markup) is (byte[] jpeg, int w, int h)
+			photo = PhotoPrep.Prepare(path, markup, _maxEdge) is (byte[] jpeg, int w, int h)
 				? new Photo { Status = PhotoStatus.Ok, Path = "base64:" + Convert.ToBase64String(jpeg), PixelWidth = w, PixelHeight = h, Description = a.Description }
 				: new Photo { Status = PhotoStatus.Unsupported, Description = a.Description };
 		}
