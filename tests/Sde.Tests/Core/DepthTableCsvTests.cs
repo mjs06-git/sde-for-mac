@@ -42,20 +42,15 @@ public class DepthTableCsvTests : IDisposable
 	[Fact]
 	public void WhatIsWritten_ReadsBackTheSame()
 	{
-		DepthTableChecksResult(DepthTableCsv.Write(Table(), Reference), out List<DepthDamageRow> rows);
+		DepthCsvResult result = DepthTableCsv.Read(DepthTableCsv.Write(Table(), Reference), DepthTableBuildingType.Residential, Reference);
 
+		Assert.Empty(result.Problems);
+		List<DepthDamageRow> rows = result.Rows;
 		Assert.Equal(new[] { -1m, 2.5m }, rows.Select(r => r.DepthFt).ToArray());
 		Assert.Equal(0m, rows[0].Percents["Floor Finish"]);
 		Assert.False(rows[0].Percents.ContainsKey("Plumbing"));
 		Assert.Equal(60.25m, rows[1].Percents["Floor Finish"]);
 		Assert.Equal(30m, rows[1].Percents["Plumbing"]);
-	}
-
-	private void DepthTableChecksResult(string csv, out List<DepthDamageRow> rows)
-	{
-		DepthCsvResult result = DepthTableCsv.Read(csv, DepthTableBuildingType.Residential, Reference);
-		Assert.Empty(result.Problems);
-		rows = result.Rows;
 	}
 
 	[Fact]

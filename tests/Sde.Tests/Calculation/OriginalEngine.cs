@@ -68,10 +68,10 @@ internal static class OriginalEngine
 #endif
 
 	/// <summary>Runs the Mac port on a copy of <paramref name="input"/> and returns the result as JSON.</summary>
-	public static string RunPort(Port.Models.DataInputOutputModel input, Port.ElementTables tables = null)
+	public static string RunPort(Port.Models.DataInputOutputModel input)
 	{
 		string json = JsonConvert.SerializeObject(input);
 		Port.Models.DataInputOutputModel model = JsonConvert.DeserializeObject<Port.Models.DataInputOutputModel>(json);
-		return JsonConvert.SerializeObject(new Port.Calculations(tables ?? Port.ElementTables.Default).RunCalulations(model));
+		return JsonConvert.SerializeObject(new Port.Calculations().RunCalulations(model));
 	}
 }

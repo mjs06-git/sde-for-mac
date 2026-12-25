@@ -29,6 +29,10 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
 		return await _respond(request, body, cancellationToken);
 	}
 
+	/// <summary>Lets one fake handler answer for another (recording the request in the inner one too).</summary>
+	public Task<HttpResponseMessage> ForTest(HttpRequestMessage request, CancellationToken ct) =>
+		new HttpMessageInvoker(this, disposeHandler: false).SendAsync(request, ct);
+
 	public static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
 		new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
@@ -200,7 +204,7 @@ public class ArcGisRestClientTests
 				// ArcGIS also reports failures as HTTP 200 with an error object.
 				return FakeHttpHandler.Json(FakeHttpHandler.Fixture("error-500.json"));
 			}
-			return await inner.ForTest(request, body, ct);
+			return await inner.ForTest(request, ct);
 		});
 		ArcGisDownload download = await Client(server).DownloadAsync(ParcelsUrl, Town, null, TestContext.Current.CancellationToken);
 		Assert.Equal(5, download.Layer.Features.Count);
@@ -254,7 +258,7 @@ public class ArcGisRestClientTests
 			{
 				cts.Cancel();
 			}
-			return inner.ForTest(request, body, ct);
+			return inner.ForTest(request, ct);
 		});
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Client(server).DownloadAsync(ParcelsUrl, Town, null, cts.Token));
 		Assert.DoesNotContain(server.Requests, r => r.Url.Contains("resultOffset=4"));
@@ -320,11 +324,4 @@ public class ArcGisRestClientTests
 
 		public void Report(int value) => _values.Add(value);
 	}
-}
-
-internal static class FakeHttpHandlerExtensions
-{
-	/// <summary>Lets one fake handler answer for another (recording the request in the inner one too).</summary>
-	public static Task<HttpResponseMessage> ForTest(this FakeHttpHandler handler, HttpRequestMessage request, string body, CancellationToken ct) =>
-		new HttpMessageInvoker(handler, disposeHandler: false).SendAsync(request, ct);
 }

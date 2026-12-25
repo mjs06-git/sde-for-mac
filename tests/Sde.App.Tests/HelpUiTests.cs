@@ -20,8 +20,10 @@ using Sde.Data;
 namespace Sde.App.Tests;
 
 /// <summary>Field help, the FEMA manual, the sample database and the setup checklist.</summary>
-public class HelpUiTests
+public sealed class HelpUiTests : IDisposable
 {
+	public void Dispose() => Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, null);
+
 	/// <summary>A stand-in for the manual: 244 blank pages, page n being (100 + n) points wide so a page can be told apart.</summary>
 	private static string MakeManual(string folder)
 	{
@@ -85,38 +87,31 @@ public class HelpUiTests
 	{
 		using UiSession ui = new UiSession();
 		Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, Path.Combine(ui.Folder, "nothing.pdf"));
-		try
-		{
-			AssessmentEditorViewModel e = OpenRanch(ui);
-			e.SelectedSection = e.Sections[0];
-			Button help = HelpButton(ui, "Street name");
-			Assert.Equal("Info", Assert.IsType<Sde.App.Controls.Icon>(help.Content).Kind);   // an info icon, named "Help for Street name"
-			Click(help);
-			ui.Pump();
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.SelectedSection = e.Sections[0];
+		Button help = HelpButton(ui, "Street name");
+		Assert.Equal("Info", Assert.IsType<Sde.App.Controls.Icon>(help.Content).Kind);   // an info icon, named "Help for Street name"
+		Click(help);
+		ui.Pump();
 
-			FieldHelpSheetViewModel sheet = Assert.IsType<FieldHelpSheetViewModel>(ui.Main.Sheets.Current);
-			Assert.Equal("Help: Street name", sheet.Title);
-			Assert.Equal(FieldHelp.Get("Property.StreetName").Text, sheet.Text);
-			Assert.Contains("page 3-28", sheet.Where);
-			Assert.False(sheet.ManualAvailable);
-			Assert.Contains("isn't included", sheet.MissingMessage);
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-			Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open the Manual at This Page");
-			Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open FEMA's SDE Page");
-			ui.Snapshot("69-field-help");
+		FieldHelpSheetViewModel sheet = Assert.IsType<FieldHelpSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal("Help: Street name", sheet.Title);
+		Assert.Equal(FieldHelp.Get("Property.StreetName").Text, sheet.Text);
+		Assert.Contains("page 3-28", sheet.Where);
+		Assert.False(sheet.ManualAvailable);
+		Assert.Contains("isn't included", sheet.MissingMessage);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open the Manual at This Page");
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open FEMA's SDE Page");
+		ui.Snapshot("69-field-help");
 
-			sheet.OpenFemaPageCommand.Execute(null);
-			Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());
-			sheet.OpenAtPageCommand.Execute(null);
-			Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());   // nothing new was opened
+		sheet.OpenFemaPageCommand.Execute(null);
+		Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());
+		sheet.OpenAtPageCommand.Execute(null);
+		Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());   // nothing new was opened
 
-			ui.Main.Sheets.CancelCurrentCommand.Execute(null);
-			Assert.False(ui.Main.Sheets.HasSheet);
-		}
-		finally
-		{
-			Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, null);
-		}
+		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+		Assert.False(ui.Main.Sheets.HasSheet);
 	}
 
 	[AvaloniaFact]
@@ -142,40 +137,33 @@ public class HelpUiTests
 		using UiSession ui = new UiSession();
 		string manual = MakeManual(ui.Folder);
 		Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, manual);
-		try
+		AssessmentEditorViewModel e = OpenRanch(ui);
+		e.SelectedSection = e.Sections[0];
+		Click(HelpButton(ui, "Street name"));
+		ui.Pump();
+		FieldHelpSheetViewModel sheet = Assert.IsType<FieldHelpSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.True(sheet.ManualAvailable);
+		Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open the Manual at This Page");
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+
+		sheet.OpenAtPageCommand.Execute(null);
+		string excerpt = ui.Dialogs.Opened.Last();
+		Assert.NotEqual(manual, excerpt);
+		using (PdfDocument doc = PdfReader.Open(excerpt, PdfDocumentOpenMode.Import))
 		{
-			AssessmentEditorViewModel e = OpenRanch(ui);
-			e.SelectedSection = e.Sections[0];
-			Click(HelpButton(ui, "Street name"));
-			ui.Pump();
-			FieldHelpSheetViewModel sheet = Assert.IsType<FieldHelpSheetViewModel>(ui.Main.Sheets.Current);
-			Assert.True(sheet.ManualAvailable);
-			Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Open the Manual at This Page");
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-
-			sheet.OpenAtPageCommand.Execute(null);
-			string excerpt = ui.Dialogs.Opened.Last();
-			Assert.NotEqual(manual, excerpt);
-			using (PdfDocument doc = PdfReader.Open(excerpt, PdfDocumentOpenMode.Import))
-			{
-				Assert.Equal(2, doc.PageCount);
-				Assert.Equal(new[] { 154, 155 }, doc.Pages.Cast<PdfPage>().Select(p => (int)Math.Round(p.Width.Point)));   // PDF pages 54 and 55
-			}
-
-			sheet.OpenManualCommand.Execute(null);
-			Assert.Equal(manual, ui.Dialogs.Opened.Last());
-
-			// The last page has no page after it.
-			using (PdfDocument last = PdfReader.Open(ui.Services.Manual.WriteExcerpt(244), PdfDocumentOpenMode.Import))
-			{
-				Assert.Equal(1, last.PageCount);
-			}
-			Assert.Throws<ArgumentOutOfRangeException>(() => ui.Services.Manual.WriteExcerpt(245));
+			Assert.Equal(2, doc.PageCount);
+			Assert.Equal(new[] { 154, 155 }, doc.Pages.Cast<PdfPage>().Select(p => (int)Math.Round(p.Width.Point)));   // PDF pages 54 and 55
 		}
-		finally
+
+		sheet.OpenManualCommand.Execute(null);
+		Assert.Equal(manual, ui.Dialogs.Opened.Last());
+
+		// The last page has no page after it.
+		using (PdfDocument last = PdfReader.Open(ui.Services.Manual.WriteExcerpt(244), PdfDocumentOpenMode.Import))
 		{
-			Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, null);
+			Assert.Equal(1, last.PageCount);
 		}
+		Assert.Throws<ArgumentOutOfRangeException>(() => ui.Services.Manual.WriteExcerpt(245));
 	}
 
 	[AvaloniaFact]
@@ -183,25 +171,18 @@ public class HelpUiTests
 	{
 		using UiSession ui = new UiSession();
 		Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, Path.Combine(ui.Folder, "nothing.pdf"));
-		try
-		{
-			ui.Main.OpenManualCommand.Execute(null);
-			ManualMissingSheetViewModel missing = Assert.IsType<ManualMissingSheetViewModel>(ui.Main.Sheets.Current);
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-			missing.OpenFemaPageCommand.Execute(null);
-			Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());
-			missing.Cancel();
+		ui.Main.OpenManualCommand.Execute(null);
+		ManualMissingSheetViewModel missing = Assert.IsType<ManualMissingSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		missing.OpenFemaPageCommand.Execute(null);
+		Assert.Equal(ManualService.PublishedUrl, ui.Dialogs.Opened.Last());
+		missing.Cancel();
 
-			string manual = MakeManual(ui.Folder);
-			Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, manual);
-			ui.Main.OpenManualCommand.Execute(null);
-			Assert.False(ui.Main.Sheets.HasSheet);
-			Assert.Equal(manual, ui.Dialogs.Opened.Last());
-		}
-		finally
-		{
-			Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, null);
-		}
+		string manual = MakeManual(ui.Folder);
+		Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, manual);
+		ui.Main.OpenManualCommand.Execute(null);
+		Assert.False(ui.Main.Sheets.HasSheet);
+		Assert.Equal(manual, ui.Dialogs.Opened.Last());
 	}
 
 	[AvaloniaFact]
@@ -209,35 +190,28 @@ public class HelpUiTests
 	{
 		using UiSession ui = new UiSession();
 		Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, Path.Combine(ui.Folder, "nothing.pdf"));
-		try
-		{
-			ui.Main.ShowHelpCommand.Execute(null);
-			ui.Pump();
-			HelpIndexSheetViewModel index = Assert.IsType<HelpIndexSheetViewModel>(ui.Main.Sheets.Current);
-			Assert.Equal(FieldCatalog.All.Count, index.Entries.Count);
-			Assert.NotNull(index.Selected);
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
+		ui.Main.ShowHelpCommand.Execute(null);
+		ui.Pump();
+		HelpIndexSheetViewModel index = Assert.IsType<HelpIndexSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.Equal(FieldCatalog.All.Count, index.Entries.Count);
+		Assert.NotNull(index.Selected);
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 
-			index.Search = "foundation";
-			Assert.Contains(index.Entries, x => x.Key == "Property.FoundationTypeID");
-			Assert.True(index.Entries.Count < FieldCatalog.All.Count);
-			Assert.Contains(index.Entries, x => x == index.Selected);
+		index.Search = "foundation";
+		Assert.Contains(index.Entries, x => x.Key == "Property.FoundationTypeID");
+		Assert.True(index.Entries.Count < FieldCatalog.All.Count);
+		Assert.Contains(index.Entries, x => x == index.Selected);
 
-			index.Search = "zzzzqqq";
-			Assert.Empty(index.Entries);
-			Assert.Null(index.Selected);
-			Assert.Equal("No fields match.", index.CountText);
+		index.Search = "zzzzqqq";
+		Assert.Empty(index.Entries);
+		Assert.Null(index.Selected);
+		Assert.Equal("No fields match.", index.CountText);
 
-			index.Search = "latitude";
-			Assert.Contains(index.Entries, x => x.Key == "Property.Latitude");
-			Assert.Contains(index.Entries, x => x == index.Selected);
-			ui.Pump();
-			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
-		}
-		finally
-		{
-			Environment.SetEnvironmentVariable(ManualService.EnvironmentVariable, null);
-		}
+		index.Search = "latitude";
+		Assert.Contains(index.Entries, x => x.Key == "Property.Latitude");
+		Assert.Contains(index.Entries, x => x == index.Selected);
+		ui.Pump();
+		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 	}
 
 	[Fact]
@@ -278,44 +252,34 @@ public class HelpUiTests
 	[Fact]
 	public void SampleDatabase_IsMarked_AndMadeOfMadeUpStructures()
 	{
-		string folder = Path.Combine(Path.GetTempPath(), "sde-sample-" + Guid.NewGuid().ToString("N"));
-		try
+		using TempDatabase temp = new TempDatabase();
+		string path = SampleDatabase.CreateFresh(Path.Combine(temp.Folder, SampleDatabase.FolderName));
+		SdeStore store = new SdeStore(SdeDatabase.Open(path));
+		Assert.True(store.GetSetting<bool>(SampleDatabase.SettingKey));
+
+		List<StructureSummary> rows = store.ListStructures();
+		Assert.Equal(5, rows.Count);
+		Assert.All(rows, r => Assert.Equal(SampleDatabase.Town, r.City));
+		Assert.All(rows.Where(r => r.InspectorName != null), r => Assert.Equal(SampleDatabase.Inspector, r.InspectorName));
+		StructureSummary ranch = rows.Single(r => r.Address.StartsWith("123 "));
+		Assert.Equal(75.0m, Math.Round(ranch.PercentDamage ?? 0, 1));
+		Assert.Contains("Substantial", ranch.DamageMessage);
+		Assert.Contains(rows, r => r.PercentDamage is < 50);
+
+		// Nothing real: a made-up town and inspector.
+		string everything = string.Join("|", store.LoadAllAssessments().SelectMany(a => new[]
 		{
-			string path = SampleDatabase.CreateFresh(Path.Combine(folder, SampleDatabase.FolderName));
-			SdeStore store = new SdeStore(SdeDatabase.Open(path));
-			Assert.True(store.GetSetting<bool>(SampleDatabase.SettingKey));
+			a.Assessment.InspectorName, a.Property.OwnerFirstName, a.Property.OwnerLastName, a.Property.City, a.Property.NFIPCommunityName,
+		}));
+		Assert.All(store.LoadAllAssessments(), a => Assert.Equal("Exampleville", a.Property.City));
+		Assert.Contains("Inspector A", everything);
+		Assert.Contains("Pat", everything);
 
-			List<StructureSummary> rows = store.ListStructures();
-			Assert.Equal(5, rows.Count);
-			Assert.All(rows, r => Assert.Equal(SampleDatabase.Town, r.City));
-			Assert.All(rows.Where(r => r.InspectorName != null), r => Assert.Equal(SampleDatabase.Inspector, r.InspectorName));
-			StructureSummary ranch = rows.Single(r => r.Address.StartsWith("123 "));
-			Assert.Equal(75.0m, Math.Round(ranch.PercentDamage ?? 0, 1));
-			Assert.Contains("Substantial", ranch.DamageMessage);
-			Assert.Contains(rows, r => r.PercentDamage is < 50);
-
-			// Nothing real: a made-up town and inspector.
-			string everything = string.Join("|", store.LoadAllAssessments().SelectMany(a => new[]
-			{
-				a.Assessment.InspectorName, a.Property.OwnerFirstName, a.Property.OwnerLastName, a.Property.City, a.Property.NFIPCommunityName,
-			}));
-			Assert.All(store.LoadAllAssessments(), a => Assert.Equal("Exampleville", a.Property.City));
-			Assert.Contains("Inspector A", everything);
-			Assert.Contains("Pat", everything);
-
-			// Making it again replaces it, and only a folder called Sample may be replaced.
-			string again = SampleDatabase.CreateFresh(Path.Combine(folder, SampleDatabase.FolderName));
-			Assert.Equal(5, new SdeStore(SdeDatabase.Open(again)).ListStructures().Count);
-			Assert.Throws<ArgumentException>(() => SampleDatabase.CreateFresh(folder));
-			Assert.Throws<IOException>(() => SampleDatabase.Create(again));
-		}
-		finally
-		{
-			if (Directory.Exists(folder))
-			{
-				Directory.Delete(folder, recursive: true);
-			}
-		}
+		// Making it again replaces it, and only a folder called Sample may be replaced.
+		string again = SampleDatabase.CreateFresh(Path.Combine(temp.Folder, SampleDatabase.FolderName));
+		Assert.Equal(5, new SdeStore(SdeDatabase.Open(again)).ListStructures().Count);
+		Assert.Throws<ArgumentException>(() => SampleDatabase.CreateFresh(temp.Folder));
+		Assert.Throws<IOException>(() => SampleDatabase.Create(again));
 	}
 
 	[AvaloniaFact]
@@ -480,10 +444,7 @@ public class HelpUiTests
 	[AvaloniaFact]
 	public async Task SetupChecklist_TaxFactors_OpensSetTaxFactorsOnTheStructureList()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		Task show = ui.Main.ShowSetupChecklist();
 		ui.Pump();
 		SetupChecklistSheetViewModel w = Assert.IsType<SetupChecklistSheetViewModel>(ui.Main.Sheets.Current);

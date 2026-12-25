@@ -210,11 +210,7 @@ public class PhoneFormUiTests
 		Assert.Equal(PairOutcome.Paired, paired.Outcome);
 
 		ui.Services.Open(Path.Combine(ui.Folder, "another.sqlite"));
-		for (int i = 0; i < 100 && phone.IsRunning; i++)
-		{
-			await Task.Delay(20, TestContext.Current.CancellationToken);
-			ui.Pump();
-		}
+		await Until(ui, () => !phone.IsRunning);
 
 		Assert.False(phone.Server.IsRunning);
 		Assert.False(phone.IsRunning);

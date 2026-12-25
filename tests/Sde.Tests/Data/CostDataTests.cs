@@ -26,8 +26,6 @@ public class CostDataTests
 		x.Assessment.MarketAppraisal = 200000m;
 	});
 
-	// ───────────── CSV import ─────────────
-
 	[Fact]
 	public void Csv_ReadsRowsByHeader_InAnyColumnOrder()
 	{
@@ -113,8 +111,6 @@ public class CostDataTests
 		Assert.False(CostDataCsv.ReadCsv(Csv(t.Store), t.Store.Reference).IsValid);
 	}
 
-	// ───────────── Lookup by building characteristics ─────────────
-
 	[Fact]
 	public void Find_PicksTheMostSpecificRowThatFits()
 	{
@@ -157,8 +153,6 @@ public class CostDataTests
 		Assert.Null(t.Store.GetCostDataSet(set.SetID));
 		Assert.Empty(t.Store.GetCostDataSets());
 	}
-
-	// ───────────── Preview and apply ─────────────
 
 	[Fact]
 	public void Preview_ShowsOldAndNew_AndLeavesTheDatabaseAlone()

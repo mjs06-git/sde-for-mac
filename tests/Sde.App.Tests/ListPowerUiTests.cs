@@ -42,7 +42,6 @@ public class ListPowerUiTests
 		StructuresViewModel s = ui.Main.Structures;
 		s.MinPercent = 70;
 		Assert.Equal(new[] { "123 River Street" }, s.Rows.Select(r => r.Address));
-		// 3.5: the filter shows as a chip in the filter bar (it was a count on a Filters button).
 		Assert.Equal("Damaged: at least 70%", Assert.Single(s.FilterChips).Label);
 		s.MinPercent = null;
 		s.StreetFilter = "river";

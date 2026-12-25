@@ -41,14 +41,7 @@ public class HighWaterMarksTests
 		// Excellent (1.0) against poor (0.4) at the same distance: (742 * 1 + 749 * 0.4) / 1.4 = 744.
 		WaterSurfaceEstimate q = HighWaterMarks.Estimate(new[] { Mark(100, 742m, quality: 1), Mark(-100, 749m, quality: 4) }, Lat, Lon);
 		Assert.Equal(744m, q.ElevationFt);
-		Assert.Equal(new[] { 1 / 1.4, 0.4 / 1.4 }, q.Marks.Select(m => Math.Round(m.Weight, 6)), new RoundedComparer());
-	}
-
-	private sealed class RoundedComparer : IEqualityComparer<double>
-	{
-		public bool Equals(double x, double y) => Math.Abs(x - y) < 1e-6;
-
-		public int GetHashCode(double obj) => 0;
+		Assert.Equal(new[] { 1 / 1.4, 0.4 / 1.4 }, q.Marks.Select(m => Math.Round(m.Weight, 6)), (double x, double y) => Math.Abs(x - y) < 1e-6);
 	}
 
 	[Fact]

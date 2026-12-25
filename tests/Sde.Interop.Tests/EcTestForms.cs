@@ -81,11 +81,11 @@ internal static class EcTestForms
 		+ "</subform></subform></template>";
 
 	/// <summary>A dynamic XFA form with these packets, encrypted like FEMA's unless <paramref name="encrypt"/> is false.</summary>
-	public static byte[] Xfa(string datasets, string template = null, bool encrypt = true, string userPassword = null)
+	public static byte[] Xfa(string datasets, bool encrypt = true, string userPassword = null)
 	{
 		PdfDocument doc = new PdfDocument();
 		doc.AddPage();
-		PdfDictionary t = Stream(doc, template ?? Template());
+		PdfDictionary t = Stream(doc, Template());
 		PdfDictionary d = Stream(doc, datasets);
 		PdfDictionary acro = new PdfDictionary(doc);
 		acro.Elements["/Fields"] = new PdfArray(doc);

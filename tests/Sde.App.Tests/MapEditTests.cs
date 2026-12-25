@@ -37,13 +37,7 @@ public class MapEditTests
 	/// <summary>The parcels layer in Edit mode, zoomed in to its south-west corner.</summary>
 	internal static async Task<(UiSession Ui, MapView View, MapLayerViewModel Parcels)> EditParcels(ThemeVariant theme = null)
 	{
-		UiSession ui = new UiSession(theme);
-		MapTestSupport.SetUpPlaces(ui);
-		MapView view = MapTestSupport.ShowMap(ui);
-		ui.Dialogs.Answers.Enqueue(new[] { MapLayersTests.Town("parcels.geojson") });
-		await ui.Main.Map.AddFileLayerCommand.ExecuteAsync(null);
-		ui.Pump();
-		MapLayerViewModel parcels = ui.Main.Map.Layers.Single(l => l.IsFeatures);
+		(UiSession ui, MapView view, MapLayerViewModel parcels) = await MapStylesTableTests.OpenWithParcels(theme);
 		await ui.Main.Map.SetModeCommand.ExecuteAsync(MapMode.Edit);
 		view.Map.FitTo(new MapExtent(-84.0502, 39.6198, -84.0486, 39.6208), maxZoom: 19, margin: 40);
 		ui.Pump();

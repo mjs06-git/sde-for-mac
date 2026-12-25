@@ -31,7 +31,6 @@ public class ExcelRoundTripUiTests
 	[AvaloniaFact]
 	public async Task EditedExport_ShowsAFieldLevelPreview_ImportsOneBatch_AndUndoPutsItBack()
 	{
-		BindingErrors.Instance.Messages.Clear();
 		using UiSession ui = new UiSession(height: 1200);
 		ScreenTourTests.AddSamples(ui.Store);
 		(string path, Guid edited, Guid final) = ExportAndEdit(ui);

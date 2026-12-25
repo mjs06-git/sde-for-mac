@@ -10,11 +10,6 @@ public class EditingTests
 {
 	private static readonly GeometryFactory F = GisSetup.Factory;
 
-	private static Polygon Square(double x, double y, double size) => F.CreatePolygon(new[]
-	{
-		new Coordinate(x, y), new Coordinate(x + size, y), new Coordinate(x + size, y + size), new Coordinate(x, y + size), new Coordinate(x, y),
-	});
-
 	private static string Wkt(Geometry g) => new NetTopologySuite.IO.WKTWriter().Write(g);
 
 	// ───────────── Corners ─────────────
@@ -22,8 +17,8 @@ public class EditingTests
 	[Fact]
 	public void Vertices_LeaveOutTheClosingCorner_AndCountHolesAndParts()
 	{
-		Polygon withHole = F.CreatePolygon(F.CreateLinearRing(Square(0, 0, 10).ExteriorRing.Coordinates),
-			new[] { F.CreateLinearRing(Square(2, 2, 2).ExteriorRing.Coordinates) });
+		Polygon withHole = F.CreatePolygon(F.CreateLinearRing(Fixtures.Square(0, 0, 10).ExteriorRing.Coordinates),
+			new[] { F.CreateLinearRing(Fixtures.Square(2, 2, 2).ExteriorRing.Coordinates) });
 		IReadOnlyList<(VertexRef Ref, Coordinate At)> corners = GeometryEdit.Vertices(withHole);
 		Assert.Equal(8, corners.Count);
 		Assert.Equal(new VertexRef(0, 1, 0), corners[4].Ref);
@@ -46,7 +41,7 @@ public class EditingTests
 	[Fact]
 	public void MovingTheFirstCorner_MovesTheClosingCornerToo_AndLeavesTheOriginalAlone()
 	{
-		Polygon square = Square(0, 0, 10);
+		Polygon square = Fixtures.Square(0, 0, 10);
 		Geometry moved = GeometryEdit.MoveVertex(square, new VertexRef(0, 0, 0), new Coordinate(-2, -3));
 		Assert.Equal("POLYGON ((-2 -3, 10 0, 10 10, 0 10, -2 -3))", Wkt(moved));
 		Assert.True(moved.IsValid);
@@ -57,14 +52,14 @@ public class EditingTests
 	[Fact]
 	public void InsertingACorner_PutsItOnTheEdgeAfterTheGivenCorner()
 	{
-		Geometry polygon = GeometryEdit.InsertVertex(Square(0, 0, 10), new VertexRef(0, 0, 3), new Coordinate(-1, 5));
+		Geometry polygon = GeometryEdit.InsertVertex(Fixtures.Square(0, 0, 10), new VertexRef(0, 0, 3), new Coordinate(-1, 5));
 		Assert.Equal("POLYGON ((0 0, 10 0, 10 10, 0 10, -1 5, 0 0))", Wkt(polygon));
 		Geometry line = GeometryEdit.InsertVertex(F.CreateLineString(new[] { new Coordinate(0, 0), new Coordinate(10, 0) }), new VertexRef(0, 0, 0), new Coordinate(5, 1));
 		Assert.Equal("LINESTRING (0 0, 5 1, 10 0)", Wkt(line));
 		Assert.Throws<ArgumentOutOfRangeException>(() => GeometryEdit.InsertVertex(F.CreatePoint(new Coordinate(0, 0)), new VertexRef(0, 0, 0), new Coordinate(1, 1)));
 
 		// Where the person pressed on an edge.
-		(VertexRef from, Coordinate at, double d) = GeometryEdit.NearestEdge(Square(0, 0, 10), new Coordinate(4, -1)).Value;
+		(VertexRef from, Coordinate at, double d) = GeometryEdit.NearestEdge(Fixtures.Square(0, 0, 10), new Coordinate(4, -1)).Value;
 		Assert.Equal(new VertexRef(0, 0, 0), from);
 		Assert.Equal(new Coordinate(4, 0), at);
 		Assert.Equal(1, d, 9);
@@ -73,13 +68,13 @@ public class EditingTests
 	[Fact]
 	public void DeletingACorner_KeepsAtLeastATriangleOrATwoPointLine()
 	{
-		Geometry triangle = GeometryEdit.DeleteVertex(Square(0, 0, 10), new VertexRef(0, 0, 2));
+		Geometry triangle = GeometryEdit.DeleteVertex(Fixtures.Square(0, 0, 10), new VertexRef(0, 0, 2));
 		Assert.Equal("POLYGON ((0 0, 10 0, 0 10, 0 0))", Wkt(triangle));
 		Assert.False(GeometryEdit.CanDeleteVertex(triangle, new VertexRef(0, 0, 1)));
 		Assert.Null(GeometryEdit.DeleteVertex(triangle, new VertexRef(0, 0, 1)));
 
 		// Deleting the first corner of a ring closes it on the next one.
-		Assert.Equal("POLYGON ((10 0, 10 10, 0 10, 10 0))", Wkt(GeometryEdit.DeleteVertex(Square(0, 0, 10), new VertexRef(0, 0, 0))));
+		Assert.Equal("POLYGON ((10 0, 10 10, 0 10, 10 0))", Wkt(GeometryEdit.DeleteVertex(Fixtures.Square(0, 0, 10), new VertexRef(0, 0, 0))));
 
 		LineString line = F.CreateLineString(new[] { new Coordinate(0, 0), new Coordinate(5, 5), new Coordinate(10, 0) });
 		Geometry shorter = GeometryEdit.DeleteVertex(line, new VertexRef(0, 0, 1));
@@ -92,7 +87,7 @@ public class EditingTests
 	[Fact]
 	public void MultiPartShapes_StayMultiPart()
 	{
-		MultiPolygon two = F.CreateMultiPolygon(new[] { Square(0, 0, 1), Square(5, 5, 1) });
+		MultiPolygon two = F.CreateMultiPolygon(new[] { Fixtures.Square(0, 0, 1), Fixtures.Square(5, 5, 1) });
 		Geometry moved = GeometryEdit.MoveVertex(two, new VertexRef(1, 0, 2), new Coordinate(7, 7));
 		MultiPolygon result = Assert.IsType<MultiPolygon>(moved);
 		Assert.Equal("POLYGON ((5 5, 6 5, 7 7, 5 6, 5 5))", Wkt(result.GetGeometryN(1)));
@@ -104,7 +99,7 @@ public class EditingTests
 	[Fact]
 	public void EmptyPartsAndRings_KeepTheirIndicesWhenScanningAndEditing()
 	{
-		Polygon square = F.CreatePolygon((LinearRing)Square(0, 0, 10).ExteriorRing, new[] { F.CreateLinearRing() });
+		Polygon square = F.CreatePolygon((LinearRing)Fixtures.Square(0, 0, 10).ExteriorRing, new[] { F.CreateLinearRing() });
 		MultiPolygon polygons = F.CreateMultiPolygon(new[] { F.CreatePolygon(), square });
 		VertexRef corner = new VertexRef(1, 0, 0);
 		Assert.Equal(corner, GeometryEdit.Vertices(polygons)[0].Ref);
@@ -126,7 +121,7 @@ public class EditingTests
 	[Fact]
 	public void Translate_MovesEveryCorner()
 	{
-		Assert.Equal("POLYGON ((2 -1, 12 -1, 12 9, 2 9, 2 -1))", Wkt(GeometryEdit.Translate(Square(0, 0, 10), 2, -1)));
+		Assert.Equal("POLYGON ((2 -1, 12 -1, 12 9, 2 9, 2 -1))", Wkt(GeometryEdit.Translate(Fixtures.Square(0, 0, 10), 2, -1)));
 		Assert.Equal("POINT (3 4)", Wkt(GeometryEdit.Translate(F.CreatePoint(new Coordinate(1, 1)), 2, 3)));
 	}
 
@@ -135,7 +130,7 @@ public class EditingTests
 	[Fact]
 	public void Snap_PrefersACornerOverANearerEdge_AndStaysPutWhenNothingIsNear()
 	{
-		Polygon parcel = Square(0, 0, 100);
+		Polygon parcel = Fixtures.Square(0, 0, 100);
 		// 3 from the corner (100, 100) and 1 from the top edge: the corner wins.
 		SnapResult toCorner = Snapping.Snap(new Coordinate(97, 101), new[] { parcel }, 5);
 		Assert.Equal(SnapKind.Vertex, toCorner.Kind);
@@ -165,7 +160,7 @@ public class EditingTests
 	{
 		LineString line = F.CreateLineString(new[] { new Coordinate(0, 0), new Coordinate(100, 0) });
 		MultiLineString lines = F.CreateMultiLineString(new[] { F.CreateLineString(), line });
-		MultiPolygon polygons = F.CreateMultiPolygon(new[] { F.CreatePolygon(), Square(95, 3, 20) });
+		MultiPolygon polygons = F.CreateMultiPolygon(new[] { F.CreatePolygon(), Fixtures.Square(95, 3, 20) });
 		GeometryCollection nested = F.CreateGeometryCollection(new Geometry[] { lines, polygons });
 		GeometryCollection collection = F.CreateGeometryCollection(new Geometry[] { F.CreatePoint(), nested });
 		Geometry[] candidates = { F.CreatePoint(), collection };
@@ -193,7 +188,7 @@ public class EditingTests
 		layer.AddField("land_value", FieldType.Real);
 		for (int i = 0; i < 3; i++)
 		{
-			Feature f = layer.AddFeature(Square(-84.05 + i * 0.001, 39.62, 0.0008), i + 1);
+			Feature f = layer.AddFeature(Fixtures.Square(-84.05 + i * 0.001, 39.62, 0.0008), i + 1);
 			f["parcel_id"] = "P-" + (i + 1);
 			f["land_value"] = 1000.0 * (i + 1);
 		}
@@ -212,7 +207,7 @@ public class EditingTests
 		Assert.True(session.SetGeometry(1, GeometryEdit.MoveVertex(session.Find(1).Geometry, new VertexRef(0, 0, 0), new Coordinate(-84.051, 39.619)), "Move corner"));
 		Assert.True(session.SetValue(2, "land_value", "2,500"));
 		Assert.True(session.Delete(3));
-		Feature added = session.Add(Square(-84.04, 39.62, 0.0005));
+		Feature added = session.Add(Fixtures.Square(-84.04, 39.62, 0.0005));
 		Assert.True(added.Id < 0);
 
 		Assert.Equal(4, session.ChangeCount);
@@ -239,7 +234,7 @@ public class EditingTests
 		EditSession session = new EditSession(Parcels());
 		int changed = 0;
 		session.Changed += () => changed++;
-		Feature added = session.Add(F.CreatePolygon(Square(0, 0, 1).Coordinates));
+		Feature added = session.Add(F.CreatePolygon(Fixtures.Square(0, 0, 1).Coordinates));
 		session.SetValue(added.Id, "parcel_id", "NEW");
 		session.Delete(2);
 		Assert.Equal(3, changed);
@@ -295,7 +290,7 @@ public class EditingTests
 		session.SetGeometry(first, GeometryEdit.Translate(session.Find(first).Geometry, 0.0001, 0), "Move shape");
 		session.SetValue(read.Features[1].Id, "parcel_id", "P-2B");
 		session.Delete(read.Features[2].Id);
-		Feature added = session.Add(Square(-84.04, 39.62, 0.0005));
+		Feature added = session.Add(Fixtures.Square(-84.04, 39.62, 0.0005));
 		session.SetValue(added.Id, "parcel_id", "P-NEW");
 
 		FeatureEditResult result = store.ApplyEdits("parcels", session.ToEdits());

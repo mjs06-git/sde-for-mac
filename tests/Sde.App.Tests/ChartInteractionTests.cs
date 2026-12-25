@@ -30,11 +30,7 @@ public class ChartInteractionTests
 		};
 		window = new Window { Width = 400, Height = 200, Content = chart };
 		window.Show();
-		for (int i = 0; i < 3; i++)
-		{
-			Dispatcher.UIThread.RunJobs();
-			AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-		}
+		UiSession.PumpLayout();
 		return chart;
 	}
 

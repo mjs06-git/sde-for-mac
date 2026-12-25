@@ -12,10 +12,7 @@ public class SubmissionUiTests
 	public async Task SubmissionDoesNotCrossDatabaseChangesDuringFolderSelection()
 	{
 		using TempDatabase other = new TempDatabase();
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		ui.Main.Structures.OpenSubmissionCommand.Execute(null);
 		ui.Pump();
 		SubmissionViewModel sub = ui.Main.Structures.Submission;
@@ -52,7 +49,6 @@ public class SubmissionUiTests
 		s.OpenSubmissionCommand.Execute(null);
 		SubmissionViewModel sub = s.Submission;
 		Assert.True(sub.IsOpen);
-		// 3.5: a sheet over the window (it was a panel that pushed the table down).
 		Assert.IsType<SubmissionSheetViewModel>(ui.Main.Sheets.Current);
 		Assert.Equal("6 assessments: 5 ready, 1 incomplete (left out)", sub.Count);
 		sub.IncludeIncomplete = true;

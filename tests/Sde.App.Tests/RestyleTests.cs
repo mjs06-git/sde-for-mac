@@ -17,15 +17,13 @@ namespace Sde.App.Tests;
 /// </summary>
 public class RestyleTests
 {
-	private static Guid Ranch(UiSession ui) => ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123")).AssessmentID!.Value;
-
 	[AvaloniaFact]
 	public void Breadcrumb_ShowsWhereYouAre_AndGoesBack()
 	{
 		using UiSession ui = WithSamples();
 		Assert.False(ui.Main.HasPageParent);
 
-		ui.Main.OpenAssessment(Ranch(ui));
+		ui.Main.OpenAssessment(Row(ui, "123"));
 		ui.Pump();
 		Assert.Equal("Structures", ui.Main.PageParent);
 		Assert.Equal(ui.Main.Editor.Title, ui.Main.PageTitle);
@@ -79,7 +77,7 @@ public class RestyleTests
 	public void Editor_AtTheNarrowestWindow_ShowsTheGauge_AndNumberedStepsWithoutIcons()
 	{
 		using UiSession ui = WithSamples(width: 1100);
-		ui.Main.OpenAssessment(Ranch(ui));
+		ui.Main.OpenAssessment(Row(ui, "123"));
 		ui.Pump();
 		AssessmentEditorViewModel editor = ui.Main.Editor;
 		Assert.True(editor.HasPercent);

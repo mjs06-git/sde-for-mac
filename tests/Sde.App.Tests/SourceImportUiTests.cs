@@ -222,7 +222,6 @@ public class SourceImportUiTests
 		Assert.StartsWith("Plumbing % damaged: '30' → '35'", elm.Note);
 		Assert.Equal("Import 1 inspection", acc.ImportText);
 
-		// Deleting the profile.
 		await acc.DeleteProfileCommand.ExecuteAsync(null);
 		Assert.Empty(acc.SavedProfiles);
 	}

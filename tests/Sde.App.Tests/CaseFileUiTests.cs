@@ -138,10 +138,7 @@ public class CaseFileUiTests
 	[AvaloniaFact]
 	public void AStructureWithLittleOnRecord_LeavesTheEmptyCardsOut()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		StructureRowViewModel row = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("48", StringComparison.Ordinal));
 		ui.Main.ShowCaseFile(row.Summary.PropertyID);
 		ui.Pump();

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Sde.App.Services;
@@ -22,9 +21,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class FieldDataInUiTests
 {
-	private static Guid Ranch(UiSession ui) =>
-		ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value;
-
 	private static string Pdf(UiSession ui, string name, byte[] bytes)
 	{
 		string path = Path.Combine(ui.Folder, name);
@@ -65,7 +61,7 @@ public class FieldDataInUiTests
 	public async Task ElevationCertificate_TheTickedValuesReachTheEditor_AndThePdfIsKept()
 	{
 		using UiSession ui = WithSamples();
-		Guid id = Ranch(ui);
+		Guid id = Row(ui, "123");
 		ui.Main.OpenAssessment(id);
 		ui.Pump();
 		AssessmentEditorViewModel editor = ui.Main.Editor;
@@ -98,7 +94,7 @@ public class FieldDataInUiTests
 	public async Task AFlatCertificate_OpensTheEntrySheet_AndARefusedValueSavesNothing()
 	{
 		using UiSession ui = WithSamples();
-		Guid id = Ranch(ui);
+		Guid id = Row(ui, "123");
 		ui.Main.OpenAssessment(id);
 		ui.Pump();
 		ui.Dialogs.Answers.Enqueue(new[] { Pdf(ui, "scan.pdf", EcTestForms.Plain()) });
@@ -124,7 +120,7 @@ public class FieldDataInUiTests
 	public async Task FloodDepth_FromAMarksFile_FillsTheTickedStructures_AsTheDepthTool()
 	{
 		using UiSession ui = WithSamples();
-		Guid id = Ranch(ui);
+		Guid id = Row(ui, "123");
 		ui.Store.Apply(id, f =>
 		{
 			f.Property.Latitude = 39.7m;
@@ -164,7 +160,7 @@ public class FieldDataInUiTests
 	public async Task FloodDepth_KeepsTheLoadedMarksWithTheEvent_AndLoadsThemNextTime()
 	{
 		using UiSession ui = WithSamples();
-		Guid id = Ranch(ui);
+		Guid id = Row(ui, "123");
 		ui.Store.Apply(id, f =>
 		{
 			f.Property.Latitude = 39.7m;
@@ -254,13 +250,7 @@ public class FieldDataInUiTests
 		ui.Main.ShowCommand.Execute(Page.ImportExport);
 		ui.Dialogs.Answers.Enqueue(folder);
 		Task start = ui.Main.ImportExport.ImportCertificateFolderCommand.ExecuteAsync(null);
-		Stopwatch clock = Stopwatch.StartNew();
-		while (ui.Main.Sheets.Current is not EcFolderSheetViewModel)
-		{
-			Assert.True(clock.ElapsedMilliseconds < 15000, "Timed out waiting for the review sheet.");
-			ui.Pump();
-			await Task.Delay(10);
-		}
+		await Until(ui, () => ui.Main.Sheets.Current is EcFolderSheetViewModel);
 		EcFolderSheetViewModel sheet = (EcFolderSheetViewModel)ui.Main.Sheets.Current;
 		Assert.Equal(new[] { "a-river.pdf", "b-nowhere.pdf", "c-scan.pdf", "d-broken.pdf" }, sheet.Rows.Select(r => r.FileName));
 		EcFolderRowViewModel river = sheet.Rows[0];

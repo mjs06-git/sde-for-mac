@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Sheets;
@@ -11,14 +10,7 @@ public class CommunityProfileUiTests
 {
 	private static async Task<CommunityProfileSheetViewModel> NextSheet(UiSession ui)
 	{
-		Stopwatch clock = Stopwatch.StartNew();
-		while (ui.Main.Sheets.Current is not CommunityProfileSheetViewModel)
-		{
-			Assert.True(clock.ElapsedMilliseconds < 15000, "Timed out waiting for the sheet.");
-			ui.Pump();
-			await Task.Delay(10);
-		}
-		ui.Pump();
+		await Until(ui, () => ui.Main.Sheets.Current is CommunityProfileSheetViewModel);
 		return (CommunityProfileSheetViewModel)ui.Main.Sheets.Current;
 	}
 
@@ -104,7 +96,6 @@ public class CommunityProfileUiTests
 	[AvaloniaFact]
 	public async Task ExportTheSections_ThenImportOnlySomeOfThem_ReplacingThoseAndLeavingTheRest()
 	{
-		BindingErrors.Instance.Messages.Clear();
 		using UiSession ui = new UiSession(height: 1000);
 		ImportExportViewModel page = ui.Main.ImportExport;
 		ui.Store.SetTaxFactors(new Dictionary<int, decimal> { [2025] = 1.3m });

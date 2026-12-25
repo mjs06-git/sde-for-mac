@@ -9,11 +9,6 @@ namespace Sde.Gis.Tests;
 /// <summary>The layers GeoPackage beside an SDE database: DatabaseId, tables, reading by box, and transactional edits.</summary>
 public class LayersStoreTests
 {
-	private static Polygon Square(double x, double y, double size) => GisSetup.Factory.CreatePolygon(new[]
-	{
-		new Coordinate(x, y), new Coordinate(x + size, y), new Coordinate(x + size, y + size), new Coordinate(x, y + size), new Coordinate(x, y),
-	});
-
 	[Fact]
 	public void OpensBesideTheSdeDatabase_WithItsDatabaseId()
 	{
@@ -110,11 +105,11 @@ public class LayersStoreTests
 
 		Feature moved = layer.Features.Single(f => f.Id == 1);
 		Envelope oldBox = moved.Geometry.EnvelopeInternal;
-		moved.Geometry = Square(-84.0300, 39.6300, 0.0002);
+		moved.Geometry = Fixtures.Square(-84.0300, 39.6300, 0.0002);
 		moved["zone_code"] = "C-2";
 		moved["land_value"] = "99,500.5";
 
-		Feature added = layer.NewFeature(Square(-84.0400, 39.6400, 0.0002));
+		Feature added = layer.NewFeature(Fixtures.Square(-84.0400, 39.6400, 0.0002));
 		added["parcel_id"] = "CF-0100";
 		added["has_garage"] = true;
 
@@ -148,11 +143,11 @@ public class LayersStoreTests
 		store.WriteTable("parcels", Fixtures.SourceParcels());
 		FeatureLayer layer = store.ReadTable("parcels");
 		FeatureEdits edits = new FeatureEdits();
-		Feature added = layer.NewFeature(Square(-84.0400, 39.6400, 0.0002));
+		Feature added = layer.NewFeature(Fixtures.Square(-84.0400, 39.6400, 0.0002));
 		added["parcel_id"] = "CF-0100";
 		edits.Inserts.Add(added);
 		edits.Deletes.Add(3);
-		Feature gone = layer.NewFeature(Square(-84.0400, 39.6400, 0.0002), 9999);
+		Feature gone = layer.NewFeature(Fixtures.Square(-84.0400, 39.6400, 0.0002), 9999);
 		edits.Updates.Add(gone);
 		GisException ex = Assert.Throws<GisException>(() => store.ApplyEdits("parcels", edits));
 		Assert.Equal("A feature to change is no longer in the layer. Reload the layer and try again.", ex.Message);
@@ -171,7 +166,7 @@ public class LayersStoreTests
 		FeatureLayer layer = store.ReadTable("parcels");
 
 		FeatureEdits ok = new FeatureEdits();
-		ok.Inserts.Add(layer.NewFeature(Square(-84.0400, 39.6400, 0.0002)));
+		ok.Inserts.Add(layer.NewFeature(Fixtures.Square(-84.0400, 39.6400, 0.0002)));
 		store.ApplyEdits("parcels", ok);
 		Assert.IsType<MultiPolygon>(store.ReadFeature("parcels", ok.Inserts[0].Id).Geometry);
 
@@ -210,7 +205,7 @@ public class LayersStoreTests
 		store.WriteTable("parcels", Fixtures.SourceParcels());
 		FeatureLayer layer = store.ReadTable("parcels");
 		FeatureEdits edits = new FeatureEdits();
-		layer.Features[0].Geometry = Square(-84.0300, 39.6300, 0.0002);
+		layer.Features[0].Geometry = Fixtures.Square(-84.0300, 39.6300, 0.0002);
 		edits.Updates.Add(layer.Features[0]);
 		edits.Deletes.Add(5);
 		store.ApplyEdits("parcels", edits);

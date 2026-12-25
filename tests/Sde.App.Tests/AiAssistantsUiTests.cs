@@ -15,10 +15,7 @@ public class AiAssistantsUiTests
 	[AvaloniaFact]
 	public async Task Switch_Setup_AndRevertingAnAiChange()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		ui.Main.ShowCommand.Execute(Page.Settings);
 		ui.Main.Settings.Show(SettingsCategory.AiAssistants);
 		ui.Pump();

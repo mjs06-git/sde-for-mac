@@ -935,7 +935,6 @@ public class FieldServerTests
 		Assert.Equal(HttpStatusCode.OK, (await s.Change("Assessment.InspectorName", "Four")).StatusCode);
 	}
 
-	/// <summary>Holds every change until released, and says when two are waiting.</summary>
 	[Fact]
 	public async Task StatusChange_ForAnAssessmentDeletedMeanwhile_Is404()
 	{
@@ -979,6 +978,7 @@ public class FieldServerTests
 		Assert.Equal(HttpStatusCode.OK, (await upload).StatusCode);
 	}
 
+	/// <summary>Holds every change until released, and says when two are waiting.</summary>
 	private sealed class GatedWriter(IFieldWriter inner, Task release) : IFieldWriter
 	{
 		private int _waiting;
@@ -1168,28 +1168,14 @@ public class FieldServerTests
 	[Fact]
 	public async Task Status_ThroughAWriterWithoutItsOwnStatusMethod_StillSavesAndCatchesTheEditorUp()
 	{
-		await using PhoneSession s = new PhoneSession();
-		PlainWriter writer = new PlainWriter(new DirectFieldWriter(() => s.Store));
-		FieldServer server = new FieldServer(() => s.Store, writer);
-		await server.StartAsync(new FieldServerOptions { BindAddress = IPAddress.Loopback, TempFolder = Path.Combine(s.Db.Folder, "phone-temp3") });
-		try
-		{
-			using HttpClient phone = new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() }) { BaseAddress = server.BaseAddress };
-			HttpRequestMessage pair = new HttpRequestMessage(HttpMethod.Post, "/api/pair") { Content = JsonContent.Create(new { token = server.Pairing.Current.Token, name = "Test Inspector" }) };
-			pair.Headers.Add(FieldServer.CsrfHeader, "1");
-			Assert.Equal(HttpStatusCode.OK, (await phone.SendAsync(pair, Ct)).StatusCode);
-			HttpRequestMessage set = new HttpRequestMessage(HttpMethod.Post, $"/api/assessments/{s.AssessmentId}/status") { Content = JsonContent.Create(new { status = "Reviewed" }) };
-			set.Headers.Add(FieldServer.CsrfHeader, "1");
-			Assert.Equal(HttpStatusCode.OK, (await phone.SendAsync(set, Ct)).StatusCode);
-			Assert.Equal(AssessmentStatus.Reviewed, s.Store.GetStatus(s.AssessmentId).Value);
-			// Once before (to save an open editor) and once after (to catch it up), neither writing anything.
-			Assert.Equal(2, writer.Applied);
-			Assert.DoesNotContain(s.Store.GetHistory(s.AssessmentId), x => !x.IsEvent && x.Field != "Status");
-		}
-		finally
-		{
-			await server.StopAsync();
-		}
+		PlainWriter writer = null;
+		await using PhoneSession s = new PhoneSession(writer: inner => writer = new PlainWriter(inner));
+		await s.PairAsync();
+		Assert.Equal(HttpStatusCode.OK, (await s.Post($"/api/assessments/{s.AssessmentId}/status", new { status = "Reviewed" })).StatusCode);
+		Assert.Equal(AssessmentStatus.Reviewed, s.Store.GetStatus(s.AssessmentId).Value);
+		// Once before (to save an open editor) and once after (to catch it up), neither writing anything.
+		Assert.Equal(2, writer.Applied);
+		Assert.DoesNotContain(s.Store.GetHistory(s.AssessmentId), x => !x.IsEvent && x.Field != "Status");
 	}
 
 	/// <summary>A writer with only the two required methods, so the interface's own status method runs.</summary>

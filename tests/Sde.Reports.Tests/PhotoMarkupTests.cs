@@ -10,11 +10,11 @@ namespace Sde.Reports.Tests;
 /// <summary>Photo markup (C10): stored as JSON, drawn on copies, never on the photo itself or FEMA's package.</summary>
 public class PhotoMarkupTests
 {
-	private static string WhitePhoto(string folder, string name, int width = 800, int height = 600)
+	private static string WhitePhoto(string folder, string name)
 	{
 		Directory.CreateDirectory(folder);
 		string path = Path.Combine(folder, name);
-		using SKBitmap bitmap = new SKBitmap(width, height);
+		using SKBitmap bitmap = new SKBitmap(800, 600);
 		using (SKCanvas canvas = new SKCanvas(bitmap))
 		{
 			canvas.Clear(SKColors.White);
