@@ -50,6 +50,22 @@ public static class ReportGenerator
 		_ => throw new ArgumentOutOfRangeException(nameof(kind)),
 	};
 
+	/// <summary>Prepares the photos this report prints, several at a time.</summary>
+	internal static void PreparePhotos(ReportRequest request, PhotoLibrary photos, CancellationToken ct = default)
+	{
+		if (!request.IncludePhotos)
+		{
+			return;
+		}
+		int perAssessment = 1;
+		if (request.Kind == ReportKind.Detail)
+		{
+			DetailLayout layout = request.DetailLayout ?? new DetailLayout();
+			perAssessment = !layout.Printed().Contains(DetailSection.Photos) ? 0 : layout.PhotosPerPage > 2 ? int.MaxValue : 2;
+		}
+		photos.Prepare((request.Assessments ?? Array.Empty<AssessmentFile>()).Where(f => f != null), perAssessment, ct);
+	}
+
 	internal static Document Build(ReportRequest request, ReferenceData reference)
 	{
 		DateTime printed = request.GeneratedOn ?? DateTime.Now;
@@ -57,7 +73,9 @@ public static class ReportGenerator
 			.Where(f => f != null)
 			.Select(f => new AssessmentView(request.LeaveOutOwnerDetails ? f.WithoutOwnerDetails() : f, reference, request.SubstantialPercent) { OwnerLeftOut = request.LeaveOutOwnerDetails })
 			.ToList();
-		PhotoLibrary photos = request.Photos ?? new PhotoLibrary(request.PhotosFolder, request.PhotoMarkups);
+		PhotoLibrary photos = request.Photos ?? new PhotoLibrary(request.PhotosFolder, request.PhotoMarkups,
+			request.Kind is ReportKind.PercentDamaged or ReportKind.Community ? ListReports.PhotoEdge : PhotoPrep.MaxEdge);
+		PreparePhotos(request, photos);
 		Document doc = Theme.NewDocument(Title(request.Kind), $"{items.Count} assessment(s)");
 
 		if (items.Count == 0)

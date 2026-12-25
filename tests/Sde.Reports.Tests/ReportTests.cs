@@ -219,7 +219,7 @@ public sealed class ReportTests : IDisposable
 		if (photos)
 		{
 			Assert.Single(images);
-			Assert.Equal(800, images[0].Width);
+			Assert.Equal(kind is ReportKind.PercentDamaged or ReportKind.Community ? 600 : 800, images[0].Width);   // the lists print photos small
 			if (kind == ReportKind.Detail)
 			{
 				Assert.Contains("(Default Image)", text);

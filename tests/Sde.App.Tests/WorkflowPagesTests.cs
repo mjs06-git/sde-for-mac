@@ -156,6 +156,7 @@ public class WorkflowPagesTests
 		Assert.True(sheet.MergeCommand.CanExecute(null));
 		sheet.MergeCommand.Execute(null);
 		await merging;
+		ui.Pump(); // the page reads again in the background
 		Assert.Null(ui.Main.Sheets.Current);
 		Assert.Equal(structures - 1, ui.Store.Counts().Properties);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Structures merged:", StringComparison.Ordinal));

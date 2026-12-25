@@ -74,8 +74,33 @@ public sealed class QualityMonitor
 		}
 		Latest = result;
 		_latest = stamp;
+		// The result covers every save so far, so the next tick must not call them a change.
+		_commitsSeen = stamp.Commits;
 		OpenCount = result.Findings.Count(f => !f.IsDismissed && f.Severity != QaSeverity.Info);
 		Updated?.Invoke();
+	}
+
+	/// <summary>
+	/// Runs a write that only sets a finding aside or brings one back (one transaction). What the checks find can't
+	/// change, so a result that was current stays current, with the dismissals as now stored; no check runs again.
+	/// Any other save noticed meanwhile leaves the result stale instead.
+	/// </summary>
+	public void WriteDismissal(Action write)
+	{
+		// Saves by other programs that record no row version are only noticed while this copy saves nothing in the same
+		// interval, so look just before the write, and again after it to start a new interval.
+		// shortcut: one landing between the two looks, or in the same interval as an earlier save here, is still missed
+		// until the next change or Check Again; closing that needs a count of other programs' commits.
+		_app.Changes.PollNow();
+		QaResult kept = IsCurrent ? Latest : null;
+		(int Version, long Commits) stamp = Stamp;
+		write();
+		_app.Changes.PollNow();
+		if (kept != null)
+		{
+			IEnumerable<QaFinding> open = kept.Findings.Select(f => f.IsDismissed ? f with { Dismissal = null } : f);
+			Publish(kept with { Findings = QaRules.ApplyDismissals(open, _app.Store.GetQaDismissals()) }, (stamp.Version, stamp.Commits + 1));
+		}
 	}
 
 	/// <summary>Stops checking (the window is closing).</summary>
@@ -135,7 +160,8 @@ public sealed class QualityMonitor
 			: QaRules.CheckWithStatus(store.LoadQaInput(ids));
 	}
 
-	private void Tick()
+	/// <summary>What the timer does every second (tests call it themselves).</summary>
+	internal void Tick()
 	{
 		// Saves made in this window (the editor's autosave, bulk changes) count as changes too.
 		long commits = _app.Store?.Database.CommitCount ?? -1;
