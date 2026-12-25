@@ -42,6 +42,8 @@ says so.
 - Keep tasks moving when a queued task is stopped, open links and files in the right place at startup, and keep
   Next Unreviewed in the current database and event
   ([#146](https://github.com/mjs06-git/sde-for-mac/pull/146), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
+- Save bulk edits, and undo them, in about two thirds of the time
+  ([#163](https://github.com/mjs06-git/sde-for-mac/pull/163)).
 - Recover interrupted community profile imports and keep file previews with the database they came from
   ([#147](https://github.com/mjs06-git/sde-for-mac/pull/147), [#148](https://github.com/mjs06-git/sde-for-mac/pull/148)).
 - Open the Summary page almost twice as fast in a database of 10,000 structures or more
