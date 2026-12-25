@@ -13,7 +13,6 @@
     <AssemblyName>SDE</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <ApplicationIcon />
     <Version>4.0.3</Version>
   </PropertyGroup>
 

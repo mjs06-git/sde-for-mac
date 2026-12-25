@@ -40,7 +40,7 @@ internal static class SheetWriter
 	}
 
 	/// <summary>Bold, wrapped, frozen header row; each column as wide as its longest value (header capped so it wraps).</summary>
-	public static void Finish(IXLWorksheet ws, int columns, double minWidth = 8, double maxWidth = 60, int headerCap = 24, int[] longestData = null)
+	public static void Finish(IXLWorksheet ws, int columns, int[] longestData = null)
 	{
 		IXLRow header = ws.Row(1);
 		header.Style.Font.Bold = true;
@@ -73,8 +73,8 @@ internal static class SheetWriter
 		for (int c = 1; c <= columns; c++)
 		{
 			int headerLength = ws.Cell(1, c).GetString().Length;
-			double width = Math.Max(longest[c - 1], Math.Min(headerLength, headerCap)) + 2;
-			ws.Column(c).Width = Math.Clamp(width, minWidth, maxWidth);
+			double width = Math.Max(longest[c - 1], Math.Min(headerLength, 24)) + 2;
+			ws.Column(c).Width = Math.Clamp(width, 8, 60);
 		}
 	}
 }

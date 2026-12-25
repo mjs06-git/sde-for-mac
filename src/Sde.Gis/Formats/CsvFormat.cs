@@ -191,14 +191,10 @@ public static class CsvFormat
 
 	private static bool TryNumber(string text, out double value)
 	{
-		if (string.IsNullOrEmpty(text))
-		{
-			value = 0;
-			return false;
-		}
 		return double.TryParse(text.AsSpan().Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
 	}
 
+	/// <summary>Integer when every value is a whole number without leading zeros, Real when every value is a number, otherwise Text.</summary>
 	private static FieldType InferType(List<string[]> rows, int columnIndex)
 	{
 		bool allInteger = true;
@@ -219,31 +215,8 @@ public static class CsvFormat
 		return allInteger ? FieldType.Integer : FieldType.Real;
 	}
 
-	/// <summary>Integer when every value is a whole number without leading zeros, Real when every value is a number, otherwise Text.</summary>
-	internal static FieldType InferType(IEnumerable<string> values)
-	{
-		bool allInteger = true;
-		bool any = false;
-		foreach (string raw in values)
-		{
-			if (!CheckInferValue(raw, ref any, ref allInteger))
-			{
-				return FieldType.Text;
-			}
-		}
-		if (!any)
-		{
-			return FieldType.Text;
-		}
-		return allInteger ? FieldType.Integer : FieldType.Real;
-	}
-
 	private static bool CheckInferValue(string raw, ref bool any, ref bool allInteger)
 	{
-		if (string.IsNullOrEmpty(raw))
-		{
-			return true;
-		}
 		ReadOnlySpan<char> v = raw.AsSpan().Trim();
 		if (v.Length == 0)
 		{

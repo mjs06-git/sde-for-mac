@@ -11,7 +11,6 @@ namespace Sde.Mcp;
 /// </summary>
 internal static class AiOutputs
 {
-	/// <summary>The folder's name.</summary>
 	public const string FolderName = "AI outputs";
 
 	/// <summary>The most characters (as a person counts them) a file name takes, before the extension and any " 2".</summary>

@@ -16,16 +16,13 @@ namespace Sde.App.Services;
 /// </summary>
 public static class Diagnostics
 {
-	/// <summary>Writes the zip to <paramref name="zipPath"/>, replacing any file there only once the zip is complete.</summary>
-	public static void Write(string zipPath, AppSettings settings, SdeStore store)
-	{
-		Write(zipPath, Snapshot(settings), store);
-	}
-
 	/// <summary>Captures settings on their owning thread before background work begins.</summary>
 	public static JsonNode Snapshot(AppSettings settings) => JsonSerializer.SerializeToNode(settings);
 
-	/// <summary>Writes diagnostics from a previously captured settings snapshot.</summary>
+	/// <summary>
+	/// Writes the zip to <paramref name="zipPath"/> from a previously captured settings snapshot, replacing any file there
+	/// only once the zip is complete.
+	/// </summary>
 	public static void Write(string zipPath, JsonNode settings, SdeStore store)
 	{
 		string partial = zipPath + ".partial";

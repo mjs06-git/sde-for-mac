@@ -28,9 +28,6 @@ public partial class MainWindow : Window, IDialogs
 	/// <summary>How many View menu items and ⌘ number keys come from the sidebar (⌘1 to ⌘9).</summary>
 	private const int MaxPageShortcuts = 9;
 
-	private readonly List<NativeMenuItem> _pageMenuItems = new();
-	private readonly List<KeyBinding> _pageKeys = new();
-
 	public MainWindow()
 	{
 		InitializeComponent();
@@ -150,7 +147,7 @@ public partial class MainWindow : Window, IDialogs
 		DataContext = new DropPlan(DropKind.None, "", "", Array.Empty<string>()),
 	};
 
-	/// <summary>The overlay, for tests.</summary>
+	/// <summary>The drop overlay, for the map page (its web map hides while the overlay shows) and for tests.</summary>
 	public DropOverlay DropOverlayView => _dropOverlay;
 
 	/// <summary>
@@ -315,7 +312,7 @@ public partial class MainWindow : Window, IDialogs
 		Activate();
 	}
 
-	// ───────────── File, then Open Recent ─────────────
+	// ───────────── When the view model is set ─────────────
 
 	protected override void OnDataContextChanged(EventArgs e)
 	{
@@ -361,34 +358,23 @@ public partial class MainWindow : Window, IDialogs
 	private void AddPageShortcuts(MainViewModel main)
 	{
 		NativeMenu view = NativeMenu.GetMenu(this)?.Items.OfType<NativeMenuItem>().FirstOrDefault(i => i.Header == "View")?.Menu;
-		foreach (NativeMenuItem old in _pageMenuItems)
-		{
-			view?.Items.Remove(old);
-		}
-		foreach (KeyBinding old in _pageKeys)
-		{
-			KeyBindings.Remove(old);
-		}
-		_pageMenuItems.Clear();
-		_pageKeys.Clear();
 		int at = 0;
 		foreach (NavItemViewModel item in main.SidebarItems.Where(i => i.Number is >= 1 and <= MaxPageShortcuts))
 		{
 			KeyGesture gesture = new KeyGesture((Key)((int)Key.D0 + item.Number), KeyModifiers.Meta);
 			NativeMenuItem menuItem = new NativeMenuItem(item.Title) { Gesture = gesture, Command = main.ShowCommand, CommandParameter = item.Page };
 			view?.Items.Insert(at++, menuItem);
-			_pageMenuItems.Add(menuItem);
 			KeyBinding key = new KeyBinding { Gesture = gesture, Command = main.ShowCommand, CommandParameter = item.Page };
 			KeyBindings.Add(key);
-			_pageKeys.Add(key);
 		}
 		if (view != null && at > 0)
 		{
 			NativeMenuItemSeparator separator = new NativeMenuItemSeparator();
 			view.Items.Insert(at, separator);
-			_pageMenuItems.Add(separator);
 		}
 	}
+
+	// ───────────── File, then Open Recent ─────────────
 
 	/// <summary>The recent databases as menu items, for File, then Open Recent and for the Dock icon's menu.</summary>
 	internal static List<NativeMenuItem> RecentItems(MainViewModel main)
@@ -535,19 +521,4 @@ public static class SheetConverters
 
 	/// <summary>True for the setup checklist and What's New, which show their own large title in place of the chrome's.</summary>
 	public static readonly IValueConverter IsWelcome = new FuncValueConverter<SheetViewModel, bool>(sheet => sheet is SetupChecklistSheetViewModel or WhatsNewSheetViewModel);
-
-	/// <summary>True when both values are the same object (a walkthrough page and the page being read).</summary>
-	public static readonly IMultiValueConverter Same = new FuncMultiValueConverter<object, bool>(values =>
-	{
-		List<object> all = values.ToList();
-		return all.Count == 2 && all[0] != null && ReferenceEquals(all[0], all[1]);
-	});
-
-	/// <summary>An item's place in its list, counting from 1 ("" when it is not in it): the walkthrough's step numbers.</summary>
-	public static readonly IMultiValueConverter Number = new FuncMultiValueConverter<object, string>(values =>
-	{
-		List<object> all = values.ToList();
-		int index = all.Count == 2 && all[1] is System.Collections.IList list ? list.IndexOf(all[0]) : -1;
-		return index < 0 ? "" : (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-	});
 }

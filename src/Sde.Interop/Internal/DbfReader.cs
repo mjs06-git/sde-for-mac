@@ -294,14 +294,7 @@ internal static class DbfReader
 			return fromCpg;
 		}
 		int codePage = LanguageDrivers.TryGetValue(languageDriver, out int cp) ? cp : 1252;
-		try
-		{
-			return Encoding.GetEncoding(codePage);
-		}
-		catch (ArgumentException)
-		{
-			return Encoding.GetEncoding(1252);
-		}
+		return Encoding.GetEncoding(codePage);
 	}
 
 	/// <summary>A .cpg file's one line ("UTF-8", "1252", "ANSI 1252", "ISO-8859-1"…) as an encoding; null when blank or unknown.</summary>

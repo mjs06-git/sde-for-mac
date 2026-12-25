@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sde.App.Services;
 using Sde.App.ViewModels.Fields;
@@ -16,16 +15,12 @@ public sealed partial class SettingsViewModel
 	/// <summary>Database, photos, documents, map layers and backups, each with its file count and size.</summary>
 	public ObservableCollection<StorageLine> StorageLines { get; } = new();
 
-	[ObservableProperty]
-	public partial bool IsMeasuringStorage { get; private set; }
-
 	/// <summary>Moves a file to the Trash. Tests set their own, so they never touch the real Trash.</summary>
 	public Action<string> MoveToTrash { get; set; } = MacNative.MoveToTrash;
 
 	/// <summary>Measures the files in the background and fills <see cref="StorageLines"/>.</summary>
 	public async Task RefreshStorageAsync()
 	{
-		IsMeasuringStorage = true;
 		try
 		{
 			SdeDatabase database = _app.Store.Database;
@@ -41,10 +36,6 @@ public sealed partial class SettingsViewModel
 		{
 			StorageLines.Clear();
 			StorageLines.Add(new StorageLine("Sizes", "Couldn't be read: " + ex.Message));
-		}
-		finally
-		{
-			IsMeasuringStorage = false;
 		}
 	}
 

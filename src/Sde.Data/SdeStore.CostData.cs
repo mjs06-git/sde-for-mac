@@ -8,7 +8,6 @@ using Sde.Data.Infrastructure;
 
 namespace Sde.Data;
 
-/// <summary>A cost data set and its rows.</summary>
 public sealed record StoredCostData(CostDataSetRecord Set, IReadOnlyList<CostDataRowRecord> Rows);
 
 /// <summary>What applying a cost data set would do to one assessment.</summary>

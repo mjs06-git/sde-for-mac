@@ -367,10 +367,7 @@ public partial class MapView : UserControl
 		}
 	}
 
-	/// <summary>
-	/// Hands the visible structures to the map: each in the colour of its result class (the theme's), or in its
-	/// category's colour when the structures are coloured by something else, with its label when labels are on.
-	/// </summary>
+	/// <summary>Hands the visible structures to the map.</summary>
 	private void Rebuild()
 	{
 		if (_vm == null)

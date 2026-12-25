@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
@@ -52,19 +51,11 @@ public sealed class ComplianceRowViewModel(ComplianceRow row)
 
 	public string EcText => Case.EcReceivedOn?.ToString("MMM d, yyyy", Us) ?? "";
 
-	public DateTime EcSort => Case.EcReceivedOn ?? DateTime.MaxValue;
-
 	public string FinalText => Case.FinalInspectionOn?.ToString("MMM d, yyyy", Us) ?? "";
-
-	public DateTime FinalSort => Case.FinalInspectionOn ?? DateTime.MaxValue;
 
 	public bool IsOpen => Case.IsOpen;
 
 	public string StatusText => IsOpen ? "Open" : "Closed";
-
-	public Tone StatusTone => IsOpen ? Tone.Accent : Tone.Neutral;
-
-	public string AccessibleOpen => "Open the case for " + Address;
 
 	/// <summary>"Substantial damage", for the inspector.</summary>
 	public string KindText => KindTip;
@@ -216,9 +207,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	public partial int OpenCount { get; private set; }
 
 	[ObservableProperty]
-	public partial string ClosedCaption { get; private set; }
-
-	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(OverdueChipText))]
 	public partial int OverdueCount { get; private set; }
 
@@ -227,9 +215,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 
 	[ObservableProperty]
 	public partial string IccPaidText { get; private set; }
-
-	[ObservableProperty]
-	public partial string IccPaidCaption { get; private set; }
 
 	/// <summary>Substantially damaged structures in scope that have no compliance case yet.</summary>
 	public int MissingCount => _missing.Count;
@@ -313,10 +298,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 
 	public bool NoMatches => _all.Count > 0 && Rows.Count == 0;
 
-	public string EmptyText => HasMissing
-		? "Open a case for each substantially damaged structure."
-		: "Cases appear here once opened, from the editor or the button above.";
-
 	/// <summary>Every case in scope: all of them, or for an event its assessments' cases and the SI cases of its structures.</summary>
 	public static List<ComplianceCaseRecord> CasesInScope(AppServices app)
 	{
@@ -369,13 +350,10 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 			}
 		}
 		OpenCount = openCount;
-		int closed = cases.Count - openCount;
-		ClosedCaption = closed == 1 ? "1 closed" : $"{closed:N0} closed";
 		OverdueCount = overdueCount;
 		IccInProgressCount = iccInProgress;
 		_iccPaidCount = iccPaidCount;
 		IccPaidText = iccPaidSum.ToString("C0", Us);
-		IccPaidCaption = iccPaidCount == 1 ? "1 claim paid" : $"{iccPaidCount:N0} claims paid";
 		Fill();
 		Selected = selected is Guid id ? Rows.FirstOrDefault(r => r.Case.CaseID == id) : null;
 		OnPropertyChanged(nameof(Subtitle));
@@ -383,7 +361,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		OnPropertyChanged(nameof(HasMissing));
 		OnPropertyChanged(nameof(ShowMissingBanner));
 		OnPropertyChanged(nameof(MissingText));
-		OnPropertyChanged(nameof(EmptyText));
 	}
 
 	/// <summary>
@@ -521,14 +498,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 
 	// ───────────── Filters and the headline tiles ─────────────
 
-	/// <summary>The Open tile: every open case.</summary>
-	[RelayCommand]
-	private void ShowOpen()
-	{
-		ClearFilters();
-		ShowFilter = 0;
-	}
-
 	/// <summary>The Overdue tile: open cases past their deadline (again to show every open case).</summary>
 	[RelayCommand]
 	private void ToggleOverdue()
@@ -600,9 +569,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 
 	private List<ComplianceRowViewModel> _selection = new();
 
-	/// <summary>How many cases are selected in the table (the window sets it as the selection changes).</summary>
-	public int SelectionCount => _selection.Count;
-
 	public bool HasManySelected => _selection.Count > 1;
 
 	public string SelectionText => $"{_selection.Count:N0} cases selected";
@@ -610,7 +576,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	public void SetSelection(IEnumerable<ComplianceRowViewModel> rows)
 	{
 		_selection = rows.ToList();
-		OnPropertyChanged(nameof(SelectionCount));
 		OnPropertyChanged(nameof(HasManySelected));
 		OnPropertyChanged(nameof(SelectionText));
 	}

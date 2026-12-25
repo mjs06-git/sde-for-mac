@@ -114,8 +114,6 @@ public sealed partial class AssignmentRowViewModel : ObservableObject
 
 	public Guid? AssessmentId => Stop.Latest?.AssessmentID;
 
-	public string OpenName => "Open " + Address;
-
 	public string StatusName => "Status of " + Address;
 
 	public string MapsName => "Directions to " + Address;
@@ -169,7 +167,7 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 	public RangeObservableCollection<AssignmentRowViewModel> Stops { get; } = new();
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasTeam), nameof(TeamTitle), nameof(TeamDetail), nameof(StatusText))]
+	[NotifyPropertyChangedFor(nameof(HasTeam), nameof(StatusText))]
 	[NotifyCanExecuteChangedFor(nameof(EditTeamCommand), nameof(RemoveTeamCommand), nameof(OrderRouteCommand), nameof(RouteSheetCommand), nameof(WorksheetsCommand), nameof(KeepOfflineCommand))]
 	public partial TeamRowViewModel SelectedTeam { get; set; }
 
@@ -209,11 +207,6 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 	public string StatusText => SelectedTeam == null ? null
 		: string.Join(" · ", new[] { TeamTitle, TeamDetail, HasChecked ? CheckedText : null }.Where(s => s != null));
 
-	/// <summary>"Who inspects what, and in what order." with the event when one is chosen.</summary>
-	public string Subtitle => _app.Scope.IsAll
-		? "Who inspects what, and in what order, in every event."
-		: $"Who inspects what, and in what order, in {_app.Scope.Event.Label}.";
-
 	/// <summary>A line after an action ("Route ordered: 3.2 miles").</summary>
 	[ObservableProperty]
 	public partial string Message { get; set; }
@@ -233,7 +226,6 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		SelectedTeam = nextSelected;
 		OnPropertyChanged(nameof(HasTeams));
 		OnPropertyChanged(nameof(HasNoTeams));
-		OnPropertyChanged(nameof(Subtitle));
 		if (sameSelection)
 		{
 			LoadStops();
@@ -282,9 +274,7 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 
 	private void OnCheckedChanged()
 	{
-		OnPropertyChanged(nameof(CheckedCount));
 		OnPropertyChanged(nameof(HasChecked));
-		OnPropertyChanged(nameof(CheckedText));
 		OnPropertyChanged(nameof(StatusText));
 	}
 
@@ -298,7 +288,6 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		{
 			t.Update(progress.GetValueOrDefault(t.Team.TeamID));
 		}
-		OnPropertyChanged(nameof(TeamDetail));
 		OnPropertyChanged(nameof(StatusText));
 	}
 
@@ -501,7 +490,7 @@ public sealed partial class AssignmentsViewModel : ViewModelBase
 		}
 	}
 
-	/// <summary>Takes the ticked structures (or the selected one) off the team.</summary>
+	/// <summary>Takes the checked structures off the team.</summary>
 	[RelayCommand]
 	private async Task Unassign()
 	{

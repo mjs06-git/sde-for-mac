@@ -16,7 +16,6 @@
       <RadioButton GroupName="depthSource" IsChecked="{Binding IsGrid}" Content="Water-surface grid" />
     </StackPanel>
 
-    <!-- A file of marks -->
     <Border Classes="card" IsVisible="{Binding IsMarksFile}">
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">
         <Button Content="Choose File…" Command="{Binding ChooseMarksFileCommand}" ToolTip.Tip="CSV or GeoJSON with latitude, longitude and elevation in feet." />
@@ -25,7 +24,6 @@
       </StackPanel>
     </Border>
 
-    <!-- USGS -->
     <Border Classes="card" IsVisible="{Binding IsUsgs}">
       <StackPanel Spacing="{StaticResource Space8}">
         <Grid ColumnDefinitions="Auto,*,Auto,120,Auto" ColumnSpacing="{StaticResource Space8}">
@@ -47,7 +45,6 @@
       </StackPanel>
     </Border>
 
-    <!-- A grid -->
     <Border Classes="card" IsVisible="{Binding IsGrid}">
       <StackPanel Spacing="{StaticResource Space8}">
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space12}">

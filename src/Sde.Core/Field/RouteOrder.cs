@@ -112,10 +112,7 @@ public static class RouteOrder
 			}
 			meters = Length(route, start);
 		}
-		if (unplaced.Count > 0)
-		{
-			route.AddRange(unplaced);
-		}
+		route.AddRange(unplaced);
 		return new RoutePlan
 		{
 			Stops = route,

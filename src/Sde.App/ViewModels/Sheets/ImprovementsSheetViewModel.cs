@@ -65,7 +65,6 @@ public sealed record SiDeterminationRowViewModel(string When, string Result, str
 /// </summary>
 public sealed partial class ImprovementsSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
@@ -118,8 +117,6 @@ public sealed partial class ImprovementsSheetViewModel : SheetViewModel
 	// ───────────── Projects ─────────────
 
 	public ObservableCollection<ImprovementProjectRowViewModel> Projects { get; } = new();
-
-	public bool HasProjects => Projects.Count > 0;
 
 	/// <summary>The project being determined (and edited below the list); null while a new one is being entered.</summary>
 	[ObservableProperty]
@@ -209,7 +206,6 @@ public sealed partial class ImprovementsSheetViewModel : SheetViewModel
 		{
 			Projects.Add(new ImprovementProjectRowViewModel(p));
 		}
-		OnPropertyChanged(nameof(HasProjects));
 		SelectedProject = select is Guid id ? Projects.FirstOrDefault(r => r.Project.ProjectID == id) : Projects.FirstOrDefault();
 	}
 
@@ -317,10 +313,6 @@ public sealed partial class ImprovementsSheetViewModel : SheetViewModel
 	/// <summary>Works the result out again from the form, the saved projects and the market value.</summary>
 	private void Evaluate()
 	{
-		if (_app == null)
-		{
-			return;
-		}
 		ImprovementProjectRecord current = FormProject();
 		List<ImprovementProjectRecord> others = Projects.Select(r => r.Project).Where(p => SelectedProject == null || p.ProjectID != SelectedProject.Project.ProjectID).ToList();
 		SiResult r = ImprovementCalculator.Evaluate(current, others, MarketValue, Settings);

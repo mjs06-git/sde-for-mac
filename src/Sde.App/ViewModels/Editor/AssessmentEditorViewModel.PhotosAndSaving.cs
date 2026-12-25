@@ -47,16 +47,6 @@ public sealed partial class AssessmentEditorViewModel
 			removed.Dispose();
 		}
 
-		protected override void SetItem(int index, PhotoViewModel item)
-		{
-			PhotoViewModel previous = this[index];
-			base.SetItem(index, item);
-			if (!ReferenceEquals(previous, item))
-			{
-				previous.Dispose();
-			}
-		}
-
 		protected override void ClearItems()
 		{
 			PhotoViewModel[] removed = this.ToArray();

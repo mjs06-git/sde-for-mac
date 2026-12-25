@@ -41,18 +41,16 @@ public abstract partial class ManualSheetViewModel : SheetViewModel
 /// <summary>Help, then FEMA SDE User Manual, when the manual PDF is not here: says so and offers FEMA's page.</summary>
 public sealed class ManualMissingSheetViewModel(AppServices app) : ManualSheetViewModel(app, "FEMA SDE User Manual")
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Medium;
 }
 
 /// <summary>The info button beside a field: what to enter and why, the manual page, and a button to open the manual there.</summary>
 public sealed partial class FieldHelpSheetViewModel : ManualSheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Medium;
 
-	public FieldHelpSheetViewModel(AppServices app, FieldHelpEntry entry, string label = null)
-		: base(app, "Help: " + (label ?? entry.Label))
+	public FieldHelpSheetViewModel(AppServices app, FieldHelpEntry entry, string label)
+		: base(app, "Help: " + label)
 	{
 		Entry = entry;
 	}
@@ -71,7 +69,6 @@ public sealed partial class FieldHelpSheetViewModel : ManualSheetViewModel
 /// <summary>Help, then SDE Help: every field's help in one searchable list.</summary>
 public sealed partial class HelpIndexSheetViewModel : ManualSheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	public HelpIndexSheetViewModel(AppServices app)
@@ -125,7 +122,6 @@ public sealed partial class HelpIndexSheetViewModel : ManualSheetViewModel
 /// <summary>Help, then SDE User Guide: the guide's sections in a list, with a search, and the chosen one's text.</summary>
 public sealed partial class UserGuideSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Large;
 
 	/// <summary>The guide, with <paramref name="section"/> chosen (the first when null).</summary>

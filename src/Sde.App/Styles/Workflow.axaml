@@ -73,11 +73,4 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
-  <!-- The Agenda's hero band: the two figures on the right of the headline -->
-  <Style Selector="TextBlock.heroSub">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextOnHeroSecondary}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
 </Styles>

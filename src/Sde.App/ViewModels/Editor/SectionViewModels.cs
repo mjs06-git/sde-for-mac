@@ -27,15 +27,13 @@ public sealed partial class FieldGroupViewModel(string title, string note, IRead
 	[ObservableProperty]
 	public partial bool IsVisible { get; set; } = true;
 
-	public Func<bool> VisibleWhen { get; init; }
-
 	public void Refresh()
 	{
 		foreach (FieldViewModel f in Fields)
 		{
 			f.Refresh();
 		}
-		IsVisible = (VisibleWhen?.Invoke() ?? true) && Fields.Any(f => f.IsVisible);
+		IsVisible = Fields.Any(f => f.IsVisible);
 	}
 }
 
@@ -77,11 +75,11 @@ public partial class SectionViewModel : ObservableObject
 	public virtual IEnumerable<FieldViewModel> AllFields => Groups.SelectMany(g => g.Fields);
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasRequiredIssues), nameof(NeedsCheck), nameof(StatusText), nameof(IsDone), nameof(IssueCount), nameof(HasIssues))]
+	[NotifyPropertyChangedFor(nameof(HasRequiredIssues), nameof(StatusText), nameof(IsDone), nameof(IssueCount), nameof(HasIssues))]
 	public partial int RequiredIssues { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(NeedsCheck), nameof(StatusText), nameof(IsDone), nameof(IssueCount), nameof(HasIssues))]
+	[NotifyPropertyChangedFor(nameof(StatusText), nameof(IsDone), nameof(IssueCount), nameof(HasIssues))]
 	public partial int OtherIssues { get; set; }
 
 	/// <summary>How many of the step's fields to check: the count beside it in the step list.</summary>
@@ -90,9 +88,6 @@ public partial class SectionViewModel : ObservableObject
 	public bool HasIssues => IssueCount > 0;
 
 	public bool HasRequiredIssues => RequiredIssues > 0;
-
-	/// <summary>Nothing required is missing, but something recommended is (the step list shows it in amber).</summary>
-	public bool NeedsCheck => RequiredIssues == 0 && OtherIssues > 0;
 
 	public bool IsDone => RequiredIssues == 0 && OtherIssues == 0 && EmptyStatus == null;
 

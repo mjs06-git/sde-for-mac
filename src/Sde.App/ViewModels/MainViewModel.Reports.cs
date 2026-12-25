@@ -45,7 +45,7 @@ public sealed partial class MainViewModel
 	/// <paramref name="kind"/> is a ReportKind name, optionally with "-NoPhotos" (the original's "without photos" layouts)
 	/// or "-Explained" (the Detail report with a "Why This Number" page).
 	/// </summary>
-	private async Task PrintReportAsync(string kind, IReadOnlyList<Guid> assessmentIds)
+	public async Task PrintAsync(string kind, IReadOnlyList<Guid> assessmentIds)
 	{
 		if (_app.Jobs.IsExclusive)
 		{

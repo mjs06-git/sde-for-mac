@@ -44,7 +44,6 @@ public sealed partial class SplitTeamsSheetViewModel : SheetViewModel
 	private IReadOnlyList<IReadOnlyList<RouteStop>> _groups = Array.Empty<IReadOnlyList<RouteStop>>();
 	private RoutePlan _plan;
 
-	/// <param name="app">The app's services.</param>
 	/// <param name="stops">The structures to share out; each stop's Id is its PropertyID.</param>
 	/// <param name="eventId">The event the assignments are for (null: no event).</param>
 	/// <param name="source">What the structures are, for the heading ("3 checked structures").</param>

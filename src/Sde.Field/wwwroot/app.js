@@ -1327,6 +1327,6 @@
     window.history.replaceState(null, "", "/");
   }
   api("GET", "/api/session").then(function (r) {
-    if (r.ok) { paired(r.data.name, r.data.run); } else { showPair(token, token ? "" : null); }
+    if (r.ok) { paired(r.data.name, r.data.run); } else { showPair(token); }
   });
 })();

@@ -12,7 +12,7 @@ internal static class OnlineHttp
 	/// the connection drops. The caller owns the returned document. <paramref name="retryDelay"/> is the wait before the
 	/// first retry (null for the default).
 	/// </summary>
-	public static Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes = 0, TimeSpan? retryDelay = null) =>
+	public static Task<JsonDocument> GetJsonAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, CancellationToken ct, int maxBytes, TimeSpan? retryDelay = null) =>
 		OnlineRetry.RunAsync(() => GetJsonOnceAsync(http, url, serviceName, timeout, maxBytes, ct), ct, retryDelay);
 
 	private static async Task<JsonDocument> GetJsonOnceAsync(HttpClient http, string url, string serviceName, TimeSpan timeout, int maxBytes, CancellationToken ct)
@@ -26,15 +26,12 @@ internal static class OnlineHttp
 		byte[] bytes;
 		try
 		{
-			HttpCompletionOption completion = maxBytes > 0 ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead;
-			using HttpResponseMessage response = await http.GetAsync(url, completion, limit.Token).ConfigureAwait(false);
-			if (maxBytes > 0 && response.Content.Headers.ContentLength is long declared && declared > maxBytes)
+			using HttpResponseMessage response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+			if (response.Content.Headers.ContentLength is long declared && declared > maxBytes)
 			{
 				throw TooBig(serviceName, url, maxBytes);
 			}
-			bytes = maxBytes > 0
-				? await ReadLimitedAsync(response.Content, serviceName, url, maxBytes, limit.Token).ConfigureAwait(false)
-				: await response.Content.ReadAsByteArrayAsync(limit.Token).ConfigureAwait(false);
+			bytes = await ReadLimitedAsync(response.Content, serviceName, url, maxBytes, limit.Token).ConfigureAwait(false);
 			if (!response.IsSuccessStatusCode)
 			{
 				string body = Encoding.UTF8.GetString(bytes);

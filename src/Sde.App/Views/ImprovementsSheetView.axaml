@@ -15,7 +15,6 @@
 
     <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="{StaticResource Space12}" Margin="{StaticResource GapAfter12}">
-        <!-- Projects -->
         <Grid ColumnDefinitions="230,*" ColumnSpacing="14">
           <StackPanel Spacing="{StaticResource Space6}">
             <TextBlock Classes="fieldLabel" Text="Projects (permits)" />
@@ -64,7 +63,6 @@
           </Border>
         </Grid>
 
-        <!-- Market value -->
         <Grid ColumnDefinitions="230,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space4}">
           <TextBlock Classes="fieldLabel" Text="Market value of the structure" ToolTip.Tip="The building only, before the improvement." />
           <TextBlock Grid.Column="1" Classes="fieldLabel" Text="Where the market value came from" />
@@ -78,7 +76,6 @@
                    AutomationProperties.Name="Where the market value came from" />
         </Grid>
 
-        <!-- Result -->
         <Border Classes="card" BorderThickness="0" Padding="16,12" ToolTip.Tip="A separate finding: damage assessments don't change."
                 app:ThemeBrush.Background="{Binding State, Converter={x:Static app:Converters.StatusBackgroundKey}}">
           <StackPanel Spacing="{StaticResource Space6}">
@@ -119,7 +116,6 @@
           <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" AutomationProperties.Name="Notes for the determination" />
         </StackPanel>
 
-        <!-- Earlier determinations -->
         <StackPanel Spacing="{StaticResource Space4}" IsVisible="{Binding HasDeterminations}">
           <TextBlock Classes="sheetSection" Text="Determinations made" />
           <ItemsControl ItemsSource="{Binding Determinations}">

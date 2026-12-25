@@ -65,7 +65,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- From Styles/Sheets.axaml -->
   <!-- The command palette: a white card over the dimmed window, a large search line, rows with the choice in the soft accent -->
   <Style Selector="Border.palette">
     <Setter Property="Background" Value="{DynamicResource BgSurface}" />

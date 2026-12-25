@@ -30,7 +30,7 @@ public class OnlineRetryTests
 			Exception error = null;
 			try
 			{
-				using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromSeconds(5), ct);
+				using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromSeconds(5), ct, 1024);
 			}
 			catch (Exception ex)
 			{
@@ -104,7 +104,7 @@ public class OnlineRetryTests
 	{
 		int calls = 0;
 		using HttpClient http = new HttpClient(new FakeHandler((r, c) => ++calls < 2 ? throw new HttpRequestException("reset") : Task.FromResult(FakeHandler.Json("{}"))));
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromSeconds(5), CancellationToken.None);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromSeconds(5), CancellationToken.None, 1024);
 		Assert.Equal(2, calls);
 	}
 
@@ -120,7 +120,7 @@ public class OnlineRetryTests
 			}
 			return FakeHandler.Json("{}");
 		}));
-		using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromMilliseconds(50), CancellationToken.None);
+		using JsonDocument doc = await OnlineHttp.GetJsonAsync(http, "https://x.test/q", "test service", TimeSpan.FromMilliseconds(50), CancellationToken.None, 1024);
 		Assert.Equal(2, calls);
 	}
 

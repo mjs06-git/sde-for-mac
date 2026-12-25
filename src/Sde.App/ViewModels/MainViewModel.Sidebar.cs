@@ -26,10 +26,6 @@ public sealed partial class MainViewModel
 	private readonly ObservableCollection<object> _pinnedRows = new();
 	private readonly ObservableCollection<object> _savedViewRows = new();
 
-	/// <summary>The pinned structures' property ids, in the order they were pinned (including any now deleted).</summary>
-	public IReadOnlyList<Guid> PinnedIds => _pinned;
-
-	/// <summary>Whether a structure is pinned to the sidebar.</summary>
 	public bool IsPinned(Guid propertyId) => _pinned.Contains(propertyId);
 
 	/// <summary>Pins a structure to the sidebar (at the end of Pinned) or unpins it, and remembers that in the database.</summary>
@@ -60,7 +56,6 @@ public sealed partial class MainViewModel
 		Editor?.PinsChanged();
 	}
 
-	/// <summary>Reads the open database's pins.</summary>
 	private void LoadPins()
 	{
 		try
@@ -220,7 +215,6 @@ public sealed partial class MainViewModel
 	/// <summary>True when at least one sidebar page is hidden (the sidebar's menu then offers Show Hidden Pages).</summary>
 	public bool HasHiddenPages => _app.Settings.HiddenPages.Count > 0;
 
-	/// <summary>Whether a page is hidden from the sidebar.</summary>
 	public bool IsPageHidden(Page page) => _app.Settings.HiddenPages.Contains(page.ToString());
 
 	/// <summary>

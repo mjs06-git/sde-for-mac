@@ -109,10 +109,6 @@ public static class SourceValues
 	/// </summary>
 	public static LookupRecord MatchLookup(string text, int lookupType, ReferenceData reference)
 	{
-		if (text == null)
-		{
-			return null;
-		}
 		// The preview matches every cell, twice, and again after each change to the mapping; a column holds few distinct values.
 		System.Collections.Concurrent.ConcurrentDictionary<(int, string), LookupRecord> cache = Matched.GetOrCreateValue(reference);
 		if (cache.TryGetValue((lookupType, text), out LookupRecord known))

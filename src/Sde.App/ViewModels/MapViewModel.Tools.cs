@@ -39,8 +39,6 @@ public sealed partial class MapViewModel
 {
 	private static readonly CultureInfo US = CultureInfo.GetCultureInfo("en-US");
 
-	// ───────────── Measure ─────────────
-
 	/// <summary>False: clicks draw a line whose length is measured. True: they draw an area.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(Sketch), nameof(MeasureKindIndex))]
@@ -68,7 +66,7 @@ public sealed partial class MapViewModel
 	/// <summary>How distances and areas are worked out, for the tool's fine print.</summary>
 	public string MeasureMethod => Measure.Method;
 
-	private void UpdateMeasurement(IReadOnlyList<LatLon> points, bool finished)
+	private void UpdateMeasurement(IReadOnlyList<LatLon> points)
 	{
 		Coordinate[] coords = points.Select(p => new Coordinate(p.Longitude, p.Latitude)).ToArray();
 		if (!MeasureArea)
@@ -115,8 +113,6 @@ public sealed partial class MapViewModel
 		Measurement = null;
 		ClearSketchRequested?.Invoke();
 	}
-
-	// ───────────── Bookmarks ─────────────
 
 	/// <summary>The saved views of this database's map, oldest first.</summary>
 	public ObservableCollection<MapBookmarkViewModel> Bookmarks { get; } = new();

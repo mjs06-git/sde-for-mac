@@ -14,17 +14,14 @@
     Increase Contrast's colours are a resource dictionary of their own (Styles/Contrast.High.axaml).
   -->
 
-  <!-- ───────────── Names ───────────── -->
   <Style Selector="ListBox.steps ListBoxItem">
     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
   </Style>
 
-  <!-- ───────────── Tables: one stop for the whole table ───────────── -->
   <Style Selector="CheckBox.rowCheck">
     <Setter Property="IsTabStop" Value="False" />
   </Style>
 
-  <!-- ───────────── Motion: the switch's knob slides only with motion on ───────────── -->
   <Style Selector=":is(Window).motion ToggleSwitch">
     <Setter Property="KnobTransitions">
       <Transitions>
@@ -33,7 +30,6 @@
     </Setter>
   </Style>
 
-  <!-- ───────────── Date field ───────────── -->
   <Style Selector="TextBox.dateField">
     <Setter Property="MinWidth" Value="{DynamicResource DateFieldWidth}" />
     <Setter Property="Padding" Value="8,0,2,0" />

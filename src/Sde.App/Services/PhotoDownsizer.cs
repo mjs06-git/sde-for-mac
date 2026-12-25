@@ -26,12 +26,11 @@ public static class PhotoDownsizer
 	private const string TempPrefix = "shrinking-";
 
 	/// <summary>The JPEG files among <paramref name="paths"/> whose long edge is over <paramref name="maxEdge"/>.</summary>
-	public static List<DownsizeCandidate> Find(IEnumerable<string> paths, int maxEdge, CancellationToken cancel = default)
+	public static List<DownsizeCandidate> Find(IEnumerable<string> paths, int maxEdge)
 	{
 		List<DownsizeCandidate> found = new List<DownsizeCandidate>();
 		foreach (string path in paths.Where(p => Path.GetExtension(p).ToLowerInvariant() is ".jpg" or ".jpeg"))
 		{
-			cancel.ThrowIfCancellationRequested();
 			try
 			{
 				JpegDirectory jpeg = MetadataExtractor.ImageMetadataReader.ReadMetadata(path).OfType<JpegDirectory>().FirstOrDefault();
@@ -49,7 +48,7 @@ public static class PhotoDownsizer
 		return found;
 	}
 
-	/// <summary>A rough size after shrinking: the file's size scaled by the change in pixels.</summary>
+	/// <summary>The bytes shrinking saves, roughly: the file's size scaled by the change in pixels.</summary>
 	public static long EstimatedSaving(DownsizeCandidate c, int maxEdge) => (long)(c.Bytes * (1 - Math.Pow((double)maxEdge / c.LongEdge, 2)));
 
 	/// <summary>

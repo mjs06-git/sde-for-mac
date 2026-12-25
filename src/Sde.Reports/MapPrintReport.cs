@@ -67,10 +67,7 @@ public static class MapPrintReport
 		ArgumentNullException.ThrowIfNull(page);
 		ArgumentException.ThrowIfNullOrEmpty(path);
 		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
+		Directory.CreateDirectory(dir);
 		using MemoryStream buffer = new MemoryStream();
 		Kit.WritePdf(Build(page), buffer);
 		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));

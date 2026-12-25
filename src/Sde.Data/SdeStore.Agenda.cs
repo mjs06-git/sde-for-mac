@@ -14,10 +14,8 @@ public enum AgendaEntryKind
 	/// <summary>The date an open compliance case must be resolved by.</summary>
 	ComplianceDeadline,
 
-	/// <summary>The date an appeal was received.</summary>
 	AppealReceived,
 
-	/// <summary>The date an appeal was decided.</summary>
 	AppealDecision,
 
 	/// <summary>The date a letter was marked as sent to an owner.</summary>
@@ -26,10 +24,8 @@ public enum AgendaEntryKind
 	/// <summary>The date of a compliance case's final inspection.</summary>
 	FinalInspection,
 
-	/// <summary>The first day of an event.</summary>
 	EventStart,
 
-	/// <summary>The last day of an event.</summary>
 	EventEnd,
 
 	/// <summary>The date a compliance case's elevation certificate was received.</summary>

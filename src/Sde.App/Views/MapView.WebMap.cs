@@ -18,7 +18,7 @@ using Sde.Gis.Features;
 namespace Sde.App.Views;
 
 /// <summary>
-/// Option B hybrid map bridge: hosts MapLibre GL JS inside a native macOS <c>WKWebView</c> (<see cref="MacWebView"/>)
+/// Hybrid map bridge: hosts MapLibre GL JS inside a native macOS <c>WKWebView</c> (<see cref="MacWebView"/>)
 /// backed by a loopback-only <see cref="MapWebServer"/>, while keeping <see cref="MapCanvas"/> available for Classic
 /// mode, headless tests, vertex editing, and off-screen 200-DPI PDF printing.
 /// </summary>

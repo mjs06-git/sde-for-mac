@@ -22,7 +22,7 @@ public partial class StructureWindow : Window
 	}
 }
 
-/// <summary>The open structure windows, one for each structure, owned by the main window.</summary>
+/// <summary>The open structure windows, one for each structure, held by the main window.</summary>
 public sealed class StructureWindowHost(AppServices app)
 {
 	private readonly Dictionary<Guid, StructureWindow> _open = new();

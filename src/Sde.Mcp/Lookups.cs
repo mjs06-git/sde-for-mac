@@ -75,10 +75,6 @@ internal static class Lookups
 		return (found, skipped);
 	}
 
-	/// <summary>Every assessment in use: active, of an active structure.</summary>
-	public static HashSet<Guid> ActiveIds(SdeStore store) => store.Database.Read(c => Dapper.SqlMapper.Query<Guid>(c,
-		"SELECT a.AssessmentID FROM Assessment a JOIN Property p ON p.PropertyID = a.PropertyID WHERE a.Active = 1 AND p.Active = 1").ToHashSet());
-
 	/// <summary>
 	/// The assessments a tool works on: the IDs given, else the event's (the latest of each structure), else every
 	/// structure's latest. Returns them with the IDs left out and a few words for what was chosen.

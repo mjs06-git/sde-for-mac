@@ -69,9 +69,6 @@ public sealed class MacWebView : NativeControlHost
 	/// <summary>Raised on the UI thread when JS calls <c>window.webkit.messageHandlers.sde.postMessage(json)</c>.</summary>
 	public event Action<string> MessageReceived;
 
-	/// <summary>Raised on the UI thread once the native WKWebView has been created and attached.</summary>
-	public event Action NativeReady;
-
 	/// <summary>
 	/// Raised on the UI thread when the page can't be shown: a navigation failed, or the web content process quit.
 	/// The text says why in words for a toast.
@@ -88,9 +85,6 @@ public sealed class MacWebView : NativeControlHost
 		OperatingSystem.IsMacOS()
 		&& topLevel?.TryGetPlatformHandle() is { Handle: var h, HandleDescriptor: "NSView" or "NSWindow" }
 		&& h != IntPtr.Zero;
-
-	/// <summary>True once the underlying <c>WKWebView</c> exists.</summary>
-	public bool IsNativeCreated => _webView != IntPtr.Zero;
 
 	/// <summary>Navigates the <c>WKWebView</c> to <paramref name="url"/> (queued if the native view isn't created yet).</summary>
 	public void Navigate(string url)
@@ -125,10 +119,7 @@ public sealed class MacWebView : NativeControlHost
 		}
 		finally
 		{
-			if (pool != IntPtr.Zero)
-			{
-				SendVoid(pool, Sel("drain"));
-			}
+			SendVoid(pool, Sel("drain"));
 		}
 	}
 
@@ -161,7 +152,6 @@ public sealed class MacWebView : NativeControlHost
 		IntPtr pool = SendPtr(SendPtr(Cls("NSAutoreleasePool"), Sel("alloc")), Sel("init"));
 		try
 		{
-			// WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
 			IntPtr config = SendPtr(SendPtr(Cls("WKWebViewConfiguration"), Sel("alloc")), Sel("init"));
 			// Nothing the page keeps (HTTP cache, storage) outlives the view.
 			IntPtr dataStore = SendPtr(Cls("WKWebsiteDataStore"), Sel("nonPersistentDataStore"));
@@ -191,7 +181,6 @@ public sealed class MacWebView : NativeControlHost
 			}
 #endif
 
-			// WKWebView *webView = [[WKWebView alloc] initWithFrame:CGRectZero configuration:config];
 			IntPtr webView = SendInitWithFrameConfig(
 				SendPtr(Cls("WKWebView"), Sel("alloc")),
 				Sel("initWithFrame:configuration:"),
@@ -231,15 +220,11 @@ public sealed class MacWebView : NativeControlHost
 				LoadUrlCore(_webView, _pendingUrl);
 			}
 
-			Dispatcher.UIThread.Post(() => NativeReady?.Invoke(), DispatcherPriority.Loaded);
 			return new PlatformHandle(webView, "NSView");
 		}
 		finally
 		{
-			if (pool != IntPtr.Zero)
-			{
-				SendVoid(pool, Sel("drain"));
-			}
+			SendVoid(pool, Sel("drain"));
 		}
 	}
 
@@ -278,10 +263,7 @@ public sealed class MacWebView : NativeControlHost
 			}
 			finally
 			{
-				if (pool != IntPtr.Zero)
-				{
-					SendVoid(pool, Sel("drain"));
-				}
+				SendVoid(pool, Sel("drain"));
 			}
 		}
 
@@ -313,10 +295,7 @@ public sealed class MacWebView : NativeControlHost
 		}
 		finally
 		{
-			if (pool != IntPtr.Zero)
-			{
-				SendVoid(pool, Sel("drain"));
-			}
+			SendVoid(pool, Sel("drain"));
 		}
 	}
 

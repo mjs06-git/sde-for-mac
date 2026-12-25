@@ -10,7 +10,6 @@
     <StyleInclude Source="avares://SDE/Styles/Scope.Data.axaml" />
   </UserControl.Styles>
 
-  <!-- In the window's toolbar: the three tabs -->
   <v:PageChrome.Toolbar>
     <StackPanel Classes="pageToolbar">
       <ListBox Classes="segmented" Name="ImportExportTabs" SelectedIndex="{Binding TabIndex}" AutomationProperties.Name="Import, export or field work">
@@ -60,7 +59,6 @@
             </Panel>
           </Border>
 
-          <!-- Preview of a pending SDE import -->
           <Border Classes="dataCard" IsVisible="{Binding HasPending}" Name="PendingCard">
             <StackPanel Spacing="{StaticResource Space12}">
               <DockPanel Classes="cardHead">
@@ -115,7 +113,6 @@
             </StackPanel>
           </Border>
 
-          <!-- From other systems -->
           <Border Classes="dataCard" Name="OtherSystemsCard">
             <StackPanel>
               <DockPanel Classes="cardHead">
@@ -151,7 +148,6 @@
             </StackPanel>
           </Border>
 
-          <!-- A settings file from a colleague -->
           <Border Classes="dataCard" Name="SettingsFileImportCard">
             <StackPanel>
               <DockPanel Classes="cardHead">
@@ -180,7 +176,6 @@
 
         <!-- ───────────── Export ───────────── -->
         <StackPanel Spacing="{StaticResource Space20}" IsVisible="{Binding IsExportTab}" Name="ExportTab">
-          <!-- FEMA's SDE: its own export folder -->
           <Border Classes="dataCard" Name="SdeExportCard">
             <StackPanel>
               <DockPanel Classes="cardHead">
@@ -199,7 +194,6 @@
             </StackPanel>
           </Border>
 
-          <!-- Spreadsheets and maps -->
           <Border Classes="dataCard" Name="SpreadsheetsCard">
             <StackPanel>
               <DockPanel Classes="cardHead">
@@ -229,7 +223,6 @@
             </StackPanel>
           </Border>
 
-          <!-- Settings file: notes, mappings and default values to share with colleagues -->
           <Border Classes="dataCard" Name="SetupCard">
             <StackPanel>
               <DockPanel Classes="cardHead">

@@ -37,20 +37,6 @@ public sealed partial class MapViewModel
 	/// <summary>The structure a structure feature stands for, or null.</summary>
 	public MapPointViewModel StructureOf(long featureId) => StructureFeatures != null && _structureById.TryGetValue(featureId, out MapPointViewModel p) ? p : null;
 
-	/// <summary>The feature id of a structure on the map, or null.</summary>
-	public long? FeatureIdOf(Guid propertyId)
-	{
-		_ = StructureFeatures;
-		foreach (KeyValuePair<long, MapPointViewModel> kv in _structureById)
-		{
-			if (kv.Value.Id == propertyId)
-			{
-				return kv.Key;
-			}
-		}
-		return null;
-	}
-
 	/// <summary>The fields the structures can be coloured, labelled or queried by.</summary>
 	public static IReadOnlyList<MapFieldChoice> StructureFieldChoices { get; } = BuildStructureFieldChoices();
 

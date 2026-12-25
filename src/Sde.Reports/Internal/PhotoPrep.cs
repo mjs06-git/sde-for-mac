@@ -72,10 +72,6 @@ internal static class PhotoPrep
 	internal static SKSizeI DecodeSize(SKCodec codec, double scale, int maxEdge)
 	{
 		SKSizeI full = codec.Info.Size;
-		if (scale >= 1.0)
-		{
-			return full;
-		}
 		for (float s = (float)scale; s < 1f; s += 0.125f)
 		{
 			SKSizeI size = codec.GetScaledDimensions(s);

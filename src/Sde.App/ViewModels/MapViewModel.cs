@@ -212,11 +212,7 @@ public sealed partial class MapViewModel : ViewModelBase
 	{
 		OnPropertyChanged(nameof(Attribution));
 		OnPropertyChanged(nameof(HasAttribution));
-		OnPropertyChanged(nameof(UsesInternet));
 	}
-
-	/// <summary>True while a basemap that is downloaded is chosen (a note says so, and that "No basemap" works offline).</summary>
-	public bool UsesInternet => Basemap.HasTiles;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasBasemapProblem))]
@@ -258,10 +254,8 @@ public sealed partial class MapViewModel : ViewModelBase
 
 	/// <summary>The structure that the next click in "Set location" gives coordinates to.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Hint), nameof(HasPlaceTarget))]
+	[NotifyPropertyChangedFor(nameof(Hint))]
 	public partial MapPointViewModel PlaceTarget { get; set; }
-
-	public bool HasPlaceTarget => PlaceTarget != null;
 
 	partial void OnPlaceTargetChanged(MapPointViewModel value) => UpdatePlaceChoices(prune: false);
 
@@ -298,10 +292,8 @@ public sealed partial class MapViewModel : ViewModelBase
 
 	/// <summary>What happened last ("Placed 12 Oak Street."), read out and shown under the controls.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasMessage), nameof(StatusMessage), nameof(HasStatusMessage))]
+	[NotifyPropertyChangedFor(nameof(StatusMessage), nameof(HasStatusMessage))]
 	public partial string Message { get; set; }
-
-	public bool HasMessage => Message != null;
 
 	[ObservableProperty]
 	public partial int TotalCount { get; set; }
@@ -319,8 +311,6 @@ public sealed partial class MapViewModel : ViewModelBase
 	public bool HasUnplaced => UnplacedCount > 0;
 
 	public string UnplacedText => UnplacedCount == 1 ? "1 structure has no coordinates" : $"{UnplacedCount} structures have no coordinates";
-
-	public bool HasStructures => TotalCount > 0;
 
 	public string CountText => $"{ShownCount} of {OnMapCount} on the map";
 
@@ -367,7 +357,6 @@ public sealed partial class MapViewModel : ViewModelBase
 			.Select(r => new MapPointViewModel(r, Determinations.Classify(r.DamageMessage, r.PercentDamage, methods.SubstantialPercent, methods.ClosePercent)))
 			.ToList();
 		TotalCount = _all.Count;
-		OnPropertyChanged(nameof(HasStructures));
 		Unplaced.Clear();
 		foreach (MapPointViewModel p in _all.Where(p => !p.HasLocation))
 		{

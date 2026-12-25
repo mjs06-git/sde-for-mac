@@ -80,7 +80,7 @@ internal static class Fmt
 		return string.IsNullOrEmpty(first) ? last : last + ", " + first;
 	}
 
-	/// <summary>Joins two non-empty parts with a separator without allocating a params array.</summary>
+	/// <summary>Joins two non-empty parts with a separator.</summary>
 	public static string Join(string separator, string a, string b)
 	{
 		ReadOnlySpan<char> sa = a.AsSpan().Trim();
@@ -96,44 +96,9 @@ internal static class Fmt
 		return string.Concat(sa, separator, sb);
 	}
 
-	/// <summary>Joins three non-empty parts with a separator without allocating a params array.</summary>
+	/// <summary>Joins three non-empty parts with a separator.</summary>
 	public static string Join(string separator, string a, string b, string c) =>
 		Join(separator, Join(separator, a, b), c);
-
-	/// <summary>Joins the non-empty parts with a separator.</summary>
-	public static string Join(string separator, params string[] parts)
-	{
-		if (parts == null || parts.Length == 0)
-		{
-			return "";
-		}
-		string first = null;
-		System.Text.StringBuilder sb = null;
-		for (int i = 0; i < parts.Length; i++)
-		{
-			string part = parts[i];
-			if (string.IsNullOrWhiteSpace(part))
-			{
-				continue;
-			}
-			ReadOnlySpan<char> trimmed = part.AsSpan().Trim();
-			if (first == null)
-			{
-				first = trimmed.Length == part.Length ? part : trimmed.ToString();
-			}
-			else
-			{
-				if (sb == null)
-				{
-					sb = new System.Text.StringBuilder(first.Length + separator.Length + trimmed.Length);
-					sb.Append(first);
-				}
-				sb.Append(separator);
-				sb.Append(trimmed);
-			}
-		}
-		return sb != null ? sb.ToString() : first ?? "";
-	}
 
 	public static decimal? ParseDecimal(string s)
 	{

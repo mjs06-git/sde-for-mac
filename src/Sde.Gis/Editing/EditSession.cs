@@ -57,8 +57,6 @@ public sealed class EditSession
 	/// <summary>The feature as it was when the session started (or was last saved), or null for a new one.</summary>
 	public Feature Original(long id) => _originals.TryGetValue(id, out Feature f) ? f : null;
 
-	// ───────────── Changes ─────────────
-
 	/// <summary>Adds a feature with a shape and no values; it goes on top of the others.</summary>
 	public Feature Add(Geometry geometry, string label = null)
 	{
@@ -140,8 +138,6 @@ public sealed class EditSession
 		return SetValue(id, i, value);
 	}
 
-	// ───────────── Undo and redo ─────────────
-
 	public bool Undo()
 	{
 		if (_undo.Count == 0)
@@ -150,21 +146,18 @@ public sealed class EditSession
 		}
 		Step step = _undo[^1];
 		_undo.RemoveAt(_undo.Count - 1);
-		for (int i = step.Changes.Count - 1; i >= 0; i--)
+		Change c = step.Change;
+		if (c.Before == null)
 		{
-			Change c = step.Changes[i];
-			if (c.Before == null)
-			{
-				Working.Features.RemoveAt(c.Index);
-			}
-			else if (c.After == null)
-			{
-				Working.Features.Insert(c.Index, c.Before);
-			}
-			else
-			{
-				Working.Features[c.Index] = c.Before;
-			}
+			Working.Features.RemoveAt(c.Index);
+		}
+		else if (c.After == null)
+		{
+			Working.Features.Insert(c.Index, c.Before);
+		}
+		else
+		{
+			Working.Features[c.Index] = c.Before;
 		}
 		_redo.Add(step);
 		Raise();
@@ -184,8 +177,6 @@ public sealed class EditSession
 		Raise();
 		return true;
 	}
-
-	// ───────────── What changed ─────────────
 
 	/// <summary>The ids of features that differ from the start: added, changed or deleted (an undone change doesn't count).</summary>
 	public IReadOnlyCollection<long> ChangedIds
@@ -280,8 +271,6 @@ public sealed class EditSession
 		return saved;
 	}
 
-	// ───────────── Inside ─────────────
-
 	private void Start(FeatureLayer layer)
 	{
 		Working = new FeatureLayer(layer.Name, layer.GeometryKind, layer.Fields) { SourceCoordinateSystem = layer.SourceCoordinateSystem };
@@ -298,9 +287,9 @@ public sealed class EditSession
 
 	private int IndexOf(long id) => Working.Features.FindIndex(f => f.Id == id);
 
-	private void Do(string label, params Change[] changes)
+	private void Do(string label, Change change)
 	{
-		Step step = new Step(label, changes);
+		Step step = new Step(label, change);
 		Apply(step);
 		_undo.Add(step);
 		if (_undo.Count > MaxSteps)
@@ -313,23 +302,21 @@ public sealed class EditSession
 
 	private void Apply(Step step)
 	{
-		foreach (Change c in step.Changes)
+		Change c = step.Change;
+		if (c.Before == null)
 		{
-			if (c.Before == null)
-			{
-				Working.Features.Insert(c.Index, c.After);
-				_touched.Add(c.After.Id);
-			}
-			else if (c.After == null)
-			{
-				Working.Features.RemoveAt(c.Index);
-				_touched.Add(c.Before.Id);
-			}
-			else
-			{
-				Working.Features[c.Index] = c.After;
-				_touched.Add(c.After.Id);
-			}
+			Working.Features.Insert(c.Index, c.After);
+			_touched.Add(c.After.Id);
+		}
+		else if (c.After == null)
+		{
+			Working.Features.RemoveAt(c.Index);
+			_touched.Add(c.Before.Id);
+		}
+		else
+		{
+			Working.Features[c.Index] = c.After;
+			_touched.Add(c.After.Id);
 		}
 	}
 
@@ -369,5 +356,5 @@ public sealed class EditSession
 	private sealed record Change(Feature Before, Feature After, int Index);
 
 	/// <summary>What one undo takes back.</summary>
-	private sealed record Step(string Label, IReadOnlyList<Change> Changes);
+	private sealed record Step(string Label, Change Change);
 }

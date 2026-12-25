@@ -119,7 +119,7 @@ public static class LetterTemplates
 		Opening(b, "Substantial damage determination");
 		P(b, "On «InspectionDate», «CommunityName» inspected the building at «PropertyAddress» for damage from the «CauseOfDamage» event of «DamageDate». "
 			+ "Based on that inspection, we have determined that the building is substantially damaged.");
-		Facts(b, true);
+		Facts(b);
 		P(b, "Our floodplain management regulations, which the community adopted to take part in the National Flood Insurance Program (NFIP), "
 			+ "say a building is substantially damaged when the cost to restore it to its condition before the damage would equal or exceed "
 			+ "50 percent of the building's market value before the damage. The estimated cost of repairs is «PercentDamaged» of the market value.");
@@ -144,7 +144,7 @@ public static class LetterTemplates
 		Opening(b, "Substantial damage determination");
 		P(b, "On «InspectionDate», «CommunityName» inspected the building at «PropertyAddress» for damage from the «CauseOfDamage» event of «DamageDate». "
 			+ "Based on that inspection, we have determined that the building is not substantially damaged.");
-		Facts(b, true);
+		Facts(b);
 		P(b, "A building is substantially damaged when the cost to restore it to its condition before the damage would equal or exceed 50 percent "
 			+ "of its market value before the damage. The estimated cost of repairs is «PercentDamaged» of the market value, which is below that level.");
 		H(b, "What this means for you");
@@ -191,7 +191,7 @@ public static class LetterTemplates
 		P(b, "On «InspectionDate», «CommunityName» inspected the building at «PropertyAddress» for damage from the «CauseOfDamage» event of «DamageDate». "
 			+ "Based on that inspection, we have determined that the building is substantially damaged: the estimated cost of repairs is «PercentDamaged» "
 			+ "of the building's market value before the damage.");
-		Facts(b, true);
+		Facts(b);
 		P(b, "Because the building is substantially damaged, it must be brought into compliance with the community's current floodplain management "
 			+ "requirements before it is repaired or rebuilt. You may choose one of these ways to comply:");
 		H(b, "Ways to comply");
@@ -220,7 +220,7 @@ public static class LetterTemplates
 		Opening(b, "Substantial damage determination for an Increased Cost of Compliance (ICC) claim");
 		P(b, "This letter confirms that «CommunityName» has determined that the building at «PropertyAddress» is substantially damaged under "
 			+ "the community's floodplain management regulations, which the community adopted to take part in the National Flood Insurance Program (NFIP).");
-		Facts(b, true);
+		Facts(b);
 		Table t = NewTable();
 		Row(t, "ICC claim number", "«IccClaimNumber»");
 		Row(t, "Way the owner will comply", "«CompliancePath»");
@@ -262,27 +262,23 @@ public static class LetterTemplates
 		P(b, "«MailingName»");
 		P(b, "«MailingAddress»");
 		P(b, "");
-		Paragraph re = P(b, "Re: " + subject + ", «PropertyAddress», «PropertyCityStateZip» (parcel «ParcelNumber»)");
-		Bold(re);
+		b.AppendChild(Para("Re: " + subject + ", «PropertyAddress», «PropertyCityStateZip» (parcel «ParcelNumber»)", bold: true));
 		P(b, "");
 		P(b, "Dear «OwnerName»:");
 	}
 
 	/// <summary>The facts of the determination in a two-column table.</summary>
-	private static void Facts(Body b, bool damage)
+	private static void Facts(Body b)
 	{
 		Table t = NewTable();
 		Row(t, "Property", "«PropertyAddress», «PropertyCityStateZip»");
 		Row(t, "Parcel number", "«ParcelNumber»");
 		Row(t, "Flood zone", "«FloodZone»");
-		if (damage)
-		{
-			Row(t, "Date of damage", "«DamageDate»");
-			Row(t, "Date of inspection", "«InspectionDate»");
-			Row(t, "Market value of the building", "«BuildingValue»");
-			Row(t, "Estimated cost of repairs", "«RepairCost»");
-			Row(t, "Percent damaged", "«PercentDamaged»");
-		}
+		Row(t, "Date of damage", "«DamageDate»");
+		Row(t, "Date of inspection", "«InspectionDate»");
+		Row(t, "Market value of the building", "«BuildingValue»");
+		Row(t, "Estimated cost of repairs", "«RepairCost»");
+		Row(t, "Percent damaged", "«PercentDamaged»");
 		b.AppendChild(t);
 		P(b, "");
 	}
@@ -397,15 +393,6 @@ public static class LetterTemplates
 		}
 		r.AppendChild(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
 		return new Paragraph(r);
-	}
-
-	private static void Bold(Paragraph p)
-	{
-		foreach (Run r in p.Elements<Run>())
-		{
-			r.RunProperties ??= new RunProperties();
-			r.RunProperties.Bold = new Bold();
-		}
 	}
 
 	private static Table NewTable() => new Table(

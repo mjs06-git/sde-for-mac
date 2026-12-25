@@ -17,9 +17,6 @@ public enum ImportExportTab
 /// </summary>
 public sealed partial class ImportExportViewModel
 {
-	/// <summary>The tabs' names, for the switch.</summary>
-	public static IReadOnlyList<string> TabNames { get; } = new[] { "Import", "Export", "Field Work" };
-
 	/// <summary>The tab showing (an <see cref="ImportExportTab"/> as a number, for the switch's SelectedIndex).</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(Tab), nameof(IsImportTab), nameof(IsExportTab), nameof(IsFieldWorkTab))]

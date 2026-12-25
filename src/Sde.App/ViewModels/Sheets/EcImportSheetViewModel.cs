@@ -59,7 +59,7 @@ public sealed partial class EcImportSheetViewModel : SheetViewModel
 
 	/// <summary>
 	/// Reads the PDF off the UI thread: its form data, or when it has none and this is a Mac, its text by recognition.
-	/// Pass the result to the constructor. A file that can't be recognized is read as having no values, as before.
+	/// Pass the result to the constructor. A file that can't be recognized is read as having no values.
 	/// </summary>
 	public static Task<EcReadResult> ReadAsync(string pdfPath)
 	{
@@ -100,7 +100,7 @@ public sealed partial class EcImportSheetViewModel : SheetViewModel
 		}
 	}
 
-	public EcImportSheetViewModel(AppServices app, Guid assessmentId, string pdfPath, EcReadResult read = null) : base("Elevation certificate")
+	public EcImportSheetViewModel(AppServices app, Guid assessmentId, string pdfPath, EcReadResult read) : base("Elevation certificate")
 	{
 		_app = app;
 		_preview = EcImport.Preview(app.Store, assessmentId, pdfPath, read);

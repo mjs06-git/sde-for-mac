@@ -94,10 +94,6 @@ public static class GeoPackageFormat
 
 	private static bool CanKeepIds(List<Feature> features)
 	{
-		if (features.Count == 0)
-		{
-			return false;
-		}
 		HashSet<long> seen = new HashSet<long>(features.Count);
 		for (int i = 0; i < features.Count; i++)
 		{

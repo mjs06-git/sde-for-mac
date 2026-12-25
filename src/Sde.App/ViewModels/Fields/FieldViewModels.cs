@@ -96,9 +96,6 @@ public abstract partial class FieldViewModel : ObservableObject
 	/// <summary>Required and recommended issues are shown under the field; FEMA's green "suggestions" are not (too noisy).</summary>
 	public bool ShowIssueInline => Issue != null && Issue.Severity != IssueSeverity.Suggested;
 
-	/// <summary>Required by FEMA's validation rules (red pin).</summary>
-	public bool IsRequired { get; init; }
-
 	public event Action<FieldViewModel> Changed;
 
 	public void Refresh()
@@ -161,10 +158,6 @@ public sealed partial class TextFieldViewModel(string label, Func<object> target
 	[CommunityToolkit.Mvvm.Input.RelayCommand]
 	private void InsertSnippet(Sde.Core.Records.NoteRecord note)
 	{
-		if (note == null)
-		{
-			return;
-		}
 		Text = string.IsNullOrWhiteSpace(Text) ? note.Notes : Text.TrimEnd() + Environment.NewLine + note.Notes;
 	}
 

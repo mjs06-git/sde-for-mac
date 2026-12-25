@@ -90,10 +90,6 @@ public partial class StructuresView : UserControl
 	/// <summary>Shows the chosen columns and marks the sorted one with a caret (up for ascending, down for descending).</summary>
 	private void ApplyColumns()
 	{
-		if (Vm == null)
-		{
-			return;
-		}
 		foreach (DataGridColumn c in Grid.Columns)
 		{
 			string key = c.SortMemberPath;

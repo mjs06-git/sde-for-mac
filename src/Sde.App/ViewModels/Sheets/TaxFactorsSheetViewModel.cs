@@ -14,10 +14,6 @@ public sealed partial class TaxFactorRowViewModel : ObservableObject
 
 	[ObservableProperty]
 	public partial decimal? Factor { get; set; }
-
-	public string YearName => "Damage year";
-
-	public string FactorName => "Tax factor for the year";
 }
 
 /// <summary>

@@ -24,7 +24,7 @@ internal static class SummaryReport
 
 	private static void Page(Section sec, AssessmentView v, Photo photo)
 	{
-		Kit.Hero(sec, v, showAmounts: true);
+		Kit.Hero(sec, v);
 		Kit.Gap(sec, 2);
 
 		Panel address = new Panel("Structure Address", new[]

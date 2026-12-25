@@ -15,9 +15,8 @@ public sealed record EventChoice(Guid? Id, string Name, string Detail)
 }
 
 /// <summary>
-/// The event switcher at the top of the sidebar. It lists "All events" and the database's events, and the chosen one
-/// scopes the pages that follow it (<see cref="SelectionChanged"/>). Until events exist it holds only "All events";
-/// adding them means filling <see cref="Events"/> and listening for <see cref="SelectionChanged"/>.
+/// "All events" and the database's events, to choose from. The chosen one scopes the pages that follow it
+/// (<see cref="SelectionChanged"/>).
 /// </summary>
 public sealed partial class EventSwitcherViewModel : ObservableObject
 {
@@ -30,15 +29,10 @@ public sealed partial class EventSwitcherViewModel : ObservableObject
 	public ObservableCollection<EventChoice> Events { get; } = new();
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Label), nameof(Detail), nameof(AccessibleName))]
+	[NotifyPropertyChangedFor(nameof(Label))]
 	public partial EventChoice Selected { get; set; }
 
 	public string Label => Selected?.Name ?? EventChoice.All.Name;
-
-	public string Detail => Selected?.Detail ?? EventChoice.All.Detail;
-
-	/// <summary>What VoiceOver reads for the switcher button.</summary>
-	public string AccessibleName => $"Event: {Label}. Choose an event";
 
 	/// <summary>Raised after the chosen event changes.</summary>
 	public event Action<EventChoice> SelectionChanged;
@@ -54,12 +48,6 @@ public sealed partial class EventSwitcherViewModel : ObservableObject
 		Selected = choice;
 		SelectionChanged?.Invoke(choice);
 	}
-
-	/// <summary>The menu's "New event…" (set by the main window's view model).</summary>
-	public System.Windows.Input.ICommand NewEventCommand { get; set; }
-
-	/// <summary>The menu's "Manage events…".</summary>
-	public System.Windows.Input.ICommand ManageEventsCommand { get; set; }
 
 	/// <summary>Shows <paramref name="eventId"/> as chosen without raising <see cref="SelectionChanged"/> (a database was opened).</summary>
 	public void ShowChosen(Guid? eventId)
@@ -90,7 +78,7 @@ public sealed partial class EventSwitcherViewModel : ObservableObject
 public sealed record RecentDatabase(string Path, string Name, string Folder);
 
 /// <summary>
-/// The database switcher at the bottom of the sidebar: the open database's name and size, and the database actions
+/// The open database's name and folder, the ones opened recently, and the database actions
 /// (open, open recent, new, move or copy, show in Finder, backups). The actions are the Settings page's and the File
 /// menu's commands.
 /// </summary>

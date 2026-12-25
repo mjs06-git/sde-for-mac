@@ -76,9 +76,6 @@ public sealed partial class ElementRowViewModel : ObservableObject
 		set => UserDamage = Math.Round((decimal)value);
 	}
 
-	[RelayCommand]
-	private void SetDamage(string percent) => UserDamage = decimal.Parse(percent, CultureInfo.InvariantCulture);
-
 	public void RefreshComputed()
 	{
 		OnPropertyChanged(nameof(Share));

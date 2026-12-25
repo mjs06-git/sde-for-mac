@@ -142,7 +142,6 @@ public static class SubmissionFolder
 				progress?.Report(new SubmissionProgress(done, total, what));
 			}
 
-			// One report per assessment.
 			Dictionary<Guid, ExternalLinkRecord> links = store.GetExternalLinks().ToDictionary(l => l.AssessmentID);
 			List<string> names = ReportNames(files, links, store);
 			string reports = Path.Combine(folder, ReportsFolder);
@@ -175,7 +174,6 @@ public static class SubmissionFolder
 			ReportGenerator.RenderToFile(Request(ReportKind.Community, files, options, store, now, photos), store.Reference, Path.Combine(folder, CommunityFile));
 			done++;
 
-			// The FEMA SDE package.
 			Step("FEMA SDE package (SDE_1)");
 			ExchangeService exchange = new ExchangeService(store);
 			SdeDataset data = exchange.ReadDataset(files.Select(f => f.Assessment.AssessmentID));
@@ -250,7 +248,6 @@ public static class SubmissionFolder
 		Kind = kind,
 		Assessments = files,
 		IncludePhotos = options.IncludePhotos,
-		PhotosFolder = store.AttachmentsFolder,
 		GeneratedOn = now,
 		Photos = photos,
 		SubstantialPercent = store.GetMethods().SubstantialPercent,

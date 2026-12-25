@@ -71,9 +71,6 @@ public sealed partial class AgendaEntryViewModel(AgendaEntry entry) : Observable
 	[ObservableProperty]
 	public partial bool IsSelected { get; set; }
 
-	/// <summary>"Compliance deadline", the kind of date, for the inspector.</summary>
-	public string KindText => Heading;
-
 	public string FullDate => Entry.Date.ToString("dddd, MMMM d, yyyy", Us);
 
 	public string AddressText => Entry.Address ?? "None";
@@ -103,9 +100,6 @@ public sealed class AgendaGroupViewModel(string title, IReadOnlyList<AgendaEntry
 /// </summary>
 public sealed partial class AgendaViewModel : ViewModelBase
 {
-	/// <summary>The range switch's choices.</summary>
-	public static IReadOnlyList<string> RangeChoices { get; } = new[] { "30 Days", "90 Days", "All" };
-
 	/// <summary>How many days ahead "due soon" looks, as the hero and the sidebar badge count it.</summary>
 	public const int DueSoonDays = 14;
 
@@ -199,13 +193,8 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		}
 	}
 
-	/// <summary>"Overdue", the first hero figure's label.</summary>
-	public string OverdueLabel => "Overdue";
-
 	/// <summary>"Due in 14 days", the second hero figure's label.</summary>
 	public string DueSoonLabel => $"Due in {DueSoonDays} days";
-
-	public bool HasEntries => Groups.Count > 0;
 
 	public bool IsEmpty => Groups.Count == 0;
 
@@ -225,14 +214,11 @@ public sealed partial class AgendaViewModel : ViewModelBase
 	/// <summary>Today: the store's clock (which tests set), so overdue and the weeks agree with the store's counts.</summary>
 	public DateTime Today => _app.Store.Clock().Date;
 
-	private Guid? EventId => _app.Scope.IsAll ? null : _app.Scope.EventId;
-
 	/// <summary>The sidebar's badge: overdue cases plus those due in the next 14 days, in scope.</summary>
 	public static (int Overdue, int DueSoon) CountBadge(AppServices app)
 	{
 		DateTime today = app.Store.Clock().Date;
-		Guid? eventId = app.Scope.IsAll ? null : app.Scope.EventId;
-		return (app.Store.GetOverdueCount(today, eventId), app.Store.GetDueSoonCount(DueSoonDays, today, eventId));
+		return (app.Store.GetOverdueCount(today, app.Scope.EventId), app.Store.GetDueSoonCount(DueSoonDays, today, app.Scope.EventId));
 	}
 
 	/// <summary>Reads the agenda again for the range and the event in scope.</summary>
@@ -248,7 +234,7 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		try
 		{
 			// Everything up to the range's end, then only what is ahead and what is overdue (past letters and decisions are history).
-			_shown = _app.Store.GetAgenda(null, to, EventId, today: today).Where(e => e.IsOverdue || e.Date >= today).ToList();
+			_shown = _app.Store.GetAgenda(null, to, _app.Scope.EventId, today: today).Where(e => e.IsOverdue || e.Date >= today).ToList();
 			(OverdueCount, DueSoonCount) = CountBadge(_app);
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -267,12 +253,10 @@ public sealed partial class AgendaViewModel : ViewModelBase
 		{
 			Selected = Groups.SelectMany(g => g.Entries).FirstOrDefault(e => e.Entry.Kind == keep.Kind && e.Entry.RecordId == keep.RecordId);
 		}
-		OnPropertyChanged(nameof(HasEntries));
 		OnPropertyChanged(nameof(IsEmpty));
 		OnPropertyChanged(nameof(EmptyTitle));
 		OnPropertyChanged(nameof(Headline));
 		OnPropertyChanged(nameof(StatusText));
-		OnPropertyChanged(nameof(Shown));
 	}
 
 	private AgendaEntryViewModel Describe(AgendaEntry e) => new AgendaEntryViewModel(e) { Open = OpenEntryCommand };

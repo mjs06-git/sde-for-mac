@@ -89,9 +89,8 @@ public sealed class CaseFileEntryViewModel
 /// <summary>One assessment in the case file's Assessments card: event, date, status, percent with its gauge and result.</summary>
 public sealed class CaseFileAssessmentRowViewModel
 {
-	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, bool isLatest, IRelayCommand<CaseFileAssessmentRowViewModel> open, MethodsSettings methods = null)
+	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, bool isLatest, IRelayCommand<CaseFileAssessmentRowViewModel> open, MethodsSettings methods)
 	{
-		methods ??= new MethodsSettings();
 		Source = a;
 		IsLatest = isLatest;
 		Open = open;
@@ -453,7 +452,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	}
 
 	/// <summary>How the result is coloured, by the rule in <see cref="Determinations"/>.</summary>
-	public static ResultState StateOf(Sde.Core.Records.AssessmentRecord a, decimal substantialPercent = Determinations.DefaultSubstantialPercent, decimal closePercent = Determinations.DefaultClosePercent) => a == null ? ResultState.Incomplete
+	public static ResultState StateOf(Sde.Core.Records.AssessmentRecord a, decimal substantialPercent, decimal closePercent) => a == null ? ResultState.Incomplete
 		: Determinations.Classify(a.DamageMessage, a.PercentDamage, substantialPercent, closePercent) switch
 		{
 			DeterminationClass.Substantial => ResultState.Substantial,

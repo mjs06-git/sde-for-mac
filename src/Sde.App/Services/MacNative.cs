@@ -61,16 +61,13 @@ public static class MacNative
 	}
 
 	/// <summary>For tests and other platforms: set to answer instead of asking the Mac.</summary>
-	public static bool? ReduceMotionOverride { get; set; }
-
-	/// <summary>For tests and other platforms: set to answer instead of asking the Mac.</summary>
 	public static bool? IncreaseContrastOverride { get; set; }
 
 	/// <summary>For tests and other platforms: set to answer instead of asking the Mac.</summary>
 	public static bool? DifferentiateWithoutColorOverride { get; set; }
 
 	/// <summary>Reduce Motion is on: the app shows sheets and changes without animating them.</summary>
-	public static bool ReduceMotion => ReduceMotionOverride ?? WorkspaceFlag("accessibilityDisplayShouldReduceMotion");
+	public static bool ReduceMotion => WorkspaceFlag("accessibilityDisplayShouldReduceMotion");
 
 	/// <summary>Increase Contrast is on: borders and dividers are drawn stronger.</summary>
 	public static bool IncreaseContrast => IncreaseContrastOverride ?? WorkspaceFlag("accessibilityDisplayShouldIncreaseContrast");

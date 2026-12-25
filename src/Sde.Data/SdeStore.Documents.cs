@@ -54,10 +54,7 @@ public sealed partial class SdeStore
 		{
 			found.AddRange(TableMap<DocumentRecord>.Select(c, "PropertyID IN @chunk", new { chunk = IdText(chunk) }, orderBy: "AddedOn DESC"));
 		}
-		if (found.Count > 1)
-		{
-			found.Sort((a, b) => Nullable.Compare(b.AddedOn, a.AddedOn));
-		}
+		found.Sort((a, b) => Nullable.Compare(b.AddedOn, a.AddedOn));
 		return found;
 	});
 
@@ -66,7 +63,6 @@ public sealed partial class SdeStore
 
 	public DocumentRecord GetDocument(Guid documentId) => Database.Read(c => TableMap<DocumentRecord>.Get(c, new { DocumentID = documentId }));
 
-	/// <summary>Where a document's file is.</summary>
 	public string DocumentPath(DocumentRecord d) => Path.Combine(Database.DocumentsFolder, Path.GetFileName(d.FileName ?? ""));
 
 	/// <summary>

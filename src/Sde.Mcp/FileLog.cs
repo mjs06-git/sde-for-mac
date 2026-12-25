@@ -12,16 +12,13 @@ internal sealed class FileLoggerProvider : ILoggerProvider
 {
 	private readonly object _gate = new object();
 	private readonly string _folder;
-	private readonly LogLevel _minimum;
 
-	public FileLoggerProvider(string folder, LogLevel minimum = LogLevel.Information)
+	public FileLoggerProvider(string folder)
 	{
 		_folder = folder;
-		_minimum = minimum;
 		Prune();
 	}
 
-	/// <summary>Today's log file.</summary>
 	public string TodayFile => Path.Combine(_folder, "sde-mcp-" + DateTime.Now.ToString("yyyy-MM-dd") + ".log");
 
 	public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName);
@@ -80,7 +77,7 @@ internal sealed class FileLoggerProvider : ILoggerProvider
 	{
 		public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
 
-		public bool IsEnabled(LogLevel logLevel) => logLevel >= provider._minimum && logLevel != LogLevel.None;
+		public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information && logLevel != LogLevel.None;
 
 		public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
 		{

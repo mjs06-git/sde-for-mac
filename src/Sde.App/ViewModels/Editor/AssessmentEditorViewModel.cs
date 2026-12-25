@@ -51,7 +51,6 @@ public sealed partial class CustomFieldEntryViewModel(CustomFieldResultRecord ro
 /// <summary>Another assessment of the same structure (shown in the header switcher).</summary>
 public sealed record AssessmentChoice(Guid Id, string Label, IRelayCommand<AssessmentChoice> Open);
 
-/// <summary>A validation issue in the "Needs attention" list; clicking it opens the step that has the field.</summary>
 /// <summary>A line in To Check: the field as the form labels it (FEMA's rule names it differently), and where to go.</summary>
 public sealed record IssueItem(ValidationIssue Issue, IRelayCommand<ValidationIssue> Go, string Label = null)
 {
@@ -639,7 +638,6 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 		Title = Address(Property, _app.Store.Reference);
 		Subtitle = ComposeSubtitle();
 		OnPropertyChanged(nameof(Cost));
-		OnPropertyChanged(nameof(IsResidential));
 		OnPropertyChanged(nameof(IsUndetermined));
 		OnPropertyChanged(nameof(IsValueAcv));
 		OnPropertyChanged(nameof(IsValueAppraisal));
@@ -821,7 +819,6 @@ public sealed partial class AssessmentEditorViewModel : ViewModelBase
 			}
 		}
 		RequiredIssueCount = issues.Count(i => i.Severity == IssueSeverity.Required);
-		OtherIssueCount = important.Count - RequiredIssueCount;
 		SuggestionCount = issues.Count - important.Count;
 		foreach (SectionViewModel s in Sections)
 		{

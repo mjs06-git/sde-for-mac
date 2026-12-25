@@ -51,8 +51,6 @@ internal sealed class AssessmentView
 
 	public LookupRecord Lookup(int? lookupId) => _ref.Lookup(lookupId);
 
-	// ───────── Structure address ─────────
-
 	/// <summary>StreetNumber StreetName StreetSuffix (the suffix's Lookup name, e.g. "Street").</summary>
 	public string StreetAddress => Fmt.Join(" ", P.StreetNumber, P.StreetName, Name(P.StreetSuffixID));
 	public string City => P.City ?? "";
@@ -67,14 +65,10 @@ internal sealed class AssessmentView
 	/// <summary>The percent-damaged/community reports' address line: Number Name Suffix, City, State Zip.</summary>
 	public string FullAddress => Fmt.Join(", ", StreetAddress, City, Fmt.Join(" ", State, Zip));
 
-	// ───────── Mailing address ─────────
-
 	public string MailingOwnerName => Fmt.LastFirst(P.MailingOwnerLastName, P.MailingOwnerFirstName);
 	public string MailingStreetAddress => Fmt.Join(" ", P.MailingStreetNumber, P.MailingStreetName, Name(P.MailingStreetSuffixID));
 	public string MailingState => _ref.StateName(P.MailingStateID) ?? "";
 	public string MailingCounty => _ref.CountyName(P.MailingCountyID) ?? "";
-
-	// ───────── Structure ─────────
 
 	/// <summary>Residence type (residential) or structure use (non-residential); the community report's "Type of Structure".</summary>
 	public string TypeOfStructure => IsResidential ? Name(P.ResidenceTypeID) : Name(P.StructureUseID);
@@ -91,8 +85,6 @@ internal sealed class AssessmentView
 
 	public string AdjustedTaxAssessedValue =>
 		A.TaxAssessedValue is decimal t && A.FactorAdjustment is decimal f ? Fmt.Money(t * f) : "";
-
-	// ───────── Determination ─────────
 
 	public string DamageMessage => A.DamageMessage ?? "";
 
@@ -142,8 +134,6 @@ internal sealed class AssessmentView
 	/// otherwise the amount for the chosen basis.
 	/// </summary>
 	public string CostOfRepair => AssessmentAmounts.RepairCost(A) is decimal d ? Fmt.Money(d) : NotProvided;
-
-	// ───────── Detail report rows ─────────
 
 	/// <summary>
 	/// Standard cost adjustments (BLL AddCostAdjustmentsToDataSet → Adjustment1..7 columns). The original query had

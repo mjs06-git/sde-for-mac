@@ -28,7 +28,6 @@ public sealed class BackupRowViewModel(BackupInfo backup, string where = null)
 /// <summary>File, then Restore from Backup: pick an automatic backup and put the database back to how it was then.</summary>
 public sealed partial class RestoreBackupSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Medium;
 
 	private readonly AppServices _app;

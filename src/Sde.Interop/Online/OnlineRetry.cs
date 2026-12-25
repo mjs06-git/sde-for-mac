@@ -33,9 +33,9 @@ internal static class OnlineRetry
 
 	/// <summary>
 	/// Runs <paramref name="attempt"/>, up to <see cref="MaxAttempts"/> times, while it throws a transient
-	/// <see cref="OnlineServiceException"/>. <paramref name="jitter"/> returns 0 to 1 (random by default).
+	/// <see cref="OnlineServiceException"/>.
 	/// </summary>
-	public static async Task<T> RunAsync<T>(Func<Task<T>> attempt, CancellationToken ct, TimeSpan? baseDelay = null, Func<double> jitter = null)
+	public static async Task<T> RunAsync<T>(Func<Task<T>> attempt, CancellationToken ct, TimeSpan? baseDelay = null)
 	{
 		TimeSpan start = baseDelay ?? DefaultBaseDelay;
 		for (int n = 1; ; n++)
@@ -49,7 +49,7 @@ internal static class OnlineRetry
 			{
 				TimeSpan wait = ex.RetryAfter is TimeSpan asked
 					? (asked > MaxRetryAfter ? MaxRetryAfter : asked)
-					: TimeSpan.FromTicks((long)(start.Ticks * Math.Pow(2, n - 1) * (1 + 0.5 * (jitter?.Invoke() ?? Random.Shared.NextDouble()))));
+					: TimeSpan.FromTicks((long)(start.Ticks * Math.Pow(2, n - 1) * (1 + 0.5 * Random.Shared.NextDouble())));
 				if (wait > TimeSpan.Zero)
 				{
 					await Delay(wait, ct).ConfigureAwait(false);

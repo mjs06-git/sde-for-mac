@@ -173,7 +173,6 @@
     <DataTemplate DataType="sh:UpdateSheetViewModel"><v:UpdateSheetView /></DataTemplate>
     <DataTemplate DataType="sh:SpreadsheetDropSheetViewModel"><v:SpreadsheetDropSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ManualMissingSheetViewModel"><v:ManualMissingSheetView /></DataTemplate>
-    <!-- Field data sheets (photos, online look-up) -->
     <DataTemplate DataType="sh:AutoFillSheetViewModel"><v:AutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:BulkAutoFillSheetViewModel"><v:BulkAutoFillSheetView /></DataTemplate>
     <DataTemplate DataType="sh:ApplyCostDataSheetViewModel"><v:ApplyCostDataSheetView /></DataTemplate>

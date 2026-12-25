@@ -248,9 +248,9 @@ public abstract class ChartBase : Control
 
 	/// <summary>
 	/// A round top for the scale: the smallest of 1, 2, 5, 10, 20, 50 ... times a power of ten that leaves at most
-	/// <paramref name="lines"/> gridlines above zero and reaches <paramref name="max"/>. Returns the step and the top.
+	/// four gridlines above zero and reaches <paramref name="max"/>. Returns the step and the top.
 	/// </summary>
-	protected static (int Step, int Top) NiceScale(int max, int lines = 4)
+	protected static (int Step, int Top) NiceScale(int max)
 	{
 		max = Math.Max(1, max);
 		for (int power = 1; ; power *= 10)
@@ -259,7 +259,7 @@ public abstract class ChartBase : Control
 			{
 				int step = ScaleMultiples[i] * power;
 				int top = (int)Math.Ceiling(max / (double)step) * step;
-				if (top / step <= lines)
+				if (top / step <= 4)
 				{
 					return (step, top);
 				}

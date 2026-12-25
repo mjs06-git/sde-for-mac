@@ -275,7 +275,6 @@ internal sealed class SourceRowBuilder
 			}
 		}
 
-		// Element damage by CalcID.
 		foreach ((int calcId, string name) in SourceFields.Elements)
 		{
 			string key = SourceFields.ElementKey(calcId);

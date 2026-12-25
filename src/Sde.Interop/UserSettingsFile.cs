@@ -11,9 +11,6 @@ public sealed class UserSettingsImportResult
 	public int NotesAdded { get; set; }
 	public int MappingsAdded { get; set; }
 	public bool DefaultsReplaced { get; set; }
-
-	public override string ToString() =>
-		$"{NotesAdded} note(s) and {MappingsAdded} Enterprise Import mapping(s) added" + (DefaultsReplaced ? "; default values replaced" : "");
 }
 
 /// <summary>Which sections a user-settings file contains (null when a section was not exported).</summary>

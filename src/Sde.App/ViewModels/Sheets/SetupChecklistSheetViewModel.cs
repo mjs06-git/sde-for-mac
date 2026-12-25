@@ -11,8 +11,6 @@ public sealed record SetupStep(string Title, string Detail, SettingsCategory? Ca
 	/// <summary>A check mark once done.</summary>
 	public string Mark => IsDone ? "✓" : "";
 
-	public string Status => IsDone ? "Done" : "Not yet";
-
 	public string ButtonName => ButtonText + ": " + Title;
 }
 
@@ -23,7 +21,6 @@ public sealed record SetupStep(string Title, string Detail, SettingsCategory? Ca
 /// </summary>
 public sealed partial class SetupChecklistSheetViewModel : SheetViewModel
 {
-	/// <summary>The sheet's width (see <see cref="SheetSize"/>).</summary>
 	public override SheetSize Size => SheetSize.Medium;
 
 	/// <summary>The result of the sheet when "Open the sample database" was chosen.</summary>
@@ -41,8 +38,6 @@ public sealed partial class SetupChecklistSheetViewModel : SheetViewModel
 	public IReadOnlyList<SetupStep> Steps { get; }
 
 	public int DoneCount => Steps.Count(s => s.IsDone);
-
-	public bool AllDone => DoneCount == Steps.Count;
 
 	/// <summary>"3 of 8 done".</summary>
 	public string ProgressText => $"{DoneCount} of {Steps.Count} done";

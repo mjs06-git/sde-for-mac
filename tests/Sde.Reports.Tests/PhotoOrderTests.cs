@@ -36,7 +36,7 @@ public class PhotoOrderTests : IDisposable
 
 		// The detail report's second photo follows the order too.
 		PhotoLibrary library = new PhotoLibrary(_db.Store.AttachmentsFolder);
-		Assert.Equal("garage", library.Additional(saved).Description);
+		Assert.Equal("garage", library.Pair(saved).Additional.Description);
 
 		// Moving the star: the starred photo prints first, the rest keep their order.
 		saved.Attachments.ForEach(a => a.DefaultImage = a.Description == "basement");

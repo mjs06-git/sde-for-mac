@@ -14,18 +14,14 @@ internal static class CsvTableLoader
 {
 	private static readonly Regex JetGuid = new(@"^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{12}\}$", RegexOptions.Compiled);
 
-	public static int Load(SqliteConnection c, IDbTransaction tx, string table, TextReader csv)
+	public static void Load(SqliteConnection c, IDbTransaction tx, string table, TextReader csv)
 	{
 		HashSet<string> tableColumns = c.Query<string>($"SELECT name FROM pragma_table_info(@t)", new { t = table }, tx)
 			.ToHashSet(StringComparer.OrdinalIgnoreCase);
-		if (tableColumns.Count == 0)
-		{
-			return 0;
-		}
 		using IEnumerator<List<CsvCell>> rows = CsvReader.Read(csv).GetEnumerator();
 		if (!rows.MoveNext())
 		{
-			return 0;
+			return;
 		}
 		List<string> header = rows.Current.Select(h => h.Text).ToList();
 		List<int> keep = Enumerable.Range(0, header.Count).Where(i => tableColumns.Contains(header[i])).ToList();
@@ -35,7 +31,6 @@ internal static class CsvTableLoader
 		cmd.Transaction = (SqliteTransaction)tx;
 		SqliteParameter[] parameters = keep.Select(i => cmd.Parameters.Add(new SqliteParameter("$p" + i, DBNull.Value))).ToArray();
 		cmd.Prepare();
-		int count = 0;
 		while (rows.MoveNext())
 		{
 			List<CsvCell> row = rows.Current;
@@ -46,9 +41,7 @@ internal static class CsvTableLoader
 				parameters[k].Value = Convert(cell);
 			}
 			cmd.ExecuteNonQuery();
-			count++;
 		}
-		return count;
 	}
 
 	private static object Convert(CsvCell cell)

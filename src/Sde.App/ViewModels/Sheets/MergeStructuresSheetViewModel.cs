@@ -93,13 +93,13 @@ public sealed partial class MergeStructuresSheetViewModel : SheetViewModel
 	[NotifyCanExecuteChangedFor(nameof(MergeCommand))]
 	public partial MergePreview Preview { get; private set; }
 
-	/// <summary>"2 assessments", "1 document": what moves to the kept structure.</summary>
+	/// <summary>"Assessments: 2", "Documents: 1": what moves to the kept structure.</summary>
 	public IReadOnlyList<string> Moving => Preview?.Moving.Select(m => $"{m.What}: {m.Count:N0}").ToList() ?? new List<string>();
 
 	/// <summary>"Parcel number: 12-345 (from the other record)".</summary>
 	public IReadOnlyList<string> Filled => Preview?.Filled.Select(f => $"{f.Label}: {f.OtherValue}").ToList() ?? new List<string>();
 
-	/// <summary>"Owner: Pat Example stays (the other record has Sam Sample)".</summary>
+	/// <summary>"Owner: Pat Example stays. The other record has Sam Sample."</summary>
 	public IReadOnlyList<string> Differences => Preview?.Differences.Select(f => $"{f.Label}: {Show(f.KeptValue)} stays. The other record has {Show(f.OtherValue)}.").ToList() ?? new List<string>();
 
 	public IReadOnlyList<string> StayingBehind => Preview?.StayingBehind ?? new List<string>();

@@ -145,7 +145,7 @@ public static class MapPrinter
 			missing += m;
 			zoom = z;
 		}
-		double scale = Scale(resolution, latitude);
+		double scale = WebMercator.Scale(resolution, latitude);
 		foreach (MapTileLayer overlay in scene.Overlays.Where(o => o.Visible && (o.Display?.IsVisibleAt(scale) ?? true)))
 		{
 			if (tiles != null)
@@ -160,7 +160,7 @@ public static class MapPrinter
 		// Layers and structures, drawn by the engine at print resolution.
 		DrawVectors(canvas, scene, resolution, dipW, dipH, density, scale);
 
-		DrawScaleBar(canvas, pxW, pxH, groundMetresPerPixel);
+		DrawScaleBar(canvas, pxH, groundMetresPerPixel);
 		DrawNorthArrow(canvas, pxW);
 
 		using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
@@ -176,9 +176,6 @@ public static class MapPrinter
 			TileZoom = zoom,
 		};
 	}
-
-	/// <summary>The scale denominator for a resolution in metres per DIP (96 per inch) at a latitude.</summary>
-	private static double Scale(double resolution, double latitude) => WebMercator.Scale(resolution, latitude);
 
 	/// <summary>
 	/// Fetches the tiles of one source that cover the frame, at the zoom closest to print resolution (no further in
@@ -341,7 +338,7 @@ public static class MapPrinter
 		return (mi * 1609.344, mi.ToString("0.#", CultureInfo.InvariantCulture) + (mi == 1 ? " mile" : " miles"));
 	}
 
-	private static void DrawScaleBar(SKCanvas canvas, int pxW, int pxH, double groundMetresPerPixel)
+	private static void DrawScaleBar(SKCanvas canvas, int pxH, double groundMetresPerPixel)
 	{
 		(double metres, string label) = ScaleBarLength(groundMetresPerPixel);
 		float bar = (float)(metres / groundMetresPerPixel);

@@ -29,11 +29,6 @@
   <x:Double x:Key="FontSizeDisplay">30</x:Double>
   <!-- The hero figure: the percent damaged on the dark result card, and the Summary's headline -->
   <x:Double x:Key="FontSizeHero">44</x:Double>
-  <!-- Weights, for the rare place a class can't go (a Run inside a TextBlock); elsewhere use the medium, semibold and bold classes -->
-  <FontWeight x:Key="FontWeightRegular">Normal</FontWeight>
-  <FontWeight x:Key="FontWeightMedium">Medium</FontWeight>
-  <FontWeight x:Key="FontWeightSemiBold">SemiBold</FontWeight>
-  <FontWeight x:Key="FontWeightBold">Bold</FontWeight>
 
   <!-- Motion: how long things move. Used only inside styles under the window's "motion" class (Services/Motion), so
        nothing moves with Reduce Motion on. Fast is the hover and state fade, Short the command palette, Standard the sheets
@@ -90,7 +85,6 @@
   <x:Double x:Key="ControlHeight">28</x:Double>
   <x:Double x:Key="ControlHeightLarge">32</x:Double>
   <x:Double x:Key="IconSize">16</x:Double>
-  <x:Double x:Key="IconSizeSmall">14</x:Double>
   <x:Double x:Key="IconSizeLarge">20</x:Double>
 
   <!-- Shell. The sidebar and the inspectors are resizable between their min and max (a double-click on the edge goes
@@ -167,7 +161,7 @@
     <GradientStop Offset="1" Color="#FF3B30" />
   </ConicGradientBrush>
 
-  <!-- Map page (Styles/Map.axaml): the floating controls over the map, the attribute drawer, and the analysis layers -->
+  <!-- Map page (Styles/Scope.Map.axaml): the floating controls over the map, the attribute drawer, and the analysis layers -->
   <x:Double x:Key="MapToolSize">34</x:Double> <!-- a tool button in the floating palette, and a zoom button -->
   <x:Double x:Key="MapDrawerHeight">260</x:Double> <!-- the attribute drawer's default height (dragged between the min and max) -->
   <x:Double x:Key="MapDrawerMinHeight">140</x:Double>
@@ -240,7 +234,6 @@
       <Color x:Key="VioletBgColor">#EFEAFA</Color>
       <Color x:Key="NeutralFgColor">#45556A</Color>
       <Color x:Key="NeutralBgColor">#E9EDF2</Color>
-      <Color x:Key="ScrollThumbColor">#B9C3CF</Color>
       <!-- The frame (3.5): the sidebar and title band are navy in both themes, with their own text colours -->
       <Color x:Key="BgFrameColor">#0E2540</Color>
       <Color x:Key="BgFrameHoverColor">#193656</Color>
@@ -306,7 +299,6 @@
       <SolidColorBrush x:Key="VioletBg" Color="{StaticResource VioletBgColor}" />
       <SolidColorBrush x:Key="NeutralFg" Color="{StaticResource NeutralFgColor}" /> <!-- neutral badges -->
       <SolidColorBrush x:Key="NeutralBg" Color="{StaticResource NeutralBgColor}" />
-      <SolidColorBrush x:Key="ScrollThumb" Color="{StaticResource ScrollThumbColor}" /> <!-- scroll bar thumbs -->
       <SolidColorBrush x:Key="BgFrame" Color="{StaticResource BgFrameColor}" /> <!-- the navy frame: the sidebar and the title band -->
       <SolidColorBrush x:Key="BgFrameHover" Color="{StaticResource BgFrameHoverColor}" /> <!-- a row or button on the frame under the pointer -->
       <SolidColorBrush x:Key="BgFramePressed" Color="{StaticResource BgFramePressedColor}" /> <!-- a row or button on the frame being pressed -->
@@ -352,7 +344,6 @@
       <SolidColorBrush x:Key="SuggestedFg" Color="{StaticResource SuccessFgColor}" />
       <!-- Focus halo around inputs and the focused-control ring -->
       <BoxShadows x:Key="FocusHalo">0 0 0 3 #731769C2</BoxShadows>
-      <BoxShadows x:Key="ShadowPopup">0 6 20 0 #29000000</BoxShadows>
       <BoxShadows x:Key="ShadowSheet">0 10 30 0 #40000000</BoxShadows>
       <BoxShadows x:Key="ShadowCard">0 1 2 0 #0F0E2540, 0 8 24 -6 #240E2540</BoxShadows>
       <BoxShadows x:Key="ShadowHero">0 2 4 0 #1F0E2540, 0 14 32 -10 #590E2540</BoxShadows>
@@ -399,7 +390,6 @@
       <SolidColorBrush x:Key="SidebarSelection" Color="#D5DEE9" />
       <SolidColorBrush x:Key="SegmentedTrack" Color="#E3E9F0" />
       <SolidColorBrush x:Key="ControlFill" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ControlFillPressed" Color="#E9EEF4" />
       <!-- Fluent's resource keys, pointed at the tokens -->
       <SolidColorBrush x:Key="ButtonBackground" Color="{StaticResource BgSurfaceColor}" />
       <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{StaticResource BgHoverColor}" />
@@ -804,7 +794,6 @@
       <Color x:Key="VioletBgColor">#2E2A48</Color>
       <Color x:Key="NeutralFgColor">#A9B6C6</Color>
       <Color x:Key="NeutralBgColor">#2A3A4E</Color>
-      <Color x:Key="ScrollThumbColor">#4B5D73</Color>
       <!-- The frame (3.5): the sidebar and title band are navy in both themes, with their own text colours -->
       <Color x:Key="BgFrameColor">#0A1A2E</Color>
       <Color x:Key="BgFrameHoverColor">#152943</Color>
@@ -870,7 +859,6 @@
       <SolidColorBrush x:Key="VioletBg" Color="{StaticResource VioletBgColor}" />
       <SolidColorBrush x:Key="NeutralFg" Color="{StaticResource NeutralFgColor}" /> <!-- neutral badges -->
       <SolidColorBrush x:Key="NeutralBg" Color="{StaticResource NeutralBgColor}" />
-      <SolidColorBrush x:Key="ScrollThumb" Color="{StaticResource ScrollThumbColor}" /> <!-- scroll bar thumbs -->
       <SolidColorBrush x:Key="BgFrame" Color="{StaticResource BgFrameColor}" /> <!-- the navy frame: the sidebar and the title band -->
       <SolidColorBrush x:Key="BgFrameHover" Color="{StaticResource BgFrameHoverColor}" /> <!-- a row or button on the frame under the pointer -->
       <SolidColorBrush x:Key="BgFramePressed" Color="{StaticResource BgFramePressedColor}" /> <!-- a row or button on the frame being pressed -->
@@ -915,7 +903,6 @@
       <SolidColorBrush x:Key="SuggestedFg" Color="{StaticResource SuccessFgColor}" />
       <!-- Focus halo around inputs and the focused-control ring -->
       <BoxShadows x:Key="FocusHalo">0 0 0 3 #806DB5F5</BoxShadows>
-      <BoxShadows x:Key="ShadowPopup">0 6 20 0 #66000000</BoxShadows>
       <BoxShadows x:Key="ShadowSheet">0 10 30 0 #8C000000</BoxShadows>
       <BoxShadows x:Key="ShadowCard">0 1 2 0 #33000000, 0 8 22 -8 #59000000</BoxShadows>
       <BoxShadows x:Key="ShadowHero">0 2 4 0 #40000000, 0 14 32 -10 #80000000</BoxShadows>
@@ -955,7 +942,6 @@
       <SolidColorBrush x:Key="SidebarSelection" Color="#2A3F58" />
       <SolidColorBrush x:Key="SegmentedTrack" Color="#1E2F44" />
       <SolidColorBrush x:Key="ControlFill" Color="#55667D" />
-      <SolidColorBrush x:Key="ControlFillPressed" Color="#647790" />
       <!-- Fluent's resource keys, pointed at the tokens -->
       <SolidColorBrush x:Key="ButtonBackground" Color="#2B3A50" />
       <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#34465F" />
@@ -1280,7 +1266,6 @@
       <SolidColorBrush x:Key="MapSurfaceClass4" Color="{StaticResource MapSurfaceClass4Color}" />
       <SolidColorBrush x:Key="MapClusterInkLight" Color="#FFFFFF" />
       <SolidColorBrush x:Key="MapClusterInkDark" Color="#0E2540" />
-      <SolidColorBrush x:Key="MapLegendDotOutline" Color="#FFFFFF" />
       <SolidColorBrush x:Key="MapFloodZoneFill" Color="#B35B8FD9" />
       <SolidColorBrush x:Key="MapFloodZoneStroke" Color="#3D6FB8" />
       <!-- Structures page (3.5): the tag colours (dots only, see the light theme) -->

@@ -687,11 +687,6 @@ public sealed partial class SdeStore
 		public bool CheckedOut { get; set; }
 	}
 
-	public List<RecentAssessmentRecord> RecentAssessments(int count = 5) =>
-		Database.Read(c => c.Query<RecentAssessmentRecord>(
-			"SELECT AssessmentID, PropertyID, StreetAddress, StructureType, LastUpdate FROM LastFiveAssesments ORDER BY LastUpdate DESC LIMIT @count",
-			new { count }).Select(JetScaling.Apply).ToList());
-
 	private static void RememberRecent(IDbConnection c, IDbTransaction tx, AssessmentFile f)
 	{
 		PropertyRecord p = f.Property;

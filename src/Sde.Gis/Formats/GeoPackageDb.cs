@@ -487,7 +487,7 @@ internal static class GeoPackageDb
 	/// Creates the GeoPackage R-tree spatial index (extension gpkg_rtree_index) for a table, fills it, and adds the
 	/// triggers that keep it current (the GeoPackage 1.3 trigger set).
 	/// </summary>
-	public static void CreateSpatialIndex(SqliteConnection c, SqliteTransaction tx, string table, IReadOnlyList<RtreeEntry> entries = null)
+	public static void CreateSpatialIndex(SqliteConnection c, SqliteTransaction tx, string table, IReadOnlyList<RtreeEntry> entries)
 	{
 		string t = Quote(table);
 		string r = RtreeName(table);
@@ -495,34 +495,27 @@ internal static class GeoPackageDb
 		string g = Quote(GeometryColumn);
 		string i = Quote(FidColumn);
 		Execute(c, tx, $"CREATE VIRTUAL TABLE {rq} USING rtree(id, minx, maxx, miny, maxy)");
-		if (entries != null)
+		if (entries.Count > 0)
 		{
-			if (entries.Count > 0)
+			using SqliteCommand insert = c.CreateCommand();
+			insert.Transaction = tx;
+			insert.CommandText = $"INSERT OR REPLACE INTO {rq} (id, minx, maxx, miny, maxy) VALUES ($id, $minx, $maxx, $miny, $maxy)";
+			SqliteParameter pId = insert.Parameters.Add("$id", SqliteType.Integer);
+			SqliteParameter pMinX = insert.Parameters.Add("$minx", SqliteType.Real);
+			SqliteParameter pMaxX = insert.Parameters.Add("$maxx", SqliteType.Real);
+			SqliteParameter pMinY = insert.Parameters.Add("$miny", SqliteType.Real);
+			SqliteParameter pMaxY = insert.Parameters.Add("$maxy", SqliteType.Real);
+			insert.Prepare();
+			for (int k = 0; k < entries.Count; k++)
 			{
-				using SqliteCommand insert = c.CreateCommand();
-				insert.Transaction = tx;
-				insert.CommandText = $"INSERT OR REPLACE INTO {rq} (id, minx, maxx, miny, maxy) VALUES ($id, $minx, $maxx, $miny, $maxy)";
-				SqliteParameter pId = insert.Parameters.Add("$id", SqliteType.Integer);
-				SqliteParameter pMinX = insert.Parameters.Add("$minx", SqliteType.Real);
-				SqliteParameter pMaxX = insert.Parameters.Add("$maxx", SqliteType.Real);
-				SqliteParameter pMinY = insert.Parameters.Add("$miny", SqliteType.Real);
-				SqliteParameter pMaxY = insert.Parameters.Add("$maxy", SqliteType.Real);
-				insert.Prepare();
-				for (int k = 0; k < entries.Count; k++)
-				{
-					RtreeEntry e = entries[k];
-					pId.Value = e.Id;
-					pMinX.Value = e.MinX;
-					pMaxX.Value = e.MaxX;
-					pMinY.Value = e.MinY;
-					pMaxY.Value = e.MaxY;
-					insert.ExecuteNonQuery();
-				}
+				RtreeEntry e = entries[k];
+				pId.Value = e.Id;
+				pMinX.Value = e.MinX;
+				pMaxX.Value = e.MaxX;
+				pMinY.Value = e.MinY;
+				pMaxY.Value = e.MaxY;
+				insert.ExecuteNonQuery();
 			}
-		}
-		else
-		{
-			Execute(c, tx, $"INSERT OR REPLACE INTO {rq} SELECT {i}, ST_MinX({g}), ST_MaxX({g}), ST_MinY({g}), ST_MaxY({g}) FROM {t} WHERE {g} NOT NULL AND NOT ST_IsEmpty({g})");
 		}
 		string values = $"NEW.{i}, ST_MinX(NEW.{g}), ST_MaxX(NEW.{g}), ST_MinY(NEW.{g}), ST_MaxY(NEW.{g})";
 		Execute(c, tx, $"CREATE TRIGGER {Quote(r + "_insert")} AFTER INSERT ON {t} WHEN (new.{g} NOT NULL AND NOT ST_IsEmpty(NEW.{g})) BEGIN INSERT OR REPLACE INTO {rq} VALUES ({values}); END");
@@ -574,8 +567,6 @@ internal static class GeoPackageDb
 	}
 
 	/// <summary>Every feature table in the GeoPackage, in gpkg_contents order.</summary>
-	/// <param name="c">The connection.</param>
-	/// <param name="tx">The transaction, if any.</param>
 	/// <param name="onlyTable">Just this table (any case), or null for all.</param>
 	/// <param name="counts">Whether to count each table's features (skipped for quick lookups; the count is then -1).</param>
 	public static List<GeoPackageTableInfo> ListFeatureTables(SqliteConnection c, SqliteTransaction tx = null, string onlyTable = null, bool counts = true)

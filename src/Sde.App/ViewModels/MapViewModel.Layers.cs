@@ -420,7 +420,7 @@ public sealed partial class MapViewModel
 	private async Task AddOnlineLayer()
 	{
 		ReadLayers();
-		await _app.Sheets.ShowAsync(new OnlineLayerSheetViewModel(_app, ViewExtent, AddOnlineAsync));
+		await _app.Sheets.ShowAsync(new OnlineLayerSheetViewModel(_app, ViewExtent, AddOnline));
 	}
 
 	/// <summary>Writes a downloaded ArcGIS layer into the layers GeoPackage and shows it (the online layer sheet calls this).</summary>
@@ -432,9 +432,6 @@ public sealed partial class MapViewModel
 		Message = $"Added {row.Name}.";
 		return layer;
 	}
-
-	private Task<MapLayerViewModel> AddOnlineAsync(FeatureLayer data, string url, string copyright) =>
-		Task.FromResult(AddOnline(data, url, copyright));
 
 	/// <summary>Add layer, then FEMA flood zones: the National Flood Hazard Layer's zones as an overlay.</summary>
 	[RelayCommand]

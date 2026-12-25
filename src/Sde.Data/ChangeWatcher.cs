@@ -73,10 +73,7 @@ public sealed class ChangeWatcher : IDisposable
 			"SELECT ObjectID, Kind, Seq, WriterId FROM RowVersion WHERE Seq > @last ORDER BY Seq", new { last = _lastSeq }))
 		{
 			anyRows = true;
-			if (row.Seq > _lastSeq)
-			{
-				_lastSeq = row.Seq;
-			}
+			_lastSeq = row.Seq;
 			if (row.WriterId == _database.WriterId)
 			{
 				continue;

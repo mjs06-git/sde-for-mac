@@ -54,7 +54,7 @@ public class TwoWritersTests
 		Guid ownA = SampleCases.RanchFlood(a).Assessment.AssessmentID;
 		Guid ownB = SampleCases.RanchFlood(b).Assessment.AssessmentID;
 		Guid shared = SampleCases.RanchFlood(a).Assessment.AssessmentID;
-		long seq = a.LastSeq();
+		long seq = a.GetListMark().Seq;
 		Dictionary<Guid, VersionStamp> before = a.GetStamps(new[] { ownA, ownB, shared });
 		using ChangeWatcher watchA = new ChangeWatcher(a.Database);
 		using ChangeWatcher watchB = new ChangeWatcher(b.Database);
@@ -80,7 +80,7 @@ public class TwoWritersTests
 		Assert.Equal(before[shared].Assessment + outA.Saved + outB.Saved, after[shared].Assessment);
 
 		// Every version bump got its own sequence number (two writers never took the same one).
-		Assert.Equal(seq + 2 * Rounds + outA.Saved + outB.Saved, a.LastSeq());
+		Assert.Equal(seq + 2 * Rounds + outA.Saved + outB.Saved, a.GetListMark().Seq);
 
 		// The shared assessment holds the last successful save, by the writer its version row names: no save was lost.
 		RowVersionRecord sharedRow = Assert.Single(a.ChangesSince(seq), r => r.ObjectID == shared);

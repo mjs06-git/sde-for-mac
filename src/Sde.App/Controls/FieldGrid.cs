@@ -14,35 +14,22 @@ public sealed class FieldGrid : Panel
 {
 	public static readonly StyledProperty<int> ColumnsProperty = AvaloniaProperty.Register<FieldGrid, int>(nameof(Columns), 2);
 
-	public static readonly StyledProperty<double> ColumnSpacingProperty = AvaloniaProperty.Register<FieldGrid, double>(nameof(ColumnSpacing), 20);
-
-	public static readonly StyledProperty<double> RowSpacingProperty = AvaloniaProperty.Register<FieldGrid, double>(nameof(RowSpacing), 14);
-
 	public static readonly StyledProperty<double> MinColumnWidthProperty = AvaloniaProperty.Register<FieldGrid, double>(nameof(MinColumnWidth), 220);
+
+	private const double ColumnSpacing = 20;
+	private const double RowSpacing = 14;
 
 	private int _columns = 2;
 
 	static FieldGrid()
 	{
-		AffectsMeasure<FieldGrid>(ColumnsProperty, ColumnSpacingProperty, RowSpacingProperty, MinColumnWidthProperty);
+		AffectsMeasure<FieldGrid>(ColumnsProperty, MinColumnWidthProperty);
 	}
 
 	public int Columns
 	{
 		get => GetValue(ColumnsProperty);
 		set => SetValue(ColumnsProperty, value);
-	}
-
-	public double ColumnSpacing
-	{
-		get => GetValue(ColumnSpacingProperty);
-		set => SetValue(ColumnSpacingProperty, value);
-	}
-
-	public double RowSpacing
-	{
-		get => GetValue(RowSpacingProperty);
-		set => SetValue(RowSpacingProperty, value);
 	}
 
 	/// <summary>The narrowest a column may be before the grid drops to fewer columns.</summary>

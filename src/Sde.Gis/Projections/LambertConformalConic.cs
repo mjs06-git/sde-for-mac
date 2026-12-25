@@ -43,7 +43,6 @@ public sealed class LambertConformalConic : MapProjection
 	/// The two standard parallel variant (EPSG 9802). When the parallels are equal the cone touches at that latitude
 	/// (n = sin φ1). <paramref name="scaleFactor"/> is 1 except in rare ESRI definitions that scale the whole grid.
 	/// </summary>
-	/// <param name="ellipsoid">The ellipsoid.</param>
 	/// <param name="latitudeOfFalseOrigin">φF, degrees.</param>
 	/// <param name="longitudeOfFalseOrigin">λF, degrees.</param>
 	/// <param name="standardParallel1">φ1, degrees.</param>
@@ -81,7 +80,6 @@ public sealed class LambertConformalConic : MapProjection
 	}
 
 	/// <summary>The one standard parallel variant (EPSG 9801), with the natural origin on the standard parallel.</summary>
-	/// <param name="ellipsoid">The ellipsoid.</param>
 	/// <param name="latitudeOfOrigin">φO, degrees.</param>
 	/// <param name="longitudeOfOrigin">λO, degrees.</param>
 	/// <param name="scaleFactor">kO.</param>

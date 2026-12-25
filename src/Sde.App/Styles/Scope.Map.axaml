@@ -5,8 +5,16 @@
     Styles that only ever apply inside the Map page, so they are included there rather than in App.axaml. Avalonia tries
     every app-wide style on every new control, so keeping these out of App.axaml keeps the Structures table and the map
     quick to draw. Put a style here only when its classes are used nowhere else.
+    The map fills the content panel edge to edge; its controls float over it as white cards:
+      Border.mapFloat (a floating white card with the card shadow) with RadioButton.mapTool (the tool palette, one
+      icon per mode), Button.mapTool (zoom and show all), Border.mapBar (the mode's options at the top, and the
+      selection bar at the bottom), Border.mapLegend (the legend card in the lower left);
+      Border.mapDrawer (the attribute table, a card along the bottom with Border.drawerGrip and a
+      c:ResizeHandle.drawerEdge that drags its height);
+      the inspector beside the map: Border.mapPane (its column of cards) and TextBlock.legendTitle;
+      Border.legendRamp (the heat map's colour ramp) and Ellipse.legendDot / Border.legendSwatch.
+    Colours are tokens (Tokens.axaml, "Map page"); nothing here is a literal colour.
   -->
-  <!-- From Styles/Map.axaml -->
   <!-- A floating card over the map -->
   <Style Selector="Border.mapFloat">
     <Setter Property="Background" Value="{DynamicResource BgSurface}" />

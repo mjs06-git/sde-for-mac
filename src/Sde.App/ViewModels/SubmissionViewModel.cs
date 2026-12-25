@@ -60,13 +60,6 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 	/// <summary>Leave out owner details: shared with the Excel export, the lists and the reports.</summary>
 	public Sde.App.Services.ExportPrivacy Privacy => app.ExportPrivacy;
 
-	/// <summary>The labels of the five extra options, for the panel's check boxes (sentence case, as the app's check boxes are).</summary>
-	public const string LettersLabel = "Owner letters";
-	public const string DocumentsLabel = "Documents kept with the structures";
-	public const string ComplianceReportLabel = "Compliance report";
-	public const string EventSummaryLabel = "Event summary";
-	public const string CaseFilesLabel = "Case files";
-
 	/// <summary>What the last folder written could not include (a letter or document whose file is missing), one line each; shown in the sheet after a run.</summary>
 	public System.Collections.ObjectModel.ObservableCollection<string> Warnings { get; } = new();
 

@@ -65,10 +65,7 @@ public sealed class ResizeHandle : Thumb
 	/// <summary>Moves the edge by <paramref name="dx"/> pixels (positive is to the right, or down for a vertical handle).</summary>
 	public void Drag(double dx)
 	{
-		if (dx != 0)
-		{
-			Value += GrowsRight ? dx : -dx;
-		}
+		Value += GrowsRight ? dx : -dx;
 	}
 
 	protected override void OnPointerPressed(PointerPressedEventArgs e)

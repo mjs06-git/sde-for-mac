@@ -63,9 +63,9 @@ public sealed class PaletteItem
 		return Math.Max(FuzzyMatch.Score(query, Title), other >= FuzzyMatch.WordStart ? other / 2 : 0);
 	}
 
-	/// <summary>True when every word of <paramref name="words"/> appears in the title, detail or keywords.</summary>
 	private string _text;
 
+	/// <summary>True when every word of <paramref name="words"/> appears in the title, detail or keywords.</summary>
 	public bool Matches(IReadOnlyList<string> words)
 	{
 		if (words.Count == 0)

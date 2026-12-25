@@ -22,9 +22,9 @@
               <Border Classes="sheetTableRow">
                 <Grid ColumnDefinitions="140,140,*">
                   <NumericUpDown Value="{Binding Year}" Minimum="1900" Maximum="2200" Increment="1" FormatString="0" Width="120" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="{Binding YearName}" />
+                                 AutomationProperties.Name="Damage year" />
                   <NumericUpDown Grid.Column="1" Value="{Binding Factor}" Minimum="0.01" Maximum="100" Increment="0.01" FormatString="0.00" Width="120" HorizontalAlignment="Left"
-                                 AutomationProperties.Name="{Binding FactorName}" />
+                                 AutomationProperties.Name="Tax factor for the year" />
                   <Button Grid.Column="2" Classes="link danger" Content="Remove" HorizontalAlignment="Right" VerticalAlignment="Center"
                           Command="{Binding $parent[ItemsControl].((sh:TaxFactorsSheetViewModel)DataContext).RemoveYearCommand}" CommandParameter="{Binding}"
                           AutomationProperties.Name="Remove this year" />

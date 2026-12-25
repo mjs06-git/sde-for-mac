@@ -113,7 +113,7 @@ public sealed partial class SelectByAttributeSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial bool AddToSelection { get; set; }
 
-	/// <summary>"12 of 30 match", or why the conditions can't be used.</summary>
+	/// <summary>Why the conditions can't be used.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasProblem))]
 	public partial string Problem { get; set; }

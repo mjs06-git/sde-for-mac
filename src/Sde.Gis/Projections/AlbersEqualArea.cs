@@ -7,14 +7,10 @@ namespace Sde.Gis.Projections;
 public sealed class AlbersEqualArea : MapProjection
 {
 	private readonly double _lon0;
-	private readonly double _a;
 	private readonly double _e;
-	private readonly double _e2;
 	private readonly double _n;
 	private readonly double _c;
-	private readonly double _rho0;
 	private readonly double _fe;
-	private readonly double _fn;
 	private readonly double _qPole;
 	private readonly double _aOverN;
 	private readonly double _invN;
@@ -29,7 +25,6 @@ public sealed class AlbersEqualArea : MapProjection
 	private readonly double _b4;
 	private readonly double _b6;
 
-	/// <param name="ellipsoid">The ellipsoid.</param>
 	/// <param name="latitudeOfOrigin">φO, the latitude of the false origin, degrees.</param>
 	/// <param name="longitudeOfOrigin">λO, degrees.</param>
 	/// <param name="standardParallel1">φ1, degrees.</param>
@@ -45,14 +40,13 @@ public sealed class AlbersEqualArea : MapProjection
 			throw new ArgumentException("The Albers latitudes must lie between -90 and 90 degrees.");
 		}
 		_lon0 = longitudeOfOrigin * DegToRad;
-		_a = ellipsoid.SemiMajorAxis;
+		double a = ellipsoid.SemiMajorAxis;
 		_e = ellipsoid.Eccentricity;
-		_e2 = ellipsoid.EccentricitySquared;
-		_oneMinusE2 = 1.0 - _e2;
+		double e2 = ellipsoid.EccentricitySquared;
+		_oneMinusE2 = 1.0 - e2;
 		_invOneMinusE2 = 1.0 / _oneMinusE2;
 		_inv2E = _e < 1e-12 ? 0.0 : 1.0 / (2.0 * _e);
 		_fe = falseEasting;
-		_fn = falseNorthing;
 		double phi1 = standardParallel1 * DegToRad;
 		double phi2 = standardParallel2 * DegToRad;
 		double m1 = M(phi1);
@@ -72,17 +66,17 @@ public sealed class AlbersEqualArea : MapProjection
 			throw new ArgumentException("The Albers standard parallels define a degenerate cone.");
 		}
 		_c = m1 * m1 + _n * a1;
-		_aOverN = _a / _n;
+		_aOverN = a / _n;
 		_invN = 1.0 / _n;
-		_nOverASq = _n / (_a * _a);
-		_rho0 = _aOverN * Math.Sqrt(_c - _n * Alpha(latitudeOfOrigin * DegToRad));
-		_fnPlusRho0 = _fn + _rho0;
+		_nOverASq = _n / (a * a);
+		double rho0 = _aOverN * Math.Sqrt(_c - _n * Alpha(latitudeOfOrigin * DegToRad));
+		_fnPlusRho0 = falseNorthing + rho0;
 		_sign = _n < 0 ? -1.0 : 1.0;
 		_qPole = _e < 1e-12 ? 2.0 : 1.0 - _oneMinusE2 * _inv2E * Math.Log((1.0 - _e) / (1.0 + _e));
 		_invQPole = 1.0 / _qPole;
-		double e4 = _e2 * _e2;
-		double e6 = e4 * _e2;
-		_b2 = _e2 / 3.0 + 31.0 * e4 / 180.0 + 517.0 * e6 / 5040.0;
+		double e4 = e2 * e2;
+		double e6 = e4 * e2;
+		_b2 = e2 / 3.0 + 31.0 * e4 / 180.0 + 517.0 * e6 / 5040.0;
 		_b4 = 23.0 * e4 / 360.0 + 251.0 * e6 / 3780.0;
 		_b6 = 761.0 * e6 / 45360.0;
 	}

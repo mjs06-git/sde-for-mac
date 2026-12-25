@@ -10,15 +10,6 @@ namespace Sde.App.ViewModels;
 /// </summary>
 public sealed class RangeObservableCollection<T> : ObservableCollection<T>
 {
-	public RangeObservableCollection()
-	{
-	}
-
-	public RangeObservableCollection(IEnumerable<T> items)
-		: base(items)
-	{
-	}
-
 	/// <summary>Replaces the collection's contents and raises a single Reset notification.</summary>
 	public void ReplaceAll(IEnumerable<T> items)
 	{

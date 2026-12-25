@@ -22,7 +22,6 @@ public static class ResultExplainer
 	{
 		List<string> steps = new List<string>();
 
-		// 1. Replacement cost.
 		TraceStep baseCost = result.Step(TraceStepKind.BaseCost);
 		(decimal? perSqFt, decimal? squareFeet, decimal? geographic) = (baseCost.Inputs[0].Value, baseCost.Inputs[1].Value, baseCost.Inputs[2].Value);
 		if (baseCost.Value is decimal bc && bc != 0m)
@@ -41,7 +40,6 @@ public static class ResultExplainer
 		}
 		steps.Add($"Total replacement cost: {Money(baseCost.Value ?? 0m)} + {Money(result.TotalAdjustments ?? 0m)} = {Money(result.TotalReplacementCost)}.");
 
-		// 2. Depreciation and actual cash value.
 		if (result.Step(TraceStepKind.ActualCashValue).Inputs[1].Value is decimal dep && dep != 0m)
 		{
 			string why = a.DepreciationRatingID == LookupIds.DepreciationOther
@@ -54,11 +52,9 @@ public static class ResultExplainer
 			steps.Add($"No depreciation is entered, so the actual cash value equals the replacement cost: {Money(result.ComputedActualCashValue)}.");
 		}
 
-		// 3. Damage by element.
 		int damaged = result.Elements.Count(e => e.PercentDamaged != 0m);
 		steps.Add($"Damage by element: each element is a fixed share of the replacement cost (FEMA's tables for this kind of building), times the % damaged the inspector entered. {damaged} of {result.Elements.Length} elements have damage; total estimated damage: {Money(result.ComputedDamages)}.");
 
-		// 4. The two amounts and the percentage.
 		string valueBasis = reference.LookupName(a.ValueOfBuildingID) ?? "No building value basis chosen";
 		string repairBasis = reference.LookupName(a.CostOfRepairsID) ?? "No repair cost basis chosen";
 		TraceStep tax = result.Step(TraceStepKind.AdjustedTaxValue);

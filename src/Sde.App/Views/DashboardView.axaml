@@ -69,7 +69,6 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- In the window's toolbar: the exports -->
   <v:PageChrome.Toolbar>
     <StackPanel Classes="pageToolbar">
       <Button Content="What If…" Command="{Binding WhatIfCommand}" IsEnabled="{Binding HasAnything}"

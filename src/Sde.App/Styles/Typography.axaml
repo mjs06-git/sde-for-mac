@@ -2,23 +2,16 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!--
     Text classes. Views set sizes and weights only through these (or the FontSize* tokens), never with numbers.
-      Roles:   h1 (22 bold, page titles), h2 (17 bold, step and section titles), h3 (13 semibold, group titles),
-               title (15 semibold), kpi (22 semibold, tabular), display (26 semibold, tabular), eyebrow (11 semibold label),
+      Roles:   h2 (18 bold, step and section titles), h3 (13 semibold, group titles),
+               title (15 semibold), display (30 semibold, tabular), eyebrow (11 semibold label),
                secondary (13, TextSecondary), muted (12, TextTertiary), caption (11, TextTertiary)
-      Sizes:   xs 11, sm 12, md 13, lg 15, xl 17, xxl 22
+      Sizes:   xs 11, sm 12, lg 15, xl 18
       Weights: medium, semibold, bold
       Numbers: money (tabular, right-aligned), num (tabular)
     The weight classes also work on buttons and other controls (they set TextElement.FontWeight).
   -->
 
-  <!-- Roles. h1 is a level 1 heading for VoiceOver (heading rotor), h2 and h3 are level 2; set here so no view repeats it. -->
-  <Style Selector="TextBlock.h1">
-    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
-    <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-  </Style>
+  <!-- Roles. h2 and h3 are level 2 headings for VoiceOver (heading rotor); set here so no view repeats it. -->
   <Style Selector="TextBlock.h2">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="AutomationProperties.ControlTypeOverride" Value="Header" />
@@ -37,11 +30,6 @@
     <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-  </Style>
-  <Style Selector=":is(TextBlock).kpi">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
   <Style Selector=":is(TextBlock).display">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeDisplay}" />
@@ -72,17 +60,11 @@
   <Style Selector=":is(TextBlock).sm">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
   </Style>
-  <Style Selector=":is(TextBlock).md">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}" />
-  </Style>
   <Style Selector=":is(TextBlock).lg">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeSubheadline}" />
   </Style>
   <Style Selector=":is(TextBlock).xl">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeTitle}" />
-  </Style>
-  <Style Selector=":is(TextBlock).xxl">
-    <Setter Property="FontSize" Value="{DynamicResource FontSizeLargeTitle}" />
   </Style>
 
   <!-- Weights (on any element: TextBlock, Button, CheckBox…) -->

@@ -504,7 +504,7 @@ public class MapAnalysisLayersTests
 			ui.Snapshot("56q-map-water-surface");
 
 			// Another database: the marks go, and so does the surface.
-			ui.Services.HighWaterMarks.Clear();
+			ui.Services.HighWaterMarks.Set(null, null);
 			Analyse(ui, view);
 			Assert.False(map.CanShowWaterSurface);
 			Assert.False(view.Map.HasRaster(MapAnalysis.SurfaceKey));
