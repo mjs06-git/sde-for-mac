@@ -18,6 +18,9 @@ internal static class ListReports
 	private const double PhotoWidth = 1.95;
 	private const double PhotoHeight = 1.3;
 
+	/// <summary>Long edge in pixels of the photos in both lists: about 300 dpi at <see cref="PhotoWidth"/>.</summary>
+	public const int PhotoEdge = 600;
+
 	private sealed record Group(string Key, string Name, List<List<AssessmentView>> Properties);
 
 	public static void BuildPercentDamaged(Document doc, IReadOnlyList<AssessmentView> items, PhotoLibrary photos, bool includePhotos, DateTime printed)

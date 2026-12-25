@@ -40,16 +40,18 @@ public sealed partial class ReviewViewModel
 	[RelayCommand]
 	private void NextUnreviewed()
 	{
-		if (_stale || (Rows.Count == 0 && !IsActive))
+		// The statuses as stored now: the rows' may be older than a review just marked. Reload would also rerun the checks.
+		Dictionary<Guid, AssessmentStatus> statuses = _app.Store.ActiveAssessmentStatuses();
+		// While the page reads again its rows will do, unless an assessment in scope isn't among them yet.
+		bool missing = IsLoading && statuses.Keys.Where(id => _app.Scope.Includes(id)).Except(_all.Select(r => r.AssessmentID)).Any();
+		if (_stale || missing || (Rows.Count == 0 && !IsActive))
 		{
 			Reload();
 		}
 		Guid? current = _main.Editor?.Assessment?.AssessmentID ?? Selected?.AssessmentID;
 		int at = current is Guid id ? Rows.ToList().FindIndex(r => r.AssessmentID == id) : -1;
-		// The statuses as stored now: the rows' may be older than a review just marked. Reload would also rerun the checks.
-		Dictionary<Guid, AssessmentStatus> statuses = _app.Store.ActiveAssessmentStatuses();
 		ReviewRowViewModel next = Rows.Skip(at + 1).Concat(Rows.Take(Math.Max(at, 0)))
-			.FirstOrDefault(r => statuses.TryGetValue(r.AssessmentID, out AssessmentStatus status) && status is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current);
+			.FirstOrDefault(r => statuses.TryGetValue(r.AssessmentID, out AssessmentStatus status) && status is AssessmentStatus.Draft or AssessmentStatus.Appeal && r.AssessmentID != current && _app.Scope.Includes(r.AssessmentID));
 		if (next == null)
 		{
 			_app.Dialogs.Notify("Nothing else to review", "No other assessment in the queue is waiting for review.");
@@ -87,17 +89,17 @@ public sealed partial class ReviewViewModel
 		{
 			return;
 		}
-		QaDismissalRecord dismissal;
+		QaDismissalRecord dismissal = null;
 		try
 		{
-			dismissal = _app.Store.DismissQaFinding(finding.Finding, reason);
+			_app.Quality.WriteDismissal(() => dismissal = _app.Store.DismissQaFinding(finding.Finding, reason));
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			_app.Errors.Show("Couldn't set the check aside", ex);
 			return;
 		}
-		Reload();
+		ReloadAfterDismissal();
 		_app.Dialogs.Notify("Check set aside", $"{finding.Rule?.Title ?? finding.Finding.RuleId}: {finding.Address}.", "Undo",
 			() => BringBackDismissal(dismissal.RuleId, dismissal.ObjectID, dismissal.Detail));
 	}
@@ -116,14 +118,27 @@ public sealed partial class ReviewViewModel
 	{
 		try
 		{
-			_app.Store.RemoveQaDismissal(ruleId, objectId, detail);
+			_app.Quality.WriteDismissal(() => _app.Store.RemoveQaDismissal(ruleId, objectId, detail));
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			_app.Errors.Show("Couldn't bring the check back", ex);
 			return;
 		}
-		Reload();
+		ReloadAfterDismissal();
+	}
+
+	/// <summary>At once from the kept result, or in the background when the checks have to run.</summary>
+	private void ReloadAfterDismissal()
+	{
+		if (_app.Quality.IsCurrent)
+		{
+			Reload();
+		}
+		else
+		{
+			_ = ReloadAsync();
+		}
 	}
 
 	/// <summary>
@@ -142,12 +157,19 @@ public sealed partial class ReviewViewModel
 		{
 			return;
 		}
-		List<ReviewRowViewModel> change = targets.Where(r => r.StatusValue is AssessmentStatus.Draft or AssessmentStatus.Appeal).ToList();
-		int locked = targets.Count(r => r.IsLocked);
-		int already = targets.Count(r => r.StatusValue == AssessmentStatus.Reviewed);
+		// The statuses as stored now: the rows' are older while the page reads again after a change.
+		Dictionary<Guid, AssessmentStatus> statuses = _app.Store.ActiveAssessmentStatuses();
+		AssessmentStatus StatusOf(ReviewRowViewModel r) => statuses.GetValueOrDefault(r.AssessmentID, r.StatusValue);
+		List<ReviewRowViewModel> change = targets.Where(r => StatusOf(r) is AssessmentStatus.Draft or AssessmentStatus.Appeal).ToList();
+		List<Guid> reviewed = targets.Where(r => StatusOf(r) == AssessmentStatus.Reviewed).Select(r => r.AssessmentID).ToList();
+		int locked = targets.Count(r => AssessmentStatuses.IsLocked(StatusOf(r)));
+		int already = reviewed.Count;
 		List<string> problems = new();
 		int marked = 0;
 		ClearChecked();
+		// A sampled assessment that already is Reviewed gets no new status, so its second review is recorded here (first,
+		// so the read that follows the new statuses covers it).
+		bool sampled = already > 0 && _app.Store.MarkSamplesReviewed(reviewed) > 0;
 		if (change.Count > 0)
 		{
 			_app.Writes.Write(change.Select(r => r.AssessmentID).ToList(), () =>
@@ -167,10 +189,9 @@ public sealed partial class ReviewViewModel
 				return marked;
 			});
 		}
-		// A sampled assessment that already is Reviewed gets no new status, so its second review is recorded here.
-		if (_app.Store.MarkSamplesReviewed(targets.Where(r => r.StatusValue == AssessmentStatus.Reviewed).Select(r => r.AssessmentID).ToList()) > 0)
+		else if (sampled)
 		{
-			Reload();
+			ShowSamples(_app.Store.GetReviewSamples());
 		}
 		List<string> parts = new() { marked == 1 ? "Marked 1 assessment reviewed." : $"Marked {marked:N0} assessments reviewed." };
 		if (already > 0)
@@ -216,10 +237,15 @@ public sealed partial class ReviewViewModel
 			_app.Errors.Show("Couldn't pick the sample", ex);
 			return;
 		}
-		Reload();
-		if (picked.Count > 0)
+		// Picking changes no assessment and no finding, so only the sample is read again.
+		ShowSamples(_app.Store.GetReviewSamples());
+		if (SampleOnly)
 		{
-			SampleOnly = true;
+			FillRows();
+		}
+		else
+		{
+			SampleOnly = picked.Count > 0;
 		}
 		_app.Dialogs.Notify("Sample picked", picked.Count == 0 ? "There was nothing to pick." : $"{picked.Count:N0} assessment{(picked.Count == 1 ? "" : "s")} picked for second review. The Sample filter lists them.");
 	}
@@ -245,7 +271,7 @@ public sealed partial class ReviewViewModel
 		catch (ArgumentException ex)
 		{
 			_app.Dialogs.Notify("Not found", ex.Message, isError: true);
-			Reload();
+			_ = ReloadAsync();
 			return;
 		}
 		if (await _app.Sheets.ShowAsync<MergePropertiesResult>(sheet) is not MergePropertiesResult result)
@@ -255,7 +281,7 @@ public sealed partial class ReviewViewModel
 		LastMergeBatchId = result.BatchId;
 		string kept = sheet.Keep.Address;
 		string merged = sheet.Other.Address;
-		AfterChange();
+		_app.RaiseDataChanged();
 		ListUndoEntry entry = new("Merge", () =>
 		{
 			_app.Store.UndoMerge(result.BatchId);
@@ -263,7 +289,7 @@ public sealed partial class ReviewViewModel
 			{
 				LastMergeBatchId = null;
 			}
-			AfterChange();
+			_app.RaiseDataChanged();
 			return "Both structures are back as they were.";
 		}, null);
 		_app.ListUndo.Push(entry);
@@ -296,18 +322,8 @@ public sealed partial class ReviewViewModel
 		{
 			LastMergeBatchId = null;
 		}
-		AfterChange();
-		_app.Dialogs.Notify("Merge undone", "Both structures are back as they were.");
-	}
-
-	/// <summary>Something changed the structures: every list and the sidebar's counts read again (this page too, if it isn't showing).</summary>
-	private void AfterChange()
-	{
 		_app.RaiseDataChanged();
-		if (!IsActive)
-		{
-			Reload();
-		}
+		_app.Dialogs.Notify("Merge undone", "Both structures are back as they were.");
 	}
 
 	// ───────────── Checks that could not run ─────────────
@@ -331,13 +347,13 @@ public sealed partial class ReviewViewModel
 			if (await _app.Sheets.ShowAsync(new DepthSheetViewModel(_app, ids)) is DepthApplyResult result)
 			{
 				_app.Dialogs.Notify("Flood depths saved", result.Changed == 1 ? "1 assessment changed." : $"{result.Changed:N0} assessments changed.");
-				AfterChange();
+				_app.RaiseDataChanged();
 			}
 			// Marks kept with the event in the sheet turn the check on, whether or not depths were saved.
-			Reload();
+			await ReloadAsync();
 			return;
 		}
 		await _main.Structures.LookUpFloodDataFor(ids);
-		Reload();
+		await ReloadAsync();
 	}
 }
