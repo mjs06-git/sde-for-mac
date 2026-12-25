@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using SkiaSharp;
+using Sde.App.Services;
 using Sde.Core.Assessments;
 using Sde.Core.Depth;
 using Sde.Gis.Analysis;
@@ -270,22 +271,6 @@ public static class MapAnalysis
 		Color f = fill is ISolidColorBrush s ? s.Color : MapColors.Missing;
 		Color l = lightInk is ISolidColorBrush ls ? ls.Color : MapColors.MissingLightInk;
 		Color d = darkInk is ISolidColorBrush ds ? ds.Color : MapColors.MissingDarkInk;
-		return Contrast(f, l) >= Contrast(f, d) ? lightInk : darkInk;
-	}
-
-	/// <summary>The WCAG contrast ratio of two colours (1 to 21).</summary>
-	public static double Contrast(Color a, Color b)
-	{
-		double la = Luminance(a);
-		double lb = Luminance(b);
-		return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
-	}
-
-	private static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
-
-	private static double Channel(byte v)
-	{
-		double s = v / 255.0;
-		return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+		return SystemAccent.Ratio(f, l) >= SystemAccent.Ratio(f, d) ? lightInk : darkInk;
 	}
 }

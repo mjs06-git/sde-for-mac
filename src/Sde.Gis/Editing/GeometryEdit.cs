@@ -1,4 +1,5 @@
 using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Utilities;
 
 namespace Sde.Gis.Editing;
 
@@ -345,9 +346,7 @@ public static class GeometryEdit
 	public static Geometry Translate(Geometry geometry, double dx, double dy)
 	{
 		ArgumentNullException.ThrowIfNull(geometry);
-		Geometry copy = geometry.Copy();
-		copy.Apply(new Shift(dx, dy));
-		return copy;
+		return AffineTransformation.TranslationInstance(dx, dy).Transform(geometry);
 	}
 
 	/// <summary>
@@ -476,20 +475,6 @@ public static class GeometryEdit
 						p.Skip(1).Select(h => factory.CreateLinearRing(Close(h))).ToArray())).ToArray();
 					return Multi ? factory.CreateMultiPolygon(polygons) : polygons[0];
 			}
-		}
-	}
-
-	/// <summary>Adds an offset to every coordinate.</summary>
-	private sealed class Shift(double dx, double dy) : ICoordinateSequenceFilter
-	{
-		public bool Done => false;
-
-		public bool GeometryChanged => true;
-
-		public void Filter(CoordinateSequence seq, int i)
-		{
-			seq.SetX(i, seq.GetX(i) + dx);
-			seq.SetY(i, seq.GetY(i) + dy);
 		}
 	}
 }

@@ -169,7 +169,7 @@ public static class EventArchive
 			DeleteDatabaseFiles(partial);
 			foreach (string f in created)
 			{
-				TryDelete(f);
+				DatabaseFiles.TryDelete(f);
 			}
 			throw;
 		}
@@ -371,21 +371,7 @@ public static class EventArchive
 	{
 		foreach (string f in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
 		{
-			TryDelete(f);
-		}
-	}
-
-	private static void TryDelete(string path)
-	{
-		try
-		{
-			if (File.Exists(path))
-			{
-				File.Delete(path);
-			}
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
+			DatabaseFiles.TryDelete(f);
 		}
 	}
 }

@@ -104,9 +104,6 @@ public static class AiAssistantSettings
 	/// <summary>The per-database setting (MacSetting, JSON true or false) that lets AI assistants edit. Off when missing.</summary>
 	public const string AllowEditsKey = "Mcp.AllowEdits";
 
-	/// <summary>The history field a status change is recorded under (see <see cref="SdeStore.SetStatus(Guid, AssessmentStatus, string, SaveContext)"/>).</summary>
-	internal const string StatusField = "Status";
-
 	/// <summary>True when AI assistants may edit this database. The server reads it again on every edit call.</summary>
 	public static bool AllowEdits(SdeStore store) => store.GetSetting(AllowEditsKey, false);
 
@@ -148,13 +145,13 @@ public static class AiAssistantSettings
 			}
 			else
 			{
-				List<string> labels = list.Select(r => r.Field == StatusField ? "Status: " + r.NewValue : r.Label).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct().ToList();
+				List<string> labels = list.Select(r => r.Field == EditHistoryReading.StatusField ? "Status: " + r.NewValue : r.Label).Where(l => !string.IsNullOrWhiteSpace(l)).Distinct().ToList();
 				string what = labels.Count <= 4 ? string.Join(", ", labels) : string.Join(", ", labels.Take(3)) + $" and {labels.Count - 3} more";
 				string where = assessments.Count > 1
 					? $"{assessments.Count} assessments"
 					: list[0].PropertyID is Guid pid ? Address(store, pid, addresses) : "";
 				summary = string.IsNullOrEmpty(where) ? what : where + ": " + what;
-				kind = list.All(r => r.Field == StatusField) ? AiChangeKinds.Status : AiChangeKinds.Fields;
+				kind = list.All(r => r.Field == EditHistoryReading.StatusField) ? AiChangeKinds.Status : AiChangeKinds.Fields;
 			}
 			batches.Add((new AiChangeBatch(batch.Key, all.Max(r => r.ChangedOn), all[0].ChangedBy, Math.Max(1, list.Count), assessments, summary)
 			{
@@ -219,7 +216,7 @@ public static class AiAssistantSettings
 		List<EditHistoryRecord> rows = store.GetBatch(batchId);
 		int statusChanged = 0;
 		int statusSkipped = 0;
-		foreach (EditHistoryRecord row in rows.Where(r => r.Field == StatusField && r.AssessmentID != null).Reverse())
+		foreach (EditHistoryRecord row in rows.Where(r => r.Field == EditHistoryReading.StatusField && r.AssessmentID != null).Reverse())
 		{
 			Guid id = row.AssessmentID.Value;
 			AssessmentStatus now = store.GetStatus(id).Value;

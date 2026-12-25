@@ -477,7 +477,7 @@ internal static class Kit
 		return t;
 	}
 
-	private static void AddMeta(Paragraph p, string label, string value)
+	internal static void AddMeta(Paragraph p, string label, string value)
 	{
 		if (p.Elements.Count > 0)
 		{

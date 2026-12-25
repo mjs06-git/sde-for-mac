@@ -32,8 +32,8 @@ public static class PhotoFolderMatcher
 	{
 		List<PhotoMatch> matches = new List<PhotoMatch>(photoPaths.Count);
 		// Each structure's keys are worked out once, sorted longest-first so name matching stops as soon as a shorter key can't win.
-		KeyEntry[] recordIds = BuildKeys(candidates, static c => Normalize(c.RecordId));
-		KeyEntry[] parcels = BuildKeys(candidates, static c => Normalize(c.Parcel));
+		KeyEntry[] recordIds = BuildKeys(candidates, static c => SourceFields.Norm(c.RecordId));
+		KeyEntry[] parcels = BuildKeys(candidates, static c => SourceFields.Norm(c.Parcel));
 		KeyEntry[] addresses = BuildKeys(candidates, AddressKey);
 		List<PhotoMatchCandidate> located = new List<PhotoMatchCandidate>(candidates.Count);
 		for (int i = 0; i < candidates.Count; i++)
@@ -67,7 +67,7 @@ public static class PhotoFolderMatcher
 
 	private static PhotoMatch MatchOne(string path, List<PhotoMatchCandidate> located, KeyEntry[] recordIds, KeyEntry[] parcels, KeyEntry[] addresses, double toleranceMeters)
 	{
-		string name = Normalize(Path.GetFileNameWithoutExtension(path));
+		string name = SourceFields.Norm(Path.GetFileNameWithoutExtension(path));
 
 		PhotoMatchCandidate byName = FindByName(name, recordIds);
 		if (byName != null)
@@ -196,27 +196,7 @@ public static class PhotoFolderMatcher
 		{
 			return "";
 		}
-		return Normalize(words[0] + words[1]);
-	}
-
-	/// <summary>Lower case letters and digits only.</summary>
-	private static string Normalize(string text)
-	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return "";
-		}
-		Span<char> buf = text.Length <= 128 ? stackalloc char[text.Length] : new char[text.Length];
-		int n = 0;
-		for (int i = 0; i < text.Length; i++)
-		{
-			char ch = text[i];
-			if (char.IsLetterOrDigit(ch))
-			{
-				buf[n++] = char.ToLowerInvariant(ch);
-			}
-		}
-		return n == 0 ? "" : new string(buf.Slice(0, n));
+		return SourceFields.Norm(words[0] + words[1]);
 	}
 
 	/// <summary>Great-circle distance in meters (haversine).</summary>

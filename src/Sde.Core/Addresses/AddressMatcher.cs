@@ -175,10 +175,6 @@ public sealed class AddressMatcher
 	/// <summary>Matches digits with an optional single trailing ASCII letter ("123", "123a").</summary>
 	private static bool IsHouseNumber(string token)
 	{
-		if (string.IsNullOrEmpty(token))
-		{
-			return false;
-		}
 		int end = token.Length;
 		char last = token[end - 1];
 		if (last is >= 'a' and <= 'z')

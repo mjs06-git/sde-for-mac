@@ -656,30 +656,14 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		DatabaseName = Path.GetFileName(_app.Store.Database.FilePath);
 		(int p, int a) = _app.Store.Counts();
 		CountsText = $"{p} structure{(p == 1 ? "" : "s")} · {a} assessment{(a == 1 ? "" : "s")}";
-		int deleted = 0;
-		try
-		{
-			deleted = _app.Store.CountDeletedItems();
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			AppLog.Write("Couldn't count Recently deleted", ex);
-		}
+		int deleted = Count("Couldn't count Recently deleted", () => _app.Store.CountDeletedItems());
 		// In an event, the count is the event's structures.
 		int structures = _app.Scope.IsAll ? p : Structures.StructureCount;
 		// Review counts the assessments waiting (Draft and Reviewed); Compliance, the open cases past their deadline.
 		int waiting = Count("Couldn't count the assessments waiting for review", () => ReviewViewModel.CountWaiting(_app));
 		int overdue = Count("Couldn't count the overdue compliance cases", () => ComplianceViewModel.CountOverdue(_app));
 		// Agenda counts the overdue cases and those due in the next 14 days (red while any are overdue).
-		(int Overdue, int DueSoon) agenda = (0, 0);
-		try
-		{
-			agenda = AgendaViewModel.CountBadge(_app);
-		}
-		catch (Exception ex) when (ex is not OutOfMemoryException)
-		{
-			AppLog.Write("Couldn't count the agenda", ex);
-		}
+		(int Overdue, int DueSoon) agenda = Count("Couldn't count the agenda", () => AgendaViewModel.CountBadge(_app));
 		foreach (NavItemViewModel item in SidebarItems)
 		{
 			item.Count = item.Page switch
@@ -701,7 +685,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		}
 	}
 
-	private static int Count(string failure, Func<int> count)
+	private static T Count<T>(string failure, Func<T> count)
 	{
 		try
 		{
@@ -710,7 +694,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
 			AppLog.Write(failure, ex);
-			return 0;
+			return default;
 		}
 	}
 

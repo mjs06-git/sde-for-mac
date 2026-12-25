@@ -522,7 +522,7 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 						// One report at a time, so the count never goes back.
 						progress.Report(new JobProgress(done, chosen.Count, "Copying " + row.FileName));
 					}
-					Sde.Interop.Photos.PhotoInfo info = ReadDetails(row.Path);
+					Sde.Interop.Photos.PhotoInfo info = AssessmentEditorViewModel.ReadDetails(row.Path);
 					string stored = PhotoConversion.Compatible(row.Path, temp);
 					AttachmentRecord a;
 					try
@@ -571,18 +571,6 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 	}
 
 	private bool CanAttach() => Rows.Any(r => r.Include && r.CanInclude);
-
-	private static Sde.Interop.Photos.PhotoInfo ReadDetails(string path)
-	{
-		try
-		{
-			return PhotoMetadata.Read(path);
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
-			return new Sde.Interop.Photos.PhotoInfo(null, null, null);
-		}
-	}
 
 	private static void DeleteCopies(SdeStore store, IEnumerable<AttachedPhoto> photos)
 	{

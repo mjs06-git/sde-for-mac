@@ -294,13 +294,9 @@ public sealed partial class DashboardViewModel : ViewModelBase
 		DamageDates = Range(s.DamageStart, s.DamageEnd);
 		InspectionDates = Range(s.InspectionStart, s.InspectionEnd);
 
-		DeterminationClass[] classes =
-		{
-			DeterminationClass.Substantial, DeterminationClass.Close, DeterminationClass.NotSubstantial, DeterminationClass.Undetermined, DeterminationClass.Incomplete,
-		};
 		// The list's Incomplete tile holds the undetermined too, so both of those bars open it.
-		Fill(ByResult, classes.Select(c => (Label(c), s.Count(c), $"{s.Count(c):N0}", new[] { (s.Count(c), "Status" + c + "Dot") })),
-			classes.Select(c => Filtered(f => f.Filter = c switch
+		Fill(ByResult, Classes.Select(c => (Label(c), s.Count(c), $"{s.Count(c):N0}", new[] { (s.Count(c), "Status" + c + "Dot") })),
+			Classes.Select(c => Filtered(f => f.Filter = c switch
 			{
 				DeterminationClass.Substantial => StructureFilter.Substantial,
 				DeterminationClass.Close => StructureFilter.Close,

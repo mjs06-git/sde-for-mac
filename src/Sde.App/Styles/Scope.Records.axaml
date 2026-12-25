@@ -188,10 +188,6 @@
     <Setter Property="Foreground" Value="{DynamicResource DangerFg}" />
   </Style>
 
-  <Style Selector="Button.cardRow c|Icon.danger">
-    <Setter Property="Foreground" Value="{DynamicResource DangerFg}" />
-  </Style>
-
   <Style Selector="TextBlock.groupCount">
     <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
     <Setter Property="FontFeatures" Value="+tnum" />

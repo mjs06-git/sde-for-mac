@@ -429,24 +429,12 @@ public class SheetFooter : ContentControl
 		if (_primary != null)
 		{
 			bool red = IsPrimaryDestructive && !IsDone;
-			SetClass(_primary, "primary", !red);
-			SetClass(_primary, "destructive", red);
+			_primary.Classes.Set("primary", !red);
+			_primary.Classes.Set("destructive", red);
 		}
 		if (_leading != null)
 		{
-			SetClass(_leading, "destructive", IsLeadingDestructive);
-		}
-	}
-
-	private static void SetClass(Control control, string name, bool on)
-	{
-		if (on && !control.Classes.Contains(name))
-		{
-			control.Classes.Add(name);
-		}
-		else if (!on)
-		{
-			control.Classes.Remove(name);
+			_leading.Classes.Set("destructive", IsLeadingDestructive);
 		}
 	}
 }

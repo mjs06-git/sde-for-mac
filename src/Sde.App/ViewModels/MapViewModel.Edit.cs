@@ -458,12 +458,7 @@ public sealed partial class MapViewModel
 		{
 			LayersFile.ApplyEdits(layer.Record.TableName, _session.ToEdits(), allowLineAndPolygonParts: true);
 		}
-		catch (GisException ex)
-		{
-			_app.Errors.Show("Couldn't save the edits to " + layer.Name, ex);
-			return false;
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+		catch (Exception ex) when (ex is GisException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
 		{
 			_app.Errors.Show("Couldn't save the edits to " + layer.Name, ex);
 			return false;

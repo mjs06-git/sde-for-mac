@@ -141,7 +141,7 @@ public sealed class MacHeartbeat : IDisposable
 				}
 				if (now - other.SeenUtc > Forget)
 				{
-					TryDelete(file);
+					DatabaseFiles.TryDelete(file);
 				}
 				else if (now - other.SeenUtc <= FreshFor && (found == null || other.SeenUtc > found.SeenUtc))
 				{
@@ -168,17 +168,6 @@ public sealed class MacHeartbeat : IDisposable
 		}
 	}
 
-	private static void TryDelete(string file)
-	{
-		try
-		{
-			File.Delete(file);
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
-		}
-	}
-
 	/// <summary>What the warning says about another Mac: its name, who is using it and when it was last seen.</summary>
 	public static string Describe(MacPresence other, DateTime nowUtc)
 	{
@@ -193,5 +182,5 @@ public sealed class MacHeartbeat : IDisposable
 		$"{Describe(other, nowUtc)}, has this database open. Two Macs saving to one database on a shared folder can lose or damage work. Close it there first, or work in a copy.";
 
 	/// <summary>Removes this Mac's heartbeat (a clean close).</summary>
-	public void Dispose() => TryDelete(_file);
+	public void Dispose() => DatabaseFiles.TryDelete(_file);
 }

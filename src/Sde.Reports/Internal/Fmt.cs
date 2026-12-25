@@ -106,11 +106,6 @@ internal static class Fmt
 		{
 			return null;
 		}
-		ReadOnlySpan<char> span = s.AsSpan().Trim();
-		if (span.IndexOf('$') < 0 && span.IndexOf(',') < 0)
-		{
-			return decimal.TryParse(span, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal direct) ? direct : null;
-		}
 		return decimal.TryParse(s.Replace("$", "").Replace(",", "").Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal d) ? d : null;
 	}
 }

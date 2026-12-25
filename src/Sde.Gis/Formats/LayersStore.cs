@@ -264,20 +264,13 @@ public sealed class LayersStore
 		ArgumentNullException.ThrowIfNull(bbox);
 		using SqliteConnection c = Connect();
 		GeoPackageTableInfo info = Require(c, table);
-		FeatureLayer layer;
-		if (GeoPackageDb.HasSpatialIndex(c, null, info.Name, info.GeometryColumn))
-		{
-			layer = GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84,
+		FeatureLayer layer = GeoPackageDb.HasSpatialIndex(c, null, info.Name, info.GeometryColumn)
+			? GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84,
 				"r.minx <= $maxx AND r.maxx >= $minx AND r.miny <= $maxy AND r.maxy >= $miny", joinRtree: true,
-				("$minx", bbox.MinX), ("$maxx", bbox.MaxX), ("$miny", bbox.MinY), ("$maxy", bbox.MaxY));
-			// The index stores 32-bit floats rounded outward, so drop the near misses.
-			layer.Features.RemoveAll(f => f.Geometry == null || !f.Geometry.EnvelopeInternal.Intersects(bbox));
-		}
-		else
-		{
-			layer = GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84);
-			layer.Features.RemoveAll(f => f.Geometry == null || !f.Geometry.EnvelopeInternal.Intersects(bbox));
-		}
+				("$minx", bbox.MinX), ("$maxx", bbox.MaxX), ("$miny", bbox.MinY), ("$maxy", bbox.MaxY))
+			: GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84);
+		// The index stores 32-bit floats rounded outward, so drop the near misses.
+		layer.Features.RemoveAll(f => f.Geometry == null || !f.Geometry.EnvelopeInternal.Intersects(bbox));
 		return ReadCuts(c, info.Name, layer);
 	}
 

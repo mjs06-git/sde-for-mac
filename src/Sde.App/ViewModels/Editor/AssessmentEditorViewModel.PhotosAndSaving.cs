@@ -79,12 +79,7 @@ public sealed partial class AssessmentEditorViewModel
 	/// </summary>
 	private async Task MarkUpPhotoAsync(PhotoViewModel photo)
 	{
-		if (IsDraft)
-		{
-			_dirty = true;
-		}
-		Save();
-		if (IsDraft || SaveState != "Saved")
+		if (!SaveForStructure())
 		{
 			return;
 		}

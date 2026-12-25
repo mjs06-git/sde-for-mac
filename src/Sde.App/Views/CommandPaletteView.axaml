@@ -16,7 +16,7 @@
         <TextBox Grid.Column="1" Name="PaletteBox" Classes="bare" Text="{Binding Query}" PlaceholderText="Search structures, pages, settings and help"
                  AutomationProperties.Name="Search structures, pages, settings and help" />
       </Grid>
-      <Border DockPanel.Dock="Top" Classes="divider" />
+      <Border DockPanel.Dock="Top" Classes="hairline" />
       <Border DockPanel.Dock="Bottom" Classes="paletteFooter">
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space16}">
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space6}">

@@ -197,15 +197,7 @@ public sealed class ArcGisRestClient
 					}
 				}
 				ids.Sort();
-				List<long> missing = new List<long>(ids.Count);
-				for (int i = 0; i < ids.Count; i++)
-				{
-					if (!seen.Contains(ids[i]))
-					{
-						missing.Add(ids[i]);
-					}
-				}
-				StringBuilder idBatch = new StringBuilder();
+				List<long> missing = ids.Where(id => !seen.Contains(id)).ToList();
 				for (int start = 0; start < missing.Count; start += pageSize)
 				{
 					if (download.Requests >= options.MaxPages)
@@ -215,17 +207,7 @@ public sealed class ArcGisRestClient
 					}
 					List<KeyValuePair<string, string>> q = Base();
 					q.RemoveAll(p => p.Key is "where" or "geometry" or "geometryType" or "inSR" or "spatialRel");
-					idBatch.Clear();
-					int end = Math.Min(start + pageSize, missing.Count);
-					for (int i = start; i < end; i++)
-					{
-						if (i > start)
-						{
-							idBatch.Append(',');
-						}
-						idBatch.Append(missing[i].ToString(CultureInfo.InvariantCulture));
-					}
-					q.Add(new("objectIds", idBatch.ToString()));
+					q.Add(new("objectIds", string.Join(",", missing.Skip(start).Take(pageSize).Select(id => id.ToString(CultureInfo.InvariantCulture)))));
 					await PageAsync(queryUrl, q, info, layer, fieldMap, seen, download, ct).ConfigureAwait(false);
 					options.Progress?.Report(layer.Features.Count);
 				}
