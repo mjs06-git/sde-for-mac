@@ -22,6 +22,9 @@ says so.
 - Show map tiles already on disk at once when the connection is bad. SDE downloads newer ones in the background, except
   FEMA's flood zones, which still wait for the new tile
   ([#165](https://github.com/mjs06-git/sde-for-mac/pull/165)).
+- Set FEMA's Team name on structures a team already has when Assign to Team is asked to set it. The `assign_to_team`
+  tool no longer refuses a call over a structure whose Team name it would not change
+  ([#170](https://github.com/mjs06-git/sde-for-mac/pull/170)).
 - Find backups made before upgrading an older database, and restore backups over damaged database or map files.
   Database moves carry saved map edits with them
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
