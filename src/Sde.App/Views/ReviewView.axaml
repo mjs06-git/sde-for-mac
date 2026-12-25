@@ -269,7 +269,11 @@
                         <TextBlock Grid.Column="2" Classes="groupCount" Text="{Binding CountText}" />
                       </Grid>
                       <TextBlock Classes="rowDetail" Text="{Binding NoDismissNote}" IsVisible="{Binding HasNoDismissNote}" Margin="20,0,20,10" />
-                      <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource FindingRow}" />
+                      <ItemsControl ItemsSource="{Binding Shown}" ItemTemplate="{StaticResource FindingRow}" />
+                      <Border Classes="cardRow" IsVisible="{Binding HasMore}">
+                        <Button Classes="link" Content="{Binding ShowMoreText}" VerticalAlignment="Center"
+                                Click="OnShowMoreClick" Command="{Binding ShowMoreCommand}" AutomationProperties.Name="{Binding AccessibleShowMore}" />
+                      </Border>
                     </StackPanel>
                   </Border>
                 </DataTemplate>

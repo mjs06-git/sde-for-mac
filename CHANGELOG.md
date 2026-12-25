@@ -8,6 +8,9 @@ says so.
 
 - Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
   ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
+- Open the Review page's Checks tab without freezing. A check with many findings shows the first 50, and **Show 100
+  More** adds the next ones
+  ([#160](https://github.com/mjs06-git/sde-for-mac/pull/160)).
 - Save each event archive in its own folder. Archives keep the selected event's assignments, and storage cleanup
   protects photos and documents still in use by another database in the same folder
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143)).

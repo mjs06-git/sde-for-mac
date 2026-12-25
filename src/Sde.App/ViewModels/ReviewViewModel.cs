@@ -235,11 +235,40 @@ public sealed class QaFindingViewModel(QaFinding finding, string address)
 }
 
 /// <summary>The findings of one quality check, under its title, severity and description.</summary>
-public sealed class QaGroupViewModel(QaRuleInfo rule, IReadOnlyList<QaFindingViewModel> findings)
+public sealed partial class QaGroupViewModel(QaRuleInfo rule, IReadOnlyList<QaFindingViewModel> findings, int shown = QaGroupViewModel.FirstRows) : ObservableObject
 {
+	/// <summary>The rows a card starts with. Each takes about 3 ms to lay out, so thousands at once freeze the window.</summary>
+	public const int FirstRows = 50;
+
+	/// <summary>The most rows one press of Show More adds.</summary>
+	public const int MoreRows = 100;
+
 	public QaRuleInfo Rule { get; } = rule;
 
+	/// <summary>Every finding of the check, on the card or not.</summary>
 	public IReadOnlyList<QaFindingViewModel> Findings { get; } = findings;
+
+	/// <summary>The findings on the card: the first ones, and more with each Show More.</summary>
+	public ObservableCollection<QaFindingViewModel> Shown { get; } = new(findings.Take(shown));
+
+	public bool HasMore => Shown.Count < Findings.Count;
+
+	/// <summary>"Show 100 More", or fewer when fewer are left.</summary>
+	public string ShowMoreText => $"Show {Math.Min(MoreRows, Findings.Count - Shown.Count)} More";
+
+	public string AccessibleShowMore => $"{ShowMoreText}: {Title}";
+
+	[RelayCommand]
+	private void ShowMore()
+	{
+		foreach (QaFindingViewModel f in Findings.Skip(Shown.Count).Take(MoreRows).ToList())
+		{
+			Shown.Add(f);
+		}
+		OnPropertyChanged(nameof(HasMore));
+		OnPropertyChanged(nameof(ShowMoreText));
+		OnPropertyChanged(nameof(AccessibleShowMore));
+	}
 
 	public string Title => Rule.Title;
 
@@ -799,13 +828,16 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		IEnumerable<QaFinding> shown = _findings.Where(f => (ShowDismissed || !f.IsDismissed)
 			&& (SeverityFilter == 0 || f.Severity == QaSeverity.Error || SeverityFilter == 1 && f.Severity == QaSeverity.Warning)
 			&& (_only == null || f.AssessmentId is Guid id && _only.Contains(id)));
+		// Setting a finding aside fills the cards again: keep the rows Show More added, so the page stays where it was.
+		Dictionary<string, int> shownRows = Groups.ToDictionary(g => g.Rule.Id, g => Math.Max(g.Shown.Count, QaGroupViewModel.FirstRows));
 		List<QaGroupViewModel> groups = new List<QaGroupViewModel>();
 		foreach (IGrouping<string, QaFinding> g in shown.GroupBy(f => f.RuleId).OrderBy(g => RuleOrder.TryGetValue(g.Key, out int idx) ? idx : -1))
 		{
 			QaRuleInfo rule = QaRules.Rule(g.Key);
 			if (rule != null)
 			{
-				groups.Add(new QaGroupViewModel(rule, g.OrderBy(f => f.IsDismissed).Select(Describe).ToList()));
+				groups.Add(new QaGroupViewModel(rule, g.OrderBy(f => f.IsDismissed).Select(Describe).ToList(),
+					shownRows.GetValueOrDefault(g.Key, QaGroupViewModel.FirstRows)));
 			}
 		}
 		Groups.ReplaceAll(groups);

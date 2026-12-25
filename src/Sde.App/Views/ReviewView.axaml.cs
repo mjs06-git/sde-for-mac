@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Sde.App.ViewModels;
 
@@ -29,5 +31,20 @@ public partial class ReviewView : UserControl
 			Vm.OpenSelectedCommand.Execute(null);
 			e.Handled = true;
 		}
+	}
+
+	/// <summary>Show More from the keyboard goes on to the first row it adds: the new rows are above the button, so Tab would skip them.</summary>
+	private void OnShowMoreClick(object sender, RoutedEventArgs e)
+	{
+		Button button = (Button)sender;
+		if (!button.Classes.Contains(":focus-visible"))
+		{
+			return;
+		}
+		QaGroupViewModel group = (QaGroupViewModel)button.DataContext;
+		QaFindingViewModel next = group.Findings[group.Shown.Count];
+		// The command runs after this handler, and the rows exist after the next layout.
+		Dispatcher.UIThread.Post(() => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext == next && b.IsEffectivelyVisible)?.Focus(NavigationMethod.Tab),
+			DispatcherPriority.Loaded);
 	}
 }
