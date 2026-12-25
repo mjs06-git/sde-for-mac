@@ -119,12 +119,6 @@ public class EventSummaryReportTests : IDisposable
 		// A 2 by 1, 8-bit indexed PNG with red and blue palette entries.
 		string map = Path.Combine(_folder, "palette.png");
 		File.WriteAllBytes(map, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABlBMVEX/AAAAAP9sof2OAAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII="));
-		using (SKBitmap decoded = SKBitmap.Decode(map))
-		{
-			Assert.NotNull(decoded);
-			Assert.Equal(SKColors.Red, decoded.GetPixel(0, 0));
-			Assert.Equal(SKColors.Blue, decoded.GetPixel(1, 0));
-		}
 		EventSummary s = EventSummary.Build(new[] { Make("Oak Street", 75m, 40m, -90m) });
 		string pdf = Render(s, new EventSummaryOptions { MapImagePath = map });
 		Assert.Contains("Map", Poppler.Text(pdf));

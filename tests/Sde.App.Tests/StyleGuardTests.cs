@@ -93,22 +93,28 @@ public class StyleGuardTests
 	[Fact]
 	public void TheViewsAreFound() => Assert.True(ViewFiles().Count() > 20);
 
+	private static readonly Regex HexColourLiteral = new Regex("#[0-9A-Fa-f]{3,8}\\b");
+	private static readonly Regex NamedColourLiteral = new Regex("\\b(Foreground|Background|BorderBrush|Fill|Stroke|Color)=\"(?!\\{)(?!Transparent\")[^\"]*\"");
+	private static readonly Regex FontSizeLiteral = new Regex("\\bFontSize=\"(?!\\{)[^\"]*\"");
+	private static readonly Regex FontWeightLiteral = new Regex("\\bFontWeight=\"(?!\\{)[^\"]*\"");
+	private static readonly Regex TypedGlyphLiteral = new Regex("[▾⋯]");
+
 	[Fact]
-	public void NoHexColours() => AssertNone(Find(new Regex("#[0-9A-Fa-f]{3,8}\\b")), "hex colours");
+	public void NoHexColours() => AssertNone(Find(HexColourLiteral), "hex colours");
 
 	/// <summary>A brush written as a colour name ("White", "Red") is as fixed as a hex value; only Transparent is allowed.</summary>
 	[Fact]
 	public void NoNamedColours() =>
-		AssertNone(Find(new Regex("\\b(Foreground|Background|BorderBrush|Fill|Stroke|Color)=\"(?!\\{)(?!Transparent\")[^\"]*\"")), "colour literals");
+		AssertNone(Find(NamedColourLiteral), "colour literals");
 
 	[Fact]
-	public void NoFontSizeLiterals() => AssertNone(Find(new Regex("\\bFontSize=\"(?!\\{)[^\"]*\"")), "font sizes");
+	public void NoFontSizeLiterals() => AssertNone(Find(FontSizeLiteral), "font sizes");
 
 	[Fact]
-	public void NoFontWeightLiterals() => AssertNone(Find(new Regex("\\bFontWeight=\"(?!\\{)[^\"]*\"")), "font weights");
+	public void NoFontWeightLiterals() => AssertNone(Find(FontWeightLiteral), "font weights");
 
 	[Fact]
-	public void NoTypedChevronsOrEllipsisButtons() => AssertNone(Find(new Regex("[▾⋯]")), "typed ▾ or ⋯ (use DropDownButton or the More icon)");
+	public void NoTypedChevronsOrEllipsisButtons() => AssertNone(Find(TypedGlyphLiteral), "typed ▾ or ⋯ (use DropDownButton or the More icon)");
 
 	// ───────────── The v3.0 anti-slop guard (docs/design/UNSLOP-CHECKLIST.md) ─────────────
 
@@ -201,15 +207,7 @@ public class StyleGuardTests
 	[InlineData("<StackPanel Spacing=\"{StaticResource Space8}\" />", false)]
 	public void TheGuardCatchesLiterals(string xaml, bool caught)
 	{
-		Regex[] rules =
-		{
-			new Regex("#[0-9A-Fa-f]{3,8}\\b"),
-			new Regex("\\b(Foreground|Background|BorderBrush|Fill|Stroke|Color)=\"(?!\\{)(?!Transparent\")[^\"]*\""),
-			new Regex("\\bFontSize=\"(?!\\{)[^\"]*\""),
-			new Regex("\\bFontWeight=\"(?!\\{)[^\"]*\""),
-			new Regex("[▾⋯]"),
-			SpacingLiteral,
-		};
+		Regex[] rules = { HexColourLiteral, NamedColourLiteral, FontSizeLiteral, FontWeightLiteral, TypedGlyphLiteral, SpacingLiteral };
 		Assert.Equal(caught, rules.Any(r => r.IsMatch(xaml)));
 	}
 

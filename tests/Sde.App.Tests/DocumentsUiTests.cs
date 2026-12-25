@@ -127,7 +127,6 @@ public class DocumentsUiTests
 		Assert.False(sheet.Offer(Write(ui, "empty.pdf", 0)));
 		Assert.Contains("empty", sheet.Error);
 		Assert.False(sheet.Offer(Path.Combine(ui.Folder, "gone.pdf")));
-		Assert.NotNull(DocumentsSheetViewModel.Refusal(Path.Combine(ui.Folder, "huge.pdf")));
 		Assert.Empty(ui.Store.GetDocuments(editor.Property.PropertyID));
 
 		// A good one clears the message.

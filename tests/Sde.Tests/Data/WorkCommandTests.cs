@@ -22,23 +22,14 @@ public class WorkCommandTests : IDisposable
 		Directory.Delete(_folder, recursive: true);
 	}
 
-	private (int Code, string Output, string Errors) Run(params string[] args)
+	private (int Code, string Output, string Errors) Run(params string[] args) => CommandLineTests.Run(new[] { "--db", _t.Database.FilePath }.Concat(args).ToArray());
+
+	/// <summary>Recalculates and saves, with <paramref name="beforeSave"/> run between the preview and the save; returns the JSON it prints.</summary>
+	private JObject Recalc(string[] ids, Action beforeSave)
 	{
-		TextWriter oldOut = Console.Out;
-		TextWriter oldError = Console.Error;
-		StringWriter output = new StringWriter();
-		StringWriter errors = new StringWriter();
-		Console.SetOut(output);
-		Console.SetError(errors);
-		try
-		{
-			return (Program.Main(new[] { "--db", _t.Database.FilePath }.Concat(args).ToArray()), output.ToString(), errors.ToString());
-		}
-		finally
-		{
-			Console.SetOut(oldOut);
-			Console.SetError(oldError);
-		}
+		(int code, string output, _) = CommandLineTests.Capture(() => WorkCommands.Recalc(_t.Store, null, ids, true, true, beforeSave));
+		Assert.Equal(0, code);
+		return JObject.Parse(output);
 	}
 
 	/// <summary>Makes the stored percent damaged wrong, as if the reference data had changed since.</summary>
@@ -78,23 +69,15 @@ public class WorkCommandTests : IDisposable
 		Guid second = TestCase(_t.Store).Assessment.AssessmentID;
 		MakeStale(first);
 		MakeStale(second);
-		TextWriter oldOut = Console.Out;
-		using StringWriter output = new StringWriter();
-		Console.SetOut(output);
-		try
+		JObject result = Recalc(new[] { first.ToString(), second.ToString() }, () =>
 		{
-			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { first.ToString(), second.ToString() }, true, true, () =>
+			_t.Store.ApplyRecalculation(mixed ? new[] { first } : new[] { first, second }, SaveContext.App);
+			if (mixed)
 			{
-				_t.Store.ApplyRecalculation(mixed ? new[] { first } : new[] { first, second }, SaveContext.App);
-				if (mixed)
-				{
-					_t.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c,
-						"UPDATE Assessment SET PercentDamage = 11 WHERE AssessmentID = @id", new { id = second.ToString() }, tx));
-				}
-			}));
-		}
-		finally { Console.SetOut(oldOut); }
-		JObject result = JObject.Parse(output.ToString());
+				_t.Database.InTransaction((c, tx) => Dapper.SqlMapper.Execute(c,
+					"UPDATE Assessment SET PercentDamage = 11 WHERE AssessmentID = @id", new { id = second.ToString() }, tx));
+			}
+		});
 		Assert.Equal(mixed, result["saved"].Value<bool>());
 		Assert.Empty(result["skipped"]);
 		if (mixed)
@@ -116,16 +99,8 @@ public class WorkCommandTests : IDisposable
 		AssessmentFile draft = SampleCases.RanchFlood(_t.Store);
 		Guid id = draft.Assessment.AssessmentID;
 		MakeStale(id);
-		TextWriter oldOut = Console.Out;
-		StringWriter output = new StringWriter();
-		Console.SetOut(output);
-		try
-		{
-			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { id.ToString() }, true, true,
-				() => _t.Store.SetStatus(id, AssessmentStatus.Final)));
-		}
-		finally { Console.SetOut(oldOut); }
-		JObject result = JObject.Parse(output.ToString());
+		JObject result = Recalc(new[] { id.ToString() },
+			() => _t.Store.SetStatus(id, AssessmentStatus.Final));
 		Assert.False(result["saved"].Value<bool>());
 		Assert.Equal(JTokenType.Null, result["batchId"].Type);
 		Assert.Empty(result["changes"]);
@@ -142,16 +117,8 @@ public class WorkCommandTests : IDisposable
 		Guid saved = second.Assessment.AssessmentID;
 		MakeStale(locked);
 		MakeStale(saved);
-		TextWriter oldOut = Console.Out;
-		StringWriter output = new StringWriter();
-		Console.SetOut(output);
-		try
-		{
-			Assert.Equal(0, WorkCommands.Recalc(_t.Store, null, new[] { locked.ToString(), saved.ToString() }, true, true,
-				() => _t.Store.SetStatus(locked, AssessmentStatus.Final)));
-		}
-		finally { Console.SetOut(oldOut); }
-		JObject result = JObject.Parse(output.ToString());
+		JObject result = Recalc(new[] { locked.ToString(), saved.ToString() },
+			() => _t.Store.SetStatus(locked, AssessmentStatus.Final));
 		Assert.True(result["saved"].Value<bool>());
 		Assert.NotEqual(JTokenType.Null, result["batchId"].Type);
 		Assert.Equal(locked.ToString(), Assert.Single(result["skipped"]).Value<string>());
@@ -295,15 +262,5 @@ public class WorkCommandTests : IDisposable
 	}
 
 	/// <summary>A second, smaller structure, so a run has one assessment to leave alone.</summary>
-	private static AssessmentFile TestCase(SdeStore store) => CaseInput.Add(store, Path.Combine(Repo(), "tests", "cases", "twostory-close.json"));
-
-	private static string Repo()
-	{
-		string dir = AppContext.BaseDirectory;
-		while (dir != null && !Directory.Exists(Path.Combine(dir, "tests", "cases")))
-		{
-			dir = Path.GetDirectoryName(dir);
-		}
-		return dir ?? throw new DirectoryNotFoundException("tests/cases");
-	}
+	private static AssessmentFile TestCase(SdeStore store) => CaseInput.Add(store, Path.Combine(TestPaths.Root, "tests", "cases", "twostory-close.json"));
 }

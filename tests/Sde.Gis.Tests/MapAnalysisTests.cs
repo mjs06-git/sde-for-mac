@@ -42,7 +42,7 @@ public class MapAnalysisTests
 		string first = Describe(MarkerClusterer.Cluster(points, 12));
 		points.Reverse();
 		Assert.Equal(first, Describe(MarkerClusterer.Cluster(points, 12)));
-		List<ClusterPoint> shuffled = points.OrderBy(p => p.Id.GetHashCode() ^ 12345).ToList();
+		List<ClusterPoint> shuffled = points.OrderBy(_ => random.Next()).ToList();
 		Assert.Equal(first, Describe(MarkerClusterer.Cluster(shuffled, 12)));
 	}
 

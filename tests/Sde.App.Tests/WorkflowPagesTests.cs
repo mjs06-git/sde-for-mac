@@ -30,15 +30,6 @@ public class WorkflowPagesTests
 	/// <summary>A Wednesday, so "this week" and "next week" are easy to reason about.</summary>
 	private static readonly DateTime Today = new DateTime(2026, 11, 11);
 
-	private static UiSession WithSamples(ThemeVariant theme = null)
-	{
-		UiSession ui = new UiSession(theme);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static StructureRowViewModel Row(UiSession ui, string addressStart) =>
 		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal));
 
@@ -179,7 +170,7 @@ public class WorkflowPagesTests
 	public async Task Merge_ThatCantBeDone_ShowsWhy_AndAnUndoAfterAnEdit_IsRefused()
 	{
 		using UiSession ui = WithSamples();
-		(Guid original, Guid copy, Guid copyAssessment) = DuplicateTheRanch(ui);
+		(Guid original, _, Guid copyAssessment) = DuplicateTheRanch(ui);
 		ReviewViewModel r = ShowReview(ui);
 
 		// Two structures that differ in what their assessments were calculated with: the conflicts show, Merge is off.
@@ -200,7 +191,6 @@ public class WorkflowPagesTests
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Couldn't undo the merge:", StringComparison.Ordinal));
 		Assert.Equal(original, ui.Store.LoadAssessment(copyAssessment).Property.PropertyID);
 		Assert.Equal(3, ui.Store.Counts().Properties);
-		Assert.NotEqual(copy, original);
 	}
 
 	// ───────────── Review: checks that could not run ─────────────
@@ -574,7 +564,6 @@ public class WorkflowPagesTests
 		Assert.False(agenda.HasSelection);
 		AgendaEntryViewModel late = agenda.Groups[0].Entries[0];
 		agenda.Selected = late;
-		Assert.Same(late, agenda.Selected);
 		Assert.True(late.IsSelected);
 		Assert.Equal(late.Entry.Address, late.AddressText);
 

@@ -15,15 +15,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class WorkPackagesUiTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static Guid Row(UiSession ui, string addressStart) =>
 		ui.Main.Structures.Rows.First(r => r.Address.StartsWith(addressStart, StringComparison.Ordinal)).AssessmentID!.Value;
 

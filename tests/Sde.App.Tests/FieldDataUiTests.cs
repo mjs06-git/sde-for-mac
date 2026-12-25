@@ -20,19 +20,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class FieldDataUiTests
 {
-	/// <summary>Pumps the UI until <paramref name="done"/> (background jobs finish on the UI thread).</summary>
-	private static async Task Until(UiSession ui, Func<bool> done, int timeoutMs = 15000)
-	{
-		Stopwatch clock = Stopwatch.StartNew();
-		while (!done())
-		{
-			Assert.True(clock.ElapsedMilliseconds < timeoutMs, "Timed out waiting for the UI.");
-			ui.Pump();
-			await Task.Delay(10);
-		}
-		ui.Pump();
-	}
-
 	private static AssessmentEditorViewModel Open(UiSession ui, AssessmentFile f)
 	{
 		ui.Main.OpenAssessment(f.Assessment.AssessmentID);

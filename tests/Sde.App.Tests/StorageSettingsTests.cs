@@ -66,10 +66,7 @@ public class StorageSettingsTests
 	[AvaloniaFact]
 	public void Shrinking_KeepsDateAndPosition_AndTheMarkupFractionsStillFit_AndASmallPhotoIsLeftAlone()
 	{
-		if (!OperatingSystem.IsMacOS())
-		{
-			return;   // sips is a macOS tool
-		}
+		Assert.SkipUnless(OperatingSystem.IsMacOS(), "sips is a macOS tool.");
 		using UiSession ui = new UiSession();
 		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
 		string big = AddPhoto(ui, f, "big.jpg", 1600);
@@ -97,10 +94,7 @@ public class StorageSettingsTests
 	[AvaloniaFact]
 	public void Stopping_LeavesEveryPhotoUntouchedOrFullyReplaced_AndNoTemporaryFile()
 	{
-		if (!OperatingSystem.IsMacOS())
-		{
-			return;
-		}
+		Assert.SkipUnless(OperatingSystem.IsMacOS(), "sips is a macOS tool.");
 		using UiSession ui = new UiSession();
 		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
 		string[] paths = { AddPhoto(ui, f, "one.jpg", 1600), AddPhoto(ui, f, "two.jpg", 1600), AddPhoto(ui, f, "three.jpg", 1600) };

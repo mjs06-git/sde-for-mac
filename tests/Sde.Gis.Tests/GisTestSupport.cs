@@ -113,19 +113,7 @@ internal static class Gdal
 		Directory.Exists("/Applications") ? Directory.EnumerateDirectories("/Applications", "QGIS*.app").OrderByDescending(d => d) : Enumerable.Empty<string>();
 
 	/// <summary>Runs ogrinfo with arguments; returns its exit code and output.</summary>
-	public static (int ExitCode, string Output) RunOgrInfo(params string[] args)
-	{
-		ProcessStartInfo psi = new ProcessStartInfo(OgrInfo) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-		SetQgisEnvironment(psi, OgrInfo);
-		foreach (string a in args)
-		{
-			psi.ArgumentList.Add(a);
-		}
-		using Process p = Process.Start(psi);
-		string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-		p.WaitForExit();
-		return (p.ExitCode, output);
-	}
+	public static (int ExitCode, string Output) RunOgrInfo(params string[] args) => Run(OgrInfo, args);
 
 	/// <summary>
 	/// GDAL's GeoPackage validator (validate_gpkg.py) run by QGIS's Python, or null when QGIS isn't installed here.

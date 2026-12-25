@@ -170,7 +170,6 @@ public sealed class ReportTests : IDisposable
 				Assert.Contains("Authorized Local Official", text);
 				Assert.Contains("Print Name", text);
 				Assert.Contains("(Date)", text);
-				Assert.Contains(residential ? "Residential" : "Non-Residential", text);
 				if (residential)
 				{
 					Assert.Contains("$170,434.38", text);

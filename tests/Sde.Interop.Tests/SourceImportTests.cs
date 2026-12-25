@@ -31,7 +31,7 @@ public class SourceImportTests
 	private static SourceTable Wide() => SourceTable.Read(SourceTableTests.Fixture("inspections-wide.csv"));
 
 	/// <summary>A copy of the table with one cell changed.</summary>
-	private static SourceTable WithCell(SourceTable t, string recordId, string column, string value)
+	internal static SourceTable WithCell(SourceTable t, string recordId, string column, string value)
 	{
 		int r = t.IndexOf("Record ID"), c = t.IndexOf(column);
 		return new SourceTable(t.Path, t.SheetName, t.Columns, t.Rows.Select(row =>

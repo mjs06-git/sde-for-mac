@@ -96,8 +96,6 @@ public class ProjectionTests
 		// Snyder, Map Projections: A Working Manual, p. 292: Clarke 1866, standard parallels 29.5 and 45.5, origin 23N 96W.
 		AlbersEqualArea p = new AlbersEqualArea(Ellipsoid.Clarke1866, 23.0, -96.0, 29.5, 45.5, 0.0, 0.0);
 		(double x, double y) = p.Forward(-75.0, 35.0);
-		Assert.Equal(1885472.7, x, 0.1);
-		Assert.Equal(1535925.0, y, 0.1);
 		// PROJ 9 gives 1885472.7258, 1535925.0050 for the same point.
 		Assert.Equal(1885472.7258, x, 0.001);
 		Assert.Equal(1535925.0050, y, 0.001);

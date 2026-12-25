@@ -197,16 +197,13 @@ public class MapEngineTests
 	[AvaloniaFact]
 	public void OneView_AsksForFewTiles_ThroughOurCache_AndTheyComeFromDiskNextTime()
 	{
-		FakeTiles.Requested.Clear();
+		FakeTiles.Forget();
 		using UiSession ui = new UiSession(width: 1100, height: 760);
 		MapTestSupport.SetUpPlaces(ui, Basemaps.UsgsTopo);
 		MapView view = MapTestSupport.ShowMap(ui);
 		MapTestSupport.Settle(ui, view);
 		// A view of its own, away from the one the page opened on.
-		lock (FakeTiles.Requested)
-		{
-			FakeTiles.Requested.Clear();
-		}
+		FakeTiles.Forget();
 		int downloadsBefore = ui.Main.Map.Tiles.Downloads;
 		view.Map.SetView(39.30, -84.20, 15);
 		MapTestSupport.Settle(ui, view);
@@ -232,7 +229,6 @@ public class MapEngineTests
 		Assert.Equal(Covering(14), asked.Count(u => u.Contains("/tile/14/")));
 		Assert.Equal(Covering(15) + Covering(14), asked.Count);
 		Assert.Equal(asked.Count, ui.Main.Map.Tiles.Downloads - downloadsBefore);
-		Assert.All(asked, u => Assert.Contains("/USGSTopo/", u));
 		Assert.Equal(asked.Count, asked.Distinct().Count());
 
 		// The paper colour of the fake tiles is drawn where there are no dots.

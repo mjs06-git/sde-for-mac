@@ -8,15 +8,6 @@ namespace Sde.App.Tests;
 /// <summary>Back and Forward through pages and structures (⌘[ and ⌘]).</summary>
 public class HistoryTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	[AvaloniaFact]
 	public void DirectNavigation_ClearsThePreviousPagesActiveFlag()
 	{

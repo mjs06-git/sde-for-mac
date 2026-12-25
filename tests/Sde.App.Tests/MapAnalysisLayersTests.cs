@@ -133,8 +133,6 @@ public class MapAnalysisLayersTests
 		return (IBrush)value;
 	}
 
-	private static T Named<T>(UiSession ui, string name) where T : Control => ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
-
 	[AvaloniaFact]
 	public void TheMap_FillsThePage_WithFloatingControls_ThatLeaveTheMapItsClicks()
 	{

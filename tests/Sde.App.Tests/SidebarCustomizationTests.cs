@@ -15,15 +15,6 @@ namespace Sde.App.Tests;
 /// <summary>The sidebar: sections that fold and remember it, pinned structures and saved views in an order you choose, and pages you hide.</summary>
 public class SidebarCustomizationTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static SourceSectionViewModel Section(UiSession ui, string title) => ui.Main.SourceSections.Single(s => s.Title == title);
 
 	[AvaloniaFact]
@@ -40,8 +31,7 @@ public class SidebarCustomizationTests
 		Assert.Equal(new[] { "Workflow" }, ui.Services.Settings.CollapsedSidebarSections);
 
 		// The rows are not on screen while it is folded, and the header says what it does.
-		Button header = ui.Window.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("sectionHeader") && AutomationProperties.GetName(b) == "Expand Workflow");
-		Assert.NotNull(header);
+		Assert.Single(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("sectionHeader") && AutomationProperties.GetName(b) == "Expand Workflow");
 		Assert.DoesNotContain(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Agenda");
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 

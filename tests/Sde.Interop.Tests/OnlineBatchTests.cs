@@ -24,6 +24,7 @@ public class OnlineBatchTests
 	{
 		int running = 0;
 		int peak = 0;
+		TaskCompletionSource three = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 		await OnlineBatch.RunAsync<int, int>(Enumerable.Range(0, 20).ToList(), async (i, ct) =>
 		{
 			int now = Interlocked.Increment(ref running);
@@ -31,12 +32,17 @@ public class OnlineBatchTests
 			while (now > (seen = Volatile.Read(ref peak)) && Interlocked.CompareExchange(ref peak, now, seen) != seen)
 			{
 			}
-			await Task.Delay(20, ct);
+			if (now == 3)
+			{
+				three.TrySetResult();
+			}
+			await three.Task.WaitAsync(ct);   // the first ones wait until three run at once
+			await Task.Delay(5, ct);          // and the rest overlap, so a fourth would show
 			Interlocked.Decrement(ref running);
 			return i;
-		}, concurrency: 3);
+		}, concurrency: 3, timeout: TimeSpan.FromSeconds(5), retries: 0);
 
-		Assert.InRange(peak, 2, 3);
+		Assert.Equal(3, peak);
 	}
 
 	[Fact]

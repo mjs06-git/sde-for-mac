@@ -24,7 +24,7 @@ public class RecalculateUiTests
 		RecalculateRow row = Assert.Single(sheet.Rows);
 		Assert.Equal("123 River Street", row.Address);
 		Assert.Equal("12.3% Not substantial → 75.0% Substantial", row.Change);
-		Assert.StartsWith("1 assessment of 1 would change", sheet.ResultText.Replace("1 assessments", "1 assessment"));
+		Assert.StartsWith("1 assessment of 1 would change", sheet.ResultText);
 		Assert.Equal(12.3m, ui.Store.LoadAssessment(id).Assessment.PercentDamage);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 

@@ -20,15 +20,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class StructuresPageTests
 {
-	private static UiSession WithSamples(ThemeVariant theme = null, int width = 1440)
-	{
-		UiSession ui = new UiSession(theme, width);
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static StructureRowViewModel Row(StructuresViewModel s, string start) => s.Rows.First(r => r.Address.StartsWith(start));
 
 	private static TagViewModel MakeTag(StructuresViewModel s, string name, string colour)

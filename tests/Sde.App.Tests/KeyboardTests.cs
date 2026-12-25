@@ -23,14 +23,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class KeyboardTests
 {
-	private static AssessmentEditorViewModel OpenRanch(UiSession ui)
-	{
-		AssessmentFile f = SampleCases.RanchFlood(ui.Store);
-		ui.Main.OpenAssessment(f.Assessment.AssessmentID);
-		ui.Pump();
-		return ui.Main.Editor;
-	}
-
 	[AvaloniaFact]
 	public void CmdS_SavesNow_AndOptionCmdBrackets_MoveBetweenSteps()
 	{
@@ -156,8 +148,6 @@ public class KeyboardTests
 		using UiSession ui = new UiSession();
 		AssessmentEditorViewModel e = OpenRanch(ui);
 		Field<TextFieldViewModel>(e, nameof(AssessmentRecord.InspectorName)).Text = "Rivera";
-		Field<ChoiceFieldViewModel>(e, nameof(PropertyRecord.StructureQualityID)).Selected = Field<ChoiceFieldViewModel>(e, nameof(PropertyRecord.StructureQualityID)).Options[2];
-		int? quality = e.Property.StructureQualityID;
 
 		// Another structure: ⌘D in the inspector box brings back "Rivera" without typing it.
 		AssessmentFile other = SampleCases.RanchFlood(ui.Store);
@@ -180,7 +170,6 @@ public class KeyboardTests
 		ui.Window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.Meta);
 		ui.Pump();
 		Assert.Null(e2.Assessment.InspectorPhoneNumber);
-		Assert.NotNull(quality);
 	}
 
 	[AvaloniaFact]
@@ -211,9 +200,6 @@ public class KeyboardTests
 		ui.Services.Open(Path.Combine(ui.Folder, "other.sqlite"));
 		Assert.Empty(ui.Services.LastEntered);
 	}
-
-	private static T Field<T>(AssessmentEditorViewModel e, string member)
-		where T : FieldViewModel => e.Sections.SelectMany(s => s.AllFields).OfType<T>().First(f => f.Member == member);
 
 	[AvaloniaFact]
 	public void ChoosingAnIssue_PutsTheCursorInThatField()

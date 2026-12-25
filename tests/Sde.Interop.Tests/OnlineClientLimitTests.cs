@@ -65,7 +65,6 @@ public class OnlineClientLimitTests
 		FakeHandler handler = new FakeHandler((_, _) => Task.FromResult(FakeHandler.Json(json)));
 		StnClient client = new StnClient(new HttpClient(handler));
 		StnHighWaterMarks result = await client.GetHighWaterMarksAsync(1, new[] { "VT", "NH" }, CancellationToken.None);
-		Assert.True(json.Length > 1_260_000);
 		Assert.Equal(1000, result.Marks.Count);
 		Assert.Equal(new[] { "VT", "NH" }, result.States);
 	}

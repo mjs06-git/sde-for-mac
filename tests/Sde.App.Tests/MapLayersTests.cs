@@ -256,7 +256,7 @@ public class MapLayersTests
 	[AvaloniaFact]
 	public void FemaFloodZones_AreTilesFromFemasMapService_DrawnOverTheBasemap()
 	{
-		FakeTiles.Requested.Clear();
+		FakeTiles.Forget();
 		using UiSession ui = new UiSession();
 		MapTestSupport.SetUpPlaces(ui);
 		MapView view = MapTestSupport.ShowMap(ui);

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using ClosedXML.Excel;
 using Sde.App.ViewModels;
@@ -12,18 +11,6 @@ namespace Sde.App.Tests;
 /// <summary>Import &amp; Export, then Import Edited Excel Export: the entry, the field-level preview, the save and Undo This Import.</summary>
 public class ExcelRoundTripUiTests
 {
-	private static async Task Until(UiSession ui, Func<bool> done, int timeoutMs = 15000)
-	{
-		Stopwatch clock = Stopwatch.StartNew();
-		while (!done())
-		{
-			Assert.True(clock.ElapsedMilliseconds < timeoutMs, "Timed out waiting for the UI.");
-			ui.Pump();
-			await Task.Delay(10);
-		}
-		ui.Pump();
-	}
-
 	/// <summary>Exports everything, then changes the inspector of the first row and the base cost of the second (a Final one is skipped).</summary>
 	private static (string Path, Guid Edited, Guid Final) ExportAndEdit(UiSession ui)
 	{

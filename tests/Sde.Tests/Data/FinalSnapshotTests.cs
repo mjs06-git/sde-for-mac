@@ -67,11 +67,9 @@ public class FinalSnapshotTests
 	}
 
 	[Fact]
-	public void TheTablesHash_IsStable()
+	public void TheTablesHash_IsASha256()
 	{
-		string hash = SnapshotData.TablesHash;
-		Assert.Matches("^[0-9a-f]{64}$", hash);
-		Assert.Equal(hash, SnapshotData.TablesHash);
+		Assert.Matches("^[0-9a-f]{64}$", SnapshotData.TablesHash);
 	}
 
 	[Fact]

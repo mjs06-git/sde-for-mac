@@ -5,12 +5,12 @@ Words after the runner pick tests by name: `ci_ui_tests.py all Snapshot Keyboard
 whose full name contains one of the words.
 """
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
-import zlib
 
 
 def run_shard(command, index, methods):
@@ -41,15 +41,17 @@ def main():
                "-noColor", "-preEnumerateTheories"]
     if args.runner != "all":
         command += ["-trait-", "Category=Slow"]  # CI leaves the slow tests to local runs
-    methods = json.loads(subprocess.check_output([*command, "-list", "methods/json"]))
+    # Test cases per method: a theory has one for each row.
+    methods = Counter(f"{case['Class']}.{case['Method']}" for case in json.loads(subprocess.check_output([*command, "-list", "full/json"])))
     if args.names:
-        methods = [method for method in methods if any(name in method for name in args.names)]
+        methods = Counter({method: cases for method, cases in methods.items() if any(name in method for name in args.names)})
 
-    # Stable across runners and discovery order. Keep each theory's rows together.
+    # Each method, the one with the most cases first, goes to the shard with the fewest cases so far, so the shards take
+    # about as long. Stable across runners and discovery order. Keep each theory's rows together.
     # Each process owns its Avalonia UI thread, app and scratch home.
     shards = [[], [], [], []]
-    for method in methods:
-        shards[zlib.crc32(method.encode()) % len(shards)].append(method)
+    for method in sorted(methods, key=lambda method: (-methods[method], method)):
+        min(shards, key=lambda shard: sum(methods[m] for m in shard)).append(method)
 
     picked = range(4) if args.runner == "all" else ((int(args.runner) - 1) * 2, (int(args.runner) - 1) * 2 + 1)
     if args.names and not any(shards[i] for i in picked):

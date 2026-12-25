@@ -96,11 +96,8 @@ public class DepthTableCsvTests : IDisposable
 	public void AColumnOfTheOtherBuildingType_IsRefused_AndRowNumbersCountBlankLines()
 	{
 		string nonResidentialOnly = DepthDamageTable.ElementNames(DepthTableBuildingType.NonResidential, Reference)
-			.Except(DepthDamageTable.ElementNames(DepthTableBuildingType.Residential, Reference)).FirstOrDefault();
-		if (nonResidentialOnly != null)
-		{
-			Assert.NotEmpty(DepthTableCsv.Read($"Depth (ft),\"{nonResidentialOnly}\"\n1,5\n", DepthTableBuildingType.Residential, Reference).Problems);
-		}
+			.Except(DepthDamageTable.ElementNames(DepthTableBuildingType.Residential, Reference)).First();
+		Assert.NotEmpty(DepthTableCsv.Read($"Depth (ft),\"{nonResidentialOnly}\"\n1,5\n", DepthTableBuildingType.Residential, Reference).Problems);
 
 		DepthCsvResult result = DepthTableCsv.Read("Depth (ft),Plumbing\n\n1,5\n\n1,6\n", DepthTableBuildingType.Residential, Reference);
 		Assert.Contains("Row 5: depths must increase", result.Problems[0]);

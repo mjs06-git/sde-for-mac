@@ -14,15 +14,6 @@ namespace Sde.App.Tests;
 /// <summary>The Structures list's sorting, filters, columns and saved views, and the sheets that change many at once.</summary>
 public class ListPowerUiTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	[AvaloniaFact]
 	public void Sorting_IsTheOrderReportsUse()
 	{

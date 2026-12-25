@@ -36,9 +36,6 @@ public class CaseFileUiTests
 		return (ui, sample);
 	}
 
-	private static T Named<T>(UiSession ui, string name) where T : Control =>
-		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
-
 	private static TextBlock Text(UiSession ui, string name) => Named<TextBlock>(ui, name);
 
 	[AvaloniaFact]

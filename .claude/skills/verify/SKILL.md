@@ -28,10 +28,10 @@ Run every test once, at the end, not after every edit:
 
 ```bash
 dotnet test Sde.sln -c Release --no-build --filter "FullyQualifiedName!~Sde.App.Tests"   # all but the UI tests: half a minute
-python3 tools/ci_ui_tests.py all                                                          # the UI tests: two and a half minutes
+python3 tools/ci_ui_tests.py all                                                          # the UI tests: a minute and a half
 ```
 
-The first line says no test matches the filter in Sde.App.Tests, which is what it is for. `dotnet test Sde.sln -c Release --no-build` runs the same tests, but the UI tests then share one process and take about seven minutes.
+The first line says no test matches the filter in Sde.App.Tests, which is what it is for. `dotnet test Sde.sln -c Release --no-build` runs the same tests, but the UI tests then share one process and take about four times as long.
 
 The tests against FEMA's own engine skip themselves when `extracted/` is missing, and a new worktree does not have it. For a change to `src/Sde.Calculation`, `src/Sde.Data/Seed` or an export format, a skip is not a pass: say those tests did not run.
 

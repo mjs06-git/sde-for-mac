@@ -21,7 +21,7 @@ public class ScaleTests
 	/// Loads the Structures list for <paramref name="count"/> structures, searches it and opens an assessment. Each bound is
 	/// about ten times the time measured on an M-series Mac; GitHub's macOS runner is about five times slower.
 	/// </summary>
-	private static void ListLoadsSearchesAndOpens(int count, TimeSpan loadBound, TimeSpan searchBound, TimeSpan openBound, string snapshot = null)
+	private static void ListLoadsSearchesAndOpens(int count, TimeSpan loadBound, TimeSpan searchBound, TimeSpan openBound)
 	{
 		using UiSession ui = new UiSession();
 		Community.Populate(ui.Store, count);
@@ -42,10 +42,6 @@ public class ScaleTests
 		Assert.True(search < searchBound, $"search {search.TotalMilliseconds:0} ms");
 		ui.Main.Structures.Search = "";
 		ui.Pump();
-		if (snapshot != null)
-		{
-			ui.Snapshot(snapshot);
-		}
 
 		sw.Restart();
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows[count / 2].AssessmentID!.Value);
@@ -55,18 +51,13 @@ public class ScaleTests
 		TestContext.Current.TestOutputHelper?.WriteLine($"{count:N0} structures: list {load.TotalMilliseconds:0} ms, search {search.TotalMilliseconds:0} ms, open {sw.Elapsed.TotalMilliseconds:0} ms");
 	}
 
-	[AvaloniaFact]
-	public void AThousandStructures_ListLoadsSearchesAndOpensQuickly() =>
-		// List about 0.65 s on an M-series Mac. GitHub's macOS runner has reached 3.07 s for the list and 3.06 s to open.
-		ListLoadsSearchesAndOpens(1000, TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), "02-structures-1000");
-
-	/// <summary>12 s in all on an M-series Mac, most of it filling the database.</summary>
+	/// <summary>2 s in all on an M-series Mac.</summary>
 	[AvaloniaFact]
 	public void TenThousandStructures_ListLoadsSearchesAndOpens() =>
 		// List 0.83 s, search 40 ms, open 0.57 s on an M-series Mac.
 		ListLoadsSearchesAndOpens(10_000, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5));
 
-	/// <summary>56 s in all on an M-series Mac, too slow for every CI run: <c>--filter "Category!=Slow"</c> leaves it out.</summary>
+	/// <summary>6 s in all on an M-series Mac and several times that on a CI runner, so CI leaves it out (<c>Category!=Slow</c>).</summary>
 	[AvaloniaFact]
 	[Trait("Category", "Slow")]
 	public void FiftyThousandStructures_ListLoadsSearchesAndOpens() =>

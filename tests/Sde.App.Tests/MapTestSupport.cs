@@ -23,8 +23,16 @@ internal static class FakeTiles
 	public static readonly SKColor Grid = new SKColor(214, 208, 192);
 	public static readonly SKColor Flood = new SKColor(70, 130, 220, 150);
 
-	/// <summary>Every web address asked for, in order (tests clear it first).</summary>
+	/// <summary>Every web address asked for, in order (tests <see cref="Forget"/> it first). Lock it: other tests' maps may still be downloading.</summary>
 	public static List<string> Requested { get; } = new List<string>();
+
+	public static void Forget()
+	{
+		lock (Requested)
+		{
+			Requested.Clear();
+		}
+	}
 
 	[ModuleInitializer]
 	internal static void UseFakeTiles() => TileCache.DefaultDownload = Download;

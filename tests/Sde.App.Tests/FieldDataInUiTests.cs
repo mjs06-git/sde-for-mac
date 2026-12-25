@@ -22,15 +22,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class FieldDataInUiTests
 {
-	private static UiSession WithSamples()
-	{
-		UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
-		return ui;
-	}
-
 	private static Guid Ranch(UiSession ui) =>
 		ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123", StringComparison.Ordinal)).AssessmentID!.Value;
 

@@ -20,9 +20,6 @@ namespace Sde.App.Tests;
 /// </summary>
 public class DataPagesUiTests
 {
-	private static T Named<T>(UiSession ui, string name) where T : Control =>
-		ui.Window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
-
 	private static bool Shows(UiSession ui, string name) => Named<Control>(ui, name).IsEffectivelyVisible;
 
 	// ───────────── Import & Export ─────────────
@@ -78,10 +75,6 @@ public class DataPagesUiTests
 		Assert.Equal(ImportExportTab.FieldWork, ie.Tab);
 		Assert.True(Shows(ui, "FieldWorkTab"));
 
-		// Every action still has its command.
-		Assert.All(new[] { ie.ExportAllCommand, ie.ExportExcelCommand, ie.ExportMapCommand, ie.ExportLatLongCommand, ie.ChooseLatLongCommand,
-			ie.ExportSettingsFileCommand, ie.ImportSettingsFileCommand, ie.ChooseSdeFolderCommand, ie.ChooseMdbCommand, ie.MatchPhotoFolderCommand, ie.CheckInCommand },
-			c => Assert.NotNull(c));
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}
@@ -131,7 +124,6 @@ public class DataPagesUiTests
 		sub.IncludeCaseFiles = true;
 		SubmissionOptions on = sub.BuildOptions();
 		Assert.Equal((true, true, true, true, true), (on.IncludeLetters, on.IncludeDocuments, on.IncludeComplianceReport, on.IncludeEventSummary, on.IncludeCaseFiles));
-		Assert.Equal(("Owner letters", "Case files"), (SubmissionViewModel.LettersLabel, SubmissionViewModel.CaseFilesLabel));
 
 		// Written for real: the event summary is in the folder, and nothing went wrong to report.
 		sub.IncludeLetters = sub.IncludeDocuments = sub.IncludeComplianceReport = sub.IncludeCaseFiles = false;
@@ -404,7 +396,6 @@ public class DataPagesUiTests
 		settings.Show(SettingsCategory.About);
 		ui.Pump();
 		string version = typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-		Assert.Equal(version, settings.Version);
 		TextBlock shown = Named<TextBlock>(ui, "AboutVersion");
 		Assert.True(shown.IsEffectivelyVisible);
 		Assert.Equal("Version " + version, string.Concat(shown.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)));

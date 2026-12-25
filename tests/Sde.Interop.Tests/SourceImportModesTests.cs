@@ -251,7 +251,7 @@ public class SourceImportModesTests
 		t.Store.SetStatus(ranch, AssessmentStatus.Final);
 
 		// Seen in the preview: "Final, won't change", not importable, counted.
-		SourceTable changed = WithRecord(raw, "BLD-2026-00123", "Foundation % Damage", "40%");
+		SourceTable changed = SourceImportTests.WithCell(raw, "BLD-2026-00123", "Foundation % Damage", "40%");
 		SourcePreview preview = SourceImport.Preview(SourceTable.Shape(changed, p), p, t.Store, TestContext.Current.CancellationToken);
 		ImportRow locked = preview.Rows.Single(r => r.RecordId == "BLD-2026-00123");
 		Assert.Equal((ImportRowStatus.Update, true, false), (locked.Status, locked.IsLocked, locked.CanImport));
@@ -263,7 +263,7 @@ public class SourceImportModesTests
 		Assert.Equal(10m, t.Store.LoadAssessment(ranch).ElementPercentages.Single(e => e.CalcID == 4).UserDamage);
 
 		// Made Final between the preview and the import: the store skips it and the result says so.
-		SourcePreview elmPreview = SourceImport.Preview(SourceTable.Shape(WithRecord(raw, "BLD-2026-00124", "Year Built", "1980"), p), p, t.Store, TestContext.Current.CancellationToken);
+		SourcePreview elmPreview = SourceImport.Preview(SourceTable.Shape(SourceImportTests.WithCell(raw, "BLD-2026-00124", "Year Built", "1980"), p), p, t.Store, TestContext.Current.CancellationToken);
 		Assert.Equal(ImportRowStatus.Update, elmPreview.Rows.Single(r => r.RecordId == "BLD-2026-00124").Status);
 		t.Store.SetStatus(elm, AssessmentStatus.Final);
 		SourceImportResult late = SourceImport.Import(t.Store, elmPreview, "c.csv");
@@ -271,21 +271,6 @@ public class SourceImportModesTests
 		Assert.Equal(new[] { elm }, late.LockedIds);
 		Assert.Equal(1978, t.Store.LoadAssessment(elm).Property.YearOfConstruction);
 		Assert.Null(late.BatchId);
-	}
-
-	private static SourceTable WithRecord(SourceTable t, string recordId, string column, string value)
-	{
-		int r = t.IndexOf("Record ID");
-		int c = t.IndexOf(column);
-		return new SourceTable(t.Path, t.SheetName, t.Columns, t.Rows.Select(row =>
-		{
-			List<string> values = row.Values.ToList();
-			if (values[r] == recordId)
-			{
-				values[c] = value;
-			}
-			return new SourceRow(row.RowNumber, values);
-		}).ToList());
 	}
 
 	[Fact]

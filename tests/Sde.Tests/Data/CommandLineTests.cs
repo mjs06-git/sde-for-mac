@@ -11,7 +11,9 @@ namespace Sde.Tests.Data;
 public class CommandLineTests
 {
 	/// <summary>Runs sde with <paramref name="args"/> and returns its exit code with what it printed.</summary>
-	private static (int Code, string Output, string Errors) Run(params string[] args)
+	internal static (int Code, string Output, string Errors) Run(params string[] args) => Capture(() => Program.Main(args));
+
+	internal static (int Code, string Output, string Errors) Capture(Func<int> command)
 	{
 		TextWriter oldOut = Console.Out;
 		TextWriter oldError = Console.Error;
@@ -21,7 +23,7 @@ public class CommandLineTests
 		Console.SetError(errors);
 		try
 		{
-			int code = Program.Main(args);
+			int code = command();
 			return (code, output.ToString(), errors.ToString());
 		}
 		finally

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
@@ -8,16 +7,9 @@ using SkiaSharp;
 
 namespace Sde.App.Tests;
 
-/// <summary>Timing of the editor's photo previews with and without the on-disk thumbnail cache.</summary>
+/// <summary>The on-disk cache behind the editor's photo previews.</summary>
 public class ThumbnailCacheTests
 {
-	private readonly ITestOutputHelper _output;
-
-	public ThumbnailCacheTests(ITestOutputHelper output)
-	{
-		_output = output;
-	}
-
 	/// <summary>A 4000 by 3000 JPEG with noise, so it is as costly to decode as a phone photo.</summary>
 	internal static string BigPhoto(string folder, int seed)
 	{
@@ -46,16 +38,6 @@ public class ThumbnailCacheTests
 		using SKData data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
 		File.WriteAllBytes(path, data.ToArray());
 		return path;
-	}
-
-	private static async Task<long> OpenAllAsync(IReadOnlyList<string> paths)
-	{
-		Stopwatch clock = Stopwatch.StartNew();
-		List<PhotoViewModel> rows = paths.Select(p => new PhotoViewModel(new AttachmentRecord { FileName = Path.GetFileName(p) }, p, () => { }, _ => { }, _ => { }, _ => { })).ToList();
-		await Task.WhenAll(rows.Select(r => r.ThumbnailLoaded));
-		clock.Stop();
-		Assert.All(rows, r => Assert.NotNull(r.Thumbnail));
-		return clock.ElapsedMilliseconds;
 	}
 
 	private static string Scratch()
@@ -180,33 +162,6 @@ public class ThumbnailCacheTests
 			ThumbnailCache cache = new ThumbnailCache(Path.Combine(folder, "cache"));
 			await cache.BuildInBackground(photos);
 			Assert.Equal(3, Directory.GetFiles(cache.Folder, "*.jpg").Length);
-		}
-		finally
-		{
-			Directory.Delete(folder, recursive: true);
-		}
-	}
-
-	[AvaloniaFact]
-	[Trait("Category", "Slow")] // a timing printout for item 33, not a check: CI skips it
-	public async Task ThirtyLargePhotos_TimeToAllThumbnails_FirstAndSecondOpen()
-	{
-		string folder = Scratch();
-		try
-		{
-			List<string> paths = Enumerable.Range(1, 30).Select(i => BigPhoto(folder, i + 100)).ToList();
-			await OpenAllAsync(paths.Take(2).ToList()); // warms up the decoders
-			// The way the editor made previews before the cache: decode every photo to 360 pixels.
-			Stopwatch clock = Stopwatch.StartNew();
-			await Task.WhenAll(paths.Select(p => Task.Run(() =>
-			{
-				using FileStream s = File.OpenRead(p);
-				using Avalonia.Media.Imaging.Bitmap b = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 360);
-			})));
-			long before = clock.ElapsedMilliseconds;
-			long first = await OpenAllAsync(paths);
-			long second = await OpenAllAsync(paths);
-			_output.WriteLine($"30 photos: before the cache {before} ms, first open {first} ms, second open {second} ms");
 		}
 		finally
 		{
