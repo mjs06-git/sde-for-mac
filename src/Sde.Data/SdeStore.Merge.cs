@@ -907,8 +907,7 @@ public sealed partial class SdeStore
 	private static object RawValue(IDbConnection c, IDbTransaction tx, string table, IReadOnlyDictionary<string, object> key, string column)
 	{
 		(string where, DynamicParameters args) = KeyFilter(key);
-		object v = c.ExecuteScalar<object>($"SELECT {TableMap<MacSettingRecord>.Q(column)} FROM {TableMap<MacSettingRecord>.Q(table)} WHERE {where}", args, tx);
-		return v is DBNull ? null : v;
+		return c.ExecuteScalar<object>($"SELECT {TableMap<MacSettingRecord>.Q(column)} FROM {TableMap<MacSettingRecord>.Q(table)} WHERE {where}", args, tx);
 	}
 
 	/// <summary>A structure's PropertyID as it is stored (the text SQLite holds).</summary>
@@ -921,13 +920,11 @@ public sealed partial class SdeStore
 	/// </summary>
 	private static string EncodeValue(object v) => v switch
 	{
-		null or DBNull => null,
+		null => null,
 		long l => "i:" + l.ToString(CultureInfo.InvariantCulture),
-		int n => "i:" + n.ToString(CultureInfo.InvariantCulture),
 		double d => "r:" + d.ToString("R", CultureInfo.InvariantCulture),
 		string s => "t:" + s,
 		byte[] b => "b:" + Convert.ToBase64String(b),
-		DateTime d => "t:" + d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
 		_ => throw new InvalidOperationException("A merge can't record a value of type " + v.GetType().Name + "."),
 	};
 

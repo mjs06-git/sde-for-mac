@@ -96,10 +96,6 @@ public static class FieldKit
 	/// </summary>
 	public static string MapsLink(PropertyRecord p, ReferenceData reference)
 	{
-		if (p == null)
-		{
-			return null;
-		}
 		AssessmentView v = View(p, reference);
 		string address = Fmt.Join(", ", v.StreetAddress, v.City?.Trim(), Fmt.Join(" ", reference.StateAbbreviation(p.StateID), v.Zip));
 		return RouteOrder.MapsLink(new RouteStop(p.PropertyID, (double?)p.Latitude, (double?)p.Longitude, address));

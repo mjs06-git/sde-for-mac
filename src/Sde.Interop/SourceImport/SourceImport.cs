@@ -336,7 +336,7 @@ public static class SourceImport
 			{
 				foreach (SourceRow source in table.Rows)
 				{
-					string rid = recordColumn >= 0 ? Text.Clean(source[recordColumn]) : null;
+					string rid = Text.Clean(source[recordColumn]);
 					if (rid == null)
 					{
 						continue;
@@ -367,7 +367,7 @@ public static class SourceImport
 		foreach (SourceRow source in table.Rows)
 		{
 			ct.ThrowIfCancellationRequested();
-			string recordId = recordColumn >= 0 ? Text.Clean(source[recordColumn]) : null;
+			string recordId = Text.Clean(source[recordColumn]);
 			string inspectionId = inspectionColumn >= 0 ? Text.Clean(source[inspectionColumn]) ?? "" : "";
 			if (recordId == null)
 			{
@@ -832,13 +832,7 @@ public static class SourceImport
 
 		public bool IsLocked(Guid assessmentId) => _statuses != null && _statuses.TryGetValue(assessmentId, out AssessmentStatusRecord s) && s.IsLocked;
 
-		public void Claim(PropertyRecord p, string recordId, int rowNumber)
-		{
-			if (p.PropertyID != Guid.Empty)
-			{
-				_claimedBy.TryAdd(p.PropertyID, (recordId, rowNumber));
-			}
-		}
+		public void Claim(PropertyRecord p, string recordId, int rowNumber) => _claimedBy.TryAdd(p.PropertyID, (recordId, rowNumber));
 
 		/// <summary>
 		/// The one structure in SDE this new record belongs to, or null. Several matches make the row

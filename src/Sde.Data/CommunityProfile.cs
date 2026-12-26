@@ -290,10 +290,6 @@ public static class CommunityProfileFile
 	/// <summary>Checks every section in the profile; throws <see cref="CommunityProfileException"/> at the first problem.</summary>
 	public static void Validate(CommunityProfile p, ReferenceData reference)
 	{
-		if (p == null)
-		{
-			throw new CommunityProfileException("The profile is empty.");
-		}
 		if (p.Sections.Count == 0)
 		{
 			throw new CommunityProfileException("That profile has nothing in it.");
