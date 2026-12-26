@@ -13,17 +13,8 @@ namespace Sde.Gis.Online;
 /// <summary>Choices for downloading features from an ArcGIS layer.</summary>
 public sealed class ArcGisQueryOptions
 {
-	/// <summary>The SQL where clause; every feature by default.</summary>
-	public string Where { get; init; } = "1=1";
-
-	/// <summary>Features per request; the layer's maxRecordCount when null.</summary>
-	public int? PageSize { get; init; }
-
 	/// <summary>The most requests for features (pages or id batches) before stopping with what has arrived.</summary>
 	public int MaxPages { get; init; } = 200;
-
-	/// <summary>Told the number of features downloaded so far after each page.</summary>
-	public IProgress<int> Progress { get; init; }
 }
 
 /// <summary>What <see cref="ArcGisRestClient.DownloadAsync"/> brought back.</summary>
@@ -39,9 +30,6 @@ public sealed class ArcGisDownload
 
 	/// <summary>True when the page cap stopped the download before every feature arrived.</summary>
 	public bool Truncated { get; set; }
-
-	/// <summary>True when the layer couldn't be paged, so features were fetched by object id in batches.</summary>
-	public bool UsedObjectIds { get; set; }
 }
 
 /// <summary>
@@ -88,7 +76,7 @@ public sealed class ArcGisRestClient
 		return m.Groups[1].Value;
 	}
 
-	/// <summary>Reads the layer's metadata (name, geometry type, fields, paging support, extent).</summary>
+	/// <summary>Reads the layer's metadata (name, geometry type, fields, paging support).</summary>
 	public async Task<ArcGisLayerInfo> GetLayerInfoAsync(string layerUrl, CancellationToken ct)
 	{
 		string url = NormalizeLayerUrl(layerUrl);
@@ -120,14 +108,14 @@ public sealed class ArcGisRestClient
 			}
 		}
 		ArcGisDownload download = new ArcGisDownload { Info = info, Layer = layer };
-		int pageSize = Math.Max(1, Math.Min(options.PageSize ?? info.MaxRecordCount, info.MaxRecordCount));
+		int pageSize = Math.Max(1, info.MaxRecordCount);
 		HashSet<long> seen = new HashSet<long>();
 
 		List<KeyValuePair<string, string>> Base()
 		{
 			List<KeyValuePair<string, string>> q = new List<KeyValuePair<string, string>>(10)
 			{
-				new("where", string.IsNullOrWhiteSpace(options.Where) ? "1=1" : options.Where),
+				new("where", "1=1"),
 				new("outFields", "*"),
 				new("f", info.SupportsGeoJson ? "geojson" : "json"),
 				new("outSR", "4326"),
@@ -161,7 +149,6 @@ public sealed class ArcGisRestClient
 					q.Add(new("orderByFields", info.ObjectIdField));
 				}
 				(int count, bool exceeded) = await PageAsync(queryUrl, q, info, layer, fieldMap, seen, download, ct).ConfigureAwait(false);
-				options.Progress?.Report(layer.Features.Count);
 				if (!exceeded || count == 0)
 				{
 					break;
@@ -172,10 +159,8 @@ public sealed class ArcGisRestClient
 		else
 		{
 			(_, bool exceeded) = await PageAsync(queryUrl, Base(), info, layer, fieldMap, seen, download, ct).ConfigureAwait(false);
-			options.Progress?.Report(layer.Features.Count);
 			if (exceeded)
 			{
-				download.UsedObjectIds = true;
 				List<KeyValuePair<string, string>> idQuery = Base();
 				idQuery.RemoveAll(p => p.Key is "outFields" or "f" or "outSR" or "returnGeometry");
 				idQuery.Add(new("returnIdsOnly", "true"));
@@ -209,7 +194,6 @@ public sealed class ArcGisRestClient
 					q.RemoveAll(p => p.Key is "where" or "geometry" or "geometryType" or "inSR" or "spatialRel");
 					q.Add(new("objectIds", string.Join(",", missing.Skip(start).Take(pageSize).Select(id => id.ToString(CultureInfo.InvariantCulture)))));
 					await PageAsync(queryUrl, q, info, layer, fieldMap, seen, download, ct).ConfigureAwait(false);
-					options.Progress?.Report(layer.Features.Count);
 				}
 			}
 		}
