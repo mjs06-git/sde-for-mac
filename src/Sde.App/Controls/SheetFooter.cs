@@ -23,8 +23,6 @@ public class SheetFooter : ContentControl
 
 	public static readonly StyledProperty<ICommand> PrimaryCommandProperty = AvaloniaProperty.Register<SheetFooter, ICommand>(nameof(PrimaryCommand));
 
-	public static readonly StyledProperty<object> PrimaryCommandParameterProperty = AvaloniaProperty.Register<SheetFooter, object>(nameof(PrimaryCommandParameter));
-
 	public static readonly StyledProperty<bool> IsPrimaryVisibleProperty = AvaloniaProperty.Register<SheetFooter, bool>(nameof(IsPrimaryVisible), true);
 
 	public static readonly StyledProperty<bool> IsPrimaryEnabledProperty = AvaloniaProperty.Register<SheetFooter, bool>(nameof(IsPrimaryEnabled), true);
@@ -43,10 +41,6 @@ public class SheetFooter : ContentControl
 
 	/// <summary>What Cancel runs; by default the sheet's own <see cref="SheetViewModel.CancelCommand"/>.</summary>
 	public static readonly StyledProperty<ICommand> CancelCommandProperty = AvaloniaProperty.Register<SheetFooter, ICommand>(nameof(CancelCommand));
-
-	public static readonly StyledProperty<bool> IsCancelVisibleProperty = AvaloniaProperty.Register<SheetFooter, bool>(nameof(IsCancelVisible), true);
-
-	public static readonly StyledProperty<bool> IsCancelEnabledProperty = AvaloniaProperty.Register<SheetFooter, bool>(nameof(IsCancelEnabled), true);
 
 	public static readonly StyledProperty<string> CancelAutomationNameProperty = AvaloniaProperty.Register<SheetFooter, string>(nameof(CancelAutomationName));
 
@@ -151,12 +145,6 @@ public class SheetFooter : ContentControl
 		set => SetValue(PrimaryCommandProperty, value);
 	}
 
-	public object PrimaryCommandParameter
-	{
-		get => GetValue(PrimaryCommandParameterProperty);
-		set => SetValue(PrimaryCommandParameterProperty, value);
-	}
-
 	public bool IsPrimaryVisible
 	{
 		get => GetValue(IsPrimaryVisibleProperty);
@@ -203,18 +191,6 @@ public class SheetFooter : ContentControl
 	{
 		get => GetValue(CancelCommandProperty);
 		set => SetValue(CancelCommandProperty, value);
-	}
-
-	public bool IsCancelVisible
-	{
-		get => GetValue(IsCancelVisibleProperty);
-		set => SetValue(IsCancelVisibleProperty, value);
-	}
-
-	public bool IsCancelEnabled
-	{
-		get => GetValue(IsCancelEnabledProperty);
-		set => SetValue(IsCancelEnabledProperty, value);
 	}
 
 	public string CancelAutomationName
@@ -419,11 +395,11 @@ public class SheetFooter : ContentControl
 		EffectivePrimaryCommand = IsDone ? DoneCommand ?? sheetCancel : PrimaryCommand;
 		EffectivePrimaryText = IsDone ? DoneText : PrimaryText;
 		ShowsLeading = !string.IsNullOrEmpty(LeadingText) && IsLeadingVisible;
-		ShowsCancel = !IsDone && IsCancelVisible;
+		ShowsCancel = !IsDone;
 		ShowsPrimary = (IsDone || IsPrimaryVisible) && !string.IsNullOrEmpty(EffectivePrimaryText);
 		PrimaryIsDefault = IsPrimaryDefault && (IsDone || !IsPrimaryDestructive);
 		PrimaryIsOn = (IsDone || IsPrimaryEnabled) && !IsBusy;
-		CancelIsOn = stopping || IsCancelEnabled && !IsBusy;
+		CancelIsOn = stopping || !IsBusy;
 		LeadingIsOn = IsLeadingEnabled && !IsBusy;
 		IsProgressIndeterminate = Progress < 0;
 		if (_primary != null)

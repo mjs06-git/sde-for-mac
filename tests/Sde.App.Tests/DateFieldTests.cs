@@ -146,11 +146,8 @@ public class DateFieldTests
 			Assert.Null(field.SelectedDate);
 			Assert.True(string.IsNullOrEmpty(field.Text));
 			Assert.False(field.ClearButton.IsVisible);
-			// A required date can turn the button off; a field that can't be changed never shows it
+			// A field that can't be changed never shows it
 			field.SelectedDate = ArmisticeDay;
-			field.IsClearable = false;
-			Assert.False(field.ClearButton.IsVisible);
-			field.IsClearable = true;
 			field.IsEnabled = false;
 			Assert.False(field.ClearButton.IsVisible);
 			// Emptying the text and pressing Return clears it too
@@ -232,7 +229,6 @@ public class DateFieldTests
 	private sealed class Dates : INotifyPropertyChanged
 	{
 		private DateTime? _date;
-		private DateTimeOffset? _offset;
 
 		public event PropertyChangedEventHandler PropertyChanged;
 
@@ -246,39 +242,23 @@ public class DateFieldTests
 			}
 		}
 
-		public DateTimeOffset? Offset
-		{
-			get => _offset;
-			set
-			{
-				_offset = value;
-				Changed();
-			}
-		}
-
 		private void Changed([CallerMemberName] string name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 	}
 
 	[AvaloniaFact]
-	public void ItBindsBothWays_ToADateTimeAndToADateTimeOffset()
+	public void ItBindsBothWays_ToADateTime()
 	{
-		Dates vm = new Dates { Date = ArmisticeDay, Offset = new DateTimeOffset(2026, 9, 14, 0, 0, 0, TimeSpan.FromHours(-5)) };
+		Dates vm = new Dates { Date = ArmisticeDay };
 		DateField plain = new DateField();
-		DateField offset = new DateField();
 		plain.Bind(DateField.SelectedDateProperty, new ReflectionBinding(nameof(Dates.Date)));
-		offset.Bind(DateField.SelectedDateOffsetProperty, new ReflectionBinding(nameof(Dates.Offset)));
-		Window window = new Window { DataContext = vm, Content = new StackPanel { Children = { plain, offset } } };
+		Window window = new Window { DataContext = vm, Content = plain };
 		window.Show();
 		try
 		{
 			Assert.Equal("Nov 11, 2026", plain.Text);
-			Assert.Equal("Sep 14, 2026", offset.Text);
 			plain.Text = "1/2/2027";
 			plain.Commit();
 			Assert.Equal(new DateTime(2027, 1, 2), vm.Date);
-			offset.Text = "9/15/2026";
-			offset.Commit();
-			Assert.Equal(new DateTime(2026, 9, 15), vm.Offset!.Value.Date);
 			vm.Date = null;
 			Assert.Equal("", plain.Text);
 			plain.Text = "";

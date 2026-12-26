@@ -140,7 +140,7 @@
                       IsVisible="{TemplateBinding ShowsCancel}" IsEnabled="{TemplateBinding CancelIsOn}"
                       AutomationProperties.Name="{TemplateBinding CancelAutomationName}" />
               <Button Name="PART_Primary" Classes="sheetButton" Content="{TemplateBinding EffectivePrimaryText}" Command="{TemplateBinding EffectivePrimaryCommand}"
-                      CommandParameter="{TemplateBinding PrimaryCommandParameter}" IsDefault="{TemplateBinding PrimaryIsDefault}"
+                      IsDefault="{TemplateBinding PrimaryIsDefault}"
                       IsVisible="{TemplateBinding ShowsPrimary}" IsEnabled="{TemplateBinding PrimaryIsOn}"
                       AutomationProperties.Name="{TemplateBinding PrimaryAutomationName}" ToolTip.Tip="{TemplateBinding PrimaryToolTip}" />
             </StackPanel>
