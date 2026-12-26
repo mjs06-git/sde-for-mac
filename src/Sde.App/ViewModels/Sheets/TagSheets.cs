@@ -94,6 +94,7 @@ public sealed partial class ManageTagRowViewModel : ObservableObject
 
 	/// <summary>The name: a valid new name is saved at once; an invalid one shows why and isn't saved.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(NameLabel), nameof(ColourLabel), nameof(UpLabel), nameof(DownLabel), nameof(DeleteLabel))]
 	public partial string Name { get; set; }
 
 	partial void OnNameChanged(string value)
