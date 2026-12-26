@@ -144,8 +144,8 @@ public sealed class LayerStyle
 				hasEmpty = true;
 				continue;
 			}
-			string formatted = FieldValues.Format(v);
-			if (formatted.AsSpan().Trim().Length == 0)
+			string formatted = FieldValues.Format(v).Trim();
+			if (formatted.Length == 0)
 			{
 				hasEmpty = true;
 				continue;
@@ -276,7 +276,8 @@ public sealed class LayerStyle
 				for (int i = 0; i < Categories.Count; i++)
 				{
 					StyleCategory candidate = Categories[i];
-					if ((candidate.Value ?? "").AsSpan().Equals(text, StringComparison.Ordinal))
+					// A style saved before values were trimmed can hold spaces around them.
+					if (candidate.Value.AsSpan().Trim().Equals(text, StringComparison.Ordinal))
 					{
 						c = candidate;
 						break;
