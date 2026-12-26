@@ -376,7 +376,7 @@ public class OutputsUiTests
 		Assert.Equal(40m, si.ThresholdPercent);
 		Assert.Equal(10, si.LookbackYears);
 
-		Assert.False(o.HasTemplates);
+		Assert.Empty(o.Templates);
 		o.CreateStarterTemplatesCommand.Execute(null);
 		Assert.Equal(3, o.Templates.Count);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("counsel"));

@@ -144,7 +144,7 @@ public class MapDashboardUiTests
 		Assert.Equal(map.OnMapCount - first.Count, map.Visible.Count);
 		Assert.Equal(map.Visible.Count, view.Map.Markers.Count);
 		Assert.DoesNotContain(map.Visible, p => p.Class == first.Class);
-		map.ShowAllCommand.Execute(null);
+		first.IsOn = true;
 		Assert.Equal(map.OnMapCount, map.Visible.Count);
 	}
 
@@ -471,8 +471,7 @@ public class MapDashboardUiTests
 		Assert.Equal(expected.ByInspector.Sum(g => g.Count), d.ByInspector.Sum(g => g.Count));
 		Assert.True(d.HasInspectorCalibration);
 		Assert.Equal(expected.ByInspector.Select(g => g.Label), d.InspectorCalibration.Select(r => r.Label));
-		Assert.NotNull(d.Dates);
-		Assert.Contains("Sep 14, 2026", d.Dates);
+		Assert.Contains("Sep 14, 2026", d.DamageDates);
 		Assert.NotEmpty(d.ByCommunity);
 
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));

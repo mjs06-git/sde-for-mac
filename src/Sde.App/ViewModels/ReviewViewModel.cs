@@ -3,7 +3,6 @@ using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Sde.App.Controls;
 using Sde.App.Services;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
@@ -17,14 +16,13 @@ namespace Sde.App.ViewModels;
 /// <summary>One assessment in the review queue: its result, status, open quality findings and open comment threads.</summary>
 public sealed partial class ReviewRowViewModel : ObservableObject
 {
-	public ReviewRowViewModel(StructureSummary summary, ReferenceData reference, AssessmentStatus status, int findings, int errors, int warnings, int comments, MethodsSettings methods = null)
+	public ReviewRowViewModel(StructureSummary summary, ReferenceData reference, AssessmentStatus status, int findings, int errors, int comments, MethodsSettings methods = null)
 	{
 		methods ??= new MethodsSettings();
 		Structure = new StructureRowViewModel(summary, reference) { SubstantialPercent = methods.SubstantialPercent, ClosePercent = methods.ClosePercent };
 		StatusValue = status;
 		FindingCount = findings;
 		ErrorCount = errors;
-		WarningCount = warnings;
 		CommentCount = comments;
 	}
 
@@ -90,8 +88,6 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 
 	public int ErrorCount { get; }
 
-	public int WarningCount { get; }
-
 	public bool HasFindings => FindingCount > 0;
 
 	/// <summary>Whether any open check is an error (the Checks column adds "1 error" in red).</summary>
@@ -101,9 +97,6 @@ public sealed partial class ReviewRowViewModel : ObservableObject
 	public string ErrorText => ErrorCount == 1 ? "1 error" : $"{ErrorCount:N0} errors";
 
 	public string FindingText => FindingCount.ToString("N0", CultureInfo.GetCultureInfo("en-US"));
-
-	/// <summary>Red when one of the findings is an error, amber for warnings, grey for notes.</summary>
-	public Tone FindingTone => ErrorCount > 0 ? Tone.Danger : WarningCount > 0 ? Tone.Warning : Tone.Neutral;
 
 	public string FindingTip => FindingCount == 1 ? "1 open check" : $"{FindingCount} open checks" + (ErrorCount > 0 ? $", {ErrorCount} of them errors" : "");
 
@@ -274,13 +267,6 @@ public sealed partial class QaGroupViewModel(QaRuleInfo rule, IReadOnlyList<QaFi
 
 	public string Description => Rule.Description;
 
-	public string SeverityText => Rule.Severity switch
-	{
-		QaSeverity.Error => "Error",
-		QaSeverity.Warning => "Warning",
-		_ => "Note",
-	};
-
 	/// <summary>The icon before the check's title, by its severity (the same as its findings').</summary>
 	public string Icon => Rule.Severity switch
 	{
@@ -378,9 +364,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	/// <summary>The selected assessment's open findings, beside the queue.</summary>
 	public RangeObservableCollection<QaFindingViewModel> SelectedFindings { get; } = new();
 
-	/// <summary>Every finding of the last run, open and set aside.</summary>
-	public IReadOnlyList<QaFinding> Findings => _findings;
-
 	/// <summary>The checks that could not run for the assessments in scope, shown as a quiet group under the findings.</summary>
 	public ObservableCollection<QaNotCheckedViewModel> NotChecked { get; } = new();
 
@@ -394,9 +377,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	/// <summary>The page's shell, for the shared inspector width and the inspector switch.</summary>
 	public MainViewModel Shell => _main;
-
-	/// <summary>The edit history batch of the last merge made here, which Undo in its toast undoes.</summary>
-	public string LastMergeBatchId { get; private set; }
 
 	/// <summary>0 = the queue, 1 = the quality checks.</summary>
 	[ObservableProperty]
@@ -470,15 +450,8 @@ public sealed partial class ReviewViewModel : ViewModelBase
 
 	// ───────────── Headline numbers ─────────────
 
-	/// <summary>Draft and Reviewed assessments in scope.</summary>
-	[ObservableProperty]
-	public partial int WaitingCount { get; private set; }
-
 	[ObservableProperty]
 	public partial int OpenFindingCount { get; private set; }
-
-	[ObservableProperty]
-	public partial int ErrorCount { get; private set; }
 
 	/// <summary>Open comment threads on the assessments in scope.</summary>
 	[ObservableProperty]
@@ -487,10 +460,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 	public string QueueTabText => $"Queue ({Rows.Count:N0})";
 
 	public string ChecksTabText => $"Quality checks ({OpenFindingCount:N0})";
-
-	public string Subtitle => _app.Scope.IsAll
-		? "Check assessments before they are final: the queue, the quality checks and reviewers' comments."
-		: $"Check the assessments in {_app.Scope.Event.Label} before they are final.";
 
 	public string CountText => Rows.Count == 1 ? "1 assessment" : $"{Rows.Count:N0} assessments";
 
@@ -570,9 +539,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		NotChecked.Clear();
 		HasSample = false;
 		SampleOnly = false;
-		WaitingCount = 0;
 		OpenFindingCount = 0;
-		ErrorCount = 0;
 		OpenCommentCount = 0;
 		FillRows();
 		FillGroups();
@@ -712,32 +679,22 @@ public sealed partial class ReviewViewModel : ViewModelBase
 			Guid id = s.AssessmentID!.Value;
 			List<QaFinding> mine = open[id].ToList();
 			return new ReviewRowViewModel(s, reference, statuses.GetValueOrDefault(id), mine.Count, mine.Count(f => f.Severity == QaSeverity.Error),
-				mine.Count(f => f.Severity == QaSeverity.Warning), comments.GetValueOrDefault(id), methods) { IsChecked = checkedIds.Contains(id) };
+				comments.GetValueOrDefault(id), methods) { IsChecked = checkedIds.Contains(id) };
 		}).ToList();
-		int waiting = 0;
 		int openComments = 0;
 		for (int i = 0; i < _all.Count; i++)
 		{
 			ReviewRowViewModel r = _all[i];
 			r.PropertyChanged += OnRowChanged;
-			if (r.StatusValue is AssessmentStatus.Draft or AssessmentStatus.Reviewed)
-			{
-				waiting++;
-			}
 			openComments += r.CommentCount;
 		}
 		int openFindings = 0;
-		int errors = 0;
 		for (int i = 0; i < _findings.Count; i++)
 		{
 			QaFinding f = _findings[i];
 			if (!f.IsDismissed)
 			{
 				openFindings++;
-				if (f.Severity == QaSeverity.Error)
-				{
-					errors++;
-				}
 			}
 		}
 
@@ -746,9 +703,7 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		{
 			SampleOnly = false;
 		}
-		WaitingCount = waiting;
 		OpenFindingCount = openFindings;
-		ErrorCount = errors;
 		OpenCommentCount = openComments;
 		_loadedFor = null;
 		FillRows();
@@ -759,7 +714,6 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		{
 			LoadSelected();
 		}
-		OnPropertyChanged(nameof(Subtitle));
 		OnPropertyChanged(nameof(QueueEmptyTitle));
 		OnPropertyChanged(nameof(ChecksTabText));
 		RefreshChecked();
@@ -904,44 +858,14 @@ public sealed partial class ReviewViewModel : ViewModelBase
 		}
 	}
 
-	// ───────────── Filters and the headline tiles ─────────────
+	// ───────────── Filters ─────────────
 
-	/// <summary>The Waiting tile: the queue with its default filter.</summary>
+	/// <summary>The empty queue's button: the queue with its default filter.</summary>
 	[RelayCommand]
 	private void ShowWaiting()
 	{
 		ClearOnly();
 		StatusFilter = 0;
-		TabIndex = 0;
-	}
-
-	/// <summary>The Open checks tile: every open finding.</summary>
-	[RelayCommand]
-	private void ShowAllFindings()
-	{
-		ClearOnly();
-		SeverityFilter = 0;
-		ShowDismissed = false;
-		TabIndex = 1;
-	}
-
-	/// <summary>The Errors tile: only findings of error severity.</summary>
-	[RelayCommand]
-	private void ShowErrors()
-	{
-		ClearOnly();
-		SeverityFilter = ErrorsOnly;
-		ShowDismissed = false;
-		TabIndex = 1;
-	}
-
-	/// <summary>The Comments tile: the assessments (of any status) with open comment threads.</summary>
-	[RelayCommand]
-	private void ShowCommented()
-	{
-		List<Guid> ids = _all.Where(r => r.HasComments).Select(r => r.AssessmentID).ToList();
-		SetOnly(ids, ids.Count == 1 ? "Showing the 1 assessment with open comments" : $"Showing the {ids.Count:N0} assessments with open comments");
-		StatusFilter = EveryStatus;
 		TabIndex = 0;
 	}
 

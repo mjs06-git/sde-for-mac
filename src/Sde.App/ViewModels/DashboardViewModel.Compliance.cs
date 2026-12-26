@@ -20,9 +20,6 @@ public sealed partial class DashboardViewModel
 	public partial string ComplianceOverdue { get; private set; }
 
 	[ObservableProperty]
-	public partial bool HasOverdue { get; private set; }
-
-	[ObservableProperty]
 	public partial string IccInProgress { get; private set; }
 
 	[ObservableProperty]
@@ -42,7 +39,6 @@ public sealed partial class DashboardViewModel
 		ComplianceOpen = open.ToString("N0", Us);
 		ComplianceOpenNote = $"{cases.Count - open:N0} closed";
 		ComplianceOverdue = overdue.ToString("N0", Us);
-		HasOverdue = overdue > 0;
 		IccInProgress = cases.Count(c => c.IccStatus is IccStatuses.Filed or IccStatuses.Approved).ToString("N0", Us);
 		IccPaid = paid.Sum(c => c.IccAmount ?? 0m).ToString("C0", Us);
 		IccPaidNote = paid.Count == 1 ? "1 claim" : $"{paid.Count:N0} claims";

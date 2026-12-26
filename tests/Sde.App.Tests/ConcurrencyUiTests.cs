@@ -189,7 +189,7 @@ public class ConcurrencyUiTests
 		// Saved without telling the window (another program, or a test helper).
 		SampleCases.RanchFlood(ui.Store);
 		ui.Main.ShowCommand.Execute(Page.Map);
-		Assert.StartsWith("1 structure", ui.Main.CountsText);
+		Assert.Equal(1, ui.Main.SidebarItems.Single(i => i.Page == Page.Structures).Count);
 	}
 
 	[AvaloniaFact]

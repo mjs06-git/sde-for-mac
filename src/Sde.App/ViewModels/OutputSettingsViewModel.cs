@@ -148,8 +148,6 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 
 	public ObservableCollection<string> Templates { get; } = new();
 
-	public bool HasTemplates => Templates.Count > 0;
-
 	public string TemplatesText => Templates.Count == 0
 		? "No Templates"
 		: $"{Templates.Count} template{(Templates.Count == 1 ? "" : "s")}: {string.Join(", ", Templates)}";
@@ -161,7 +159,6 @@ public sealed partial class OutputSettingsViewModel : ObservableObject
 		{
 			Templates.Add(t);
 		}
-		OnPropertyChanged(nameof(HasTemplates));
 		OnPropertyChanged(nameof(TemplatesText));
 	}
 

@@ -646,16 +646,11 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	[NotifyPropertyChangedFor(nameof(WindowSubtitle))]
 	public partial string DatabaseName { get; set; }
 
-	/// <summary>"3 structures · 4 assessments", for the database switcher's tooltip.</summary>
-	[ObservableProperty]
-	public partial string CountsText { get; set; }
-
 	/// <summary>The sidebar's database name, counts and badges, read again from the database.</summary>
 	public void RefreshStatus()
 	{
 		DatabaseName = Path.GetFileName(_app.Store.Database.FilePath);
-		(int p, int a) = _app.Store.Counts();
-		CountsText = $"{p} structure{(p == 1 ? "" : "s")} · {a} assessment{(a == 1 ? "" : "s")}";
+		(int p, _) = _app.Store.Counts();
 		int deleted = Count("Couldn't count Recently deleted", () => _app.Store.CountDeletedItems());
 		// In an event, the count is the event's structures.
 		int structures = _app.Scope.IsAll ? p : Structures.StructureCount;

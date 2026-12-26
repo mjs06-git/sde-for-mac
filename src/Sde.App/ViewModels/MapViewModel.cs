@@ -439,15 +439,6 @@ public sealed partial class MapViewModel : ViewModelBase
 	}
 
 	[RelayCommand]
-	private void ShowAll()
-	{
-		foreach (MapClassViewModel c in Classes)
-		{
-			c.IsOn = true;
-		}
-	}
-
-	[RelayCommand]
 	private void FitToStructures() => RequestFit();
 
 	/// <summary>Opens the assessment of a structure (or starts its first assessment when it has none).</summary>
