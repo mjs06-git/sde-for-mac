@@ -89,10 +89,9 @@ public sealed class CaseFileEntryViewModel
 /// <summary>One assessment in the case file's Assessments card: event, date, status, percent with its gauge and result.</summary>
 public sealed class CaseFileAssessmentRowViewModel
 {
-	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, bool isLatest, IRelayCommand<CaseFileAssessmentRowViewModel> open, MethodsSettings methods)
+	public CaseFileAssessmentRowViewModel(CaseFileAssessment a, IRelayCommand<CaseFileAssessmentRowViewModel> open, MethodsSettings methods)
 	{
 		Source = a;
-		IsLatest = isLatest;
 		Open = open;
 		State = CaseFileViewModel.StateOf(a.Assessment, methods.SubstantialPercent, methods.ClosePercent);
 		Threshold = (double)methods.SubstantialPercent;
@@ -106,9 +105,6 @@ public sealed class CaseFileAssessmentRowViewModel
 	public Guid Id => Source.Assessment.AssessmentID;
 
 	public IRelayCommand<CaseFileAssessmentRowViewModel> Open { get; }
-
-	/// <summary>The assessment whose result is the structure's current result.</summary>
-	public bool IsLatest { get; }
 
 	public bool IsTrashed => Source.IsTrashed;
 
@@ -405,7 +401,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	{
 		File = file;
 		_methods = _app.Store.GetMethods();
-		Assessments = file.Assessments.Select(a => new CaseFileAssessmentRowViewModel(a, a == file.Latest, OpenAssessmentCommand, _methods)).ToList();
+		Assessments = file.Assessments.Select(a => new CaseFileAssessmentRowViewModel(a, OpenAssessmentCommand, _methods)).ToList();
 		Compliance = file.ComplianceCases.Select(c => c.Case).Select(c => new CaseFileLine(
 			Join(" · ", c.Kind, c.Path == null ? "Path not chosen" : CompliancePaths.Label(c.Path)),
 			Join(" · ", c.PermitNumber == null ? null : "Permit " + c.PermitNumber, c.Deadline is DateTime d ? "Deadline " + Date(d) : null),
@@ -440,7 +436,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 				Join(" · ", Date(d.DeterminedOn), d.DeterminedBy),
 				d.Percent is decimal pc ? pc.ToString("0.0", CultureInfo.InvariantCulture) + "%" : "")))
 			.ToList();
-		Documents = file.Documents.Select(d => new CaseFileLine(DocumentsSheetViewModel.NameOf(d), DocumentsSheetViewModel.KindLabel(d.Kind), Date(d.AddedOn))).ToList();
+		Documents = file.Documents.Select(d => new CaseFileLine(d.DisplayName(), DocumentKinds.Label(d.Kind), Date(d.AddedOn))).ToList();
 		Photos = file.Assessments.Where(a => !a.IsTrashed && a.PhotoCount > 0).Select(a => new CaseFileLine(
 			a.Event?.Label ?? "No event", Date(a.Assessment.DateofInspection), Count(a.PhotoCount, "photo"))).ToList();
 		int photos = file.Assessments.Where(a => !a.IsTrashed).Sum(a => a.PhotoCount);
@@ -498,10 +494,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	[RelayCommand(CanExecute = nameof(CanOpenLatest))]
 	private void OpenLatest()
 	{
-		if (CanOpenLatest)
-		{
-			_main.OpenAssessmentFromCaseFile(Latest.Assessment.AssessmentID);
-		}
+		_main.OpenAssessmentFromCaseFile(Latest.Assessment.AssessmentID);
 	}
 
 	/// <summary>Print Case File…: asks what to include, where to save the PDF, writes it and opens it.</summary>
@@ -554,9 +547,6 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	private async Task Compare()
 	{
 		List<Guid> ids = Assessments.Where(a => !a.IsTrashed).Select(a => a.Id).ToList();
-		if (ids.Count >= 2)
-		{
-			await _app.Sheets.ShowAsync(new CompareAssessmentsSheetViewModel(_app, PropertyId, ids[0], ids[1]));
-		}
+		await _app.Sheets.ShowAsync(new CompareAssessmentsSheetViewModel(_app, PropertyId, ids[0], ids[1]));
 	}
 }

@@ -552,7 +552,7 @@ public partial class MapView : UserControl
 			string[] words = { "Fewest", "", "", "Most" };
 			for (int i = 0; i < MapAnalysis.HeatStopKeys.Length; i++)
 			{
-				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ActualThemeVariant, out object r) && r is Color found ? found : MapColors.MissingHeat;
+				Color c = this.TryFindResource(MapAnalysis.HeatStopKeys[i], ThemeVariant.Light, out object r) && r is Color found ? found : MapColors.MissingHeat;
 				if (words[i].Length > 0)
 				{
 					items.Add(new MapLegendItem(words[i], MapLegendShape.Area, $"#{c.R:X2}{c.G:X2}{c.B:X2}{(i == 0 ? 0x50 : 0xCC):X2}", $"#{c.R:X2}{c.G:X2}{c.B:X2}FF"));

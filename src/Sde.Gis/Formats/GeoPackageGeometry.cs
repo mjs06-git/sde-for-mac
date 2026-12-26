@@ -45,10 +45,10 @@ public static class GeoPackageGeometry
 	}
 
 	/// <summary>Reads a blob's geometry (two-dimensional; Z and M are dropped). Null for a null blob. Throws <see cref="FormatException"/> for anything that isn't a GeoPackage geometry.</summary>
-	public static Geometry Read(byte[] blob, GeometryFactory factory = null) => Read(blob, out _, factory);
+	public static Geometry Read(byte[] blob) => Read(blob, out _);
 
 	/// <summary>Reads a blob's geometry and its SRS id.</summary>
-	public static Geometry Read(byte[] blob, out int srsId, GeometryFactory factory = null)
+	public static Geometry Read(byte[] blob, out int srsId)
 	{
 		srsId = 0;
 		if (blob == null)
@@ -56,10 +56,7 @@ public static class GeoPackageGeometry
 			return null;
 		}
 		int wkbStart = ParseHeader(blob, out srsId, out bool empty, out _);
-		factory ??= GisSetup.Factory;
-		WKBReader reader = ReferenceEquals(factory, GisSetup.Factory)
-			? (_defaultReader ??= new WKBReader(DefaultServices) { HandleOrdinates = Ordinates.XY })
-			: new WKBReader(new NetTopologySuite.NtsGeometryServices(factory.CoordinateSequenceFactory, factory.PrecisionModel, factory.SRID)) { HandleOrdinates = Ordinates.XY };
+		WKBReader reader = _defaultReader ??= new WKBReader(DefaultServices) { HandleOrdinates = Ordinates.XY };
 		Geometry geometry;
 		try
 		{
@@ -72,7 +69,7 @@ public static class GeoPackageGeometry
 		}
 		if (empty && !geometry.IsEmpty)
 		{
-			geometry = factory.CreateGeometryCollection();
+			geometry = GisSetup.Factory.CreateGeometryCollection();
 		}
 		return geometry;
 	}
@@ -110,35 +107,6 @@ public static class GeoPackageGeometry
 			2 => e.MinY,
 			_ => e.MaxY,
 		};
-		return true;
-	}
-
-	/// <summary>The blob's envelope from its header, or computed from the WKB when the header has none. False for null and empty geometries.</summary>
-	public static bool TryGetEnvelope(byte[] blob, out Envelope envelope)
-	{
-		envelope = null;
-		if (blob == null)
-		{
-			return false;
-		}
-		int wkbStart = ParseHeader(blob, out _, out bool empty, out int envelopeType);
-		if (empty)
-		{
-			return false;
-		}
-		if (envelopeType >= 1)
-		{
-			bool little = (blob[3] & 0x01) != 0;
-			double D(int offset) => little ? BinaryPrimitives.ReadDoubleLittleEndian(blob.AsSpan(offset, 8)) : BinaryPrimitives.ReadDoubleBigEndian(blob.AsSpan(offset, 8));
-			envelope = new Envelope(D(8), D(16), D(24), D(32));
-			return true;
-		}
-		Geometry g = Read(blob);
-		if (g == null || g.IsEmpty)
-		{
-			return false;
-		}
-		envelope = g.EnvelopeInternal;
 		return true;
 	}
 

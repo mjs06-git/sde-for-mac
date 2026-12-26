@@ -7,7 +7,6 @@ using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
 using Sde.Core.Records;
 using Sde.Data;
-using Sde.Interop.Photos;
 
 namespace Sde.App.ViewModels.Editor;
 
@@ -189,18 +188,6 @@ public sealed partial class AssessmentEditorViewModel
 		CanUsePhotoDate = _offerDate != null;
 		PhotoOfferText = string.Join(Environment.NewLine, lines);
 		HasPhotoOffer = lines.Count > 0;
-	}
-
-	internal static Sde.Interop.Photos.PhotoInfo ReadDetails(string path)
-	{
-		try
-		{
-			return PhotoMetadata.Read(path);
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
-			return new Sde.Interop.Photos.PhotoInfo(null, null, null);
-		}
 	}
 
 	/// <summary>Uses the photo's GPS position as the structure's latitude and longitude.</summary>

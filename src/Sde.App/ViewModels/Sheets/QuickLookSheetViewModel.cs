@@ -27,12 +27,13 @@ public sealed partial class QuickLookSheetViewModel : SheetViewModel
 	private int _generation;
 	private int _compareGeneration;
 
+	/// <param name="photos">The assessment's photos, at least one.</param>
 	/// <param name="markUp">Opens the markup sheet for a photo (the editor's own Mark up).</param>
 	public QuickLookSheetViewModel(IReadOnlyList<PhotoViewModel> photos, int index, Func<PhotoViewModel, Task> markUp) : base("Quick Look")
 	{
 		_photos = photos;
 		_markUp = markUp;
-		Index = Math.Clamp(index, 0, Math.Max(0, photos.Count - 1));
+		Index = Math.Clamp(index, 0, photos.Count - 1);
 		Filmstrip = photos.Select((p, i) => new FilmstripItem(p, i + 1, photos.Count)).ToList();
 		SyncFilmstrip();
 		Closing += _ => Release();
@@ -72,25 +73,25 @@ public sealed partial class QuickLookSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial Bitmap CompareImage { get; private set; }
 
-	public PhotoViewModel Current => _photos.Count == 0 ? null : _photos[Index];
+	public PhotoViewModel Current => _photos[Index];
 
 	/// <summary>"3 of 12".</summary>
 	public string PositionText => $"{Index + 1} of {Count}";
 
 	/// <summary>The photo's description.</summary>
-	public string Caption => Current?.Description;
+	public string Caption => Current.Description;
 
 	public bool HasCaption => !string.IsNullOrWhiteSpace(Caption);
 
 	/// <summary>The description under the photo, or "No description".</summary>
 	public string CaptionText => HasCaption ? Caption : "No description";
 
-	public string FileName => Current?.FileName ?? "";
+	public string FileName => Current.FileName ?? "";
 
 	/// <summary>What VoiceOver reads for the picture.</summary>
 	public string AccessibleName => $"Photo {PositionText}" + (HasCaption ? ": " + Caption : "");
 
-	public string MarkUpText => Current?.HasMarkup == true ? "Change Marks…" : "Mark Up…";
+	public string MarkUpText => Current.HasMarkup ? "Change Marks…" : "Mark Up…";
 
 	/// <summary>The decoded picture (with its marks drawn on), or null while it loads or when it can't be read.</summary>
 	[ObservableProperty]
@@ -204,10 +205,6 @@ public sealed partial class QuickLookSheetViewModel : SheetViewModel
 	[RelayCommand]
 	private async Task MarkUp()
 	{
-		if (Current == null || _markUp == null)
-		{
-			return;
-		}
 		await _markUp(Current);
 		if (!IsClosed)
 		{
@@ -220,10 +217,6 @@ public sealed partial class QuickLookSheetViewModel : SheetViewModel
 	{
 		PhotoViewModel photo = Current;
 		int generation = ++_generation;
-		if (photo == null)
-		{
-			return;
-		}
 		IsLoading = true;
 		string path = photo.Path;
 		PhotoMarkup markup = photo.HasMarkup ? photo.Markup : null;

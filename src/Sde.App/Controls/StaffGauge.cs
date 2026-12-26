@@ -28,8 +28,7 @@ public sealed class StaffGauge : Control
 		AvaloniaProperty.Register<StaffGauge, double>(nameof(Threshold), 50);
 
 	/// <summary>How many points below the line the water turns amber (FEMA's "near threshold" band).</summary>
-	public static readonly StyledProperty<double> NearBandProperty =
-		AvaloniaProperty.Register<StaffGauge, double>(nameof(NearBand), 10);
+	private const double NearBand = 10;
 
 	/// <summary>Whether the 0%, line and 100% captions are written under the staff.</summary>
 	public static readonly StyledProperty<bool> ShowLabelsProperty =
@@ -82,7 +81,7 @@ public sealed class StaffGauge : Control
 
 	static StaffGauge()
 	{
-		AffectsRender<StaffGauge>(ValueProperty, ThresholdProperty, NearBandProperty, ShowLabelsProperty, IsMiniProperty, IsEmptyProperty, ShowMarkProperty, WaterKeyProperty,
+		AffectsRender<StaffGauge>(ValueProperty, ThresholdProperty, ShowLabelsProperty, IsMiniProperty, IsEmptyProperty, ShowMarkProperty, WaterKeyProperty,
 			OnDarkProperty, TrackThicknessProperty);
 		AffectsMeasure<StaffGauge>(ShowLabelsProperty, IsMiniProperty, TrackThicknessProperty);
 	}
@@ -111,13 +110,6 @@ public sealed class StaffGauge : Control
 	{
 		get => GetValue(ThresholdProperty);
 		set => SetValue(ThresholdProperty, value);
-	}
-
-	/// <inheritdoc cref="NearBandProperty"/>
-	public double NearBand
-	{
-		get => GetValue(NearBandProperty);
-		set => SetValue(NearBandProperty, value);
 	}
 
 	/// <inheritdoc cref="ShowLabelsProperty"/>
@@ -220,7 +212,7 @@ public sealed class StaffGauge : Control
 	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
 	{
 		base.OnPropertyChanged(change);
-		if (change.Property == ValueProperty || change.Property == ThresholdProperty || change.Property == NearBandProperty
+		if (change.Property == ValueProperty || change.Property == ThresholdProperty
 			|| change.Property == IsEmptyProperty || change.Property == ShowMarkProperty)
 		{
 			UpdateSpokenName();

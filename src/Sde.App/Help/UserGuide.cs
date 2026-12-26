@@ -24,11 +24,8 @@ public static partial class UserGuide
 {
 	private static readonly Lazy<IReadOnlyList<GuideSection>> Loaded = new(() =>
 	{
-		using Stream stream = typeof(UserGuide).Assembly.GetManifestResourceStream("USER-GUIDE.md");
-		if (stream == null)
-		{
-			return Array.Empty<GuideSection>();
-		}
+		using Stream stream = typeof(UserGuide).Assembly.GetManifestResourceStream("USER-GUIDE.md")
+			?? throw new InvalidOperationException("The user guide isn't built into Sde.App.");
 		using StreamReader reader = new(stream, Encoding.UTF8);
 		return Parse(reader.ReadToEnd());
 	});

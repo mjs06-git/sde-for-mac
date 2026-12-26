@@ -49,13 +49,10 @@ public static class FieldHelp
 	private static IReadOnlyDictionary<string, FieldHelpEntry> Load()
 	{
 		Dictionary<string, FieldHelpEntry> result = new(StringComparer.Ordinal);
-		using Stream stream = typeof(FieldHelp).Assembly.GetManifestResourceStream("field-help.json");
-		if (stream == null)
-		{
-			return result;
-		}
+		using Stream stream = typeof(FieldHelp).Assembly.GetManifestResourceStream("field-help.json")
+			?? throw new InvalidOperationException("The field help isn't built into Sde.App.");
 		Dictionary<string, RawEntry> raw = JsonSerializer.Deserialize<Dictionary<string, RawEntry>>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-		foreach (KeyValuePair<string, RawEntry> pair in raw ?? new Dictionary<string, RawEntry>())
+		foreach (KeyValuePair<string, RawEntry> pair in raw)
 		{
 			FieldInfo field = FieldCatalog.Get(pair.Key);
 			if (field == null || string.IsNullOrWhiteSpace(pair.Value.Text))

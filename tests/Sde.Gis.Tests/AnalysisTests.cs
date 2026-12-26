@@ -225,23 +225,6 @@ public class AnalysisTests
 	}
 
 	[Fact]
-	public void SpatialJoin_NearestWithinTolerance()
-	{
-		FeatureLayer parcels = Fixtures.SourceParcels();
-		FeatureLayer structures = CsvFormat.Read(Fixtures.Town("structures.csv"));
-		Feature outside = structures.Features.Single(f => (string)f["Structure ID"] == "S-901");
-
-		PointJoinResult near = SpatialJoin.PointsInPolygons(new[] { outside }, parcels.Features, new SpatialJoinOptions { NearestToleranceMetres = 110 }).Single();
-		Assert.Equal(JoinOutcome.Nearest, near.Outcome);
-		Assert.Equal("CF-0006", near.Polygon["parcel_id"]);
-		Assert.Equal(Measure.Distance(Lon0 + 9 * Dx, Lat0 + 0.5 * Dy, Lon0 + 6 * Dx, Lat0 + 0.5 * Dy), near.DistanceMetres.Value, 0.05);
-		Assert.Empty(near.Matches);
-
-		PointJoinResult far = SpatialJoin.PointsInPolygons(new[] { outside }, parcels.Features, new SpatialJoinOptions { NearestToleranceMetres = 50 }).Single();
-		Assert.Equal(JoinOutcome.None, far.Outcome);
-	}
-
-	[Fact]
 	public void SpatialJoin_OverlappingPolygons_TakeTheSmallest()
 	{
 		FieldList fields = new FieldList();

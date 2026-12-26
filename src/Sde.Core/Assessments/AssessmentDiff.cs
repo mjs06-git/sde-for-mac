@@ -22,19 +22,7 @@ public static class AssessmentDiff
 	public static List<FieldDiff> Compare(AssessmentFile before, AssessmentFile after, ReferenceData reference)
 	{
 		List<FieldDiff> diffs = new();
-		void Add(string key, string label, object oldValue, object newValue)
-		{
-			if (Equals(oldValue, newValue))
-			{
-				return;
-			}
-			string o = FieldCatalog.Canonical(oldValue);
-			string n = FieldCatalog.Canonical(newValue);
-			if (o != n)
-			{
-				diffs.Add(new FieldDiff(key, label, o, n));
-			}
-		}
+		void Add(string key, string label, object oldValue, object newValue) => AddIfChanged(diffs, key, label, oldValue, newValue);
 
 		foreach (FieldInfo f in FieldCatalog.All)
 		{
@@ -132,29 +120,24 @@ public static class AssessmentDiff
 			{
 				continue;
 			}
-			object oldValue = f.ReadFrom(before);
-			object newValue = f.ReadFrom(after);
-			if (Equals(oldValue, newValue))
-			{
-				continue;
-			}
-			string o = FieldCatalog.Canonical(oldValue);
-			string n = FieldCatalog.Canonical(newValue);
-			if (o != n)
-			{
-				diffs.Add(new FieldDiff(f.Key, f.Label, o, n));
-			}
+			AddIfChanged(diffs, f.Key, f.Label, f.ReadFrom(before), f.ReadFrom(after));
 		}
-		if (before.SquareFootage != after.SquareFootage)
-		{
-			string os = FieldCatalog.Canonical(before.SquareFootage);
-			string ns = FieldCatalog.Canonical(after.SquareFootage);
-			if (os != ns)
-			{
-				diffs.Add(new FieldDiff("Property." + nameof(PropertyRecord.SquareFootage), "Square footage", os, ns));
-			}
-		}
+		AddIfChanged(diffs, "Property." + nameof(PropertyRecord.SquareFootage), "Square footage", before.SquareFootage, after.SquareFootage);
 		return diffs;
+	}
+
+	private static void AddIfChanged(List<FieldDiff> diffs, string key, string label, object oldValue, object newValue)
+	{
+		if (Equals(oldValue, newValue))
+		{
+			return;
+		}
+		string o = FieldCatalog.Canonical(oldValue);
+		string n = FieldCatalog.Canonical(newValue);
+		if (o != n)
+		{
+			diffs.Add(new FieldDiff(key, label, o, n));
+		}
 	}
 
 	private static string PhotoName(AttachmentRecord a) => string.IsNullOrWhiteSpace(a.Description) ? "Photo" : a.Description;

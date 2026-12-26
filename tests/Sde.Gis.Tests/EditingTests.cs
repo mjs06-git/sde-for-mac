@@ -57,12 +57,6 @@ public class EditingTests
 		Geometry line = GeometryEdit.InsertVertex(F.CreateLineString(new[] { new Coordinate(0, 0), new Coordinate(10, 0) }), new VertexRef(0, 0, 0), new Coordinate(5, 1));
 		Assert.Equal("LINESTRING (0 0, 5 1, 10 0)", Wkt(line));
 		Assert.Throws<ArgumentOutOfRangeException>(() => GeometryEdit.InsertVertex(F.CreatePoint(new Coordinate(0, 0)), new VertexRef(0, 0, 0), new Coordinate(1, 1)));
-
-		// Where the person pressed on an edge.
-		(VertexRef from, Coordinate at, double d) = GeometryEdit.NearestEdge(Fixtures.Square(0, 0, 10), new Coordinate(4, -1)).Value;
-		Assert.Equal(new VertexRef(0, 0, 0), from);
-		Assert.Equal(new Coordinate(4, 0), at);
-		Assert.Equal(1, d, 9);
 	}
 
 	[Fact]
@@ -293,10 +287,11 @@ public class EditingTests
 		Feature added = session.Add(Fixtures.Square(-84.04, 39.62, 0.0005));
 		session.SetValue(added.Id, "parcel_id", "P-NEW");
 
-		FeatureEditResult result = store.ApplyEdits("parcels", session.ToEdits());
-		Assert.Equal(2, result.Updated);
-		Assert.Equal(1, result.Deleted);
-		long newId = Assert.Single(result.InsertedIds);
+		FeatureEdits edits = session.ToEdits();
+		Assert.Equal(2, edits.Updates.Count);
+		Assert.Single(edits.Deletes);
+		store.ApplyEdits("parcels", edits);
+		long newId = Assert.Single(edits.Inserts).Id;
 		FeatureLayer saved = session.Saved();
 		// The new feature (its copy with the value typed) now has the id the table gave it.
 		Assert.Equal(newId, saved.Features.Single(f => (string)f["parcel_id"] == "P-NEW").Id);

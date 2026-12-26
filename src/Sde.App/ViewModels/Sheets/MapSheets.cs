@@ -67,13 +67,6 @@ public sealed partial class OnlineLayerSheetViewModel : SheetViewModel
 		set => WholeLayer = !value;
 	}
 
-	/// <summary>Why the address couldn't be used, in plain English, or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	[ObservableProperty]
 	public partial bool IsBusy { get; set; }
 
@@ -318,13 +311,6 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 	/// <summary>The legend of the ranges.</summary>
 	public System.Collections.ObjectModel.ObservableCollection<LegendLineViewModel> RangeLegend { get; } = new();
 
-	/// <summary>Why the chosen field can't be used (no values, say), or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	[ObservableProperty]
 	public partial bool ShowLabels { get; set; }
 
@@ -383,11 +369,12 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 					FeatureLayer data = _map.DataWith(_layer, CategoryField.Key);
 					LayerStyle categories = LayerStyle.Categorized(data, CategoryField.Key, baseSymbol);
 					// Keep the ticks of categories that were already there.
+					existing ??= _built;
 					if (existing?.Kind == StyleKind.Categorized && existing.Field == CategoryField.Key)
 					{
 						foreach (StyleCategory c in categories.Categories)
 						{
-							c.Visible = existing.Categories.FirstOrDefault(x => x.Value == c.Value)?.Visible ?? true;
+							c.Visible = existing.Categories.FirstOrDefault(x => (x.Value ?? "").Trim() == c.Value)?.Visible ?? true;
 						}
 					}
 					_built = categories;

@@ -32,6 +32,13 @@ public sealed class DocumentRecord
 	public DateTime? AddedOn { get; set; }
 
 	public string AddedBy { get; set; }
+
+	/// <summary>The document's title, or the name of the file it was added from (never where it is stored).</summary>
+	public string DisplayName()
+	{
+		string name = !string.IsNullOrWhiteSpace(Title) ? Title : Path.GetFileName(OriginalName ?? "");
+		return string.IsNullOrWhiteSpace(name) ? "Document" : name.Trim();
+	}
 }
 
 public static class DocumentKinds
@@ -39,6 +46,14 @@ public static class DocumentKinds
 	public const string ElevationCertificate = "ElevationCertificate";
 	public const string Permit = "Permit";
 	public const string Other = "Other";
+
+	public static string Label(string kind) => kind switch
+	{
+		ElevationCertificate => "Elevation certificate",
+		Permit => "Permit",
+		null or "" or Other => "Other",
+		_ => kind,
+	};
 }
 
 public sealed partial class SdeStore

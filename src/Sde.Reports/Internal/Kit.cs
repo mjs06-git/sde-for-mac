@@ -46,6 +46,20 @@ internal static class Kit
 		}
 	}
 
+	/// <summary>Writes a file from what <paramref name="write"/> puts in the stream, making its folder. The file is only replaced once that succeeded.</summary>
+	public static void WriteFile(string path, Action<Stream> write)
+	{
+		ArgumentException.ThrowIfNullOrEmpty(path);
+		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
+		if (!string.IsNullOrEmpty(dir))
+		{
+			Directory.CreateDirectory(dir);
+		}
+		using MemoryStream buffer = new MemoryStream();
+		write(buffer);
+		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+	}
+
 	// ───────── Pages ─────────
 
 	/// <summary>
@@ -422,15 +436,7 @@ internal static class Kit
 		row.VerticalAlignment = VerticalAlignment.Center;
 
 		Cell a = row.Cells[0];
-		Paragraph street = a.AddParagraph(string.IsNullOrEmpty(v.StreetAddress) ? "(No street address)" : v.StreetAddress);
-		street.Format.Font.Size = 15;
-		street.Format.Font.Bold = true;
-		Paragraph city = a.AddParagraph(v.CityStateZip);
-		city.Format.Font.Size = 9.5;
-		city.Format.SpaceBefore = 1;
-		Paragraph meta = a.AddParagraph();
-		meta.Format.SpaceBefore = 6;
-		meta.Style = Theme.LabelStyle;
+		Paragraph meta = HeroAddress(a, v);
 		if (!v.OwnerLeftOut)
 		{
 			AddMeta(meta, "Owner", v.OwnerName);
@@ -442,21 +448,8 @@ internal static class Kit
 		Color fill = Theme.ToneFill(v.Determination);
 
 		Cell d = row.Cells[2];
-		d.Shading.Color = fill;
-		d.Borders.Left.Width = 3;
-		d.Borders.Left.Color = ink;
-		Paragraph cap = d.AddParagraph("Percent Damaged");
-		cap.Format.Font.Size = 7;
-		cap.Format.Font.Bold = true;
-		cap.Format.Font.Color = ink;
-		Paragraph pct = d.AddParagraph(v.A.PercentDamage is decimal ? Fmt.Percent1(v.A.PercentDamage) : "–");
-		pct.Format.Font.Size = 24;
-		pct.Format.Font.Bold = true;
-		pct.Format.Font.Color = ink;
-		Paragraph msg = d.AddParagraph(string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
-		msg.Format.Font.Size = 9;
-		msg.Format.Font.Bold = true;
-		msg.Format.Font.Color = ink;
+		HeroResult(d, v.Determination, "Percent Damaged", v.A.PercentDamage is decimal ? Fmt.Percent1(v.A.PercentDamage) : "–", 24,
+			string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
 		if (v.ThresholdNote.Length > 0)
 		{
 			Paragraph note = d.AddParagraph(v.ThresholdNote);
@@ -475,6 +468,37 @@ internal static class Kit
 		AddBasis(b, "Basis for Cost of Repairs", v.CostOfRepair, v.BasisCost, 7);
 		Pad(b, 4, 8);
 		return t;
+	}
+
+	/// <summary>A hero's street in large type and its city, then the empty label paragraph it returns for the rest.</summary>
+	public static Paragraph HeroAddress(Cell a, AssessmentView v)
+	{
+		Paragraph street = a.AddParagraph(string.IsNullOrEmpty(v.StreetAddress) ? "(No street address)" : v.StreetAddress);
+		street.Format.Font.Size = 15;
+		street.Format.Font.Bold = true;
+		Paragraph city = a.AddParagraph(v.CityStateZip);
+		city.Format.Font.Size = 9.5;
+		city.Format.SpaceBefore = 1;
+		Paragraph meta = a.AddParagraph();
+		meta.Format.SpaceBefore = 6;
+		meta.Style = Theme.LabelStyle;
+		return meta;
+	}
+
+	/// <summary>A hero's result panel in the result's colors: a caption, the percentage in large type and the verdict.</summary>
+	public static void HeroResult(Cell d, Determination tone, string caption, string percent, double percentSize, string verdict)
+	{
+		Color ink = Theme.ToneInk(tone);
+		d.Shading.Color = Theme.ToneFill(tone);
+		d.Borders.Left.Width = 3;
+		d.Borders.Left.Color = ink;
+		foreach ((string text, double size) in new[] { (caption, 7), (percent, percentSize), (verdict, 9) })
+		{
+			Paragraph p = d.AddParagraph(text);
+			p.Format.Font.Size = size;
+			p.Format.Font.Bold = true;
+			p.Format.Font.Color = ink;
+		}
 	}
 
 	internal static void AddMeta(Paragraph p, string label, string value)

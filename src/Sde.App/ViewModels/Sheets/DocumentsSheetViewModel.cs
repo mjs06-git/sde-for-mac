@@ -20,9 +20,9 @@ public sealed class DocumentRowViewModel(DocumentRecord record, DocumentsSheetVi
 
 	public DocumentsSheetViewModel Sheet { get; } = sheet;
 
-	public string Title => DocumentsSheetViewModel.NameOf(Record);
+	public string Title => Record.DisplayName();
 
-	public string KindText => DocumentsSheetViewModel.KindLabel(Record.Kind);
+	public string KindText => DocumentKinds.Label(Record.Kind);
 
 	/// <summary>The name of the file it was added from (never where it is stored).</summary>
 	public string FileName => string.IsNullOrWhiteSpace(Record.OriginalName) ? "" : Path.GetFileName(Record.OriginalName);
@@ -105,21 +105,6 @@ public sealed partial class DocumentsSheetViewModel : SheetViewModel
 	public partial string Error { get; private set; }
 
 	public bool HasError => !string.IsNullOrEmpty(Error);
-
-	/// <summary>The document's title, or the name of the file it was added from.</summary>
-	public static string NameOf(DocumentRecord d)
-	{
-		string name = !string.IsNullOrWhiteSpace(d.Title) ? d.Title : Path.GetFileName(d.OriginalName ?? "");
-		return string.IsNullOrWhiteSpace(name) ? "Document" : name.Trim();
-	}
-
-	public static string KindLabel(string kind) => kind switch
-	{
-		DocumentKinds.ElevationCertificate => "Elevation certificate",
-		DocumentKinds.Permit => "Permit",
-		null or "" or DocumentKinds.Other => "Other",
-		_ => kind,
-	};
 
 	/// <summary>Null when the file can be kept, otherwise why not.</summary>
 	public static string Refusal(string path)

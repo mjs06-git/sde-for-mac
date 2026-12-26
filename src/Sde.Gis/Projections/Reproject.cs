@@ -5,21 +5,6 @@ namespace Sde.Gis.Projections;
 /// <summary>Converts NetTopologySuite geometries between a <see cref="CoordinateSystem"/> and WGS 84 longitude and latitude.</summary>
 public static class Reproject
 {
-	/// <summary>
-	/// A copy of <paramref name="geometry"/> in WGS 84 longitude and latitude. Geographic systems (NAD83 or WGS 84) need
-	/// no change, so the geometry itself is returned.
-	/// </summary>
-	public static Geometry ToWgs84(Geometry geometry, CoordinateSystem source)
-	{
-		if (geometry == null || source == null || source.IsGeographic)
-		{
-			return geometry;
-		}
-		Geometry copy = geometry.Copy();
-		copy.Apply(source.ToWgs84Filter);
-		return copy;
-	}
-
 	/// <summary>Converts a newly created, unshared geometry to WGS 84 in place without cloning it.</summary>
 	internal static Geometry ToWgs84InPlace(Geometry geometry, CoordinateSystem source)
 	{

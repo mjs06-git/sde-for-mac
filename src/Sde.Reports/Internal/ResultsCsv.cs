@@ -81,6 +81,7 @@ internal static class ResultsCsv
 		sb.Append("\r\n");
 	}
 
+	/// <summary>RFC 4180 quoting; a leading = + - @ tab or carriage return is prefixed with ' so a spreadsheet doesn't run it as a formula.</summary>
 	private static void AppendQuoted(StringBuilder sb, string value)
 	{
 		string s = value ?? "";
@@ -118,15 +119,4 @@ internal static class ResultsCsv
 
 	private static bool NeedsPrefix(string s) => s.Length > 0 && (s[0] is '\t' or '\r'
 		|| (s[0] is '=' or '+' or '-' or '@' && !decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out _)));
-
-	/// <summary>RFC 4180 quoting; a leading = + - @ tab or carriage return is prefixed with ' so a spreadsheet doesn't run it as a formula.</summary>
-	internal static string Quote(string value)
-	{
-		string s = value ?? "";
-		if (NeedsPrefix(s))
-		{
-			s = "'" + s;
-		}
-		return s.AsSpan().IndexOfAny(CsvSpecial) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
-	}
 }

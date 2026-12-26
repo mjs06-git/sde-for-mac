@@ -95,14 +95,12 @@ Settings, Online services, in case USGS moves the service.
 - Ask USGS whether an app may call the service directly, and whether it wants a User-Agent or a key. SDE sends
   "SDE-for-Mac/<version>" and retries failed requests (see "Retries" below).
 - Check a large event (thousands of marks in one state) for size and time; the timeout is in `StnClient.Timeout`.
-- Result (2026-11-11): events and marks are verified, with one drift in event type and status.
+- Result (2026-11-11): events and marks are verified.
   - `events/` gave HTTP 200 and a JSON array of 334 events, not paged. Every event has `id`, `name`, `start_date`
     and `end_date` (`end_date` is null for events still open). The code's fallbacks `name`, `start_date` and
     `end_date` apply. The key `event_name` does not exist.
-  - Drift (fixed in 3.5: a purely numeric type or status now reads as unknown, null, and real names are kept): events carry `event_type` and `event_status` as numbers (for example 1 and 2), and no `event_type_name` or
-    `event_status_name`. `StnClient.cs` lines 103 and 104 read those keys, so `StnEvent.Type` and `StnEvent.Status`
-    become the text "1" or "2", not "Hurricane" or "Completed". The depth sheet does not show them today, so nothing
-    visible is wrong yet.
+  - Events carry `event_type` and `event_status` as numbers (for example 1 and 2), and no `event_type_name` or
+    `event_status_name`. SDE reads neither.
   - `hwms/filteredhwms/?event=23&states=VT` (Irene, Vermont) gave HTTP 200, a JSON array of 846 marks, 1.26 MB, in
     1.8 seconds. Every mark has `latitude_dd`, `longitude_dd`, `elev_ft` (a number), `vertical_datum_name` ("NAVD88"
     for all 846), `hwm_quality_id` (1 to 6; the names run from "Excellent: +/- 0.05 ft" to "VP: > 0.40 ft", plus

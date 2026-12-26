@@ -291,32 +291,12 @@ public sealed partial class StructuresViewModel
 	public event Action<string> FilterEditRequested;
 
 	/// <summary>The fields Add Filter lists, in order: Source only once something was imported, Tags once a tag exists.</summary>
-	public IReadOnlyList<FilterField> FilterFields
+	public IReadOnlyList<FilterField> FilterFields => FilterOrder.Where(key => key switch
 	{
-		get
-		{
-			List<FilterField> fields = new()
-			{
-				new FilterField("Type", "Type"),
-			};
-			if (HasImported || SourceFilter != 0)
-			{
-				fields.Add(new FilterField("Source", "Source"));
-			}
-			fields.Add(new FilterField("Status", "Status"));
-			fields.Add(new FilterField("Inspector", "Inspector"));
-			fields.Add(new FilterField("Inspected", "Inspected"));
-			fields.Add(new FilterField("Damaged", "Damaged"));
-			fields.Add(new FilterField("Street", "Street"));
-			fields.Add(new FilterField("Zip", "ZIP code"));
-			fields.Add(new FilterField("Parcel", "Parcel"));
-			if (HasTags || TagFilter.Count > 0)
-			{
-				fields.Add(new FilterField(TagsFilterKey, "Tags"));
-			}
-			return fields;
-		}
-	}
+		"Source" => HasImported || SourceFilter != 0,
+		TagsFilterKey => HasTags || TagFilter.Count > 0,
+		_ => true,
+	}).Select(key => new FilterField(key, Chip(key).Title)).ToList();
 
 	private static readonly string[] FilterOrder = { "Type", "Source", "Status", "Inspector", "Inspected", "Damaged", "Street", "Zip", "Parcel", TagsFilterKey };
 

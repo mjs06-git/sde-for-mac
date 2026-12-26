@@ -204,9 +204,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	// ───────────── Headline numbers ─────────────
 
 	[ObservableProperty]
-	public partial int OpenCount { get; private set; }
-
-	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(OverdueChipText))]
 	public partial int OverdueCount { get; private set; }
 
@@ -216,13 +213,8 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial string IccPaidText { get; private set; }
 
-	/// <summary>Substantially damaged structures in scope that have no compliance case yet.</summary>
-	public int MissingCount => _missing.Count;
-
+	/// <summary>Some substantially damaged structures in scope have no compliance case yet.</summary>
 	public bool HasMissing => _missing.Count > 0;
-
-	/// <summary>The banner above the list (when the list is empty, its empty state offers the same).</summary>
-	public bool ShowMissingBanner => HasMissing && !IsEmpty;
 
 	public string MissingText => _missing.Count == 1
 		? "1 substantially damaged structure has no compliance case yet."
@@ -234,10 +226,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 	public partial string LastResult { get; private set; }
 
 	public bool HasResult => LastResult != null;
-
-	public string Subtitle => _app.Scope.IsAll
-		? "Follow up on substantially damaged and improved structures: the owner's path, permits, deadlines, ICC claims and final inspections."
-		: $"Follow up on the substantially damaged structures in {_app.Scope.Event.Label}.";
 
 	public string CountText => Rows.Count == 1 ? "1 case" : $"{Rows.Count:N0} cases";
 
@@ -322,7 +310,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		DueSoonCount = CountDueSoon(_app, DueSoonDays);
 		_missing = MissingCases(_app.Store.GetComplianceCases());
 
-		int openCount = 0;
 		int overdueCount = 0;
 		int iccInProgress = 0;
 		int iccPaidCount = 0;
@@ -331,13 +318,9 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		for (int i = 0; i < cases.Count; i++)
 		{
 			ComplianceCaseRecord c = cases[i];
-			if (c.IsOpen)
+			if (c.IsOverdue(today))
 			{
-				openCount++;
-				if (c.IsOverdue(today))
-				{
-					overdueCount++;
-				}
+				overdueCount++;
 			}
 			if (c.IccStatus is IccStatuses.Filed or IccStatuses.Approved)
 			{
@@ -349,17 +332,13 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 				iccPaidSum += c.IccAmount ?? 0m;
 			}
 		}
-		OpenCount = openCount;
 		OverdueCount = overdueCount;
 		IccInProgressCount = iccInProgress;
 		_iccPaidCount = iccPaidCount;
 		IccPaidText = iccPaidSum.ToString("C0", Us);
 		Fill();
 		Selected = selected is Guid id ? Rows.FirstOrDefault(r => r.Case.CaseID == id) : null;
-		OnPropertyChanged(nameof(Subtitle));
-		OnPropertyChanged(nameof(MissingCount));
 		OnPropertyChanged(nameof(HasMissing));
-		OnPropertyChanged(nameof(ShowMissingBanner));
 		OnPropertyChanged(nameof(MissingText));
 	}
 
@@ -448,15 +427,6 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		OnPropertyChanged(nameof(HasTimeline));
 	}
 
-	/// <summary>The Due soon chip: open cases due within two weeks (again to show every open case).</summary>
-	[RelayCommand]
-	private void ToggleDueSoon()
-	{
-		bool on = !DueSoonOnly;
-		ClearFilters();
-		DueSoonOnly = on;
-	}
-
 	/// <summary>Opens the selected case's assessment; closing it comes back here.</summary>
 	[RelayCommand(CanExecute = nameof(CanOpenSelectedAssessment))]
 	private void OpenSelectedAssessment()
@@ -496,34 +466,7 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		LoadTimeline();
 	}
 
-	// ───────────── Filters and the headline tiles ─────────────
-
-	/// <summary>The Overdue tile: open cases past their deadline (again to show every open case).</summary>
-	[RelayCommand]
-	private void ToggleOverdue()
-	{
-		bool on = !OverdueOnly;
-		ClearFilters();
-		OverdueOnly = on;
-	}
-
-	/// <summary>The ICC in progress tile: claims filed or approved and not paid yet.</summary>
-	[RelayCommand]
-	private void ShowIccInProgress()
-	{
-		ClearFilters();
-		ShowFilter = 2;
-		IccFilter = IccInProgress;
-	}
-
-	/// <summary>The ICC paid tile: the cases whose claims were paid, open or closed.</summary>
-	[RelayCommand]
-	private void ShowIccPaid()
-	{
-		ClearFilters();
-		ShowFilter = 2;
-		IccFilter = 2 + IccStatuses.All.ToList().IndexOf(IccStatuses.Paid);
-	}
+	// ───────────── Filters ─────────────
 
 	[RelayCommand]
 	private void ClearFilters()
@@ -603,7 +546,7 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		{
 			try
 			{
-				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(r.Case.CaseID);
+				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(r.Case.CaseID) ?? throw new InvalidOperationException("That compliance case no longer exists.");
 				string was = fresh.Status;
 				fresh.Status = status;
 				_app.Store.SaveComplianceCase(fresh, batch);

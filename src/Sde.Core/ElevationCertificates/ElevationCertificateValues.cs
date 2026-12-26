@@ -59,17 +59,11 @@ public sealed class ElevationCertificateValues
 	/// <summary>B1.b: NFIP community identification number.</summary>
 	public string CommunityNumber { get; set; }
 
-	/// <summary>B2: county name.</summary>
-	public string County { get; set; }
-
 	/// <summary>B4: FIRM map/panel number.</summary>
 	public string PanelNumber { get; set; }
 
 	/// <summary>B5: panel suffix.</summary>
 	public string PanelSuffix { get; set; }
-
-	/// <summary>B6: FIRM index date.</summary>
-	public DateTime? FirmIndexDate { get; set; }
 
 	/// <summary>B7: FIRM panel effective or revised date.</summary>
 	public DateTime? PanelEffectiveDate { get; set; }
@@ -90,9 +84,6 @@ public sealed class ElevationCertificateValues
 
 	/// <summary>C2: the datum of the building elevations: "NGVD 1929", "NAVD 1988", or the other datum written.</summary>
 	public string ElevationDatum { get; set; }
-
-	/// <summary>C2: the benchmark used.</summary>
-	public string Benchmark { get; set; }
 
 	/// <summary>C2.a: top of bottom floor (including basement, crawlspace or enclosure floor).</summary>
 	public EcElevation TopOfBottomFloor { get; set; }
@@ -228,10 +219,8 @@ public sealed class ElevationCertificateValues
 
 		v.CommunityName = Get(Names.CommunityName);
 		v.CommunityNumber = Get(Names.CommunityNumber);
-		v.County = Get(Names.County);
 		v.PanelNumber = Get(Names.PanelNumber);
 		v.PanelSuffix = Get(Names.PanelSuffix);
-		v.FirmIndexDate = Date(Get(Names.FirmIndexDate));
 		v.PanelEffectiveDate = Date(Get(Names.PanelDate));
 		v.FloodZone = Get(Names.FloodZone);
 		v.BfeText = Get(Names.Bfe);
@@ -244,7 +233,6 @@ public sealed class ElevationCertificateValues
 		v.BfeDatum = Ticked(Names.BfeNgvd29) ? "NGVD 1929" : Ticked(Names.BfeNavd88) ? "NAVD 1988" : Ticked(Names.BfeOther) ? Get(Names.BfeOtherText) ?? "Other" : null;
 
 		v.ElevationDatum = Ticked(Names.Ngvd29) ? "NGVD 1929" : Ticked(Names.Navd88) ? "NAVD 1988" : Ticked(Names.OtherDatum) ? Get(Names.OtherDatumText) ?? "Other" : Get(Names.DatumText);
-		v.Benchmark = Get(Names.Benchmark);
 		v.TopOfBottomFloor = Elevation(Get(Names.C2a), Ticked(Names.C2aMeters), "C2.a", v.Notes);
 		v.TopOfNextHigherFloor = Elevation(Get(Names.C2b), Ticked(Names.C2bMeters), "C2.b", v.Notes);
 		v.BottomOfLowestMember = Elevation(Get(Names.C2c), Ticked(Names.C2cMeters), "C2.c", v.Notes);

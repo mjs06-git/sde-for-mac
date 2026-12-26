@@ -117,12 +117,8 @@ public class LayersStoreTests
 		edits.Updates.Add(moved);
 		edits.Inserts.Add(added);
 		edits.Deletes.Add(2);
-		FeatureEditResult result = store.ApplyEdits("parcels", edits);
-		Assert.Equal(1, result.Updated);
-		Assert.Equal(1, result.Deleted);
-		long newId = Assert.Single(result.InsertedIds);
-		Assert.Equal(newId, added.Id);
-		Assert.True(newId > 30);
+		store.ApplyEdits("parcels", edits);
+		Assert.True(added.Id > 30);
 
 		Assert.DoesNotContain(store.ReadFeatures("parcels", oldBox).Features, f => f.Id == 1);
 		Feature reread = Assert.Single(store.ReadFeatures("parcels", new Envelope(-84.0301, -84.0299, 39.6299, 39.6301)).Features);
@@ -130,9 +126,10 @@ public class LayersStoreTests
 		Assert.Equal("C-2", reread["zone_code"]);
 		Assert.Equal(99500.5, reread["land_value"]);
 		Assert.Equal("CF-0100", Assert.Single(store.ReadFeatures("parcels", new Envelope(-84.0401, -84.0399, 39.6399, 39.6401)).Features)["parcel_id"]);
-		Assert.Null(store.ReadFeature("parcels", 2));
-		Assert.Equal(30, store.Table("parcels").FeatureCount);
-		Assert.True(store.Table("parcels").Extent.Contains(-84.0300, 39.6302));
+		Assert.DoesNotContain(store.ReadTable("parcels").Features, f => f.Id == 2);
+		GeoPackageTableInfo info = Assert.Single(store.Tables());
+		Assert.Equal(30, info.FeatureCount);
+		Assert.True(info.Extent.Contains(-84.0300, 39.6302));
 	}
 
 	[Fact]
@@ -151,8 +148,8 @@ public class LayersStoreTests
 		edits.Updates.Add(gone);
 		GisException ex = Assert.Throws<GisException>(() => store.ApplyEdits("parcels", edits));
 		Assert.Equal("A feature to change is no longer in the layer. Reload the layer and try again.", ex.Message);
-		Assert.Equal(30, store.Table("parcels").FeatureCount);
-		Assert.NotNull(store.ReadFeature("parcels", 3));
+		Assert.Equal(30, Assert.Single(store.Tables()).FeatureCount);
+		Assert.Contains(store.ReadTable("parcels").Features, f => f.Id == 3);
 		Assert.DoesNotContain(store.ReadTable("parcels").Features, f => (string)f["parcel_id"] == "CF-0100");
 	}
 
@@ -162,13 +159,13 @@ public class LayersStoreTests
 		using TempFolder temp = new TempFolder();
 		LayersStore store = LayersStore.Open(temp.Path("x.layers.gpkg"), Guid.NewGuid());
 		store.WriteTable("parcels", Fixtures.SourceParcels());
-		Assert.Equal("MULTIPOLYGON", store.Table("parcels").GeometryType);
+		Assert.Equal("MULTIPOLYGON", Assert.Single(store.Tables()).GeometryType);
 		FeatureLayer layer = store.ReadTable("parcels");
 
 		FeatureEdits ok = new FeatureEdits();
 		ok.Inserts.Add(layer.NewFeature(Fixtures.Square(-84.0400, 39.6400, 0.0002)));
 		store.ApplyEdits("parcels", ok);
-		Assert.IsType<MultiPolygon>(store.ReadFeature("parcels", ok.Inserts[0].Id).Geometry);
+		Assert.IsType<MultiPolygon>(store.ReadTable("parcels").Features.Single(f => f.Id == ok.Inserts[0].Id).Geometry);
 
 		FeatureEdits bad = new FeatureEdits();
 		bad.Inserts.Add(layer.NewFeature(GisSetup.Factory.CreatePoint(new Coordinate(-84.04, 39.64))));
@@ -177,7 +174,7 @@ public class LayersStoreTests
 
 		FeatureLayer points = CsvFormat.Read(Fixtures.Town("structures.csv"));
 		store.WriteTable("structures", points);
-		Assert.Equal("POINT", store.Table("structures").GeometryType);
+		Assert.Equal("POINT", store.Tables().Single(t => t.Name == "structures").GeometryType);
 		FeatureEdits two = new FeatureEdits();
 		two.Inserts.Add(points.NewFeature(GisSetup.Factory.CreateMultiPoint(new[] { GisSetup.Factory.CreatePoint(new Coordinate(-84.04, 39.64)), GisSetup.Factory.CreatePoint(new Coordinate(-84.03, 39.64)) })));
 		Assert.Equal("This layer holds single points, so a feature with several parts can't be saved in it.", Assert.Throws<GisException>(() => store.ApplyEdits("structures", two)).Message);

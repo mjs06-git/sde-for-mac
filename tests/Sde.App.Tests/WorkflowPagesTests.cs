@@ -105,7 +105,7 @@ public class WorkflowPagesTests
 		(Guid original, Guid copy, Guid copyAssessment) = DuplicateTheRanch(ui);
 		int structures = ui.Store.Counts().Properties;
 		ReviewViewModel r = ShowReview(ui);
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		ui.Pump();
 
 		// Each duplicate check offers Merge… on its findings; other checks don't.
@@ -147,9 +147,8 @@ public class WorkflowPagesTests
 		Assert.Null(ui.Main.Sheets.Current);
 		Assert.Equal(structures - 1, ui.Store.Counts().Properties);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Structures merged:", StringComparison.Ordinal));
-		Assert.NotNull(r.LastMergeBatchId);
 		Assert.Equal(original, ui.Store.LoadAssessment(copyAssessment).Property.PropertyID);
-		Assert.DoesNotContain(r.Findings, f => f.RuleId == QaRuleIds.DuplicateParcel && !f.IsDismissed);
+		Assert.DoesNotContain(r.Groups, g => g.Rule.Id == QaRuleIds.DuplicateParcel);
 		Assert.Equal(1, Sidebar(ui, Page.Trash).Count);
 
 		// Undo puts both structures back (the Edit menu's Undo says so, and Command-Z does the same).
@@ -181,9 +180,8 @@ public class WorkflowPagesTests
 		ui.Pump();
 		((MergeStructuresSheetViewModel)ui.Main.Sheets.Current).MergeCommand.Execute(null);
 		await merging;
-		string batch = r.LastMergeBatchId;
 		ui.Store.Apply(copyAssessment, f => f.Assessment.InspectorName = "Inspector Z");
-		r.UndoMergeCommand.Execute(batch);
+		ui.Main.UndoCommand.Execute(null);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("ERROR Couldn't undo the merge:", StringComparison.Ordinal));
 		Assert.Equal(original, ui.Store.LoadAssessment(copyAssessment).Property.PropertyID);
 		Assert.Equal(3, ui.Store.Counts().Properties);
@@ -196,7 +194,7 @@ public class WorkflowPagesTests
 	{
 		using UiSession ui = WithSamples();
 		ReviewViewModel r = ShowReview(ui);
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		ui.Pump();
 
 		Assert.True(r.HasNotChecked);
@@ -309,7 +307,7 @@ public class WorkflowPagesTests
 		page.OverdueOnly = true;
 		Assert.False(page.DueSoonOnly);
 		Assert.Equal(ranch.CaseID, Assert.Single(page.Rows).Case.CaseID);
-		page.ToggleDueSoonCommand.Execute(null);
+		page.DueSoonOnly = true;
 		Assert.True(page.DueSoonOnly);
 		Assert.False(page.OverdueOnly);
 		page.ClearFiltersCommand.Execute(null);
@@ -639,7 +637,7 @@ public class WorkflowPagesTests
 		ReviewViewModel r = ShowReview(ui);
 		r.Selected = r.Rows.First();
 		Check("Review");
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		Check("Review checks");
 		ui.Main.ShowCommand.Execute(Page.Compliance);
 		ui.Main.Compliance.Selected = ui.Main.Compliance.Rows.First();
@@ -676,7 +674,7 @@ public class WorkflowPagesTests
 		r.Selected = r.Rows.First(x => x.Summary.PropertyID == original);
 		ui.Pump();
 		ui.Snapshot("110b-review-queue");
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		ui.Pump();
 		ui.Snapshot("116-review-checks");
 

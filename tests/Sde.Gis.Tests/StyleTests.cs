@@ -18,9 +18,7 @@ public class StyleTests
 		Assert.Equal("#11223380", new Rgba(0x11, 0x22, 0x33, 0x80).ToHex());
 		Assert.Equal(new Rgba(128, 128, 128), Rgba.Lerp(new Rgba(0, 0, 0), new Rgba(255, 255, 255), 0.5));
 		ColorRamp blues = ColorRamp.Named("blues");
-		Assert.Equal("#EEF4FB", blues.At(0).ToHex());
-		Assert.Equal("#0B4F8A", blues.At(1).ToHex());
-		Assert.Equal("#7FB0DD", blues.At(0.5).ToHex());
+		Assert.Equal(new[] { "#EEF4FB", "#7FB0DD", "#0B4F8A" }, blues.Sample(3).Select(s => s.ToHex()));
 		Assert.Equal(5, blues.Sample(5).Count);
 	}
 
@@ -51,6 +49,13 @@ public class StyleTests
 		style.OtherSymbol = new Symbol { Fill = "#CCCCCC" };
 		Assert.Equal("#CCCCCC", style.SymbolFor("VE").Fill);
 		Assert.Equal(new[] { "A", "AE", "Other" }, style.Legend().Select(l => l.Label));
+
+		// Spaces around a value don't make another category, and a style saved with them still draws.
+		LayerStyle padded = LayerStyle.Categorized("ZONE", new object[] { "AE ", "AE", " X" });
+		Assert.Equal(new[] { "AE", "X" }, padded.Categories.Select(c => c.Value));
+		Assert.Equal(padded.Categories[0].Symbol, padded.SymbolFor("AE "));
+		padded.Categories[0].Value = "AE ";
+		Assert.Equal(padded.Categories[0].Symbol, padded.SymbolFor("AE "));
 
 		LayerStyle years = LayerStyle.Categorized(parcels, "year_built");
 		Assert.Equal("1951", years.Categories[0].Value);

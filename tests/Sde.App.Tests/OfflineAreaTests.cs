@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
@@ -76,12 +75,7 @@ public class OfflineAreaTests
 
 	internal static async Task Finish(UiSession ui, Task task)
 	{
-		Stopwatch clock = Stopwatch.StartNew();
-		while (!task.IsCompleted && clock.ElapsedMilliseconds < 30000)
-		{
-			ui.Pump();
-			Thread.Sleep(10);
-		}
+		await Until(ui, () => task.IsCompleted, 30000);
 		await task;
 	}
 

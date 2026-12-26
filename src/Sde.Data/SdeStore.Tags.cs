@@ -129,13 +129,6 @@ public sealed partial class SdeStore
 		return removed;
 	});
 
-	/// <summary>A structure's tags, in list order.</summary>
-	public List<TagRecord> GetTagsFor(Guid propertyId) => Database.Read(c => c.Query<TagRecord>(
-		"SELECT t.* FROM Tag t JOIN PropertyTag pt ON pt.TagID = t.TagID WHERE pt.PropertyID = @propertyId ORDER BY " + TagPrefixedOrder,
-		new { propertyId }).ToList());
-
-	private const string TagPrefixedOrder = "COALESCE(t.SortOrder, 2147483647), t.Name COLLATE NOCASE, t.TagID";
-
 	/// <summary>
 	/// The tags of many structures at once (the Structures list), by PropertyID, each in list order. Structures with no
 	/// tags have no entry.
@@ -210,15 +203,6 @@ public sealed partial class SdeStore
 		}
 		return removed;
 	});
-
-	/// <summary>
-	/// The structures with a tag (a filter on the Structures list). Structures in Recently deleted are left out unless
-	/// <paramref name="activeOnly"/> is false.
-	/// </summary>
-	public List<Guid> GetPropertiesWithTag(long tagId, bool activeOnly = true) => Database.Read(c => c.Query<Guid>(
-		"SELECT pt.PropertyID FROM PropertyTag pt JOIN Property p ON p.PropertyID = pt.PropertyID WHERE pt.TagID = @tagId"
-		+ (activeOnly ? " AND p.Active = 1" : "") + " ORDER BY pt.PropertyID",
-		new { tagId }).ToList());
 
 	/// <summary>
 	/// How many structures (not in Recently deleted) have each tag, by TagID, for the sidebar. Every tag has an entry,

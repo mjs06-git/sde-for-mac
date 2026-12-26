@@ -30,8 +30,8 @@ public sealed record GeocodeReview(string InputAddress, GeocodeMatch Match, IRea
 /// <summary>
 /// The online auto-fill for a structure: when it has an address but no coordinates, the Census geocoder first, then
 /// FEMA's National Flood Hazard Layer at the coordinates. Used by the editor's "Look up online" and by the bulk look-up
-/// on Structures. Failures throw <see cref="OnlineServiceException"/> with a plain-English message. Made with a store,
-/// every answer from the flood map is kept as the structure's stored flood lookup, whether or not its values are then
+/// on Structures. Failures throw <see cref="OnlineServiceException"/> with a plain-English message. Every
+/// answer from the flood map is kept as the structure's stored flood lookup, whether or not its values are then
 /// applied, so the Review checks can compare with it later without going online.
 /// </summary>
 public sealed class OnlineLookup
@@ -40,20 +40,13 @@ public sealed class OnlineLookup
 	private readonly ReferenceData _reference;
 	private readonly SdeStore _store;
 
-	public OnlineLookup(HttpClient http, ReferenceData reference)
+	/// <summary>A look-up that keeps each flood map answer in <paramref name="store"/> (see <see cref="SdeStore.SaveFloodLookup"/>).</summary>
+	public OnlineLookup(HttpClient http, SdeStore store)
 	{
 		_http = http;
-		_reference = reference;
-	}
-
-	/// <summary>A look-up that keeps each flood map answer in <paramref name="store"/> (see <see cref="SdeStore.SaveFloodLookup"/>).</summary>
-	public OnlineLookup(HttpClient http, SdeStore store) : this(http, store.Reference)
-	{
+		_reference = store.Reference;
 		_store = store;
 	}
-
-	/// <summary>How long to wait for each answer.</summary>
-	public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(20);
 
 	public async Task<OnlineLookupResult> LookupAsync(PropertyRecord property, CancellationToken ct)
 	{
@@ -68,7 +61,7 @@ public sealed class OnlineLookup
 			{
 				return new OnlineLookupResult(proposals, "Enter the structure's street address (or its latitude and longitude) first.", asked);
 			}
-			CensusGeocoder geocoder = new CensusGeocoder(_http) { Timeout = Timeout };
+			CensusGeocoder geocoder = new CensusGeocoder(_http);
 			GeocodeMatch match = await geocoder.GeocodeAsync(address, ct).ConfigureAwait(false);
 			if (match == null)
 			{
@@ -84,13 +77,13 @@ public sealed class OnlineLookup
 			latitude = match.Latitude;
 			longitude = match.Longitude;
 		}
-		NfhlClient nfhl = new NfhlClient(_http) { Timeout = Timeout };
+		NfhlClient nfhl = new NfhlClient(_http);
 		FloodInfo flood = await nfhl.LookupAsync(latitude.Value, longitude.Value, ct).ConfigureAwait(false);
 		if (flood == null)
 		{
 			return new OnlineLookupResult(proposals, "FEMA's flood map has no flood zone mapped at this location.", asked);
 		}
-		_store?.SaveFloodLookup(Stored(property.PropertyID, flood, latitude.Value, longitude.Value));
+		_store.SaveFloodLookup(Stored(property.PropertyID, flood, latitude.Value, longitude.Value));
 		proposals.AddRange(FloodInfoMapper.Propose(flood, _reference).Select(p => new OnlineProposal(p, OnlineSource.FemaNfhl)));
 		return new OnlineLookupResult(proposals, null, flood.RetrievedOn);
 	}

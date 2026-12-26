@@ -1,6 +1,5 @@
 using System.Net;
 using System.Reflection;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
 namespace Sde.App.Maps;
@@ -17,28 +16,20 @@ public readonly record struct TileFetch(byte[] Bytes, string Problem, Task<strin
 /// <summary>
 /// Map tiles on disk and from the web. Every tile, whoever asks for it, goes through <see cref="FetchAsync"/>: it is
 /// read from a folder on disk (so a place you looked at yesterday still shows with no internet) while it is younger
-/// than <see cref="MaxAge"/>, and only otherwise downloaded, a few at a time, and kept. The map engine's tile source
-/// (<see cref="SdeTileSource"/>) uses that; <see cref="TryGet"/> also keeps decoded tiles in memory for code that draws
-/// tiles itself.
+/// than <see cref="MaxAge"/>, and only otherwise downloaded, a few at a time, and kept.
 /// </summary>
 public sealed class TileCache
 {
 	/// <summary>Tiles on disk older than this are downloaded again (the old one is kept if that fails, and shown on the map meanwhile).</summary>
 	public static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
-	private const int MaxInMemory = 400;
 	private const int MaxDownloadsAtOnce = 4;
 
 	/// <summary>How many of the four may be refreshing old tiles already on screen, so a missing tile never waits behind them all.</summary>
 	private const int MaxRefreshesAtOnce = 2;
-	private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromSeconds(30);
 
 	private readonly string _folder;
 	private readonly Func<string, CancellationToken, Task<byte[]>> _download;
-	private readonly Dictionary<string, Bitmap> _memory = new();
-	private readonly Queue<string> _order = new();
-	private readonly HashSet<string> _loading = new();
-	private readonly Dictionary<string, DateTime> _failed = new();
 	private readonly SemaphoreSlim _slots = new SemaphoreSlim(MaxDownloadsAtOnce);
 	private readonly SemaphoreSlim _refreshSlots = new SemaphoreSlim(MaxRefreshesAtOnce);
 	private readonly Dictionary<string, Task<string>> _refreshes = new();
@@ -96,14 +87,8 @@ public sealed class TileCache
 		return await response.Content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false);
 	}
 
-	/// <summary>Raised on the screen's thread when a tile has arrived or could not be had, so the map should redraw.</summary>
-	public event Action Changed;
-
 	/// <summary>Raised on the screen's thread (once per failed tile) with a plain-English reason when a tile could not be downloaded.</summary>
 	public event Action<string> DownloadFailed;
-
-	/// <summary>Tiles that could not be downloaded since the last <see cref="ResetFailures"/>.</summary>
-	public int FailureCount { get; private set; }
 
 	/// <summary>Tiles downloaded so far (all callers).</summary>
 	public int Downloads => _downloads;
@@ -234,46 +219,14 @@ public sealed class TileCache
 		return new TileFetch(bytes, null);
 	}
 
-	/// <summary>Tells the page a tile couldn't be had (from any thread): counted, and <see cref="DownloadFailed"/> raised on the screen's thread.</summary>
+	/// <summary>Tells the page a tile couldn't be had (from any thread): <see cref="DownloadFailed"/> is raised on the screen's thread.</summary>
 	public void ReportProblem(string problem)
 	{
 		if (problem == null)
 		{
 			return;
 		}
-		_ui.Post(() =>
-		{
-			FailureCount++;
-			DownloadFailed?.Invoke(problem);
-		});
-	}
-
-	/// <summary>The tile if it is in memory; otherwise null, and it is loaded in the background.</summary>
-	public Bitmap TryGet(Basemap basemap, int z, int x, int y)
-	{
-		if (!basemap.HasTiles)
-		{
-			return null;
-		}
-		string key = Key(basemap, z, x, y);
-		if (_memory.TryGetValue(key, out Bitmap bitmap))
-		{
-			return bitmap;
-		}
-		if (_loading.Contains(key) || _failed.TryGetValue(key, out DateTime when) && DateTime.UtcNow - when < RetryAfterFailure)
-		{
-			return null;
-		}
-		_loading.Add(key);
-		_ = Task.Run(() => LoadAsync(basemap, z, x, y, key));
-		return null;
-	}
-
-	/// <summary>Forgets which tiles failed, so the next draw tries them again.</summary>
-	public void ResetFailures()
-	{
-		_failed.Clear();
-		FailureCount = 0;
+		_ui.Post(() => DownloadFailed?.Invoke(problem));
 	}
 
 	/// <summary>Stops downloads that are still running (when the page is closed).</summary>
@@ -401,53 +354,6 @@ public sealed class TileCache
 		return System.IO.Path.Combine(_folder, rel + ".tile");
 	}
 
-	private async Task LoadAsync(Basemap basemap, int z, int x, int y, string key)
-	{
-		Bitmap bitmap = null;
-		string error;
-		try
-		{
-			TileFetch fetch = await FetchAsync(basemap, z, x, y, 1, _stop.Token).ConfigureAwait(false);
-			error = fetch.Problem;
-			if (fetch.Bytes != null)
-			{
-				using MemoryStream stream = new MemoryStream(fetch.Bytes);
-				bitmap = new Bitmap(stream);
-			}
-		}
-		catch (OperationCanceledException)
-		{
-			return;
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException)
-		{
-			bitmap = null;
-			error = "A map tile couldn't be read.";
-		}
-		if (_stop.IsCancellationRequested)
-		{
-			return;
-		}
-		await _ui.InvokeAsync(() =>
-		{
-			_loading.Remove(key);
-			if (bitmap != null)
-			{
-				Remember(key, bitmap);
-			}
-			else
-			{
-				_failed[key] = DateTime.UtcNow;
-				FailureCount++;
-			}
-			if (error != null)
-			{
-				DownloadFailed?.Invoke(error);
-			}
-			Changed?.Invoke();
-		});
-	}
-
 	/// <summary>Why a tile couldn't be downloaded, in plain English.</summary>
 	private static string DownloadProblem(Exception ex)
 	{
@@ -463,20 +369,6 @@ public sealed class TileCache
 			};
 		}
 		return ex is HttpRequestException ? "The map service didn't answer. Check the internet connection." : "The map service took too long to answer.";
-	}
-
-	private void Remember(string key, Bitmap bitmap)
-	{
-		_memory[key] = bitmap;
-		_order.Enqueue(key);
-		while (_order.Count > MaxInMemory)
-		{
-			string old = _order.Dequeue();
-			if (_memory.Remove(old, out Bitmap gone))
-			{
-				gone.Dispose();
-			}
-		}
 	}
 
 	/// <summary>Writes through a temporary file so a half-written tile is never read back.</summary>

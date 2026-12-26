@@ -42,7 +42,12 @@ public class OutputsUiTests
 		Assert.Equal(Math.Round(CumulativeDamage.BuildingValue(ranch.Assessment)!.Value, 2), sheet.MarketValue);
 		Assert.False(string.IsNullOrEmpty(sheet.MarketValueBasis));
 
+		// With no project selected already, New Project still empties the form.
 		sheet.NewProjectCommand.Execute(null);
+		sheet.PermitNumber = "BP-9999";
+		sheet.Cost = 5m;
+		sheet.NewProjectCommand.Execute(null);
+		Assert.Equal((null, null, false), (sheet.PermitNumber, sheet.Cost, sheet.IsProjectDirty));
 		sheet.PermitNumber = "BP-0001";
 		sheet.Description = "Kitchen remodel";
 		sheet.ProjectDate = new DateTime(2023, 3, 15);
@@ -253,9 +258,9 @@ public class OutputsUiTests
 		copy.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
 		copy.Assessment.ContractorEstimate = 41000m;
 		ui.Store.Calculator.Recalculate(copy);
-		Assert.Equal(copy.Assessment.PercentDamage, bid.WhatIf.Percent);
+		Assert.Equal(copy.Assessment.PercentDamage, bid.WhatIf.PercentDamage);
 		Assert.Equal(copy.Assessment.DamageMessage, bid.WhatIf.DamageMessage);
-		Assert.NotEqual(ranch.Assessment.PercentDamage, bid.WhatIf.Percent);
+		Assert.NotEqual(ranch.Assessment.PercentDamage, bid.WhatIf.PercentDamage);
 		Assert.Equal(ranch.Assessment.PercentDamage, ui.Store.LoadAssessment(id).Assessment.PercentDamage);
 		ui.Pump();
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
@@ -272,7 +277,7 @@ public class OutputsUiTests
 		AssessmentFile used = ui.Store.LoadAssessment(id);
 		Assert.Equal(LookupIds.RepairContractorEstimate, used.Assessment.CostOfRepairsID);
 		Assert.Equal(41000m, used.Assessment.ContractorEstimate);
-		Assert.Equal(bid.WhatIf.Percent, used.Assessment.PercentDamage);
+		Assert.Equal(bid.WhatIf.PercentDamage, used.Assessment.PercentDamage);
 		Assert.Equal(AssessmentStatus.Appeal, ui.Store.GetStatus(id).Value);
 		Assert.Contains(ui.Store.GetHistory(id), h => h.Label == "Repair cost from contractor bid: Sample Builders, $41,000.00");
 		Assert.Contains(ui.Store.GetHistory(id), h => h.Label == "Reopened: Owner's contractor bid accepted on appeal");
@@ -376,7 +381,7 @@ public class OutputsUiTests
 		Assert.Equal(40m, si.ThresholdPercent);
 		Assert.Equal(10, si.LookbackYears);
 
-		Assert.False(o.HasTemplates);
+		Assert.Empty(o.Templates);
 		o.CreateStarterTemplatesCommand.Execute(null);
 		Assert.Equal(3, o.Templates.Count);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.Contains("counsel"));

@@ -28,11 +28,18 @@ const args = ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-
 // Chrome refuses to start as root (a Linux container or CI) unless its sandbox is off.
 if (process.getuid?.() === 0) { args.push("--no-sandbox"); }
 const proc = spawn(chrome, [...args, "about:blank"], { stdio: "ignore" });
+// However the script ends, stop Chrome, tell the host to stop and remove the profile.
+process.on("exit", () => {
+  proc.kill();
+  writeFileSync(join(folder, "done"), "done");
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Chrome may still be closing files; the folder is in the temp folder */ }
+});
 
 let version;
 for (let i = 0; i < 100 && !version; i++) {
   try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(100); }
 }
+if (!version) { throw new Error("Chrome did not answer on port " + port + ". Is CHROME the right path? " + chrome); }
 const ws = new WebSocket(version.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r, { once: true }));
 let nextId = 1;
@@ -121,9 +128,4 @@ async function shotOthers(name) {
   await shot(name);
 }
 
-ws.close();
-const exited = new Promise((r) => proc.once("exit", r));
-proc.kill();
-await exited;
-writeFileSync(join(folder, "done"), "done");
-try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still be closing files; the folder is in the temp folder */ }
+process.exit();

@@ -128,9 +128,8 @@ public sealed class LayerTools(SdeMcpContext sde)
 		List<LayerField> shown = Fields(features.Fields, fields);
 		Geometry box = area == null ? null : new GeometryFactory(new PrecisionModel(), 4326).ToGeometry(area);
 		NetTopologySuite.Geometries.Prepared.IPreparedGeometry preparedBox = box == null ? null : NetTopologySuite.Geometries.Prepared.PreparedGeometryFactory.Prepare(box);
-		List<Feature> matches = features.Features.Where(f =>
-			query.Matches(f)
-			&& (preparedBox == null || (f.Geometry != null && f.Geometry.EnvelopeInternal.Intersects(area) && preparedBox.Intersects(f.Geometry)))).ToList();
+		List<Feature> matches = query.Select(features).Where(f =>
+			preparedBox == null || (f.Geometry != null && f.Geometry.EnvelopeInternal.Intersects(area) && preparedBox.Intersects(f.Geometry))).ToList();
 
 		int pages = Math.Max(1, (matches.Count + pageSize - 1) / pageSize);
 		List<Feature> onPage = matches.Skip((page - 1) * pageSize).Take(pageSize).ToList();
@@ -236,7 +235,7 @@ public sealed class LayerTools(SdeMcpContext sde)
 	/// </summary>
 	private static string Source(string source) =>
 		Uri.TryCreate(source, UriKind.Absolute, out Uri uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-			? uri.GetLeftPart(UriPartial.Path).Replace(uri.UserInfo + "@", "", StringComparison.Ordinal)
+			? uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)
 			: source;
 
 	private static LayerItem Item(string name, string kind, GeoPackageTableInfo table, string geometryType, bool visible, string source, string note) => new LayerItem(

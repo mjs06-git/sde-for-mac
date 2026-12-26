@@ -163,14 +163,6 @@ public class PhotoFolderMatcherTests
 		Assert.Same(b, matches[0].Candidate);
 		Assert.Same(a, matches[1].Candidate);
 	}
-
-	[Fact]
-	public void Haversine_IsAboutRight()
-	{
-		// 0.001 degree of latitude is about 111 m.
-		Assert.Equal(111.2, PhotoFolderMatcher.DistanceMeters(40, -75, 40.001, -75), 0);
-		Assert.Equal(0, PhotoFolderMatcher.DistanceMeters(40, -75, 40, -75), 6);
-	}
 }
 
 public class PhotoGpsMatchingTests : PhotoFolderTests

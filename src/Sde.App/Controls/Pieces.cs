@@ -7,7 +7,7 @@ using Avalonia.Controls.Primitives;
 namespace Sde.App.Controls;
 
 /// <summary>
-/// The colour family of a badge, banner, toast or KPI tile. Each one uses a pair of tokens (for example DangerFg on
+/// The colour family of a badge, banner or toast. Each one uses a pair of tokens (for example DangerFg on
 /// DangerBg), so it reads in both themes.
 /// </summary>
 public enum Tone
@@ -41,6 +41,8 @@ public class Badge : TemplatedControl
 
 	public static readonly StyledProperty<Tone> ToneProperty = AvaloniaProperty.Register<Badge, Tone>(nameof(Tone));
 
+	static Badge() => ToneProperty.Changed.AddClassHandler<Badge>((c, _) => TonePseudoClasses.Apply(c.PseudoClasses, c.Tone));
+
 	public Badge() => TonePseudoClasses.Apply(PseudoClasses, Tone.Neutral);
 
 	public string Text
@@ -53,77 +55,6 @@ public class Badge : TemplatedControl
 	{
 		get => GetValue(ToneProperty);
 		set => SetValue(ToneProperty, value);
-	}
-
-	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-	{
-		base.OnPropertyChanged(change);
-		if (change.Property == ToneProperty)
-		{
-			TonePseudoClasses.Apply(PseudoClasses, Tone);
-		}
-	}
-}
-
-/// <summary>
-/// A number with a label and a caption, such as "2 / Substantially damaged / 50% or more". It is a button, so a tile
-/// can filter a list; <see cref="IsActive"/> outlines it in its tone while that filter is on.
-/// </summary>
-public class KpiTile : Button
-{
-	public static readonly StyledProperty<string> ValueProperty = AvaloniaProperty.Register<KpiTile, string>(nameof(Value));
-
-	public static readonly StyledProperty<string> LabelProperty = AvaloniaProperty.Register<KpiTile, string>(nameof(Label));
-
-	public static readonly StyledProperty<string> CaptionProperty = AvaloniaProperty.Register<KpiTile, string>(nameof(Caption));
-
-	public static readonly StyledProperty<Tone> ToneProperty = AvaloniaProperty.Register<KpiTile, Tone>(nameof(Tone));
-
-	public static readonly StyledProperty<bool> IsActiveProperty = AvaloniaProperty.Register<KpiTile, bool>(nameof(IsActive));
-
-	public KpiTile() => TonePseudoClasses.Apply(PseudoClasses, Tone.Neutral);
-
-	public string Value
-	{
-		get => GetValue(ValueProperty);
-		set => SetValue(ValueProperty, value);
-	}
-
-	public string Label
-	{
-		get => GetValue(LabelProperty);
-		set => SetValue(LabelProperty, value);
-	}
-
-	public string Caption
-	{
-		get => GetValue(CaptionProperty);
-		set => SetValue(CaptionProperty, value);
-	}
-
-	public Tone Tone
-	{
-		get => GetValue(ToneProperty);
-		set => SetValue(ToneProperty, value);
-	}
-
-	public bool IsActive
-	{
-		get => GetValue(IsActiveProperty);
-		set => SetValue(IsActiveProperty, value);
-	}
-
-	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-	{
-		base.OnPropertyChanged(change);
-		if (change.Property == ToneProperty)
-		{
-			TonePseudoClasses.Apply(PseudoClasses, Tone);
-		}
-		else if (change.Property == IsActiveProperty)
-		{
-			PseudoClasses.Set(":active", IsActive);
-		}
 	}
 }
 
@@ -207,6 +138,8 @@ public class Toast : TemplatedControl
 
 	public static readonly StyledProperty<ICommand> CloseCommandProperty = AvaloniaProperty.Register<Toast, ICommand>(nameof(CloseCommand));
 
+	static Toast() => ToneProperty.Changed.AddClassHandler<Toast>((c, _) => TonePseudoClasses.Apply(c.PseudoClasses, c.Tone));
+
 	public Toast() => TonePseudoClasses.Apply(PseudoClasses, Tone.Success);
 
 	public string Title
@@ -243,15 +176,6 @@ public class Toast : TemplatedControl
 	{
 		get => GetValue(CloseCommandProperty);
 		set => SetValue(CloseCommandProperty, value);
-	}
-
-	protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-	{
-		base.OnPropertyChanged(change);
-		if (change.Property == ToneProperty)
-		{
-			TonePseudoClasses.Apply(PseudoClasses, Tone);
-		}
 	}
 }
 
@@ -304,56 +228,5 @@ public class SkeletonRows : TemplatedControl
 	{
 		AutomationProperties.SetName(this, "Loading");
 		AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
-	}
-}
-
-/// <summary>A page's title and one-line description, with the page's main buttons (the content) on the right.</summary>
-public class PageHeader : ContentControl
-{
-	public static readonly StyledProperty<string> TitleProperty = AvaloniaProperty.Register<PageHeader, string>(nameof(Title));
-
-	public static readonly StyledProperty<string> SubtitleProperty = AvaloniaProperty.Register<PageHeader, string>(nameof(Subtitle));
-
-	public string Title
-	{
-		get => GetValue(TitleProperty);
-		set => SetValue(TitleProperty, value);
-	}
-
-	public string Subtitle
-	{
-		get => GetValue(SubtitleProperty);
-		set => SetValue(SubtitleProperty, value);
-	}
-}
-
-/// <summary>
-/// The top of a card: an icon in a tinted tile, the card's title and a sentence about it, with the card's main
-/// buttons (the content) on the right. Used on the long pages (Import &amp; export, Settings) so each card reads at a glance.
-/// </summary>
-public class CardHeader : ContentControl
-{
-	public static readonly StyledProperty<string> IconProperty = AvaloniaProperty.Register<CardHeader, string>(nameof(Icon));
-
-	public static readonly StyledProperty<string> TitleProperty = AvaloniaProperty.Register<CardHeader, string>(nameof(Title));
-
-	public static readonly StyledProperty<string> TextProperty = AvaloniaProperty.Register<CardHeader, string>(nameof(Text));
-
-	public string Icon
-	{
-		get => GetValue(IconProperty);
-		set => SetValue(IconProperty, value);
-	}
-
-	public string Title
-	{
-		get => GetValue(TitleProperty);
-		set => SetValue(TitleProperty, value);
-	}
-
-	public string Text
-	{
-		get => GetValue(TextProperty);
-		set => SetValue(TextProperty, value);
 	}
 }

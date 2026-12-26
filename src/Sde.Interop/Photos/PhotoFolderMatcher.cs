@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Sde.Core.Geo;
 
 namespace Sde.Interop.Photos;
 
@@ -85,15 +86,7 @@ public static class PhotoFolderMatcher
 			return new PhotoMatch(path, byName, "file name has the address", null);
 		}
 
-		PhotoInfo info;
-		try
-		{
-			info = PhotoMetadata.Read(path);
-		}
-		catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-		{
-			info = new PhotoInfo(null, null, null);
-		}
+		PhotoInfo info = PhotoMetadata.ReadOrEmpty(path);
 		if (info.Latitude == null || info.Longitude == null || located.Count == 0)
 		{
 			return new PhotoMatch(path, null, "no match", null);
@@ -119,7 +112,7 @@ public static class PhotoFolderMatcher
 			{
 				continue;
 			}
-			double d = DistanceMeters(pLat, pLon, cLat, cLon);
+			double d = GeoMath.Meters(pLat, pLon, cLat, cLon);
 			if (d > toleranceMeters)
 			{
 				continue;
@@ -143,7 +136,7 @@ public static class PhotoFolderMatcher
 		}
 		if (best2 != null)
 		{
-			double between = DistanceMeters(best1.Latitude.Value, best1.Longitude.Value,
+			double between = GeoMath.Meters(best1.Latitude.Value, best1.Longitude.Value,
 				best2.Latitude.Value, best2.Longitude.Value);
 			if (between <= AmbiguousMeters)
 			{
@@ -197,16 +190,5 @@ public static class PhotoFolderMatcher
 			return "";
 		}
 		return SourceFields.Norm(words[0] + words[1]);
-	}
-
-	/// <summary>Great-circle distance in meters (haversine).</summary>
-	internal static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
-	{
-		const double EarthRadius = 6371008.8;
-		double dLat = (lat2 - lat1) * Math.PI / 180;
-		double dLon = (lon2 - lon1) * Math.PI / 180;
-		double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-			+ Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-		return 2 * EarthRadius * Math.Asin(Math.Min(1, Math.Sqrt(a)));
 	}
 }

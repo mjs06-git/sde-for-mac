@@ -143,35 +143,6 @@ public sealed class AttributeQuery
 		}
 	}
 
-	/// <summary>True when the feature meets the conditions (an empty query matches everything).</summary>
-	public bool Matches(Feature feature)
-	{
-		int count = Conditions.Count;
-		if (count == 0)
-		{
-			return true;
-		}
-		if (Combine == AttributeCombine.And)
-		{
-			for (int i = 0; i < count; i++)
-			{
-				if (!Test(feature, Conditions[i]))
-				{
-					return false;
-				}
-			}
-			return true;
-		}
-		for (int i = 0; i < count; i++)
-		{
-			if (Test(feature, Conditions[i]))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
 	private CompiledCondition[] Compile(FieldList fields)
 	{
 		CompiledCondition[] result = new CompiledCondition[Conditions.Count];
@@ -261,6 +232,7 @@ public sealed class AttributeQuery
 		}
 		if (empty)
 		{
+			// An empty value is neither equal to nor greater or less than anything, but it is "not equal" to a value.
 			return c.Operator == AttributeOperator.NotEquals && c.RawValue.Length > 0;
 		}
 		int? order = CompareCompiled(c, value);
@@ -279,6 +251,7 @@ public sealed class AttributeQuery
 		};
 	}
 
+	/// <summary>The order of a stored value against the typed value, or null when they can't be compared.</summary>
 	private static int? CompareCompiled(in CompiledCondition c, object value)
 	{
 		switch (c.Type)
@@ -311,6 +284,8 @@ public sealed class AttributeQuery
 				return c.Type == FieldType.Date || rightDate.TimeOfDay == TimeSpan.Zero ? leftDate.Date.CompareTo(rightDate.Date) : leftDate.CompareTo(rightDate);
 			default:
 				string text = value is string sv ? sv.Trim() : FieldValues.Format(value).Trim();
+				// For less and greater, text that holds numbers (such as "12" and "9") compares as numbers. Equality stays
+				// textual, so "000121" isn't equal to "121".
 				if (c.Ordering && c.TextNumberValue is double y && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double x))
 				{
 					return x.CompareTo(y);
@@ -324,90 +299,6 @@ public sealed class AttributeQuery
 		string RawValue, string TrimmedValue, double? NumberValue, bool? BoolValue, DateTime? DateValue, double? TextNumberValue);
 
 	public override string ToString() => string.Join(Combine == AttributeCombine.And ? " AND " : " OR ", Conditions);
-
-	private static bool Test(Feature feature, AttributeCondition c)
-	{
-		int index = feature.Fields.IndexOf(c.Field);
-		if (index < 0)
-		{
-			return false;
-		}
-		LayerField field = feature.Fields[index];
-		object value = feature[index];
-		bool empty = value == null || (value is string s && string.IsNullOrWhiteSpace(s));
-		switch (c.Operator)
-		{
-			case AttributeOperator.IsEmpty:
-				return empty;
-			case AttributeOperator.IsNotEmpty:
-				return !empty;
-			case AttributeOperator.Contains:
-				return !empty && FieldValues.Format(value).Contains(c.Value ?? "", StringComparison.OrdinalIgnoreCase);
-			case AttributeOperator.StartsWith:
-				return !empty && FieldValues.Format(value).StartsWith(c.Value ?? "", StringComparison.OrdinalIgnoreCase);
-		}
-		if (empty)
-		{
-			// An empty value is neither equal to nor greater or less than anything, but it is "not equal" to a value.
-			return c.Operator == AttributeOperator.NotEquals && !string.IsNullOrEmpty(c.Value);
-		}
-		bool ordering = c.Operator is not (AttributeOperator.Equals or AttributeOperator.NotEquals);
-		int? order = Compare(field.Type, value, c.Value, ordering);
-		if (order == null)
-		{
-			return c.Operator == AttributeOperator.NotEquals;
-		}
-		return c.Operator switch
-		{
-			AttributeOperator.Equals => order == 0,
-			AttributeOperator.NotEquals => order != 0,
-			AttributeOperator.LessThan => order < 0,
-			AttributeOperator.LessOrEqual => order <= 0,
-			AttributeOperator.GreaterThan => order > 0,
-			_ => order >= 0,
-		};
-	}
-
-	/// <summary>The order of a stored value against the typed value, or null when they can't be compared.</summary>
-	private static int? Compare(FieldType type, object value, string typed, bool ordering)
-	{
-		switch (type)
-		{
-			case FieldType.Integer:
-			case FieldType.Real:
-				if (!FieldValues.TryConvert(FieldType.Real, typed, out object n) || n == null)
-				{
-					return null;
-				}
-				return Convert.ToDouble(value, CultureInfo.InvariantCulture).CompareTo((double)n);
-			case FieldType.Boolean:
-				if (!FieldValues.TryConvert(FieldType.Boolean, typed, out object b) || b == null)
-				{
-					return null;
-				}
-				return ((bool)value).CompareTo((bool)b);
-			case FieldType.Date:
-			case FieldType.DateTime:
-				if (!FieldValues.TryConvert(type, typed, out object d) || d == null)
-				{
-					return null;
-				}
-				DateTime left = (DateTime)value;
-				DateTime right = (DateTime)d;
-				return type == FieldType.Date || right.TimeOfDay == TimeSpan.Zero ? left.Date.CompareTo(right.Date) : left.CompareTo(right);
-			default:
-				string text = FieldValues.Format(value).Trim();
-				string other = (typed ?? "").Trim();
-				// For less and greater, text that holds numbers (such as "12" and "9") compares as numbers. Equality stays
-				// textual, so "000121" isn't equal to "121".
-				if (ordering && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
-					&& double.TryParse(other, NumberStyles.Float, CultureInfo.InvariantCulture, out double y))
-				{
-					return x.CompareTo(y);
-				}
-				return string.Compare(text, other, StringComparison.OrdinalIgnoreCase);
-		}
-	}
 
 	private static string Describe(FieldType type) => type switch
 	{

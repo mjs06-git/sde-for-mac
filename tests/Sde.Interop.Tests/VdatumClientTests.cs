@@ -60,7 +60,7 @@ public class VdatumClientTests
 	{
 		OnlineServiceException ex = await Assert.ThrowsAsync<OnlineServiceException>(() =>
 			new VdatumClient(new HttpClient(Answer("{}", HttpStatusCode.InternalServerError))).GetOffsetAsync(39.7, -84.2, CancellationToken.None));
-		Assert.Equal(500, ex.StatusCode);
+		Assert.Contains("returned 500", ex.Detail);
 		await Assert.ThrowsAsync<OnlineServiceException>(() =>
 			new VdatumClient(new HttpClient(Answer("<html>"))).GetOffsetAsync(39.7, -84.2, CancellationToken.None));
 		string big = "{\"t_z\":\"1\",\"pad\":\"" + new string('x', VdatumClient.MaxResponseBytes) + "\"}";

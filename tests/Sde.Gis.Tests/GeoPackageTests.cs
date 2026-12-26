@@ -28,8 +28,8 @@ public class GeoPackageTests
 		Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(41)));
 		Assert.True(square.EqualsExact(GeoPackageGeometry.Read(blob, out int srs)));
 		Assert.Equal(4326, srs);
-		Assert.True(GeoPackageGeometry.TryGetEnvelope(blob, out Envelope e));
-		Assert.Equal(square.EnvelopeInternal, e);
+		double[] envelope = Enumerable.Range(0, 4).Select(i => GeoPackageGeometry.TryGetEnvelopeValue(blob, i, out double v) ? v : double.NaN).ToArray();
+		Assert.Equal(new[] { -84.0, -83.0, 39.0, 40.0 }, envelope);
 	}
 
 	[Fact]
@@ -38,7 +38,7 @@ public class GeoPackageTests
 		byte[] empty = GeoPackageGeometry.Write(GisSetup.Factory.CreatePoint());
 		Assert.Equal(0x11, empty[3]);
 		Assert.True(GeoPackageGeometry.IsEmpty(empty));
-		Assert.False(GeoPackageGeometry.TryGetEnvelope(empty, out _));
+		Assert.False(GeoPackageGeometry.TryGetEnvelopeValue(empty, 0, out _));
 
 		// A big-endian blob with no envelope, as some writers make: GP, version 0, flags 0, srs 4326, then big-endian WKB.
 		byte[] blob = new byte[8 + 21];
@@ -53,8 +53,8 @@ public class GeoPackageTests
 		Assert.Equal(4326, srs);
 		Assert.Equal(-84.05, p.X);
 		Assert.Equal(39.62, p.Y);
-		Assert.True(GeoPackageGeometry.TryGetEnvelope(blob, out Envelope e));
-		Assert.Equal(-84.05, e.MinX);
+		Assert.True(GeoPackageGeometry.TryGetEnvelopeValue(blob, 0, out double minX));
+		Assert.Equal(-84.05, minX);
 		Assert.Throws<FormatException>(() => GeoPackageGeometry.Read(new byte[] { 1, 2, 3 }));
 	}
 
@@ -168,5 +168,61 @@ public class GeoPackageTests
 		GeoPackageFormat.Write(temp.Path("one.gpkg"), Fixtures.SourceParcels(), "parcels");
 		GisException ex = Assert.Throws<GisException>(() => GeoPackageFormat.Read(temp.Path("one.gpkg"), "roads"));
 		Assert.Equal("This GeoPackage has no layer called roads.", ex.Message);
+	}
+
+	[Fact]
+	public void AGeometryStoredAsText_IsCountedAndTheRowIsKept()
+	{
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("parcels.gpkg");
+		GeoPackageFormat.Write(path, Fixtures.SourceParcels(), "parcels");
+		using (SqliteConnection c = new SqliteConnection($"Data Source={path};Pooling=False"))
+		{
+			c.Open();
+			using SqliteCommand cmd = c.CreateCommand();
+			// The spatial index's triggers call functions only a GIS program adds.
+			cmd.CommandText = "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'parcels'";
+			List<string> triggers = new List<string>();
+			using (SqliteDataReader r = cmd.ExecuteReader())
+			{
+				while (r.Read())
+				{
+					triggers.Add(r.GetString(0));
+				}
+			}
+			cmd.CommandText = string.Concat(triggers.Select(t => $"DROP TRIGGER \"{t}\";")) + "UPDATE parcels SET geom = 'POINT (1 2)' WHERE fid = (SELECT MIN(fid) FROM parcels)";
+			cmd.ExecuteNonQuery();
+		}
+		FeatureLayer layer = GeoPackageFormat.Read(path);
+		Assert.Equal(30, layer.Features.Count);
+		Assert.Null(layer.Features[0].Geometry);
+		Assert.Equal(29, layer.Features.Count(f => f.Geometry != null));
+		Assert.Contains("1 features had a geometry SDE couldn't read and are shown without one.", layer.Warnings);
+	}
+
+	[Fact]
+	public void NotAGeoPackage_IsNotLeftOpen()
+	{
+		Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "Lists open files through /proc or lsof.");
+		using TempFolder temp = new TempFolder();
+		string path = temp.Path("notes.gpkg");
+		File.WriteAllText(path, new string('x', 10000));
+		Assert.Throws<GisException>(() => GeoPackageFormat.Read(path));
+		Assert.DoesNotContain(OpenFiles(), f => f.EndsWith("notes.gpkg", StringComparison.Ordinal));
+		using FileStream held = File.OpenRead(path);
+		Assert.Contains(OpenFiles(), f => f.EndsWith("notes.gpkg", StringComparison.Ordinal));
+	}
+
+	/// <summary>The files this process has open.</summary>
+	private static List<string> OpenFiles()
+	{
+		if (OperatingSystem.IsLinux())
+		{
+			return Directory.GetFiles("/proc/self/fd").Select(f => new FileInfo(f).LinkTarget ?? "").ToList();
+		}
+		using Process lsof = Process.Start(new ProcessStartInfo("/usr/sbin/lsof", $"-p {Environment.ProcessId} -Fn") { RedirectStandardOutput = true });
+		string output = lsof.StandardOutput.ReadToEnd();
+		lsof.WaitForExit();
+		return output.Split('\n').ToList();
 	}
 }

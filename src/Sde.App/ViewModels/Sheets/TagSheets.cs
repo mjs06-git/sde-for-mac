@@ -35,13 +35,6 @@ public sealed partial class TagSheetViewModel : SheetViewModel
 
 	public List<TagColourChoice> Colours { get; } = TagColourChoice.All(TagColours.Default);
 
-	/// <summary>Why the name can't be used, or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; private set; }
-
-	public bool HasProblem => Problem != null;
-
 	[RelayCommand]
 	private void ChooseColour(TagColourChoice choice)
 	{
@@ -94,6 +87,7 @@ public sealed partial class ManageTagRowViewModel : ObservableObject
 
 	/// <summary>The name: a valid new name is saved at once; an invalid one shows why and isn't saved.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(NameLabel), nameof(ColourLabel), nameof(UpLabel), nameof(DownLabel), nameof(DeleteLabel))]
 	public partial string Name { get; set; }
 
 	partial void OnNameChanged(string value)

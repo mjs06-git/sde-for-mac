@@ -141,7 +141,8 @@ public class SourceImportUiTests
 		Assert.True(File.Exists(Path.Combine(ui.Folder, "Import Profiles", "Import.json")));
 		Assert.Equal("Import", ui.Services.Settings.LastImportProfile);
 		Assert.Equal("Accela", SourceProfileOnDisk(ui, "Import").SourceName);
-		Assert.Equal("6 structures · 6 assessments", ui.Main.CountsText);
+		Assert.Equal((6, 6), ui.Store.Counts());
+		Assert.Equal(6, ui.Main.SidebarItems.Single(i => i.Page == Page.Structures).Count);
 		ui.Pump();
 		page.Offset = new Vector(0, page.Extent.Height - page.Viewport.Height);
 		ui.Snapshot("37b-accela-imported");
@@ -257,7 +258,7 @@ public class SourceImportUiTests
 		ui.Snapshot("36c-import-parcels");
 		await page.ImportCommand.ExecuteAsync(null);
 		Assert.Equal("4 created from county-parcels.csv.", page.LastResult);
-		Assert.Equal("4 structures · 0 assessments", ui.Main.CountsText);
+		Assert.Equal((4, 0), ui.Store.Counts());
 		page.ReviewCommand.Execute(null);
 		Assert.Equal("Last import · 4", ui.Main.Structures.OnlyLabel);
 		Assert.Equal(4, ui.Main.Structures.Rows.Count);
@@ -288,7 +289,7 @@ public class SourceImportUiTests
 		ui.Snapshot("36d-import-inspections-by-address");
 		await page.ImportCommand.ExecuteAsync(null);
 		Assert.Equal("3 created from generic-inspections.csv.", page.LastResult);
-		Assert.Equal("5 structures · 3 assessments", ui.Main.CountsText);
+		Assert.Equal((5, 3), ui.Store.Counts());
 		Assert.True(SourceProfileOnDisk(ui, "Generic inspections").ValueIsBuildingOnly);
 
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));

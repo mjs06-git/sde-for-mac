@@ -18,10 +18,9 @@ public sealed class LambertConformalConic : MapProjection
 	private readonly double _fe;
 	private readonly double _fn;
 
-	private LambertConformalConic(Ellipsoid ellipsoid, string method, double lonOrigin, double n, double f, double rOrigin, double k, double fe, double fn)
+	private LambertConformalConic(Ellipsoid ellipsoid, double lonOrigin, double n, double f, double rOrigin, double k, double fe, double fn)
 		: base(ellipsoid)
 	{
-		MethodName = method;
 		_lonOrigin = lonOrigin * DegToRad;
 		_e = ellipsoid.Eccentricity;
 		_halfE = _e * 0.5;
@@ -75,7 +74,7 @@ public sealed class LambertConformalConic : MapProjection
 		CheckCone(n);
 		double f = m1 / (n * Math.Pow(t1, n));
 		double rF = ellipsoid.SemiMajorAxis * f * Math.Pow(T(latitudeOfFalseOrigin * DegToRad, e), n) * scaleFactor;
-		return new LambertConformalConic(ellipsoid, "Lambert Conic Conformal (2SP)", longitudeOfFalseOrigin, n, f, rF, scaleFactor,
+		return new LambertConformalConic(ellipsoid, longitudeOfFalseOrigin, n, f, rF, scaleFactor,
 			eastingAtFalseOrigin, northingAtFalseOrigin);
 	}
 
@@ -97,7 +96,7 @@ public sealed class LambertConformalConic : MapProjection
 		double t0 = T(phi0, e);
 		double f = M(phi0, e) / (n * Math.Pow(t0, n));
 		double r0 = ellipsoid.SemiMajorAxis * f * Math.Pow(t0, n) * scaleFactor;
-		return new LambertConformalConic(ellipsoid, "Lambert Conic Conformal (1SP)", longitudeOfOrigin, n, f, r0, scaleFactor, falseEasting, falseNorthing);
+		return new LambertConformalConic(ellipsoid, longitudeOfOrigin, n, f, r0, scaleFactor, falseEasting, falseNorthing);
 	}
 
 	private static void CheckParallel(double latitude)
@@ -123,8 +122,6 @@ public sealed class LambertConformalConic : MapProjection
 			throw new ArgumentException("The Lambert standard parallels define a degenerate cone.");
 		}
 	}
-
-	public override string MethodName { get; }
 
 	public override (double X, double Y) Forward(double longitude, double latitude)
 	{

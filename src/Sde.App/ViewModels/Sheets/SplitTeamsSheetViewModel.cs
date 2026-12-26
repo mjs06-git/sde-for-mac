@@ -84,12 +84,6 @@ public sealed partial class SplitTeamsSheetViewModel : SheetViewModel
 
 	public ObservableCollection<SplitTeamRow> Teams { get; } = new();
 
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	private bool CanAssign => _plan != null && Teams.Any(t => t.IsChecked) && _stops.Count > 0;
 
 	private void Refresh()

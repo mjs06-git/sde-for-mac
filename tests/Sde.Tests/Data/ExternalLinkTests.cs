@@ -70,7 +70,6 @@ public class ExternalLinkTests
 		Assert.All(links, l => Assert.Equal(shared.PropertyID, l.PropertyID));
 		Assert.All(t.Store.ListStructures(), s => Assert.Equal(("Accela", "BLD-1"), (s.ExternalSource, s.ExternalId)));
 		Assert.Contains(shared.PropertyID, t.Store.LinkedPropertyIds());
-		Assert.Empty(t.Store.FindPropertiesByParcel(null));
 
 		// Saving again updates the link in place.
 		first.Link.SourceValues = "{\"InspectorName\":\"A\"}";

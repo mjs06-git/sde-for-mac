@@ -125,17 +125,7 @@ public static class ComplianceReport
 	public static void RenderToFile(IReadOnlyList<ComplianceRow> rows, ComplianceReportOptions options, string path)
 	{
 		ArgumentNullException.ThrowIfNull(rows);
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		options ??= new ComplianceReportOptions();
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		Document doc = Build(rows, options);
-		using MemoryStream buffer = new MemoryStream();
-		Kit.WritePdf(doc, buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Kit.WritePdf(Build(rows, options ?? new ComplianceReportOptions()), output));
 	}
 
 	private static Document Build(IReadOnlyList<ComplianceRow> rows, ComplianceReportOptions o)

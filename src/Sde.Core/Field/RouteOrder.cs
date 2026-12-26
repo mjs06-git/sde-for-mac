@@ -320,16 +320,10 @@ public static class RouteOrder
 	}
 
 	/// <summary>
-	/// Splits stops into <paramref name="groups"/> groups whose sizes differ by at most 1. The stops with a position are
-	/// ordered into one good route and cut into runs, so each group is a stretch of that route and so compact; stops
-	/// without a position are shared out evenly. Groups come back in route order, each in its own visiting order.
-	/// The same stops always give the same groups, unless a <paramref name="budget"/> is given: a budget that runs out
-	/// stops the route search early, so the result then depends on how fast the machine is.
+	/// Cuts a planned route into <paramref name="groups"/> groups whose sizes differ by at most 1 (cheap, so a preview can
+	/// try several counts). The stops with a position are cut into runs, so each group is a stretch of that route and so
+	/// compact; stops without a position are shared out evenly. Groups come back in route order, each in its own visiting order.
 	/// </summary>
-	public static IReadOnlyList<IReadOnlyList<RouteStop>> Split(IEnumerable<RouteStop> stops, int groups, TimeSpan? budget = null)
-		=> Cut(Plan(stops, budget: budget), groups);
-
-	/// <summary>Cuts an already planned route into groups, as <see cref="Split"/> does (cheap, so a preview can try several counts).</summary>
 	public static IReadOnlyList<IReadOnlyList<RouteStop>> Cut(RoutePlan plan, int groups)
 	{
 		ArgumentOutOfRangeException.ThrowIfLessThan(groups, 1);

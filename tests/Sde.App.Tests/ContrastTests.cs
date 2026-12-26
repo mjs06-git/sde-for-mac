@@ -46,7 +46,7 @@ public class ContrastTests
 		("StatusSubstantialFg", "StatusSubstantialBg"), ("StatusCloseFg", "StatusCloseBg"), ("StatusNotSubstantialFg", "StatusNotSubstantialBg"),
 		("StatusIncompleteFg", "StatusIncompleteBg"), ("StatusUndeterminedFg", "StatusUndeterminedBg"),
 		("StatusSubstantialFg", "CardBg"), ("StatusCloseFg", "CardBg"), ("StatusNotSubstantialFg", "CardBg"), ("StatusIncompleteFg", "CardBg"),
-		("RequiredFg", "CardBg"), ("RecommendedFg", "CardBg"), ("SuggestedFg", "CardBg"), ("TextMuted", "CardBg"), ("TextMuted", "SidebarBg"),
+		("RequiredFg", "CardBg"), ("RecommendedFg", "CardBg"), ("SuggestedFg", "CardBg"),
 	};
 
 	private static Color ColorOf(string key, ThemeVariant theme)

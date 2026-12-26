@@ -14,10 +14,7 @@ public enum JoinOutcome
 	/// <summary>The point is inside more than one polygon (overlapping polygons); <see cref="PointJoinResult.Polygon"/> is the smallest.</summary>
 	InSeveral,
 
-	/// <summary>The point is in no polygon but within the tolerance of one; <see cref="PointJoinResult.Polygon"/> is the nearest.</summary>
-	Nearest,
-
-	/// <summary>The point is in no polygon (and none is within the tolerance).</summary>
+	/// <summary>The point is in no polygon.</summary>
 	None,
 }
 
@@ -26,42 +23,26 @@ public sealed class PointJoinResult
 {
 	public Feature Point { get; init; }
 
-	/// <summary>The polygon whose values are copied: the only one, the smallest of several, or the nearest; null when none.</summary>
+	/// <summary>The polygon whose values are copied: the only one, or the smallest of several; null when none.</summary>
 	public Feature Polygon { get; init; }
 
-	/// <summary>Every polygon the point is in (empty for <see cref="JoinOutcome.Nearest"/> and <see cref="JoinOutcome.None"/>).</summary>
+	/// <summary>Every polygon the point is in (empty for <see cref="JoinOutcome.None"/>).</summary>
 	public IReadOnlyList<Feature> Matches { get; init; } = Array.Empty<Feature>();
 
 	public JoinOutcome Outcome { get; init; }
-
-	/// <summary>For <see cref="JoinOutcome.Nearest"/>, how far the point is from the polygon, in metres.</summary>
-	public double? DistanceMetres { get; init; }
-}
-
-/// <summary>Choices for <see cref="SpatialJoin.PointsInPolygons"/>.</summary>
-public sealed class SpatialJoinOptions
-{
-	/// <summary>
-	/// For a point in no polygon, take the nearest polygon within this many metres (a structure dot placed in the
-	/// street, just outside its parcel). Zero turns this off.
-	/// </summary>
-	public double NearestToleranceMetres { get; init; }
 }
 
 /// <summary>
 /// The spatial join behind "copy polygon values onto structures": for each structure point, the polygon it falls in.
 /// Points in several polygons and points in none are reported, so the person can see them before anything is copied.
-/// Edges count as inside. Distances are measured in a <see cref="LocalProjection"/>.
+/// Edges count as inside.
 /// </summary>
 public static class SpatialJoin
 {
-	private const double MetresPerDegree = 111320.0;
-
-	public static List<PointJoinResult> PointsInPolygons(IEnumerable<Feature> points, IEnumerable<Feature> polygons, SpatialJoinOptions options = null)
+	public static List<PointJoinResult> PointsInPolygons(IEnumerable<Feature> points, IEnumerable<Feature> polygons)
 	{
 		ArgumentNullException.ThrowIfNull(points);
 		ArgumentNullException.ThrowIfNull(polygons);
-		options ??= new SpatialJoinOptions();
 		List<Feature> pointList = points.ToList();
 		List<Feature> polygonList = polygons.Where(p => p.Geometry != null && !p.Geometry.IsEmpty && p.Geometry.Dimension == Dimension.Surface).ToList();
 
@@ -74,22 +55,6 @@ public static class SpatialJoin
 			index.Insert(polygonList[i].Geometry.EnvelopeInternal, i);
 		}
 		index.Build();
-
-		LocalProjection local = null;
-		Dictionary<int, Geometry> projected = null;
-		if (options.NearestToleranceMetres > 0)
-		{
-			Envelope extent = new Envelope();
-			foreach (Feature p in pointList)
-			{
-				if (p.Geometry != null && !p.Geometry.IsEmpty)
-				{
-					extent.ExpandToInclude(p.Geometry.EnvelopeInternal);
-				}
-			}
-			local = LocalProjection.For(extent);
-			projected = new Dictionary<int, Geometry>();
-		}
 
 		List<PointJoinResult> results = new List<PointJoinResult>(pointList.Count);
 		List<int> inside = new List<int>();
@@ -150,41 +115,6 @@ public static class SpatialJoin
 					Outcome = JoinOutcome.InSeveral,
 				});
 				continue;
-			}
-			if (local != null)
-			{
-				double tolerance = options.NearestToleranceMetres;
-				double lat = g.Coordinate.Y;
-				Envelope search = g.EnvelopeInternal.Copy();
-				search.ExpandBy(tolerance / (MetresPerDegree * Math.Max(0.01, Math.Cos(lat * Math.PI / 180.0))) * 1.05, tolerance / MetresPerDegree * 1.05);
-				Geometry pointMetres = local.Project(g);
-				Envelope pointEnv = pointMetres.EnvelopeInternal;
-				int best = -1;
-				double bestDistance = double.MaxValue;
-				foreach (int i in index.Query(search))
-				{
-					if (!projected.TryGetValue(i, out Geometry polygonMetres))
-					{
-						polygonMetres = local.Project(polygonList[i].Geometry);
-						projected[i] = polygonMetres;
-					}
-					double limit = bestDistance < tolerance ? bestDistance : tolerance;
-					if (polygonMetres.EnvelopeInternal.Distance(pointEnv) > limit)
-					{
-						continue;
-					}
-					double d = pointMetres.Distance(polygonMetres);
-					if (d <= tolerance && (d < bestDistance || (d == bestDistance && i < best)))
-					{
-						best = i;
-						bestDistance = d;
-					}
-				}
-				if (best >= 0)
-				{
-					results.Add(new PointJoinResult { Point = point, Polygon = polygonList[best], Outcome = JoinOutcome.Nearest, DistanceMetres = bestDistance });
-					continue;
-				}
 			}
 			results.Add(new PointJoinResult { Point = point, Outcome = JoinOutcome.None });
 		}

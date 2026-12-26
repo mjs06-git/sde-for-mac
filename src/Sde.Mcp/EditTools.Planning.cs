@@ -368,14 +368,7 @@ public sealed partial class EditTools
 		}
 		sde.EnsureBackup();
 		SaveContext ctx = Context(server);
-		try
-		{
-			store.SaveEvent(e, ctx);
-		}
-		catch (ArgumentException ex)
-		{
-			throw new McpException(ex.Message + " Nothing was created.");
-		}
+		store.SaveEvent(e, ctx);
 		AiAssistantSettings.Record(store, ctx, "Created event " + e.Label, new AiChangeRecord { Kind = AiChangeKinds.Event, EventId = e.EventID });
 		log.LogInformation("create_event by {User}: {Event} (batch {Batch})", ctx.User, e.EventID, ctx.BatchId);
 		return new CreateEventResult(sde.DatabasePath, Lookups.Item(e, 0), ctx.BatchId);

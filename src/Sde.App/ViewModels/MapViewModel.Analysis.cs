@@ -221,7 +221,6 @@ public sealed partial class MapViewModel
 	{
 		JoinOutcome.InOne => "Inside one area",
 		JoinOutcome.InSeveral => $"Inside {r.AreaCount} areas: the smallest is used",
-		JoinOutcome.Nearest => "Near an area",
 		_ => "Not inside any area",
 	};
 

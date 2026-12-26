@@ -1,5 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Data;
@@ -86,6 +89,8 @@ public class DocumentsUiTests
 		sheet.PendingTitle = "Permit for repairs";
 		sheet.KeepCommand.Execute(null);
 		ui.Pump();
+		// Its two lines get more room than a one-line row.
+		Assert.Equal(new Thickness(14, 7), Assert.Single(ui.Window.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("documentRow")).Padding);
 
 		Assert.False(sheet.IsAdding);
 		DocumentRowViewModel row = Assert.Single(sheet.Rows);

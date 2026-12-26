@@ -55,14 +55,10 @@ public class StoredQaDataTests
 	public void OpeningAV3Database_AddsTheNewTables()
 	{
 		using TempDatabase t = new TempDatabase();
-		SampleCases.RanchFlood(t.Store);
+		MigrationTests.MakeOlder(t, "3");
 		using (SqliteConnection c = t.Database.Connect())
 		{
-			c.Execute(DropNewTables + """
-				DROP INDEX IX_PropertyTag_Tag; DROP TABLE PropertyTag; DROP TABLE Tag;
-				UPDATE SchemaInfo SET Value = '3' WHERE Key = 'MacSchemaVersion';
-				UPDATE SchemaInfo SET Value = 'v3.0 schema' WHERE Key = 'MacSchemaHash';
-				""");
+			c.Execute(DropNewTables);
 		}
 		SqliteConnection.ClearAllPools();
 		Assert.True(SdeDatabase.NeedsUpgrade(t.Database.FilePath));
@@ -133,9 +129,6 @@ public class StoredQaDataTests
 
 		// A structure not saved yet has nothing to keep a lookup with.
 		Assert.False(t.Store.SaveFloodLookup(Lookup(Guid.NewGuid())));
-		Assert.True(t.Store.RemoveFloodLookup(pid));
-		Assert.False(t.Store.RemoveFloodLookup(pid));
-		Assert.Null(t.Store.GetFloodLookup(pid));
 	}
 
 	[Fact]

@@ -14,7 +14,6 @@ public sealed class PairedPhone
 		Name = name;
 		RemoteAddress = remoteAddress;
 		PairedUtc = pairedUtc;
-		LastSeenUtc = pairedUtc;
 	}
 
 	public Guid Id { get; } = Guid.NewGuid();
@@ -27,8 +26,6 @@ public sealed class PairedPhone
 	public string RemoteAddress { get; }
 
 	public DateTime PairedUtc { get; }
-
-	public DateTime LastSeenUtc { get; internal set; }
 
 	internal const int MaxRememberedUploads = 200;
 	// Only completed uploads enter the eviction queue. Failed and in-flight uploads cannot evict a completed id.
@@ -254,7 +251,7 @@ public sealed class PairingManager
 		return new PairResult(PairOutcome.Paired, "Paired.", phone, session);
 	}
 
-	/// <summary>The phone a session cookie belongs to (and notes that it was seen), or null.</summary>
+	/// <summary>The phone a session cookie belongs to, or null.</summary>
 	public PairedPhone FindSession(string sessionToken)
 	{
 		if (string.IsNullOrEmpty(sessionToken) || sessionToken.Length > 100)
@@ -264,12 +261,7 @@ public sealed class PairingManager
 		string hash = Hash(sessionToken);
 		lock (_gate)
 		{
-			if (_sessions.TryGetValue(hash, out PairedPhone phone))
-			{
-				phone.LastSeenUtc = _clock();
-				return phone;
-			}
-			return null;
+			return _sessions.GetValueOrDefault(hash);
 		}
 	}
 

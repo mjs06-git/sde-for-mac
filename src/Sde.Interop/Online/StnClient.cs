@@ -10,9 +10,7 @@ namespace Sde.Interop.Online;
 /// <param name="Name">E.g. "2011 Irene".</param>
 /// <param name="StartDate">The event's start date, when STN gives one.</param>
 /// <param name="EndDate">The event's end date, when STN gives one.</param>
-/// <param name="Type">E.g. "Hurricane" or "River Flood", when STN gives one.</param>
-/// <param name="Status">E.g. "Active" or "Completed", when STN gives one.</param>
-public sealed record StnEvent(int Id, string Name, DateTime? StartDate, DateTime? EndDate, string Type, string Status);
+public sealed record StnEvent(int Id, string Name, DateTime? StartDate, DateTime? EndDate);
 
 /// <summary>High-water marks from STN for one event and one or more states, with USGS's notice that the data are provisional.</summary>
 public sealed class StnHighWaterMarks
@@ -84,13 +82,6 @@ public sealed class StnClient
 	/// <summary>How long to wait before the first retry (it doubles, see <see cref="OnlineRetry"/>).</summary>
 	public TimeSpan RetryDelay { get; set; } = OnlineRetry.DefaultBaseDelay;
 
-	/// <summary>
-	/// The live service sends only numeric ids for an event's type and status. A purely numeric value is an id, not a
-	/// name, so it reads as null (unknown) instead of showing "1" as if it were a name.
-	/// </summary>
-	private static string NameOrNull(string value) =>
-		value != null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double _) ? null : value;
-
 	/// <summary>Every STN event, newest first.</summary>
 	public async Task<IReadOnlyList<StnEvent>> GetEventsAsync(CancellationToken ct)
 	{
@@ -110,9 +101,7 @@ public sealed class StnClient
 				(int)id.Value,
 				name,
 				Date(OnlineHttp.Text(e, "event_start_date") ?? OnlineHttp.Text(e, "start_date")),
-				Date(OnlineHttp.Text(e, "event_end_date") ?? OnlineHttp.Text(e, "end_date")),
-				NameOrNull(OnlineHttp.Text(e, "event_type_name") ?? OnlineHttp.Text(e, "event_type")),
-				NameOrNull(OnlineHttp.Text(e, "event_status_name") ?? OnlineHttp.Text(e, "event_status"))));
+				Date(OnlineHttp.Text(e, "event_end_date") ?? OnlineHttp.Text(e, "end_date"))));
 		}
 		events.Sort(static (a, b) =>
 		{

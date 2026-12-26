@@ -74,13 +74,8 @@ public sealed partial class EventSwitcherViewModel : ObservableObject
 	}
 }
 
-/// <summary>A database in the switcher's Open Recent list.</summary>
-public sealed record RecentDatabase(string Path, string Name, string Folder);
-
 /// <summary>
-/// The open database's name and folder, the ones opened recently, and the database actions
-/// (open, open recent, new, move or copy, show in Finder, backups). The actions are the Settings page's and the File
-/// menu's commands.
+/// The open database's name, and the command that moves or copies it.
 /// </summary>
 public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 {
@@ -95,49 +90,10 @@ public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 	}
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(AccessibleName))]
 	public partial string Name { get; private set; }
 
-	/// <summary>The folder the database is in, for the tooltip and the flyout's header.</summary>
-	[ObservableProperty]
-	public partial string Folder { get; private set; }
-
-	public string AccessibleName => $"Database: {Name}. Database actions";
-
-	/// <summary>Other databases opened recently (newest first; not the open one).</summary>
-	public ObservableCollection<RecentDatabase> Recent { get; } = new();
-
-	[ObservableProperty]
-	public partial bool HasRecent { get; private set; }
-
-	/// <summary>Reads the open database's name and the recent list again (after opening or moving a database).</summary>
-	public void Refresh()
-	{
-		string path = _app.Store.Database.FilePath;
-		Name = System.IO.Path.GetFileName(path);
-		Folder = System.IO.Path.GetDirectoryName(path);
-		Recent.Clear();
-		foreach (string p in _app.RecentDatabases().Where(p => !string.Equals(p, path, StringComparison.Ordinal)).Take(AppSettings.MaxRecent))
-		{
-			Recent.Add(new RecentDatabase(p, System.IO.Path.GetFileName(p), System.IO.Path.GetDirectoryName(p)));
-		}
-		HasRecent = Recent.Count > 0;
-	}
-
-	[RelayCommand]
-	private Task Open() => _main.Settings.OpenDatabaseCommand.ExecuteAsync(null);
-
-	[RelayCommand]
-	private void OpenRecent(RecentDatabase database)
-	{
-		if (database != null)
-		{
-			_main.Settings.OpenRecentCommand.Execute(database.Path);
-		}
-	}
-
-	[RelayCommand]
-	private Task New() => _main.Settings.NewDatabaseCommand.ExecuteAsync(null);
+	/// <summary>Reads the open database's name again (after opening or moving a database).</summary>
+	public void Refresh() => Name = System.IO.Path.GetFileName(_app.Store.Database.FilePath);
 
 	/// <summary>Move or copy database…: asks which, then runs Settings' Move or Back up, or copies and opens the copy.</summary>
 	[RelayCommand]
@@ -184,11 +140,4 @@ public sealed partial class DatabaseSwitcherViewModel : ObservableObject
 		}
 		await _app.MoveOrCopyDatabaseAsync(path, move: false);
 	}
-
-	[RelayCommand]
-	private void ShowInFinder() => _main.Settings.RevealDatabaseCommand.Execute(null);
-
-	/// <summary>Backups…: the list of automatic backups, to restore one.</summary>
-	[RelayCommand]
-	private void Backups() => _main.RestoreBackupCommand.Execute(null);
 }

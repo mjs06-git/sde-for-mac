@@ -121,9 +121,6 @@ public sealed class GeoTiffRaster : IDisposable
 
 	public int BitsPerSample { get; }
 
-	/// <summary>Size of one cell in the grid's units (x and y).</summary>
-	public (double X, double Y) CellSize => (Math.Sqrt(_forward[0] * _forward[0] + _forward[3] * _forward[3]), Math.Sqrt(_forward[1] * _forward[1] + _forward[4] * _forward[4]));
-
 	/// <summary>The grid's extent in its own coordinates.</summary>
 	public Envelope Extent
 	{
@@ -136,26 +133,6 @@ public sealed class GeoTiffRaster : IDisposable
 				e.ExpandToInclude(x, y);
 			}
 			return e;
-		}
-	}
-
-	/// <summary>The grid's extent in WGS 84 (the corners and edge midpoints converted).</summary>
-	public Envelope ExtentWgs84
-	{
-		get
-		{
-			Envelope e = Extent;
-			Envelope result = new Envelope();
-			for (int k = 0; k <= 4; k++)
-			{
-				double t = k / 4.0;
-				foreach ((double x, double y) in new[] { (e.MinX + t * e.Width, e.MinY), (e.MinX + t * e.Width, e.MaxY), (e.MinX, e.MinY + t * e.Height), (e.MaxX, e.MinY + t * e.Height) })
-				{
-					(double lon, double lat) = CoordinateSystem.ToWgs84(x, y);
-					result.ExpandToInclude(lon, lat);
-				}
-			}
-			return result;
 		}
 	}
 
@@ -521,7 +498,7 @@ public sealed class GeoTiffRaster : IDisposable
 		return v == null || v.Length == 0 ? null : v[0].ToInt();
 	}
 
-	internal static double[] Doubles(Tiff tiff, TiffTag tag)
+	private static double[] Doubles(Tiff tiff, TiffTag tag)
 	{
 		FieldValue[] v = tiff.GetField(tag);
 		if (v == null || v.Length == 0)
@@ -531,7 +508,7 @@ public sealed class GeoTiffRaster : IDisposable
 		return v.Length > 1 ? v[1].ToDoubleArray() : v[0].ToDoubleArray();
 	}
 
-	internal static string Text(Tiff tiff, TiffTag tag)
+	private static string Text(Tiff tiff, TiffTag tag)
 	{
 		FieldValue[] v = tiff.GetField(tag);
 		if (v == null || v.Length == 0)
@@ -542,7 +519,7 @@ public sealed class GeoTiffRaster : IDisposable
 	}
 }
 
-/// <summary>The GeoKeys of a GeoTIFF (GeoKeyDirectoryTag with its double and ASCII parameters) and the coordinate system they name.</summary>
+/// <summary>The GeoKeys of a GeoTIFF (the ones GeoKeyDirectoryTag holds itself; SDE needs none of the double and ASCII ones) and the coordinate system they name.</summary>
 internal sealed class GeoKeys
 {
 	public const int ModelTypeKey = 1024;
@@ -552,13 +529,11 @@ internal sealed class GeoKeys
 	public const int ProjectedCsTypeKey = 3072;
 	public const int UserDefined = 32767;
 
-	private readonly Dictionary<int, object> _values = new Dictionary<int, object>();
+	private readonly Dictionary<int, int> _values = new Dictionary<int, int>();
 
 	public bool PixelIsPoint => Short(RasterTypeKey) == 2;
 
-	public int? Short(int key) => _values.TryGetValue(key, out object v) && v is int i ? i : null;
-
-	public string Ascii(int key) => _values.TryGetValue(key, out object v) ? v as string : null;
+	public int? Short(int key) => _values.TryGetValue(key, out int v) ? v : null;
 
 	public static GeoKeys Read(Tiff tiff)
 	{
@@ -574,26 +549,15 @@ internal sealed class GeoKeys
 			return keys;
 		}
 		ushort[] d = raw.Select(s => (ushort)s).ToArray();
-		double[] doubles = GeoTiffRaster.Doubles(tiff, GeoTiffTags.GeoDoubleParams) ?? Array.Empty<double>();
-		string ascii = GeoTiffRaster.Text(tiff, GeoTiffTags.GeoAsciiParams) ?? "";
 		int count = d[3];
 		for (int k = 0; k < count && 4 + k * 4 + 3 < d.Length; k++)
 		{
 			int id = d[4 + k * 4];
 			int location = d[4 + k * 4 + 1];
-			int n = d[4 + k * 4 + 2];
 			int offset = d[4 + k * 4 + 3];
 			if (location == 0)
 			{
 				keys._values[id] = offset;
-			}
-			else if (location == (int)GeoTiffTags.GeoDoubleParams && offset < doubles.Length)
-			{
-				keys._values[id] = doubles[offset];
-			}
-			else if (location == (int)GeoTiffTags.GeoAsciiParams && offset < ascii.Length)
-			{
-				keys._values[id] = ascii.Substring(offset, Math.Min(n, ascii.Length - offset)).TrimEnd('|', '\0');
 			}
 		}
 		return keys;
