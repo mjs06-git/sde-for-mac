@@ -81,10 +81,10 @@ public class ValueCopyTests
 		List<ValueCopyRow> numbers = ValueCopy.Plan(Points((5, 8)), Zones().Features, "STATIC_BFE", bfe, db.Store.Reference);
 		Assert.Equal("742.5", numbers[0].InputValue);
 		Assert.Equal("742.5", numbers[0].NewText);
-		(string _, string input, string problem) = ValueCopy.Convert("about 740", bfe, db.Store.Reference);
+		(string _, string input, string problem) = ValueCopy.Convert("about 740", bfe, db.Store.Reference, null);
 		Assert.Null(input);
 		Assert.Equal("Base flood elevation (BFE) needs a number, not \"about 740\".", problem);
-		Assert.Equal("1234", ValueCopy.Convert(1234L, bfe, db.Store.Reference).Input);
+		Assert.Equal("1234", ValueCopy.Convert(1234L, bfe, db.Store.Reference, null).Input);
 
 		// The coordinates are never a target; parcel numbers and community names are.
 		Assert.DoesNotContain(ValueCopy.TargetFields, f => f.Member is nameof(PropertyRecord.Latitude) or nameof(PropertyRecord.Longitude));
@@ -100,7 +100,7 @@ public class ValueCopyTests
 	public void ANumberNoFieldCanHold_IsAProblem(double value)
 	{
 		using TempDatabase db = new TempDatabase();
-		(string _, string input, string problem) = ValueCopy.Convert(value, FieldCatalog.Get("Property.BFE"), db.Store.Reference);
+		(string _, string input, string problem) = ValueCopy.Convert(value, FieldCatalog.Get("Property.BFE"), db.Store.Reference, null);
 		Assert.Null(input);
 		Assert.Contains("needs a number, not", problem);
 	}

@@ -109,22 +109,9 @@ public sealed partial class SdeStore
 		return found;
 	});
 
-	/// <summary>The active structures' positions for only the requested IDs.</summary>
-	public HashSet<Guid> GetPropertyIdsWithCoordinates(IEnumerable<Guid> propertyIds) => Database.Read(c =>
-	{
-		HashSet<Guid> withCoords = new HashSet<Guid>();
-		foreach (Guid[] chunk in propertyIds.Distinct().Chunk(500))
-		{
-			foreach (PropertyRecord p in c.Query<PropertyRecord>("SELECT PropertyID, Latitude, Longitude FROM Property WHERE Active = 1 AND PropertyID IN @chunk", new { chunk = IdText(chunk) }))
-			{
-				if (Sde.Core.Geo.GeoMath.IsPosition(p.Latitude, p.Longitude))
-				{
-					withCoords.Add(p.PropertyID);
-				}
-			}
-		}
-		return withCoords;
-	});
+	/// <summary>Which of these active structures have a usable position.</summary>
+	public HashSet<Guid> GetPropertyIdsWithCoordinates(IEnumerable<Guid> propertyIds) =>
+		GetPropertyPositions(propertyIds).Values.Where(p => Sde.Core.Geo.GeoMath.IsPosition(p.Latitude, p.Longitude)).Select(p => p.PropertyID).ToHashSet();
 
 	/// <summary>The active structures' address columns only, for duplicate-address checks without reading every column.</summary>
 	public List<PropertyRecord> GetPropertyAddresses() => Database.Read(c =>

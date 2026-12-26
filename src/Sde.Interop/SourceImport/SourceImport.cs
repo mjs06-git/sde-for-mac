@@ -101,8 +101,6 @@ public sealed class ImportRow
 
 	public string DamageMessage => File?.Assessment?.DamageMessage;
 
-	public string Address => Property is PropertyRecord p ? Text.Join(p.StreetNumber, p.StreetName) : null;
-
 	public Guid? AssessmentID => File?.Assessment?.AssessmentID;
 
 	/// <summary>Resolved source values to remember in the link (last import's merged with this one's).</summary>
@@ -123,9 +121,6 @@ public sealed class MissingSplitStructure
 
 	/// <summary>The record ID as written in the file.</summary>
 	public string BaseRecordId { get; init; }
-
-	/// <summary>The structure in SDE.</summary>
-	public Guid PropertyId { get; init; }
 
 	/// <summary>Plain-English line for the preview, such as "123 Main St: BLD-1#3 is no longer in the file".</summary>
 	public string Description { get; init; }
@@ -557,7 +552,6 @@ public static class SourceImport
 			{
 				RecordId = linkId,
 				BaseRecordId = baseId,
-				PropertyId = propertyId,
 				Description = $"{where}: {linkId} is no longer in the file. It was left as it is.",
 			});
 		}

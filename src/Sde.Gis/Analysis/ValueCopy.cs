@@ -100,12 +100,9 @@ public static class ValueCopy
 
 	/// <summary>
 	/// A polygon's value as text to show, as the value for <see cref="FieldInput"/>, and why it can't be used (null
-	/// when it can).
+	/// when it can). <paramref name="lookupByName"/> holds the choices of a lookup field other than the flood zone.
 	/// </summary>
-	public static (string Text, string Input, string Problem) Convert(object raw, FieldInfo target, ReferenceData reference) =>
-		Convert(raw, target, reference, null);
-
-	private static (string Text, string Input, string Problem) Convert(object raw, FieldInfo target, ReferenceData reference, Dictionary<string, LookupRecord> lookupByName)
+	internal static (string Text, string Input, string Problem) Convert(object raw, FieldInfo target, ReferenceData reference, Dictionary<string, LookupRecord> lookupByName)
 	{
 		string text = raw == null ? null : FieldValues.Format(raw).Trim();
 		if (string.IsNullOrEmpty(text))
@@ -142,9 +139,7 @@ public static class ValueCopy
 			case FieldKind.Lookup:
 				LookupRecord choice = target.LookupType == LookupTypes.FirmZone
 					? FirmZones.Find(text, reference)
-					: lookupByName != null
-						? (lookupByName.TryGetValue(text, out LookupRecord found) ? found : null)
-						: reference.OfType(target.LookupType).FirstOrDefault(l => string.Equals(l.LookupFieldName?.Trim(), text, StringComparison.OrdinalIgnoreCase));
+					: lookupByName.GetValueOrDefault(text);
 				return choice == null
 					? (text, null, target.LookupType == LookupTypes.FirmZone
 						? $"\"{text}\" isn't a flood zone FEMA's form has a choice for."
