@@ -117,13 +117,6 @@
   </Style>
 
   <!-- ───────────── Tables in the sheets ───────────── -->
-  <Style Selector="Border.sheetTableRow">
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="MinHeight" Value="{DynamicResource TableRowHeight}" />
-    <Setter Property="Padding" Value="14,4" />
-  </Style>
-
   <!-- A group heading inside a sheet table (the editor's step in the comparison) -->
   <Style Selector="Border.sheetTableGroup">
     <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
