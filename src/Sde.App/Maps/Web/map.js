@@ -158,7 +158,6 @@
       triangledown: (g) => { g.moveTo(c - 9, c - 7); g.lineTo(c + 9, c - 7); g.lineTo(c, c + 9); g.closePath(); },
     };
     for (const [name, path] of Object.entries(paths)) {
-      if (map.hasImage("sde-shape-" + name)) continue;
       const g = document.createElement("canvas").getContext("2d");
       g.canvas.width = g.canvas.height = size;
       g.fillStyle = "#000";
@@ -170,155 +169,127 @@
   };
 
   const ensureCoreSourcesAndLayers = () => {
-    if (!map.getSource("sde-structures")) {
-      map.addSource("sde-structures", { type: "geojson", data: emptyFc(), promoteId: "id" });
-    }
-    if (!map.getSource("sde-clusters")) {
-      map.addSource("sde-clusters", {
-        type: "geojson",
-        data: emptyFc(),
-        cluster: true,
-        clusterRadius: 46,
-        clusterMaxZoom: 16,
-        clusterProperties: { worst: ["max", ["get", "severity"]] },
-      });
-    }
-    if (!map.getSource("sde-sketch")) {
-      map.addSource("sde-sketch", { type: "geojson", data: emptyFc() });
-    }
+    map.addSource("sde-structures", { type: "geojson", data: emptyFc(), promoteId: "id" });
+    map.addSource("sde-clusters", {
+      type: "geojson",
+      data: emptyFc(),
+      cluster: true,
+      clusterRadius: 46,
+      clusterMaxZoom: 16,
+      clusterProperties: { worst: ["max", ["get", "severity"]] },
+    });
+    map.addSource("sde-sketch", { type: "geojson", data: emptyFc() });
 
     const accent = state.accent || "#1769c2";
     const outline = state.theme === "dark" ? "#1e2430" : "#ffffff";
 
-    if (!map.getLayer("sde-heatmap")) {
-      map.addLayer({
-        id: "sde-heatmap",
-        type: "heatmap",
-        source: "sde-structures",
-        layout: { visibility: "none" },
-        paint: {
-          "heatmap-weight": ["get", "heatWeight"],
-          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 15, 2.2],
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 6, 16, 14, 34, 18, 46],
-          "heatmap-opacity": 0.78,
-          "heatmap-color": [
-            "interpolate", ["linear"], ["heatmap-density"],
-            0, "rgba(46, 134, 193, 0)",
-            0.2, "rgba(46, 134, 193, 0.55)",
-            0.5, "rgba(245, 158, 11, 0.78)",
-            0.85, "rgba(220, 38, 38, 0.92)",
-            1, "#991b1b",
-          ],
-        },
-      });
-    }
-    if (!map.getLayer("sde-selected-rings")) {
-      map.addLayer({
-        id: "sde-selected-rings",
-        type: "circle",
-        source: "sde-structures",
-        filter: ["==", ["get", "selected"], true],
-        paint: { "circle-radius": 11, "circle-color": "transparent", "circle-stroke-width": 2.5, "circle-stroke-color": accent },
-      });
-    }
-    if (!map.getLayer("sde-highlight-ring")) {
-      map.addLayer({
-        id: "sde-highlight-ring",
-        type: "circle",
-        source: "sde-structures",
-        filter: ["==", ["get", "highlighted"], true],
-        paint: { "circle-radius": 13, "circle-color": hexToRgba(accent, 0.16), "circle-stroke-width": 2.5, "circle-stroke-color": accent },
-      });
-    }
-    if (!map.getLayer("sde-markers")) {
-      map.addLayer({
-        id: "sde-markers",
-        type: "circle",
-        source: "sde-structures",
-        paint: {
-          "circle-radius": 6.5,
-          "circle-color": ["get", "color"],
-          "circle-stroke-width": 2,
-          "circle-stroke-color": outline,
-          // Non-circle shapes are drawn by sde-marker-shapes; this circle stays under them, invisible, for hit testing.
-          "circle-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
-          "circle-stroke-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
-        },
-      });
-    }
+    map.addLayer({
+      id: "sde-heatmap",
+      type: "heatmap",
+      source: "sde-structures",
+      layout: { visibility: "none" },
+      paint: {
+        "heatmap-weight": ["get", "heatWeight"],
+        "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 15, 2.2],
+        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 6, 16, 14, 34, 18, 46],
+        "heatmap-opacity": 0.78,
+        "heatmap-color": [
+          "interpolate", ["linear"], ["heatmap-density"],
+          0, "rgba(46, 134, 193, 0)",
+          0.2, "rgba(46, 134, 193, 0.55)",
+          0.5, "rgba(245, 158, 11, 0.78)",
+          0.85, "rgba(220, 38, 38, 0.92)",
+          1, "#991b1b",
+        ],
+      },
+    });
+    map.addLayer({
+      id: "sde-selected-rings",
+      type: "circle",
+      source: "sde-structures",
+      filter: ["==", ["get", "selected"], true],
+      paint: { "circle-radius": 11, "circle-color": "transparent", "circle-stroke-width": 2.5, "circle-stroke-color": accent },
+    });
+    map.addLayer({
+      id: "sde-highlight-ring",
+      type: "circle",
+      source: "sde-structures",
+      filter: ["==", ["get", "highlighted"], true],
+      paint: { "circle-radius": 13, "circle-color": hexToRgba(accent, 0.16), "circle-stroke-width": 2.5, "circle-stroke-color": accent },
+    });
+    map.addLayer({
+      id: "sde-markers",
+      type: "circle",
+      source: "sde-structures",
+      paint: {
+        "circle-radius": 6.5,
+        "circle-color": ["get", "color"],
+        "circle-stroke-width": 2,
+        "circle-stroke-color": outline,
+        // Non-circle shapes are drawn by sde-marker-shapes; this circle stays under them, invisible, for hit testing.
+        "circle-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+        "circle-stroke-opacity": ["case", ["==", ["get", "shape"], "circle"], 1, 0],
+      },
+    });
     registerShapeImages();
-    if (!map.getLayer("sde-marker-shapes")) {
-      map.addLayer({
-        id: "sde-marker-shapes",
-        type: "symbol",
-        source: "sde-structures",
-        filter: ["!=", ["get", "shape"], "circle"],
-        layout: { "icon-image": ["concat", "sde-shape-", ["get", "shape"]], "icon-allow-overlap": true, "icon-ignore-placement": true },
-        paint: { "icon-color": ["get", "color"], "icon-halo-color": outline, "icon-halo-width": 2 },
-      });
-    }
-    if (!map.getLayer("sde-cluster-circles")) {
-      map.addLayer({
-        id: "sde-cluster-circles",
-        type: "circle",
-        source: "sde-clusters",
-        filter: ["has", "point_count"],
-        layout: { visibility: "none" },
-        paint: {
-          "circle-radius": ["step", ["get", "point_count"], 15, 10, 19, 50, 23, 200, 27],
-          "circle-color": ["match", ["get", "worst"], 4, "#dc2626", 3, "#d97706", 2, "#16a34a", 1, "#6b7280", "#4b5563"],
-          "circle-stroke-width": 2.5,
-          "circle-stroke-color": outline,
-        },
-      });
-    }
-    if (!map.getLayer("sde-cluster-unclustered")) {
-      map.addLayer({
-        id: "sde-cluster-unclustered",
-        type: "circle",
-        source: "sde-clusters",
-        filter: ["!", ["has", "point_count"]],
-        layout: { visibility: "none" },
-        paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": outline },
-      });
-    }
-    if (!map.getLayer("sde-sketch-fill")) {
-      map.addLayer({
-        id: "sde-sketch-fill",
-        type: "fill",
-        source: "sde-sketch",
-        filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": accent, "fill-opacity": 0.16 },
-      });
-    }
-    if (!map.getLayer("sde-sketch-line")) {
-      map.addLayer({
-        id: "sde-sketch-line",
-        type: "line",
-        source: "sde-sketch",
-        filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "Polygon"]],
-        paint: { "line-color": accent, "line-width": 2.5, "line-dasharray": [3, 2] },
-      });
-    }
-    if (!map.getLayer("sde-sketch-pts")) {
-      map.addLayer({
-        id: "sde-sketch-pts",
-        type: "circle",
-        source: "sde-sketch",
-        filter: ["==", ["geometry-type"], "Point"],
-        paint: { "circle-radius": 4.5, "circle-color": "#ffffff", "circle-stroke-width": 2, "circle-stroke-color": accent },
-      });
-    }
+    map.addLayer({
+      id: "sde-marker-shapes",
+      type: "symbol",
+      source: "sde-structures",
+      filter: ["!=", ["get", "shape"], "circle"],
+      layout: { "icon-image": ["concat", "sde-shape-", ["get", "shape"]], "icon-allow-overlap": true, "icon-ignore-placement": true },
+      paint: { "icon-color": ["get", "color"], "icon-halo-color": outline, "icon-halo-width": 2 },
+    });
+    map.addLayer({
+      id: "sde-cluster-circles",
+      type: "circle",
+      source: "sde-clusters",
+      filter: ["has", "point_count"],
+      layout: { visibility: "none" },
+      paint: {
+        "circle-radius": ["step", ["get", "point_count"], 15, 10, 19, 50, 23, 200, 27],
+        "circle-color": ["match", ["get", "worst"], 4, "#dc2626", 3, "#d97706", 2, "#16a34a", 1, "#6b7280", "#4b5563"],
+        "circle-stroke-width": 2.5,
+        "circle-stroke-color": outline,
+      },
+    });
+    map.addLayer({
+      id: "sde-cluster-unclustered",
+      type: "circle",
+      source: "sde-clusters",
+      filter: ["!", ["has", "point_count"]],
+      layout: { visibility: "none" },
+      paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": outline },
+    });
+    map.addLayer({
+      id: "sde-sketch-fill",
+      type: "fill",
+      source: "sde-sketch",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": accent, "fill-opacity": 0.16 },
+    });
+    map.addLayer({
+      id: "sde-sketch-line",
+      type: "line",
+      source: "sde-sketch",
+      filter: ["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "Polygon"]],
+      paint: { "line-color": accent, "line-width": 2.5, "line-dasharray": [3, 2] },
+    });
+    map.addLayer({
+      id: "sde-sketch-pts",
+      type: "circle",
+      source: "sde-sketch",
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: { "circle-radius": 4.5, "circle-color": "#ffffff", "circle-stroke-width": 2, "circle-stroke-color": accent },
+    });
     // Addresses (or the chosen field) above the dots; MapLibre leaves out labels that would overlap, as Classic does.
-    if (!map.getLayer("sde-marker-labels")) {
-      map.addLayer({
-        id: "sde-marker-labels",
-        type: "symbol",
-        source: "sde-structures",
-        layout: labelLayout({ "text-field": ["get", "label"], "text-anchor": "bottom", "text-offset": [0, -0.9] }),
-        paint: labelPaint(),
-      });
-    }
+    map.addLayer({
+      id: "sde-marker-labels",
+      type: "symbol",
+      source: "sde-structures",
+      layout: labelLayout({ "text-field": ["get", "label"], "text-anchor": "bottom", "text-offset": [0, -0.9] }),
+      paint: labelPaint(),
+    });
     editor.ensureLayers();
   };
 
@@ -653,19 +624,17 @@
     document.documentElement.style.setProperty("--accent", accent);
     const bg = state.theme === "dark" ? "#151921" : "#eef1f5";
     const outline = state.theme === "dark" ? "#1e2430" : "#ffffff";
-    if (map.getLayer("bg")) map.setPaintProperty("bg", "background-color", bg);
+    map.setPaintProperty("bg", "background-color", bg);
     for (const lid of ["sde-markers", "sde-cluster-circles", "sde-cluster-unclustered"]) {
-      if (map.getLayer(lid)) map.setPaintProperty(lid, "circle-stroke-color", outline);
+      map.setPaintProperty(lid, "circle-stroke-color", outline);
     }
-    if (map.getLayer("sde-marker-shapes")) map.setPaintProperty("sde-marker-shapes", "icon-halo-color", outline);
-    if (map.getLayer("sde-selected-rings")) map.setPaintProperty("sde-selected-rings", "circle-stroke-color", accent);
-    if (map.getLayer("sde-highlight-ring")) {
-      map.setPaintProperty("sde-highlight-ring", "circle-stroke-color", accent);
-      map.setPaintProperty("sde-highlight-ring", "circle-color", hexToRgba(accent, 0.16));
-    }
-    if (map.getLayer("sde-sketch-fill")) map.setPaintProperty("sde-sketch-fill", "fill-color", accent);
-    if (map.getLayer("sde-sketch-line")) map.setPaintProperty("sde-sketch-line", "line-color", accent);
-    if (map.getLayer("sde-sketch-pts")) map.setPaintProperty("sde-sketch-pts", "circle-stroke-color", accent);
+    map.setPaintProperty("sde-marker-shapes", "icon-halo-color", outline);
+    map.setPaintProperty("sde-selected-rings", "circle-stroke-color", accent);
+    map.setPaintProperty("sde-highlight-ring", "circle-stroke-color", accent);
+    map.setPaintProperty("sde-highlight-ring", "circle-color", hexToRgba(accent, 0.16));
+    map.setPaintProperty("sde-sketch-fill", "fill-color", accent);
+    map.setPaintProperty("sde-sketch-line", "line-color", accent);
+    map.setPaintProperty("sde-sketch-pts", "circle-stroke-color", accent);
     if (map.getLayer("sde-basemap")) map.setPaintProperty("sde-basemap", "raster-brightness-max", state.theme === "dark" ? 0.86 : 1.0);
     const lc = labelColors();
     for (const l of map.getStyle().layers) {
@@ -700,11 +669,7 @@
       draggingMarkerId,
       lasso,
       setLasso: (on) => { lasso = on; },
-      onClearSketch: () => {
-        sketchPoints.length = 0;
-        sketchFinished = false;
-        renderSketch();
-      },
+      onClearSketch: () => window.sdeMap.clearSketch(),
     });
   };
 
@@ -1094,9 +1059,7 @@
     if (e.key === "Escape") {
       if (lassoDrag) lassoEnd();
       if (sketchPoints.length > 0) {
-        sketchPoints.length = 0;
-        sketchFinished = false;
-        renderSketch();
+        window.sdeMap.clearSketch();
         post({ type: "clearMeasurement" });
       } else {
         post({ type: "shortcut", key: "escape" });
