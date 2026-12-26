@@ -129,7 +129,9 @@
     <DataTemplate DataType="vm:DashboardViewModel"><v:DashboardView /></DataTemplate>
     <DataTemplate DataType="vm:AssignmentsViewModel"><v:AssignmentsView /></DataTemplate>
     <v:MapSheetTemplates />
-    <v:StructuresSheetTemplates />
+    <DataTemplate DataType="sh:SubmissionSheetViewModel"><v:SubmissionSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:ManageTagsSheetViewModel"><v:ManageTagsSheetView /></DataTemplate>
+    <DataTemplate DataType="sh:TagSheetViewModel"><v:TagSheetView /></DataTemplate>
     <DataTemplate DataType="vm:ReviewViewModel"><v:ReviewView /></DataTemplate>
     <DataTemplate DataType="vm:ComplianceViewModel"><v:ComplianceView /></DataTemplate>
     <DataTemplate DataType="vm:CaseFileViewModel"><v:CaseFileView /></DataTemplate>
