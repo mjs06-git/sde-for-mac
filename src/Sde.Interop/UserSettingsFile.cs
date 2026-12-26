@@ -5,7 +5,7 @@ using Sde.Data;
 
 namespace Sde.Interop;
 
-/// <summary>What <see cref="UserSettingsFile.Import(SdeStore, string)"/> did.</summary>
+/// <summary>What <see cref="UserSettingsFile.Import"/> did.</summary>
 public sealed class UserSettingsImportResult
 {
 	public int NotesAdded { get; set; }
@@ -46,14 +46,11 @@ public static class UserSettingsFile
 	}
 
 	/// <summary>Imports every section the file contains.</summary>
-	public static UserSettingsImportResult Import(SdeStore store, string path) => Import(store, path, true, true, true);
-
-	/// <summary>Imports the chosen sections (a section missing from the file is skipped).</summary>
-	public static UserSettingsImportResult Import(SdeStore store, string path, bool notes, bool enterpriseSettings, bool defaultValues)
+	public static UserSettingsImportResult Import(SdeStore store, string path)
 	{
 		SettingsModel model = Load(path);
 		UserSettingsImportResult result = new UserSettingsImportResult();
-		if (enterpriseSettings && model.EnterpriseSettings != null)
+		if (model.EnterpriseSettings != null)
 		{
 			foreach (EnterpriseSettingJson s in model.EnterpriseSettings.Where(x => x != null))
 			{
@@ -63,7 +60,7 @@ public static class UserSettingsFile
 				result.MappingsAdded++;
 			}
 		}
-		if (notes && model.Notes != null)
+		if (model.Notes != null)
 		{
 			foreach (NoteJson n in model.Notes.Where(x => x != null))
 			{
@@ -71,7 +68,7 @@ public static class UserSettingsFile
 				result.NotesAdded++;
 			}
 		}
-		if (defaultValues && model.DefaultValues != null)
+		if (model.DefaultValues != null)
 		{
 			// DefaultValueService.SaveDefaultValues: copy every value into the existing row (or a new one).
 			DefaultValuesRecord d = store.GetDefaults() ?? new DefaultValuesRecord();
@@ -82,7 +79,7 @@ public static class UserSettingsFile
 		return result;
 	}
 
-	/// <summary>Reads which sections a file has, for the import screen's check boxes.</summary>
+	/// <summary>Reads which sections a file has, for the question asked before importing it.</summary>
 	public static UserSettingsContents Inspect(string path)
 	{
 		SettingsModel model = Load(path);

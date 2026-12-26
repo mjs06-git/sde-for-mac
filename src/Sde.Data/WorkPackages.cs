@@ -633,6 +633,7 @@ public static class WorkPackages
 
 		public void Dispose()
 		{
+			// TryDelete, because a leftover staging file must not make a successful check-in look like it failed.
 			foreach ((string target, string backup) in _published)
 			{
 				if (!Committed && backup != null)
@@ -645,24 +646,12 @@ public static class WorkPackages
 				}
 				else if (backup != null)
 				{
-					TryRemove(backup);
+					DatabaseFiles.TryDelete(backup);
 				}
 			}
 			foreach ((string temp, _, _) in _staged)
 			{
-				TryRemove(temp);
-			}
-		}
-
-		private static void TryRemove(string path)
-		{
-			try
-			{
-				File.Delete(path);
-			}
-			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-			{
-				// A leftover staging file must not make a successful check-in look like it failed.
+				DatabaseFiles.TryDelete(temp);
 			}
 		}
 	}
@@ -710,7 +699,7 @@ public static class WorkPackages
 		return path;
 	}
 
-	private static void TryDelete(string folder)
+	internal static void TryDelete(string folder)
 	{
 		try
 		{

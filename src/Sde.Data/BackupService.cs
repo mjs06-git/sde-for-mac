@@ -255,7 +255,7 @@ public sealed partial class BackupService
 		}
 		catch
 		{
-			TryDelete(partial);
+			WorkPackages.TryDelete(partial);
 			throw;
 		}
 		string finalDb = Path.Combine(folder, "sde.sqlite");
@@ -302,7 +302,7 @@ public sealed partial class BackupService
 				}
 				Directory.CreateDirectory(folder);
 				string partial = target + ".partial";
-				TryDelete(partial);
+				WorkPackages.TryDelete(partial);
 				try
 				{
 					CopyFolder(backup.Folder, partial);
@@ -310,7 +310,7 @@ public sealed partial class BackupService
 				}
 				catch
 				{
-					TryDelete(partial);
+					WorkPackages.TryDelete(partial);
 					throw;
 				}
 			}
@@ -522,16 +522,6 @@ public sealed partial class BackupService
 		return t;
 	}
 
-	/// <summary>Keeps the newest <see cref="Keep"/> backups.</summary>
-	public void Prune()
-	{
-		List<BackupInfo> backups = List();
-		if (CheckLive() == "ok")
-		{
-			PruneList(backups, backups.FirstOrDefault()?.Folder);
-		}
-	}
-
 	private void PruneList(List<BackupInfo> list, string candidate)
 	{
 		// A skewed clock can put the new copy outside the set that would survive pruning.
@@ -543,14 +533,14 @@ public sealed partial class BackupService
 		{
 			if (SameOwner(list[i]))
 			{
-				TryDelete(list[i].Folder);
+				WorkPackages.TryDelete(list[i].Folder);
 			}
 		}
 		if (Directory.Exists(BackupsFolder))
 		{
 			foreach (string partial in Directory.GetDirectories(BackupsFolder, Prefix + "*.partial"))
 			{
-				TryDelete(partial);
+				WorkPackages.TryDelete(partial);
 			}
 		}
 	}
@@ -614,22 +604,5 @@ public sealed partial class BackupService
 			}
 		}
 		File.Copy(source, target, overwrite: true);
-	}
-
-	private static void TryDelete(string folder)
-	{
-		try
-		{
-			if (Directory.Exists(folder))
-			{
-				Directory.Delete(folder, recursive: true);
-			}
-		}
-		catch (IOException)
-		{
-		}
-		catch (UnauthorizedAccessException)
-		{
-		}
 	}
 }

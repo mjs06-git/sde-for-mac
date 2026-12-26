@@ -4,34 +4,6 @@ using Sde.Data;
 
 namespace Sde.Interop;
 
-/// <summary>What kind of date an <see cref="AgendaItem"/> is. Part of the item's stable identifier.</summary>
-public enum AgendaKind
-{
-	/// <summary>The date a compliance case must be resolved by.</summary>
-	ComplianceDeadline,
-
-	/// <summary>The date an appeal was received.</summary>
-	AppealReceived,
-
-	/// <summary>The date an appeal was decided.</summary>
-	AppealDecision,
-
-	/// <summary>The date a letter was sent to an owner.</summary>
-	LetterSent,
-
-	/// <summary>The date of a final inspection.</summary>
-	FinalInspection,
-
-	/// <summary>The first day of an event.</summary>
-	EventStart,
-
-	/// <summary>The last day of an event.</summary>
-	EventEnd,
-
-	/// <summary>The date a compliance case's elevation certificate was received.</summary>
-	ElevationCertificateReceived,
-}
-
 /// <summary>One all-day entry for a calendar file: a date with a title and optional notes and place.</summary>
 public sealed class AgendaItem
 {
@@ -44,8 +16,8 @@ public sealed class AgendaItem
 	/// <summary>Longer text shown when the entry is opened. May contain line breaks.</summary>
 	public string Notes { get; set; }
 
-	/// <summary>What the date is for.</summary>
-	public AgendaKind Kind { get; set; }
+	/// <summary>What the date is for. Its name is part of the entry's identifier, so a kind is never renamed.</summary>
+	public AgendaEntryKind Kind { get; set; }
 
 	/// <summary>
 	/// The id of the record the date belongs to (a case, an appeal, an event). Together with <see cref="Kind"/> it makes
@@ -66,27 +38,13 @@ public sealed class AgendaItem
 		return new AgendaItem
 		{
 			Date = entry.Date.Date,
-			Kind = KindOf(entry.Kind),
+			Kind = entry.Kind,
 			Title = entry.Title,
 			Notes = entry.Detail,
 			RecordId = entry.RecordId.ToString(),
 			Address = entry.Address,
 		};
 	}
-
-	/// <summary>The calendar kind of an agenda kind.</summary>
-	public static AgendaKind KindOf(AgendaEntryKind kind) => kind switch
-	{
-		AgendaEntryKind.ComplianceDeadline => AgendaKind.ComplianceDeadline,
-		AgendaEntryKind.AppealReceived => AgendaKind.AppealReceived,
-		AgendaEntryKind.AppealDecision => AgendaKind.AppealDecision,
-		AgendaEntryKind.LetterSent => AgendaKind.LetterSent,
-		AgendaEntryKind.FinalInspection => AgendaKind.FinalInspection,
-		AgendaEntryKind.EventStart => AgendaKind.EventStart,
-		AgendaEntryKind.EventEnd => AgendaKind.EventEnd,
-		AgendaEntryKind.ElevationCertificateReceived => AgendaKind.ElevationCertificateReceived,
-		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not an agenda kind."),
-	};
 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using System.Text;
+using Sde.Data;
 
 namespace Sde.Interop.Tests;
 
@@ -53,7 +54,7 @@ public class IcsWriterTests
 		return sb.ToString();
 	}
 
-	private static AgendaItem Item(DateTime date, string title = "Deadline", AgendaKind kind = AgendaKind.ComplianceDeadline, string id = "42")
+	private static AgendaItem Item(DateTime date, string title = "Deadline", AgendaEntryKind kind = AgendaEntryKind.ComplianceDeadline, string id = "42")
 		=> new AgendaItem { Date = date, Title = title, Kind = kind, RecordId = id };
 
 	[Fact]
@@ -114,7 +115,7 @@ public class IcsWriterTests
 		AgendaItem a = Item(new DateTime(2026, 5, 1), "A");
 		AgendaItem sameRecordLaterDate = Item(new DateTime(2026, 6, 1), "B");
 		Assert.Equal(IcsWriter.Uid(a), IcsWriter.Uid(sameRecordLaterDate));
-		Assert.NotEqual(IcsWriter.Uid(a), IcsWriter.Uid(Item(new DateTime(2026, 5, 1), "A", AgendaKind.AppealDecision)));
+		Assert.NotEqual(IcsWriter.Uid(a), IcsWriter.Uid(Item(new DateTime(2026, 5, 1), "A", AgendaEntryKind.AppealDecision)));
 		Assert.NotEqual(IcsWriter.Uid(a), IcsWriter.Uid(Item(new DateTime(2026, 5, 1), "A", id: "43")));
 		Assert.Equal(Parse(IcsWriter.Build(new[] { a }, Now)).Single()["UID"], Parse(IcsWriter.Build(new[] { a }, Now.AddDays(9))).Single()["UID"]);
 	}

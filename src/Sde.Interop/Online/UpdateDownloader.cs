@@ -136,7 +136,7 @@ public sealed class UpdateDownloader
 				limit.CancelAfter(TimeSpan.FromSeconds(30));
 				try
 				{
-					byte[] bytes = await FetchAsync(sums.Url, MaxSumsBytes, null, null, limit.Token).ConfigureAwait(false);
+					byte[] bytes = await FetchAsync(sums.Url, MaxSumsBytes, null, null, null, limit.Token).ConfigureAwait(false);
 					expected = FindHash(Encoding.UTF8.GetString(bytes), zipName);
 				}
 				catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -155,7 +155,7 @@ public sealed class UpdateDownloader
 			await using (FileStream file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
 			using (IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
 			{
-				await FetchAsync(zip.Url, zip.Size, new HashingWriter(file, hash), progress, ct).ConfigureAwait(false);
+				await FetchAsync(zip.Url, zip.Size, file, hash, progress, ct).ConfigureAwait(false);
 				actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
 			}
 			if (actual != expected)
@@ -225,10 +225,10 @@ public sealed class UpdateDownloader
 
 	/// <summary>
 	/// Gets <paramref name="url"/>. With <paramref name="sink"/> it streams into it (counting against
-	/// <paramref name="maxBytes"/> and reporting progress); without, it returns the bytes. Refuses an answer that did
-	/// not come from github.com or a file host in <see cref="FileHosts"/> over HTTPS.
+	/// <paramref name="maxBytes"/>, feeding <paramref name="hash"/> and reporting progress); without, it returns the
+	/// bytes. Refuses an answer that did not come from github.com or a file host in <see cref="FileHosts"/> over HTTPS.
 	/// </summary>
-	private async Task<byte[]> FetchAsync(string url, long maxBytes, Stream sink, IProgress<double> progress, CancellationToken ct)
+	private async Task<byte[]> FetchAsync(string url, long maxBytes, Stream sink, IncrementalHash hash, IProgress<double> progress, CancellationToken ct)
 	{
 		if (!UpdateChecker.IsDownloadUrl(url))
 		{
@@ -261,6 +261,7 @@ public sealed class UpdateDownloader
 			{
 				throw new SizeLimitException($"More than {maxBytes} bytes arrived.");
 			}
+			hash?.AppendData(chunk, 0, read);
 			await target.WriteAsync(chunk.AsMemory(0, read), ct).ConfigureAwait(false);
 			progress?.Report((double)total / maxBytes);
 		}
@@ -290,31 +291,4 @@ public sealed class UpdateDownloader
 	private static extern int GetXattr([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, byte[] value, nuint size, uint position, int options);
 
 	private sealed class SizeLimitException(string message) : Exception(message);
-
-	/// <summary>Writes to the file and feeds the same bytes to the hash.</summary>
-	private sealed class HashingWriter(Stream file, IncrementalHash hash) : Stream
-	{
-		public override bool CanRead => false;
-		public override bool CanSeek => false;
-		public override bool CanWrite => true;
-		public override long Length => throw new NotSupportedException();
-		public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-		public override void Flush() => file.Flush();
-		public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-		public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-		public override void SetLength(long value) => throw new NotSupportedException();
-		public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
-
-		public override void Write(ReadOnlySpan<byte> buffer)
-		{
-			hash.AppendData(buffer);
-			file.Write(buffer);
-		}
-
-		public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
-		{
-			hash.AppendData(buffer.Span);
-			await file.WriteAsync(buffer, ct).ConfigureAwait(false);
-		}
-	}
 }

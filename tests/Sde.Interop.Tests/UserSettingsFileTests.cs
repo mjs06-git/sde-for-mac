@@ -107,9 +107,9 @@ public class UserSettingsFileTests
 		Assert.Equal(118.75m, d.BaseCost);
 
 		// Importing again adds the notes and mapping again (as the original did).
-		UserSettingsFile.Import(target.Store, path, notes: true, enterpriseSettings: false, defaultValues: false);
+		UserSettingsFile.Import(target.Store, path);
 		Assert.Equal(5, target.Store.GetNotes().Count);
-		Assert.Single(target.Store.GetEnterpriseMappings());
+		Assert.Equal(2, target.Store.GetEnterpriseMappings().Count);
 	}
 
 	[Fact]

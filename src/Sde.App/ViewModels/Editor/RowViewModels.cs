@@ -110,10 +110,8 @@ public sealed partial class CostAdjustmentRowViewModel : ObservableObject
 		get => Row.Quantity;
 		set
 		{
-			if (Row.Quantity != value)
+			if (SetProperty(Row.Quantity, value, v => Row.Quantity = v))
 			{
-				Row.Quantity = value;
-				OnPropertyChanged();
 				_edited();
 			}
 		}
@@ -124,10 +122,8 @@ public sealed partial class CostAdjustmentRowViewModel : ObservableObject
 		get => Row.UnitCost;
 		set
 		{
-			if (Row.UnitCost != value)
+			if (SetProperty(Row.UnitCost, value, v => Row.UnitCost = v))
 			{
-				Row.UnitCost = value;
-				OnPropertyChanged();
 				_edited();
 			}
 		}
@@ -172,10 +168,8 @@ public sealed partial class AdditionalAdjustmentRowViewModel : ObservableObject
 		get => Row.Quantity;
 		set
 		{
-			if (Row.Quantity != value)
+			if (SetProperty(Row.Quantity, value, v => Row.Quantity = v))
 			{
-				Row.Quantity = value;
-				OnPropertyChanged();
 				_edited();
 			}
 		}
@@ -186,10 +180,8 @@ public sealed partial class AdditionalAdjustmentRowViewModel : ObservableObject
 		get => Row.UnitCost;
 		set
 		{
-			if (Row.UnitCost != value)
+			if (SetProperty(Row.UnitCost, value, v => Row.UnitCost = v))
 			{
-				Row.UnitCost = value;
-				OnPropertyChanged();
 				_edited();
 			}
 		}
