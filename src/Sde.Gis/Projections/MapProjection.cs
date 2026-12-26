@@ -12,13 +12,8 @@ public abstract class MapProjection
 
 	protected MapProjection(Ellipsoid ellipsoid)
 	{
-		Ellipsoid = ellipsoid ?? throw new ArgumentNullException(nameof(ellipsoid));
+		ArgumentNullException.ThrowIfNull(ellipsoid);
 	}
-
-	public Ellipsoid Ellipsoid { get; }
-
-	/// <summary>A short name for the method, such as "Transverse Mercator".</summary>
-	public abstract string MethodName { get; }
 
 	/// <summary>Longitude and latitude in degrees to easting and northing in metres.</summary>
 	public abstract (double X, double Y) Forward(double longitude, double latitude);
