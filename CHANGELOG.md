@@ -33,7 +33,7 @@ says so.
   ([#170](https://github.com/mjs06-git/sde-for-mac/pull/170)).
 - Estimate flood depths again when the search radius, the number of marks, the quality, the datum or the grid's units
   change. Before, Save wrote the depths estimated before the change, about 3.28 times too small for a grid in meters
-  ([#179](https://github.com/mjs06-git/sde-for-mac/pull/179)).
+  ([#181](https://github.com/mjs06-git/sde-for-mac/pull/181)).
 - Find backups made before upgrading an older database, and restore backups over damaged database or map files.
   Database moves carry saved map edits with them
   ([#143](https://github.com/mjs06-git/sde-for-mac/pull/143), [#147](https://github.com/mjs06-git/sde-for-mac/pull/147)).
