@@ -16,14 +16,8 @@ public sealed class CsvOptions
 	/// <summary>The longitude (or easting) column; found by name when null.</summary>
 	public string LongitudeColumn { get; init; }
 
-	/// <summary>A column of WKT geometries, used instead of latitude and longitude; found by name when null.</summary>
-	public string WktColumn { get; init; }
-
 	/// <summary>The system the coordinates are in; WGS 84 longitude and latitude when null. Use a State Plane system for X and Y columns in feet.</summary>
 	public CoordinateSystem CoordinateSystem { get; init; }
-
-	/// <summary>The separator; worked out from the header line (comma, semicolon, tab or pipe) when null.</summary>
-	public char? Delimiter { get; init; }
 }
 
 /// <summary>The location columns found in a CSV header.</summary>
@@ -57,8 +51,7 @@ public static class CsvFormat
 	public static FeatureLayer ReadString(string text, string name = "layer", CsvOptions options = null)
 	{
 		options ??= new CsvOptions();
-		char delimiter = options.Delimiter ?? DetectDelimiter(text);
-		List<string[]> rows = Parse(text, delimiter);
+		List<string[]> rows = Parse(text, DetectDelimiter(text));
 		if (rows.Count == 0)
 		{
 			throw new GisException("This CSV file is empty.", name);
@@ -67,7 +60,7 @@ public static class CsvFormat
 		CsvLocationColumns found = DetectColumns(header);
 		string latName = options.LatitudeColumn ?? found.Latitude;
 		string lonName = options.LongitudeColumn ?? found.Longitude;
-		string wktName = options.WktColumn ?? (options.LatitudeColumn == null && options.LongitudeColumn == null ? found.Wkt : null);
+		string wktName = options.LatitudeColumn == null && options.LongitudeColumn == null ? found.Wkt : null;
 		int lat = IndexOf(header, latName);
 		int lon = IndexOf(header, lonName);
 		int wkt = IndexOf(header, wktName);
@@ -354,56 +347,13 @@ public static class CsvFormat
 				{
 					cell ??= new StringBuilder();
 					cell.Append(value);
-					while (i < len && text[i] != delimiter && text[i] != '\r' && text[i] != '\n')
-					{
-						if (text[i] == '"')
-						{
-							i++;
-							while (i < len)
-							{
-								if (text[i] == '"')
-								{
-									if (i + 1 < len && text[i + 1] == '"')
-									{
-										cell.Append('"');
-										i += 2;
-										continue;
-									}
-									i++;
-									break;
-								}
-								cell.Append(text[i]);
-								i++;
-							}
-						}
-						else
-						{
-							cell.Append(text[i]);
-							i++;
-						}
-					}
+					AppendCellRest(text, delimiter, ref i, cell);
 					value = cell.ToString();
 					cell.Clear();
 				}
 				row.Add(value);
-				if (i < len && text[i] == delimiter)
+				if (EndCell(text, delimiter, ref i, row))
 				{
-					i++;
-					if (i == len || text[i] == '\r' || text[i] == '\n')
-					{
-						row.Add("");
-					}
-				}
-				else if (i < len && (text[i] == '\r' || text[i] == '\n'))
-				{
-					if (text[i] == '\r' && i + 1 < len && text[i + 1] == '\n')
-					{
-						i += 2;
-					}
-					else
-					{
-						i++;
-					}
 					rows.Add(row.ToArray());
 					row.Clear();
 					rowHasContent = false;
@@ -411,14 +361,7 @@ public static class CsvFormat
 			}
 			else if (c == '\r' || c == '\n')
 			{
-				if (c == '\r' && i + 1 < len && text[i + 1] == '\n')
-				{
-					i += 2;
-				}
-				else
-				{
-					i++;
-				}
+				SkipLineBreak(text, ref i);
 				if (rowHasContent)
 				{
 					rows.Add(row.ToArray());
@@ -449,34 +392,7 @@ public static class CsvFormat
 				{
 					cell ??= new StringBuilder();
 					cell.Append(text, start, i - start);
-					while (i < len && text[i] != delimiter && text[i] != '\r' && text[i] != '\n')
-					{
-						if (text[i] == '"')
-						{
-							i++;
-							while (i < len)
-							{
-								if (text[i] == '"')
-								{
-									if (i + 1 < len && text[i + 1] == '"')
-									{
-										cell.Append('"');
-										i += 2;
-										continue;
-									}
-									i++;
-									break;
-								}
-								cell.Append(text[i]);
-								i++;
-							}
-						}
-						else
-						{
-							cell.Append(text[i]);
-							i++;
-						}
-					}
+					AppendCellRest(text, delimiter, ref i, cell);
 					value = cell.ToString();
 					cell.Clear();
 				}
@@ -485,24 +401,8 @@ public static class CsvFormat
 					value = text.Substring(start, i - start);
 				}
 				row.Add(value);
-				if (i < len && text[i] == delimiter)
+				if (EndCell(text, delimiter, ref i, row))
 				{
-					i++;
-					if (i == len || text[i] == '\r' || text[i] == '\n')
-					{
-						row.Add("");
-					}
-				}
-				else if (i < len && (text[i] == '\r' || text[i] == '\n'))
-				{
-					if (text[i] == '\r' && i + 1 < len && text[i + 1] == '\n')
-					{
-						i += 2;
-					}
-					else
-					{
-						i++;
-					}
 					rows.Add(row.ToArray());
 					row.Clear();
 					rowHasContent = false;
@@ -515,6 +415,61 @@ public static class CsvFormat
 		}
 		return rows;
 	}
+
+	/// <summary>Appends the rest of an unquoted cell, taking the quotes off any quoted run inside it.</summary>
+	private static void AppendCellRest(string text, char delimiter, ref int i, StringBuilder cell)
+	{
+		while (i < text.Length && text[i] != delimiter && text[i] != '\r' && text[i] != '\n')
+		{
+			if (text[i] == '"')
+			{
+				i++;
+				while (i < text.Length)
+				{
+					if (text[i] == '"')
+					{
+						if (i + 1 < text.Length && text[i + 1] == '"')
+						{
+							cell.Append('"');
+							i += 2;
+							continue;
+						}
+						i++;
+						break;
+					}
+					cell.Append(text[i]);
+					i++;
+				}
+			}
+			else
+			{
+				cell.Append(text[i]);
+				i++;
+			}
+		}
+	}
+
+	/// <summary>Moves past the separator or line break after a cell (a separator at the end of a line starts one more, empty, cell). True at the end of a row.</summary>
+	private static bool EndCell(string text, char delimiter, ref int i, List<string> row)
+	{
+		if (i < text.Length && text[i] == delimiter)
+		{
+			i++;
+			if (i == text.Length || text[i] == '\r' || text[i] == '\n')
+			{
+				row.Add("");
+			}
+			return false;
+		}
+		if (i == text.Length)
+		{
+			return false;
+		}
+		SkipLineBreak(text, ref i);
+		return true;
+	}
+
+	private static void SkipLineBreak(string text, ref int i) => i += text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n' ? 2 : 1;
 
 	private static string Cell(string[] row, int index) => index >= 0 && index < row.Length ? row[index] : null;
 
