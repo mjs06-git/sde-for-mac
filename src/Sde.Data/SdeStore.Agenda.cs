@@ -7,7 +7,7 @@ namespace Sde.Data;
 
 /// <summary>
 /// What kind of date an <see cref="AgendaEntry"/> is. The order is the agenda's order for entries on the same day; the
-/// first seven match Sde.Interop's AgendaKind, which the calendar file's identifiers are made from.
+/// calendar file's identifiers are made from the names.
 /// </summary>
 public enum AgendaEntryKind
 {

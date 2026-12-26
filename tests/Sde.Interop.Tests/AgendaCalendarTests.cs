@@ -9,15 +9,18 @@ public class AgendaCalendarTests
 {
 	private static readonly DateTime Today = new DateTime(2026, 10, 20);
 
-	[Fact]
-	public void EveryKind_MapsToTheCalendarKindOfTheSameName()
-	{
-		foreach (AgendaEntryKind kind in Enum.GetValues<AgendaEntryKind>())
-		{
-			Assert.Equal(kind.ToString(), AgendaItem.KindOf(kind).ToString());
-		}
-		Assert.Equal(Enum.GetValues<AgendaEntryKind>().Length, Enum.GetValues<AgendaKind>().Length);
-	}
+	/// <summary>These are in people's calendars already: a changed one would add every date a second time.</summary>
+	[Theory]
+	[InlineData(AgendaEntryKind.ComplianceDeadline, "compliancedeadline-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.AppealReceived, "appealreceived-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.AppealDecision, "appealdecision-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.LetterSent, "lettersent-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.FinalInspection, "finalinspection-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.EventStart, "eventstart-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.EventEnd, "eventend-42@sde-for-mac")]
+	[InlineData(AgendaEntryKind.ElevationCertificateReceived, "elevationcertificatereceived-42@sde-for-mac")]
+	public void EveryKind_KeepsItsIdentifier(AgendaEntryKind kind, string uid) =>
+		Assert.Equal(uid, IcsWriter.Uid(new AgendaItem { Kind = kind, RecordId = "42" }));
 
 	[Fact]
 	public void TheAgenda_RoundTripsIntoACalendarFile()
@@ -33,13 +36,13 @@ public class AgendaCalendarTests
 
 		List<AgendaEntry> entries = t.Store.GetAgenda(null, null);
 		List<AgendaItem> items = entries.Select(AgendaItem.FromEntry).ToList();
-		AgendaItem deadline = Assert.Single(items, i => i.Kind == AgendaKind.ComplianceDeadline);
+		AgendaItem deadline = Assert.Single(items, i => i.Kind == AgendaEntryKind.ComplianceDeadline);
 		Assert.Equal(Today.AddDays(10), deadline.Date);
 		Assert.Equal("Compliance deadline (SD): 123 River Street", deadline.Title);
 		Assert.Equal("Path: Elevate.", deadline.Notes);
 		Assert.Equal("123 River Street", deadline.Address);
 		Assert.Equal(c.CaseID.ToString(), deadline.RecordId);
-		Assert.Single(items, i => i.Kind == AgendaKind.ElevationCertificateReceived);
+		Assert.Single(items, i => i.Kind == AgendaEntryKind.ElevationCertificateReceived);
 
 		string ics = Unfold(IcsWriter.Build(items, new DateTime(2026, 10, 20, 12, 0, 0, DateTimeKind.Utc)));
 		Assert.Contains("SUMMARY:Compliance deadline (SD): 123 River Street", ics);
