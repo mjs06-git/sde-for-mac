@@ -45,17 +45,7 @@ public static class EventSummaryReport
 	public static void RenderToFile(EventSummary summary, EventSummaryOptions options, string path)
 	{
 		ArgumentNullException.ThrowIfNull(summary);
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		options ??= new EventSummaryOptions();
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		Document doc = Build(summary, options);
-		using MemoryStream buffer = new MemoryStream();
-		Kit.WritePdf(doc, buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Kit.WritePdf(Build(summary, options ?? new EventSummaryOptions()), output));
 	}
 
 	private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");

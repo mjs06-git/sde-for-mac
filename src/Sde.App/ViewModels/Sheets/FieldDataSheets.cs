@@ -522,7 +522,7 @@ public sealed partial class PhotoFolderSheetViewModel : SheetViewModel
 						// One report at a time, so the count never goes back.
 						progress.Report(new JobProgress(done, chosen.Count, "Copying " + row.FileName));
 					}
-					Sde.Interop.Photos.PhotoInfo info = AssessmentEditorViewModel.ReadDetails(row.Path);
+					Sde.Interop.Photos.PhotoInfo info = Sde.Interop.Photos.PhotoMetadata.ReadOrEmpty(row.Path);
 					string stored = PhotoConversion.Compatible(row.Path, temp);
 					AttachmentRecord a;
 					try

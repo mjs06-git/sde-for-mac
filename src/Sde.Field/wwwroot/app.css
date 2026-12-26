@@ -155,7 +155,7 @@ section > h2, form > h2, #mine > h2 { font-size: 20px; font-weight: 600; letter-
 h3 { font-size: 17px; font-weight: 600; margin: 16px 0 6px; }
 
 /* Cards: pairing, my assignments, adding a structure, photos, each step */
-#pair, #mine, #add-form, .photos, details {
+#pair, #mine, #add-form, .card, details {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -392,10 +392,6 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 
 .save-status { min-height: 1.4em; color: var(--success); margin: 8px 0 0; font-size: 15px; font-weight: 600; }
 
-/* Photos */
-.photos { margin: 14px 0 0; padding: 2px 16px 16px; }
-.photos > h3 { margin-top: 14px; }
-
 /* Water line on a photo */
 .mark { margin: 14px 0 0; }
 .mark h4 { margin: 0 0 4px; font-size: 17px; }
@@ -408,15 +404,8 @@ details[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
 .mark-controls input[type="range"] { width: 100%; min-height: 48px; }
 .mark-controls button { margin-top: 10px; }
 
-/* Plain cards: the status and the structure's other assessments */
-.card {
-  margin: 14px 0 0;
-  padding: 2px 16px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
+/* Plain cards: photos, the status and the structure's other assessments */
+.card { margin: 14px 0 0; padding: 2px 16px 16px; }
 .card > h3 { margin-top: 14px; }
 #others .results { margin-top: 8px; background: var(--bg); box-shadow: none; }
 #others .results button[aria-current="true"] { cursor: default; }

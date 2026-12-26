@@ -161,7 +161,7 @@ public sealed partial class AssessmentEditorViewModel
 		string stored = path;
 		try
 		{
-			Sde.Interop.Photos.PhotoInfo details = ReadDetails(path);
+			Sde.Interop.Photos.PhotoInfo details = Sde.Interop.Photos.PhotoMetadata.ReadOrEmpty(path);
 			stored = PhotoConversion.Compatible(path, Path.Combine(Path.GetTempPath(), "sde-photos"));
 			AttachmentRecord attachment = _store.ImportPhoto(assessmentId, stored, Path.GetFileNameWithoutExtension(path));
 			return (new AttachedPhoto(assessmentId, attachment, new PhotoInfoRecord

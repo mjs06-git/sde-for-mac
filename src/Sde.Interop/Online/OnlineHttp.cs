@@ -27,11 +27,7 @@ internal static class OnlineHttp
 		try
 		{
 			using HttpResponseMessage response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
-			if (response.Content.Headers.ContentLength is long declared && declared > maxBytes)
-			{
-				throw TooBig(serviceName, url, maxBytes);
-			}
-			bytes = await ReadLimitedAsync(response.Content, serviceName, url, maxBytes, limit.Token).ConfigureAwait(false);
+			bytes = await ReadLimitedAsync(response.Content, maxBytes, limit.Token).ConfigureAwait(false) ?? throw TooBig(serviceName, url, maxBytes);
 			if (!response.IsSuccessStatusCode)
 			{
 				string body = Encoding.UTF8.GetString(bytes);
@@ -78,8 +74,13 @@ internal static class OnlineHttp
 		}
 	}
 
-	private static async Task<byte[]> ReadLimitedAsync(HttpContent content, string serviceName, string url, int maxBytes, CancellationToken ct)
+	/// <summary>The body, or null when it is longer than <paramref name="maxBytes"/>.</summary>
+	public static async Task<byte[]> ReadLimitedAsync(HttpContent content, int maxBytes, CancellationToken ct)
 	{
+		if (content.Headers.ContentLength > maxBytes)
+		{
+			return null;
+		}
 		using Stream body = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
 		using MemoryStream bytes = new();
 		byte[] chunk = new byte[Math.Min(8192, maxBytes)];
@@ -94,7 +95,7 @@ internal static class OnlineHttp
 			}
 			if (read > remaining)
 			{
-				throw TooBig(serviceName, url, maxBytes);
+				return null;
 			}
 			bytes.Write(chunk, 0, read);
 		}

@@ -244,19 +244,7 @@ public sealed partial class SdeStore
 	public AssessmentFile LoadAssessment(Guid assessmentId) => LoadAssessments(new[] { assessmentId }).FirstOrDefault();
 
 	/// <summary>Loads only an assessment and its structure (no child rows), or null when it doesn't exist.</summary>
-	public AssessmentFile LoadAssessmentHeader(Guid assessmentId) => Database.Read(c =>
-	{
-		AssessmentRecord a = TableMap<AssessmentRecord>.Get(c, new { AssessmentID = assessmentId });
-		if (a == null)
-		{
-			return null;
-		}
-		return new AssessmentFile
-		{
-			Assessment = a,
-			Property = TableMap<PropertyRecord>.Get(c, new { a.PropertyID }),
-		};
-	});
+	public AssessmentFile LoadAssessmentHeader(Guid assessmentId) => LoadAssessmentHeaders(new[] { assessmentId }).FirstOrDefault();
 
 	/// <summary>Loads only the assessment and structure rows (no child rows) for several IDs, in the order given, over one connection.</summary>
 	public List<AssessmentFile> LoadAssessmentHeaders(IEnumerable<Guid> assessmentIds) => Database.Read(c =>
@@ -757,19 +745,8 @@ public sealed partial class SdeStore
 	public decimal SaveShapes(Guid propertyId, IEnumerable<ShapeRecord> shapes)
 	{
 		List<ShapeRecord> list = shapes.ToList();
-		decimal total = list.Sum(s => s.TotalSqFt ?? 0m);
-		Database.InTransaction((c, tx) =>
-		{
-			decimal? stored = c.ExecuteScalar<decimal?>("SELECT SquareFootage FROM Property WHERE PropertyID = @propertyId", new { propertyId }, tx);
-			if (SameShapes(c, tx, propertyId, list) && stored == total)
-			{
-				return;
-			}
-			ReplaceShapes(c, tx, propertyId, list);
-			c.Execute("UPDATE Property SET SquareFootage = @total, LastUpdate = @now WHERE PropertyID = @propertyId", new { total, now = Now(), propertyId }, tx);
-			BumpVersion(c, tx, propertyId, VersionKind.Property);
-		});
-		return total;
+		SaveShapesBatch(new[] { (propertyId, (IReadOnlyList<ShapeRecord>)list) });
+		return list.Sum(s => s.TotalSqFt ?? 0m);
 	}
 
 	/// <summary>True when a structure's stored shapes are these (their IDs aside).</summary>

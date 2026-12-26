@@ -2,6 +2,7 @@ using System.Text;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Sde.Data;
 
 namespace Sde.Reports.Letters;
 
@@ -92,7 +93,7 @@ public static class LetterMerge
 		}
 		catch
 		{
-			TryDelete(temp);
+			DatabaseFiles.TryDelete(temp);
 			throw;
 		}
 	}
@@ -288,20 +289,6 @@ public static class LetterMerge
 		if (t.Parent is Run run && run.ChildElements.All(c => c is RunProperties || c is Text { Text.Length: 0 }))
 		{
 			run.Remove();
-		}
-	}
-
-	private static void TryDelete(string path)
-	{
-		try
-		{
-			File.Delete(path);
-		}
-		catch (IOException)
-		{
-		}
-		catch (UnauthorizedAccessException)
-		{
 		}
 	}
 

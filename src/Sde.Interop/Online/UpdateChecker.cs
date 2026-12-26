@@ -104,11 +104,12 @@ public sealed class UpdateChecker
 				{
 					return Failed(StatusMessage(response.StatusCode), $"GET {LatestReleaseUrl} returned {(int)response.StatusCode} {response.ReasonPhrase}");
 				}
-				body = await ReadLimitedAsync(response.Content, limit.Token).ConfigureAwait(false);
-				if (body == null)
+				byte[] bytes = await OnlineHttp.ReadLimitedAsync(response.Content, MaxResponseBytes, limit.Token).ConfigureAwait(false);
+				if (bytes == null)
 				{
 					return Failed(UnexpectedAnswer, $"GET {LatestReleaseUrl} answered more than {MaxResponseBytes} bytes.");
 				}
+				body = Encoding.UTF8.GetString(bytes);
 			}
 			catch (OperationCanceledException) when (!ct.IsCancellationRequested)
 			{
@@ -184,28 +185,6 @@ public sealed class UpdateChecker
 		HttpStatusCode.NotFound => "GitHub has no published release of SDE for Mac to compare with.",
 		_ => $"GitHub had a problem and couldn't answer (error {(int)status}). Try again later.",
 	};
-
-	/// <summary>The body as text, or null when it is longer than <see cref="MaxResponseBytes"/>.</summary>
-	private static async Task<string> ReadLimitedAsync(HttpContent content, CancellationToken ct)
-	{
-		if (content.Headers.ContentLength is long length && length > MaxResponseBytes)
-		{
-			return null;
-		}
-		await using Stream stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-		using MemoryStream buffer = new MemoryStream();
-		byte[] chunk = new byte[16 * 1024];
-		int read;
-		while ((read = await stream.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
-		{
-			if (buffer.Length + read > MaxResponseBytes)
-			{
-				return null;
-			}
-			buffer.Write(chunk, 0, read);
-		}
-		return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-	}
 
 	/// <summary>The fields read from GitHub's answer.</summary>
 	private sealed record LatestRelease(string Tag, string PageUrl, DateTime? PublishedOn, bool IsPrerelease, bool IsDraft, List<ReleaseAsset> Assets);
