@@ -581,11 +581,11 @@ public class MapWebEditTests
 		session.SetGeometry(1, cut, "Move shape");
 		store.ApplyEdits("paths", session.ToEdits(), allowLineAndPolygonParts: true);
 		LayersStore reopened = LayersStore.Open(ui.Store.Database.LayersPath, ui.Store.Database.DatabaseId);
-		Geometry saved = reopened.ReadFeature("paths", 1).Geometry;
+		Geometry saved = Assert.Single(reopened.ReadTable("paths").Features).Geometry;
 		Assert.True(cut.EqualsExact(saved));
 
 		store.WriteTable("copy", reopened.ReadTable("paths"));
-		Assert.True(original.EqualsExact(MapDateLine.Move(store.ReadFeature("copy", 1).Geometry, -1.5, 0)));
+		Assert.True(original.EqualsExact(MapDateLine.Move(Assert.Single(store.ReadTable("copy").Features).Geometry, -1.5, 0)));
 		Geometry joined = MapDateLine.Move(saved, -1.5, 0);
 		Assert.True(original.EqualsExact(joined), joined.AsText());
 		if (joined is LineString)

@@ -28,8 +28,8 @@ public class GeoPackageTests
 		Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(41)));
 		Assert.True(square.EqualsExact(GeoPackageGeometry.Read(blob, out int srs)));
 		Assert.Equal(4326, srs);
-		Assert.True(GeoPackageGeometry.TryGetEnvelope(blob, out Envelope e));
-		Assert.Equal(square.EnvelopeInternal, e);
+		double[] envelope = Enumerable.Range(0, 4).Select(i => GeoPackageGeometry.TryGetEnvelopeValue(blob, i, out double v) ? v : double.NaN).ToArray();
+		Assert.Equal(new[] { -84.0, -83.0, 39.0, 40.0 }, envelope);
 	}
 
 	[Fact]
@@ -38,7 +38,7 @@ public class GeoPackageTests
 		byte[] empty = GeoPackageGeometry.Write(GisSetup.Factory.CreatePoint());
 		Assert.Equal(0x11, empty[3]);
 		Assert.True(GeoPackageGeometry.IsEmpty(empty));
-		Assert.False(GeoPackageGeometry.TryGetEnvelope(empty, out _));
+		Assert.False(GeoPackageGeometry.TryGetEnvelopeValue(empty, 0, out _));
 
 		// A big-endian blob with no envelope, as some writers make: GP, version 0, flags 0, srs 4326, then big-endian WKB.
 		byte[] blob = new byte[8 + 21];
@@ -53,8 +53,8 @@ public class GeoPackageTests
 		Assert.Equal(4326, srs);
 		Assert.Equal(-84.05, p.X);
 		Assert.Equal(39.62, p.Y);
-		Assert.True(GeoPackageGeometry.TryGetEnvelope(blob, out Envelope e));
-		Assert.Equal(-84.05, e.MinX);
+		Assert.True(GeoPackageGeometry.TryGetEnvelopeValue(blob, 0, out double minX));
+		Assert.Equal(-84.05, minX);
 		Assert.Throws<FormatException>(() => GeoPackageGeometry.Read(new byte[] { 1, 2, 3 }));
 	}
 

@@ -6,9 +6,6 @@ namespace Sde.Gis.Formats;
 /// <summary>Opens any layer file SDE reads, by its extension: .shp (or a .zip holding one), .geojson or .json, .gpkg, .csv or .txt.</summary>
 public static class GisFile
 {
-	/// <summary>The extensions <see cref="Read"/> accepts, for an Open dialog.</summary>
-	public static IReadOnlyList<string> Extensions { get; } = new[] { ".shp", ".zip", ".geojson", ".json", ".gpkg", ".csv", ".txt" };
-
 	/// <summary>The most a zipped Shapefile may unpack to, so a hostile zip can't fill the disk.</summary>
 	public const long MaxUnzippedBytes = 2L * 1024 * 1024 * 1024;
 
