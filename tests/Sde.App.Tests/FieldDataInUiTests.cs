@@ -408,6 +408,7 @@ public class FieldDataInUiTests
 				f.Property.Longitude = -84.2m;
 				f.Property.Datum = "NAVD88";
 				f.Property.FirstFloorElevation = 740m;
+				f.Assessment.CauseofDamageID = 20;   // flood
 			});
 		}
 		string csv = Path.Combine(ui.Folder, "marks.csv");
@@ -422,6 +423,7 @@ public class FieldDataInUiTests
 		Assert.All(ui.Services.HighWaterMarks.Marks, m => Assert.Equal("NAVD88", m.DatumName));
 
 		// The options change what is proposed. A structure the person unticked stays unticked.
+		Assert.All(sheet.Rows, r => Assert.True(r.IsChecked, r.Address + ": " + r.Note));
 		sheet.Rows.Single(r => r.Row.AssessmentID == other).IsChecked = false;
 		string both = Proposed(id);
 		sheet.NearestCount = 1;
