@@ -284,12 +284,25 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 
 	private void EstimateAgain() => KeepingUnticked(Estimate);
 
+	/// <summary>The structures the person unticked, also while an option leaves them with nothing to tick.</summary>
+	private readonly HashSet<Guid> _unticked = new HashSet<Guid>();
+
 	/// <summary>Runs an estimate that makes the rows again, and leaves out the structures the person had unticked.</summary>
 	private void KeepingUnticked(Action estimate)
 	{
-		HashSet<Guid> unticked = Rows.Where(r => r.CanApply && !r.IsChecked).Select(r => r.Row.AssessmentID).ToHashSet();
+		foreach (FloodDepthRowViewModel row in Rows.Where(r => r.CanApply))
+		{
+			if (row.IsChecked)
+			{
+				_unticked.Remove(row.Row.AssessmentID);
+			}
+			else
+			{
+				_unticked.Add(row.Row.AssessmentID);
+			}
+		}
 		estimate();
-		foreach (FloodDepthRowViewModel row in Rows.Where(r => unticked.Contains(r.Row.AssessmentID)))
+		foreach (FloodDepthRowViewModel row in Rows.Where(r => _unticked.Contains(r.Row.AssessmentID)))
 		{
 			row.IsChecked = false;
 		}

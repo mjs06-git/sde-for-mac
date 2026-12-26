@@ -434,6 +434,8 @@ public class FieldDataInUiTests
 		sheet.WorstQuality = 1;
 		Assert.DoesNotContain(sheet.Rows, r => r.CanApply);
 		sheet.WorstQuality = 6;
+		// Also after a value on the way, such as a half-typed radius, that gave it no estimate.
+		Assert.Equal(new[] { true, false }, new[] { id, other }.Select(a => sheet.Rows.Single(r => r.Row.AssessmentID == a).IsChecked));
 
 		// A grid in meters: its values are feet until Metres is chosen.
 		string tif = Path.Combine(ui.Folder, "surface.tif");
