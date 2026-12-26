@@ -70,7 +70,7 @@ public sealed partial class BackupService
 		{
 			if (staged && !_database.RestorePending)
 			{
-				TryDelete(staging);
+				WorkPackages.TryDelete(staging);
 			}
 			own?.Dispose();
 			lease?.Downgrade();

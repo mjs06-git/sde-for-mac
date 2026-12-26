@@ -1,5 +1,3 @@
-using System.Linq.Expressions;
-using System.Reflection;
 using Sde.Core;
 using Sde.Core.Addresses;
 using Sde.Core.Records;
@@ -208,31 +206,16 @@ public static class EnterpriseImport
 	}
 
 	private static readonly Dictionary<EnterpriseField, string> FieldLabels = EnterpriseMapping.Fields.ToDictionary(f => f.Field, f => f.Label);
-	private static readonly Func<PropertyRecord, PropertyRecord> Cloner = BuildCloner();
 
 	public static string Label(EnterpriseField field) => FieldLabels[field];
 
 	private static PropertyRecord Copy(PropertyRecord source, DateTime now)
 	{
-		PropertyRecord p = Cloner(source);
+		PropertyRecord p = source.Copy();
 		p.PropertyID = Guid.Empty;
 		p.Active = true;
 		p.ImportDate = now;
 		p.LastUpdate = now;
 		return p;
-	}
-
-	private static Func<PropertyRecord, PropertyRecord> BuildCloner()
-	{
-		ParameterExpression src = Expression.Parameter(typeof(PropertyRecord), "src");
-		List<MemberBinding> bindings = new List<MemberBinding>();
-		foreach (PropertyInfo prop in typeof(PropertyRecord).GetProperties())
-		{
-			if (prop.CanRead && prop.CanWrite)
-			{
-				bindings.Add(Expression.Bind(prop, Expression.Property(src, prop)));
-			}
-		}
-		return Expression.Lambda<Func<PropertyRecord, PropertyRecord>>(Expression.MemberInit(Expression.New(typeof(PropertyRecord)), bindings), src).Compile();
 	}
 }

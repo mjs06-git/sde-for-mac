@@ -146,7 +146,7 @@ public static class SubmissionFolder
 			List<string> names = ReportNames(files, links, store);
 			string reports = Path.Combine(folder, ReportsFolder);
 			Dictionary<string, string> markups = (options.IncludePhotos || options.IncludeMarkedUpCopies)
-				? Markups(store, files)
+				? store.GetPhotoMarkups(files.Select(f => f.Assessment.AssessmentID))
 				: new Dictionary<string, string>(StringComparer.Ordinal);
 			Internal.PhotoLibrary photos = null;
 			Directory.CreateDirectory(reports);
@@ -254,10 +254,6 @@ public static class SubmissionFolder
 		LeaveOutOwnerDetails = options.LeaveOutOwnerDetails,
 	};
 
-	/// <summary>The markup of these assessments' photos, by file name.</summary>
-	public static Dictionary<string, string> Markups(SdeStore store, IEnumerable<AssessmentFile> files) =>
-		store.GetPhotoMarkups(files.Select(f => f.Assessment.AssessmentID));
-
 	/// <summary>A JPEG copy of each marked-up photo with its marks drawn on, named after the stored photo.</summary>
 	private static void WriteMarkedUpCopies(SdeStore store, Dictionary<string, string> markups, string folder)
 	{
@@ -283,16 +279,8 @@ public static class SubmissionFolder
 	/// </summary>
 	private static void CopyLetters(SdeStore store, IReadOnlyList<AssessmentFile> files, IReadOnlyList<string> names, string folder, List<string> warnings)
 	{
-		Dictionary<Guid, List<LetterLogRecord>> byAssessment = new Dictionary<Guid, List<LetterLogRecord>>();
-		foreach (LetterLogRecord l in store.GetLetters(files.Select(f => f.Assessment.AssessmentID)))
-		{
-			if (!byAssessment.TryGetValue(l.AssessmentID, out List<LetterLogRecord> list))
-			{
-				list = new List<LetterLogRecord>();
-				byAssessment[l.AssessmentID] = list;
-			}
-			list.Add(l);
-		}
+		Dictionary<Guid, List<LetterLogRecord>> byAssessment = store.GetLetters(files.Select(f => f.Assessment.AssessmentID))
+			.GroupBy(l => l.AssessmentID).ToDictionary(g => g.Key, g => g.ToList());
 		HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		bool folderCreated = false;
 		for (int i = 0; i < files.Count; i++)
