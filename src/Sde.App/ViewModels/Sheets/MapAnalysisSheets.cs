@@ -114,12 +114,6 @@ public sealed partial class SelectByLocationSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial string CountText { get; set; }
 
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	partial void OnTargetChanged(MapLayerViewModel value) => Preview();
 
 	partial void OnRelationChanged(RelationChoice value) => Preview();

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -192,31 +193,21 @@ public sealed partial class ComplianceCaseSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial string SavedText { get; private set; }
 
-	partial void OnPathChanged(ChoiceItem value) => Edited();
+	/// <summary>The case's fields: a change to one is an edit to save.</summary>
+	private static readonly HashSet<string> FormFields = new HashSet<string>
+	{
+		nameof(Path), nameof(PermitNumber), nameof(PermitIssuedOn), nameof(Deadline), nameof(IccClaimNumber), nameof(IccStatus), nameof(IccAmount),
+		nameof(EcReceivedOn), nameof(FinalInspectionOn), nameof(ComplianceCertOn), nameof(Status), nameof(ClosedReason), nameof(Notes),
+	};
 
-	partial void OnPermitNumberChanged(string value) => Edited();
-
-	partial void OnPermitIssuedOnChanged(DateTime? value) => Edited();
-
-	partial void OnDeadlineChanged(DateTime? value) => Edited();
-
-	partial void OnIccClaimNumberChanged(string value) => Edited();
-
-	partial void OnIccStatusChanged(ChoiceItem value) => Edited();
-
-	partial void OnIccAmountChanged(decimal? value) => Edited();
-
-	partial void OnEcReceivedOnChanged(DateTime? value) => Edited();
-
-	partial void OnFinalInspectionOnChanged(DateTime? value) => Edited();
-
-	partial void OnComplianceCertOnChanged(DateTime? value) => Edited();
-
-	partial void OnStatusChanged(ChoiceItem value) => Edited();
-
-	partial void OnClosedReasonChanged(string value) => Edited();
-
-	partial void OnNotesChanged(string value) => Edited();
+	protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+	{
+		if (FormFields.Contains(e.PropertyName))
+		{
+			Edited();
+		}
+		base.OnPropertyChanged(e);
+	}
 
 	private void Edited()
 	{

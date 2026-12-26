@@ -67,13 +67,6 @@ public sealed partial class OnlineLayerSheetViewModel : SheetViewModel
 		set => WholeLayer = !value;
 	}
 
-	/// <summary>Why the address couldn't be used, in plain English, or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	[ObservableProperty]
 	public partial bool IsBusy { get; set; }
 
@@ -317,13 +310,6 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 
 	/// <summary>The legend of the ranges.</summary>
 	public System.Collections.ObjectModel.ObservableCollection<LegendLineViewModel> RangeLegend { get; } = new();
-
-	/// <summary>Why the chosen field can't be used (no values, say), or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
 
 	[ObservableProperty]
 	public partial bool ShowLabels { get; set; }

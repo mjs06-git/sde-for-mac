@@ -76,10 +76,7 @@ public sealed partial class CheckOutSheetViewModel : SheetViewModel
 		}
 		string to = string.IsNullOrWhiteSpace(CheckedOutTo) ? null : CheckedOutTo.Trim();
 		string suggested = (to ?? "Field") + " work package" + WorkPackages.Extension;
-		foreach (char c in Path.GetInvalidFileNameChars())
-		{
-			suggested = suggested.Replace(c, '-');
-		}
+		suggested = string.Join('-', suggested.Split(Path.GetInvalidFileNameChars()));
 		string path = await _app.Dialogs.SaveFileAsync("Save the work package", suggested, "SDE work package", WorkPackages.Extension.TrimStart('.'));
 		if (path == null)
 		{
