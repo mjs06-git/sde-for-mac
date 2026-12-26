@@ -34,11 +34,6 @@ public sealed class TransverseMercator : MapProjection
 		{
 			throw new ArgumentException("The projection scale factor must be finite and positive.", nameof(scaleFactor));
 		}
-		LatitudeOfOrigin = latitudeOfOrigin;
-		CentralMeridian = centralMeridian;
-		ScaleFactor = scaleFactor;
-		FalseEasting = falseEasting;
-		FalseNorthing = falseNorthing;
 		_lon0 = centralMeridian * DegToRad;
 		_k0 = scaleFactor;
 		_fe = falseEasting;
@@ -81,14 +76,6 @@ public sealed class TransverseMercator : MapProjection
 		_k0Mo = _k0 * _mo;
 		_fnMinusK0Mo = _fn - _k0Mo;
 	}
-
-	public override string MethodName => "Transverse Mercator";
-
-	public double LatitudeOfOrigin { get; }
-	public double CentralMeridian { get; }
-	public double ScaleFactor { get; }
-	public double FalseEasting { get; }
-	public double FalseNorthing { get; }
 
 	public override (double X, double Y) Forward(double longitude, double latitude)
 	{

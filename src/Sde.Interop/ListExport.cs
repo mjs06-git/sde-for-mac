@@ -85,14 +85,7 @@ public static class ListExport
 	/// Returns the text unchanged unless a spreadsheet could take it for a formula, in which case it gets an apostrophe in
 	/// front. Used for CSV, where there is no way to mark a cell as text.
 	/// </summary>
-	public static string GuardText(string text)
-	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return text ?? "";
-		}
-		return text[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + text : text;
-	}
+	public static string GuardText(string text) => NeedsFormulaGuard(text) ? "'" + text : text ?? "";
 
 	private static void CheckWidth(IReadOnlyList<string> headers, IReadOnlyList<object> row)
 	{
@@ -102,7 +95,7 @@ public static class ListExport
 		}
 	}
 
-	private static bool NeedsFormulaGuard(string text) =>
+	internal static bool NeedsFormulaGuard(string text) =>
 		!string.IsNullOrEmpty(text) && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r';
 
 	private static readonly SearchValues<char> CsvSpecial = SearchValues.Create(",\"\r\n");

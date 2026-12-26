@@ -12,6 +12,19 @@ public sealed record PhotoInfo(DateTime? TakenOn, double? Latitude, double? Long
 /// <summary>Reads the date and GPS position stored in a photo.</summary>
 public static class PhotoMetadata
 {
+	/// <summary>As <see cref="Read"/>, but a file that is gone or can't be opened gives all nulls too.</summary>
+	public static PhotoInfo ReadOrEmpty(string path)
+	{
+		try
+		{
+			return Read(path);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			return new PhotoInfo(null, null, null);
+		}
+	}
+
 	/// <summary>
 	/// Reads a photo's date and position. Photos with no, damaged or unsupported metadata return all nulls.
 	/// A file that doesn't exist throws <see cref="FileNotFoundException"/>.

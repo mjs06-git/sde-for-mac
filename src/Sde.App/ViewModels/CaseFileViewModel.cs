@@ -436,7 +436,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 				Join(" · ", Date(d.DeterminedOn), d.DeterminedBy),
 				d.Percent is decimal pc ? pc.ToString("0.0", CultureInfo.InvariantCulture) + "%" : "")))
 			.ToList();
-		Documents = file.Documents.Select(d => new CaseFileLine(DocumentsSheetViewModel.NameOf(d), DocumentsSheetViewModel.KindLabel(d.Kind), Date(d.AddedOn))).ToList();
+		Documents = file.Documents.Select(d => new CaseFileLine(d.DisplayName(), DocumentKinds.Label(d.Kind), Date(d.AddedOn))).ToList();
 		Photos = file.Assessments.Where(a => !a.IsTrashed && a.PhotoCount > 0).Select(a => new CaseFileLine(
 			a.Event?.Label ?? "No event", Date(a.Assessment.DateofInspection), Count(a.PhotoCount, "photo"))).ToList();
 		int photos = file.Assessments.Where(a => !a.IsTrashed).Sum(a => a.PhotoCount);

@@ -57,15 +57,7 @@ public static class SiDeterminationReport
 	/// <summary>Writes the report to a PDF file (overwriting it). The file is only replaced once rendering succeeded.</summary>
 	public static void RenderToFile(SiDeterminationRequest request, ReferenceData reference, string path)
 	{
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		using MemoryStream buffer = new MemoryStream();
-		Render(request, reference, buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Render(request, reference, output));
 	}
 
 	internal static Document Build(SiDeterminationRequest request, ReferenceData reference)
@@ -166,35 +158,11 @@ public static class SiDeterminationReport
 		row.TopPadding = Unit.FromPoint(8);
 		row.BottomPadding = Unit.FromPoint(8);
 
-		Cell a = row.Cells[0];
-		Paragraph street = a.AddParagraph(string.IsNullOrEmpty(v.StreetAddress) ? "(No street address)" : v.StreetAddress);
-		street.Format.Font.Size = 15;
-		street.Format.Font.Bold = true;
-		Paragraph city = a.AddParagraph(v.CityStateZip);
-		city.Format.Font.Size = 9.5;
-		city.Format.SpaceBefore = 1;
-		Paragraph meta = a.AddParagraph(Fmt.Join(": ", string.IsNullOrEmpty(project?.PermitNumber) ? null : "Permit " + project.PermitNumber, project?.Description));
-		meta.Style = Theme.LabelStyle;
-		meta.Format.SpaceBefore = 6;
+		Kit.HeroAddress(row.Cells[0], v).AddText(Fmt.Join(": ", string.IsNullOrEmpty(project?.PermitNumber) ? null : "Permit " + project.PermitNumber, project?.Description));
 
 		Determination tone = !r.CanDetermine ? Determination.Other : r.IsSubstantialImprovement ? Determination.Substantial : Determination.NotSubstantial;
-		Color ink = Theme.ToneInk(tone);
 		Cell d = row.Cells[2];
-		d.Shading.Color = Theme.ToneFill(tone);
-		d.Borders.Left.Width = 3;
-		d.Borders.Left.Color = ink;
-		Paragraph cap = d.AddParagraph("Improvement Cost / Market Value");
-		cap.Format.Font.Size = 7;
-		cap.Format.Font.Bold = true;
-		cap.Format.Font.Color = ink;
-		Paragraph pct = d.AddParagraph(r.Percent is decimal p ? Fmt.Percent1(p) : "Not available");
-		pct.Format.Font.Size = r.Percent is null ? 14 : 24;
-		pct.Format.Font.Bold = true;
-		pct.Format.Font.Color = ink;
-		Paragraph msg = d.AddParagraph(r.ResultText);
-		msg.Format.Font.Size = 9;
-		msg.Format.Font.Bold = true;
-		msg.Format.Font.Color = ink;
+		Kit.HeroResult(d, tone, "Improvement Cost / Market Value", r.Percent is decimal p ? Fmt.Percent1(p) : "Not available", r.Percent is null ? 14 : 24, r.ResultText);
 		if (r.CanDetermine && r.Percent is decimal gauge)
 		{
 			// The high-water mark is the threshold this determination used.

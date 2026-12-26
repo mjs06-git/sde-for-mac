@@ -65,12 +65,7 @@ public static class MapPrintReport
 	public static void RenderToFile(MapPrintPage page, string path)
 	{
 		ArgumentNullException.ThrowIfNull(page);
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		Directory.CreateDirectory(dir);
-		using MemoryStream buffer = new MemoryStream();
-		Kit.WritePdf(Build(page), buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Kit.WritePdf(Build(page), output));
 	}
 
 	private static Document Build(MapPrintPage page)

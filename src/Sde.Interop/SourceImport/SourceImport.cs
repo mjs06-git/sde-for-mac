@@ -101,8 +101,6 @@ public sealed class ImportRow
 
 	public string DamageMessage => File?.Assessment?.DamageMessage;
 
-	public string Address => Property is PropertyRecord p ? Text.Join(p.StreetNumber, p.StreetName) : null;
-
 	public Guid? AssessmentID => File?.Assessment?.AssessmentID;
 
 	/// <summary>Resolved source values to remember in the link (last import's merged with this one's).</summary>
@@ -123,9 +121,6 @@ public sealed class MissingSplitStructure
 
 	/// <summary>The record ID as written in the file.</summary>
 	public string BaseRecordId { get; init; }
-
-	/// <summary>The structure in SDE.</summary>
-	public Guid PropertyId { get; init; }
 
 	/// <summary>Plain-English line for the preview, such as "123 Main St: BLD-1#3 is no longer in the file".</summary>
 	public string Description { get; init; }
@@ -336,7 +331,7 @@ public static class SourceImport
 			{
 				foreach (SourceRow source in table.Rows)
 				{
-					string rid = recordColumn >= 0 ? Text.Clean(source[recordColumn]) : null;
+					string rid = Text.Clean(source[recordColumn]);
 					if (rid == null)
 					{
 						continue;
@@ -367,7 +362,7 @@ public static class SourceImport
 		foreach (SourceRow source in table.Rows)
 		{
 			ct.ThrowIfCancellationRequested();
-			string recordId = recordColumn >= 0 ? Text.Clean(source[recordColumn]) : null;
+			string recordId = Text.Clean(source[recordColumn]);
 			string inspectionId = inspectionColumn >= 0 ? Text.Clean(source[inspectionColumn]) ?? "" : "";
 			if (recordId == null)
 			{
@@ -557,7 +552,6 @@ public static class SourceImport
 			{
 				RecordId = linkId,
 				BaseRecordId = baseId,
-				PropertyId = propertyId,
 				Description = $"{where}: {linkId} is no longer in the file. It was left as it is.",
 			});
 		}
@@ -837,13 +831,7 @@ public static class SourceImport
 
 		public bool IsLocked(Guid assessmentId) => _statuses != null && _statuses.TryGetValue(assessmentId, out AssessmentStatusRecord s) && s.IsLocked;
 
-		public void Claim(PropertyRecord p, string recordId, int rowNumber)
-		{
-			if (p.PropertyID != Guid.Empty)
-			{
-				_claimedBy.TryAdd(p.PropertyID, (recordId, rowNumber));
-			}
-		}
+		public void Claim(PropertyRecord p, string recordId, int rowNumber) => _claimedBy.TryAdd(p.PropertyID, (recordId, rowNumber));
 
 		/// <summary>
 		/// The one structure in SDE this new record belongs to, or null. Several matches make the row

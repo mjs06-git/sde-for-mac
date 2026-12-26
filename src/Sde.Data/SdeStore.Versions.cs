@@ -86,22 +86,7 @@ public sealed partial class SdeStore
 		c.ExecuteScalar<long?>("SELECT Version FROM RowVersion WHERE ObjectID = @objectId", new { objectId }, tx) ?? 0;
 
 	/// <summary>The versions of an assessment and its structure as they are now, or null when the assessment doesn't exist.</summary>
-	public VersionStamp GetStamp(Guid assessmentId) => Database.Read(c =>
-	{
-		StampRow row = c.QueryFirstOrDefault<StampRow>("""
-			SELECT a.AssessmentID,
-			       COALESCE(rva.Version, 0) AS AssessmentVersion,
-			       COALESCE(rvp.Version, 0) AS PropertyVersion,
-			       a.LastUpdate AS AssessmentLastUpdate,
-			       p.LastUpdate AS PropertyLastUpdate
-			FROM Assessment a
-			LEFT JOIN Property p ON p.PropertyID = a.PropertyID
-			LEFT JOIN RowVersion rva ON rva.ObjectID = a.AssessmentID
-			LEFT JOIN RowVersion rvp ON rvp.ObjectID = a.PropertyID
-			WHERE a.AssessmentID = @assessmentId
-			""", new { assessmentId });
-		return row == null ? null : new VersionStamp(row.AssessmentVersion, row.PropertyVersion, row.AssessmentLastUpdate, row.PropertyLastUpdate);
-	});
+	public VersionStamp GetStamp(Guid assessmentId) => GetStamps(new[] { assessmentId }).GetValueOrDefault(assessmentId);
 
 	/// <summary>The versions of several assessments, over one connection; IDs that don't exist are left out.</summary>
 	public Dictionary<Guid, VersionStamp> GetStamps(IEnumerable<Guid> assessmentIds) =>

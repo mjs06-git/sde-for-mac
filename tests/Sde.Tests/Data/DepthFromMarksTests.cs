@@ -71,7 +71,6 @@ public class DepthFromMarksTests
 		DepthRow with = Assert.Single(DepthFromMarks.Propose(t.Store, new[] { id }, marks));
 		Assert.True(with.CanApply);
 		Assert.Equal(743.1m, with.Proposal.FloodElevationFt);
-		Assert.Equal(0.6m, with.Proposal.OffsetAppliedFt);
 	}
 
 	[Fact]

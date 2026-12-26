@@ -61,7 +61,7 @@ public class ImprovementCalculatorTests
 
 		Assert.False(r.IsSubstantialImprovement);
 		Assert.Equal(30000m, r.CostCounted);
-		Assert.Equal(new[] { current }, r.CountedProjects);
+		Assert.Equal(new[] { current }, r.Projects.Where(p => p.Counted).Select(p => p.Project));
 		Assert.Equal(0, r.LookbackYears);
 		Assert.Null(r.WindowStart);
 		Assert.Contains("only this project", r.Projects[1].Reason);
@@ -87,7 +87,7 @@ public class ImprovementCalculatorTests
 		Assert.Equal(45.0m, r.Percent);
 		Assert.False(r.IsSubstantialImprovement);
 		Assert.Equal(new DateTime(2021, 5, 1), r.WindowStart);
-		Assert.Equal(new[] { current, inside, onStart }, r.CountedProjects);
+		Assert.Equal(new[] { current, inside, onStart }, r.Projects.Where(p => p.Counted).Select(p => p.Project));
 		Assert.Equal(8, r.Projects.Count);   // the current project listed once
 		Assert.Contains("before the look-back period", r.Projects.Single(p => p.Project == before).Reason);
 		Assert.Contains("after this project", r.Projects.Single(p => p.Project == after).Reason);

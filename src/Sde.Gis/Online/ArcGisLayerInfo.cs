@@ -1,5 +1,4 @@
 using System.Text.Json;
-using NetTopologySuite.Geometries;
 using Sde.Gis.Features;
 
 namespace Sde.Gis.Online;
@@ -65,20 +64,8 @@ public sealed class ArcGisLayerInfo
 
 	public IReadOnlyList<ArcGisField> Fields { get; init; } = Array.Empty<ArcGisField>();
 
-	/// <summary>The layer's extent in its own coordinates (see <see cref="ExtentWkid"/>), or null.</summary>
-	public Envelope Extent { get; init; }
-
-	public int? ExtentWkid { get; init; }
-
 	/// <summary>The copyright or attribution text the layer gives, for the map's attribution line.</summary>
 	public string Copyright { get; init; }
-
-	public string Description { get; init; }
-
-	/// <summary>Map scales the service says the layer is drawn between (0 when unlimited).</summary>
-	public double MinScale { get; init; }
-
-	public double MaxScale { get; init; }
 
 	/// <summary>Reads the metadata JSON.</summary>
 	internal static ArcGisLayerInfo Parse(string url, JsonElement root)
@@ -107,21 +94,6 @@ public sealed class ArcGisLayerInfo
 			paging = true;
 		}
 		string formats = Text(root, "supportedQueryFormats") ?? "";
-		Envelope extent = null;
-		int? wkid = null;
-		if (root.TryGetProperty("extent", out JsonElement e) && e.ValueKind == JsonValueKind.Object)
-		{
-			double? x0 = Number(e, "xmin"), y0 = Number(e, "ymin"), x1 = Number(e, "xmax"), y1 = Number(e, "ymax");
-			if (x0 is double a && y0 is double b && x1 is double c && y1 is double d)
-			{
-				extent = new Envelope(a, c, b, d);
-			}
-			if (e.TryGetProperty("spatialReference", out JsonElement sr) && sr.ValueKind == JsonValueKind.Object)
-			{
-				double? latest = Number(sr, "latestWkid") ?? Number(sr, "wkid");
-				wkid = latest is double w ? (int)w : null;
-			}
-		}
 		return new ArcGisLayerInfo
 		{
 			Url = url,
@@ -133,12 +105,7 @@ public sealed class ArcGisLayerInfo
 			SupportsGeoJson = formats.Split(',').Any(s => string.Equals(s.Trim(), "geoJSON", StringComparison.OrdinalIgnoreCase)),
 			ObjectIdField = oid,
 			Fields = fields,
-			Extent = extent,
-			ExtentWkid = wkid,
 			Copyright = Text(root, "copyrightText"),
-			Description = Text(root, "description"),
-			MinScale = Number(root, "minScale") ?? 0,
-			MaxScale = Number(root, "maxScale") ?? 0,
 		};
 	}
 

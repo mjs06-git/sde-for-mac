@@ -294,15 +294,6 @@ public class OnlineClientTests
 	}
 
 	[Fact]
-	public async Task Nfhl_LayersAndBaseUrlAreConfigurable()
-	{
-		FakeHandler handler = new FakeHandler((r, ct) => Task.FromResult(FakeHandler.Json("{\"features\":[]}")));
-		NfhlClient client = new NfhlClient(new HttpClient(handler), "https://example.test/maps/MapServer/") { FloodZoneLayer = 7 };
-		await client.LookupAsync(1, 2, CancellationToken.None);
-		Assert.Single(handler.Urls, u => u.StartsWith("https://example.test/maps/MapServer/7/query?", StringComparison.Ordinal));
-	}
-
-	[Fact]
 	public async Task Nfhl_ArcGisErrorObject_IsWrapped()
 	{
 		FakeHandler handler = new FakeHandler((r, ct) => Task.FromResult(FakeHandler.Json(FakeHandler.Fixture("nfhl-error.json"))));

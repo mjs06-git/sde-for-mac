@@ -338,24 +338,9 @@ public static class SourceFields
 		return profile;
 	}
 
-	/// <summary>Maps unmapped fields to unused columns whose header looks like the field (see <see cref="Guess"/>).</summary>
-	public static void GuessFields(SourceTable table, SourceProfile profile, ISet<string> usedColumns = null)
+	/// <summary>Maps the fields of a new profile to unused columns whose header looks like the field (see <see cref="Guess"/>).</summary>
+	private static void GuessFields(SourceTable table, SourceProfile profile, HashSet<string> used)
 	{
-		HashSet<string> used = new(usedColumns ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
-		foreach (string c in new[] { profile.RecordIdColumn, profile.InspectionIdColumn, profile.ItemColumn, profile.ValueColumn, profile.FilterColumn })
-		{
-			if (c != null)
-			{
-				used.Add(c);
-			}
-		}
-		foreach (SourceFieldMap m in profile.Fields.Values)
-		{
-			if (m.Column != null)
-			{
-				used.Add(m.Column);
-			}
-		}
 		void Map(string key, string column)
 		{
 			profile.Map(key).Column = column;
@@ -396,10 +381,6 @@ public static class SourceFields
 		for (int f = 0; f < FieldMatchers.Length; f++)
 		{
 			(string key, HashSet<string> wanted) = FieldMatchers[f];
-			if (profile.IsMapped(key))
-			{
-				continue;
-			}
 			for (int i = 0; i < colInfos.Length; i++)
 			{
 				if (!used.Contains(colInfos[i].Column) && wanted.Contains(colInfos[i].BareName))

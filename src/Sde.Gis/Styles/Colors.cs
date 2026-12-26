@@ -66,10 +66,6 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A = 255)
 /// <summary>A colour ramp for graduated styles: two or more colours, evenly spaced from low values to high.</summary>
 public sealed class ColorRamp
 {
-	public ColorRamp()
-	{
-	}
-
 	public ColorRamp(string name, params string[] stops)
 	{
 		Name = name;
@@ -104,25 +100,6 @@ public sealed class ColorRamp
 	/// <summary>A preset by name (any case), or Blues when there is none.</summary>
 	public static ColorRamp Named(string name) =>
 		Presets.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)) ?? Presets[0];
-
-	/// <summary>The colour at position <paramref name="t"/> from 0 (low) to 1 (high).</summary>
-	public Rgba At(double t)
-	{
-		if (Stops.Count == 0)
-		{
-			return new Rgba(128, 128, 128);
-		}
-		if (Stops.Count == 1 || double.IsNaN(t))
-		{
-			return Rgba.Parse(Stops[0], new Rgba(128, 128, 128));
-		}
-		t = Math.Clamp(t, 0.0, 1.0);
-		double position = t * (Stops.Count - 1);
-		int i = Math.Min((int)Math.Floor(position), Stops.Count - 2);
-		Rgba lo = Rgba.Parse(Stops[i], new Rgba(128, 128, 128));
-		Rgba hi = Rgba.Parse(Stops[i + 1], new Rgba(128, 128, 128));
-		return Rgba.Lerp(lo, hi, position - i);
-	}
 
 	/// <summary><paramref name="n"/> colours spread evenly along the ramp.</summary>
 	public List<Rgba> Sample(int n)

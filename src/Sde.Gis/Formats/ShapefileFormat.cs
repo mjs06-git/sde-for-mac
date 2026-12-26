@@ -161,11 +161,7 @@ public static class ShapefileFormat
 			});
 		}
 
-		string dir = Path.GetDirectoryName(Path.GetFullPath(shpPath));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
+		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(shpPath))!);
 		ShapefileWriterOptions options = new ShapefileWriterOptions(shapeType, dbfFields.ToArray())
 		{
 			Encoding = Encoding.UTF8,
@@ -251,10 +247,6 @@ public static class ShapefileFormat
 		}
 		string dir = Path.GetDirectoryName(Path.GetFullPath(shpPath));
 		string stem = Path.GetFileNameWithoutExtension(shpPath);
-		if (dir == null || !Directory.Exists(dir))
-		{
-			return null;
-		}
 		return Directory.EnumerateFiles(dir, stem + ".*")
 			.FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase)
 				&& string.Equals(Path.GetExtension(f), extension, StringComparison.OrdinalIgnoreCase));

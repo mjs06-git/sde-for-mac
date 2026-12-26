@@ -118,11 +118,10 @@ public class HighWaterMarksTests
 	[Fact]
 	public void Proposal_GivesTheFloodElevationAndTheDepthAboveTheLowestFloor()
 	{
-		DepthProposal p = HighWaterMarks.Propose(EstimateOf(742.55m), Structure(), groundElevationFt: 738.4m);
+		DepthProposal p = HighWaterMarks.Propose(EstimateOf(742.55m), Structure());
 		Assert.True(p.CanApply);
 		Assert.Equal(742.6m, p.FloodElevationFt);
 		Assert.Equal(2.8m, p.DepthAboveLowestFloorFt);
-		Assert.Equal(4.2m, p.DepthAboveGroundFt);
 		Assert.Empty(p.Notes);
 		Assert.Equal(new[] { new FieldInputChange("Assessment.DepthOfFlood", "742.6"), new FieldInputChange("Assessment.DepthOfFloodAboveFFE", "2.8") }, p.Changes);
 	}
@@ -131,7 +130,6 @@ public class HighWaterMarksTests
 	public void Proposal_RefusesMixedDatums_UnlessTheEventHasAnOffset()
 	{
 		DepthProposal mixed = HighWaterMarks.Propose(EstimateOf(742.0m, "NAVD88"), Structure("NGVD 1929"));
-		Assert.True(mixed.DatumMismatch);
 		Assert.False(mixed.CanApply);
 		Assert.Empty(mixed.Changes);
 		Assert.Equal("The marks are in NAVD88 but this structure's elevations are in NGVD29. Enter the event's datum offset, then try again.", Assert.Single(mixed.Notes));
@@ -139,7 +137,6 @@ public class HighWaterMarksTests
 		DepthProposal converted = HighWaterMarks.Propose(EstimateOf(742.0m, "NAVD88"), Structure("NGVD 1929", 741.0m), datumOffsetFt: 0.62m);
 		Assert.Equal(742.6m, converted.FloodElevationFt);
 		Assert.Equal(1.6m, converted.DepthAboveLowestFloorFt);
-		Assert.Equal(0.62m, converted.OffsetAppliedFt);
 		Assert.Contains("Converted from NAVD88 to NGVD29 with the event's offset of +0.62 ft.", converted.Notes);
 
 		// The offset is only for converting: with matching datums it isn't added.
@@ -268,7 +265,7 @@ public class HighWaterMarksTests
 		Assert.True(bad.Disagrees);
 		Assert.Equal(-4m, Math.Round(bad.Miss.Value));   // never its own 746 ft: the others say about 742
 		Assert.DoesNotContain(bad.Used, u => u.Mark.Id == "bad");
-		Assert.False(Assert.Single(check.Rows, r => r.Mark.Id == "far away").CouldEstimate);
+		Assert.Null(Assert.Single(check.Rows, r => r.Mark.Id == "far away").Estimate);
 		Assert.Equal("bad", check.Rows.OrderByDescending(r => Math.Abs(r.Miss ?? 0)).First().Mark.Id);   // it also drags its neighbors off a little
 		Assert.Equal(check.Rows.Where(r => r.Miss != null).Average(r => Math.Abs(r.Miss.Value)), check.MeanAbsoluteMissFt);
 	}
@@ -279,7 +276,7 @@ public class HighWaterMarksTests
 		HighWaterMarkCheck check = HighWaterMarks.Check(new[] { Mark(0, 742m) });
 		Assert.Equal(0, check.Checked);
 		Assert.Null(check.MeanAbsoluteMissFt);
-		Assert.False(Assert.Single(check.Rows).CouldEstimate);
+		Assert.Null(Assert.Single(check.Rows).Estimate);
 	}
 
 	[Theory]
@@ -298,7 +295,7 @@ public class HighWaterMarksTests
 		Assert.True(row.Disagrees);
 		Assert.Equal(-4m, row.Miss);
 		Assert.Equal(new[] { first, second }, row.Used.Select(u => u.Mark));
-		Assert.False(check.Rows[1].CouldEstimate);
+		Assert.Null(check.Rows[1].Estimate);
 		Assert.Equal(720m, HighWaterMarks.Index(marks.Skip(1)).Estimate(Lat, Lon).ElevationFt);
 	}
 

@@ -210,7 +210,6 @@ public class MergePropertiesTests
 		Guid aid = d.Visit.Assessment.AssessmentID;
 		MergePropertiesResult r = d.Run();
 
-		Assert.Equal("S:" + merge.ToString("D"), r.DeletedItemKey);
 		using SqliteConnection c = d.T.Database.Connect();
 		object k = new { keep = keep.ToString("D") };
 		foreach ((string table, int count) in new[]
@@ -221,7 +220,7 @@ public class MergePropertiesTests
 		{
 			Assert.Equal(count, c.ExecuteScalar<int>($"SELECT COUNT(*) FROM {table} WHERE PropertyID = @keep", k));
 		}
-		Assert.Equal(new[] { "Assessor record", "Owner called", "Revisit" }, d.Store.GetTagsFor(keep).Select(x => x.Name).OrderBy(n => n));
+		Assert.Equal(new[] { "Assessor record", "Owner called", "Revisit" }, d.Store.GetTagsForMany(new[] { keep })[keep].Select(x => x.Name).OrderBy(n => n));
 		Assert.Equal("Flood vent installed", d.Store.GetCustomFieldResults(keep).Single().Result);
 		// The lookup was made where the duplicate was, which the kept structure now has (it had no coordinates), so it still counts.
 		Assert.Equal("AE", d.Store.GetFloodLookup(keep).Zone);
@@ -241,7 +240,7 @@ public class MergePropertiesTests
 		Assert.Equal(0, c.ExecuteScalar<int>("SELECT COUNT(*) FROM EditHistory WHERE PropertyID = @merge AND AssessmentID IS NOT NULL", new { merge = merge.ToString("D") }));
 		Assert.Equal("Structure", c.ExecuteScalar<string>("SELECT Kind FROM DeletedItem WHERE PropertyID = @merge", new { merge = merge.ToString("D") }));
 		Assert.False(d.Store.GetProperty(merge).Active);
-		Assert.Contains(d.Store.GetDeletedItems(), i => i.ItemKey == r.DeletedItemKey && i.Label.Contains("(merged into"));
+		Assert.Contains(d.Store.GetDeletedItems(), i => i.ItemKey == "S:" + merge.ToString("D") && i.Label.Contains("(merged into"));
 		Assert.Single(d.Store.ListStructures().Where(s => s.PropertyID == keep || s.PropertyID == merge).Select(s => s.PropertyID).Distinct());
 
 		// The duplicate's assessment that was in Recently deleted comes back to the kept structure.
@@ -379,7 +378,7 @@ public class MergePropertiesTests
 		}
 		Assert.True(d.Store.GetProperty(d.Merge.PropertyID).Active);
 		Assert.Equal(d.Merge.PropertyID, d.Store.LoadAssessment(d.Visit.Assessment.AssessmentID).Property.PropertyID);
-		Assert.Equal(new[] { "Owner called", "Revisit" }, d.Store.GetTagsFor(d.Merge.PropertyID).Select(x => x.Name).OrderBy(n => n));
+		Assert.Equal(new[] { "Owner called", "Revisit" }, d.Store.GetTagsForMany(new[] { d.Merge.PropertyID })[d.Merge.PropertyID].Select(x => x.Name).OrderBy(n => n));
 		Assert.Contains(d.Store.GetPropertyHistory(d.Merge.PropertyID), h => h.Label.StartsWith("Merge undone") && h.BatchId == u.BatchId);
 		Assert.Contains(d.Store.GetPropertyHistory(d.Keep.PropertyID), h => h.Label.StartsWith("Merge undone") && h.BatchId == u.BatchId);
 		// The merge's notes on the assessment went back with it.
@@ -560,7 +559,7 @@ public class MergePropertiesTests
 		Assert.Throws<MergeRefusedException>(() => d.Store.UndoMerge(r.BatchId));
 		Assert.Equal(before, Dump(d.T, everything: true));
 
-		d.Store.Purge(r.DeletedItemKey);
+		d.Store.Purge("S:" + d.Merge.PropertyID.ToString("D"));
 		Assert.Throws<MergeRefusedException>(() => d.Store.UndoMerge(r.BatchId));
 		// The moved assessment and its history stay with the kept structure; what was kept for the undo goes on opening.
 		Assert.Equal(d.Keep.PropertyID, d.Store.LoadAssessment(d.Visit.Assessment.AssessmentID).Property.PropertyID);

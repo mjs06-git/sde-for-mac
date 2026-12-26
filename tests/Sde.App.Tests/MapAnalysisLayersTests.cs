@@ -499,7 +499,7 @@ public class MapAnalysisLayersTests
 			(double west, double south) = WebMercator.FromMetres(minX, minY);
 			(double east, double north) = WebMercator.FromMetres(maxX, maxY);
 			WaterSurfaceGrid grid = DepthSurface.Compute(Marks(), west, south, east, north, surface.Overlay.PixelWidth, surface.Overlay.PixelHeight);
-			Assert.Equal(ClassBreaks.Compute(grid.ElevationFt, 5, ClassMethod.EqualInterval), surface.Edges);
+			Assert.Equal(ClassBreaks.Compute(grid.ElevationFt, 5), surface.Edges);
 			Assert.True(Named<StackPanel>(ui, "SurfaceLegendPanel").IsEffectivelyVisible);
 			ui.Snapshot("56q-map-water-surface");
 

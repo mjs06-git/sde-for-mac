@@ -23,17 +23,6 @@ public sealed class FeatureEdits
 	public bool IsEmpty => Inserts.Count == 0 && Updates.Count == 0 && Deletes.Count == 0;
 }
 
-/// <summary>What <see cref="LayersStore.ApplyEdits"/> did.</summary>
-public sealed class FeatureEditResult
-{
-	/// <summary>The ids given to the inserted features, in the order of <see cref="FeatureEdits.Inserts"/> (also set on those features).</summary>
-	public List<long> InsertedIds { get; } = new List<long>();
-
-	public int Updated { get; set; }
-
-	public int Deleted { get; set; }
-}
-
 /// <summary>
 /// The layers GeoPackage beside an SDE database ("&lt;db&gt;.layers.gpkg", <c>SdeDatabase.LayersPath</c>): a plain GeoPackage
 /// that QGIS and ArcGIS open, holding the feature tables of layers copied into SDE. A metadata table records the SDE
@@ -130,13 +119,6 @@ public sealed class LayersStore
 	{
 		using SqliteConnection c = Connect();
 		return GeoPackageDb.ListFeatureTables(c);
-	}
-
-	/// <summary>One feature table's details, or null when there is no such table.</summary>
-	public GeoPackageTableInfo Table(string table)
-	{
-		using SqliteConnection c = Connect();
-		return Find(c, null, table);
 	}
 
 	/// <summary>True when a feature table of that name exists.</summary>
@@ -274,29 +256,20 @@ public sealed class LayersStore
 		return ReadCuts(c, info.Name, layer);
 	}
 
-	/// <summary>One feature by id, or null.</summary>
-	public Feature ReadFeature(string table, long id)
-	{
-		using SqliteConnection c = Connect();
-		GeoPackageTableInfo info = Require(c, table);
-		FeatureLayer layer = GeoPackageDb.ReadFeatures(c, null, info, CoordinateSystem.Wgs84, $"t.{GeoPackageDb.Quote(GeoPackageDb.FidColumn)} = $id", false, ("$id", id));
-		return ReadCuts(c, info.Name, layer).Features.FirstOrDefault();
-	}
-
 	/// <summary>
 	/// Inserts, updates and deletes features in one transaction: either every change is saved or none is. Geometries
-	/// (WGS 84) are fitted to the table's geometry type; values are matched to columns by field name. Throws
+	/// (WGS 84) are fitted to the table's geometry type; values are matched to columns by field name. The inserted features
+	/// are given their new ids. Throws
 	/// <see cref="GisException"/> when an update or delete names a feature that isn't there or a geometry doesn't fit.
 	/// With <paramref name="allowLineAndPolygonParts"/>, a split line or polygon may widen a single-part column
 	/// to GEOMETRY so both its existing single-part features and the new multipart feature remain valid.
 	/// </summary>
-	public FeatureEditResult ApplyEdits(string table, FeatureEdits edits, bool allowLineAndPolygonParts = false)
+	public void ApplyEdits(string table, FeatureEdits edits, bool allowLineAndPolygonParts = false)
 	{
 		ArgumentNullException.ThrowIfNull(edits);
-		FeatureEditResult result = new FeatureEditResult();
 		if (edits.IsEmpty)
 		{
-			return result;
+			return;
 		}
 		using SqliteConnection c = Connect();
 		using SqliteTransaction tx = c.BeginTransaction();
@@ -331,7 +304,6 @@ public sealed class LayersStore
 				{
 					throw new GisException("A feature to delete is no longer in the layer. Reload the layer and try again.", $"{info.Name} fid {featureId}");
 				}
-				result.Deleted++;
 			}
 		}
 
@@ -367,7 +339,6 @@ public sealed class LayersStore
 				{
 					throw new GisException("A feature to change is no longer in the layer. Reload the layer and try again.", $"{info.Name} fid {feature.Id}");
 				}
-				result.Updated++;
 			}
 		}
 
@@ -383,7 +354,6 @@ public sealed class LayersStore
 				return copy;
 			}).ToList();
 			List<long> ids = GeoPackageDb.InsertFeatures(c, tx, info.Name, fields, columns, geometryType, converted);
-			result.InsertedIds.AddRange(ids);
 			for (int i = 0; i < ids.Count; i++)
 			{
 				edits.Inserts[i].Id = ids[i];
@@ -393,7 +363,6 @@ public sealed class LayersStore
 		UpdateCuts(c, tx, info.Name, edits);
 		GeoPackageDb.UpdateContents(c, tx, info.Name);
 		tx.Commit();
-		return result;
 	}
 
 	// Keep the standard geometry column usable by other GIS applications. Only actual splits need

@@ -198,9 +198,6 @@ public sealed class CaseFile
 	/// <summary>Documents kept with the structure, newest first.</summary>
 	public IReadOnlyList<DocumentRecord> Documents { get; init; } = Array.Empty<DocumentRecord>();
 
-	/// <summary>Photos per assessment (assessments with none are left out).</summary>
-	public IReadOnlyDictionary<Guid, int> PhotoCounts { get; init; } = new Dictionary<Guid, int>();
-
 	/// <summary>Every review comment and reply, oldest first.</summary>
 	public IReadOnlyList<ReviewCommentRecord> Comments { get; init; } = Array.Empty<ReviewCommentRecord>();
 
@@ -321,7 +318,6 @@ public sealed partial class SdeStore
 				Improvements = projects,
 				SiDeterminations = determinations,
 				Documents = documents,
-				PhotoCounts = photos,
 				Comments = comments,
 				History = history,
 				Timeline = BuildTimeline(list, cases, entries, projects, determinations, documents, history, memberships),

@@ -16,13 +16,6 @@ public sealed class LookupRecord
 	public override string ToString() => LookupFieldName;
 }
 
-[Table("LookupType")]
-public sealed class LookupTypeRecord
-{
-	[Key, AutoIncrement] public int LookupTypeID { get; set; }
-	public string LookupType { get; set; }
-}
-
 [Table("State")]
 public sealed class StateRecord
 {
@@ -165,15 +158,6 @@ public sealed class UserPreferencesRecord
 	public bool LatLong { get; set; }
 	public bool AutoSpellCheck { get; set; }
 	public bool UseDefaults { get; set; }
-}
-
-[Table("DatabaseInfo")]
-public sealed class DatabaseInfoRecord
-{
-	[Key] public Guid DataBaseID { get; set; }
-	public string DataBaseName { get; set; }
-	public string DataBaseType { get; set; }
-	public string ServerConnectionString { get; set; }
 }
 
 [Table("EnterpriseImportSettings")]

@@ -25,32 +25,13 @@ internal static class ReportFonts
 
 	/// <summary>
 	/// Installs the resolver once (thread-safe, idempotent). PDFsharp allows the global resolver to be set
-	/// only once and before the first font is used: if the host app already installed its own resolver,
-	/// ours goes in as the fallback resolver so "Public Sans" still resolves.
+	/// only once and before the first font is used.
 	/// </summary>
 	public static void EnsureRegistered()
 	{
 		lock (_lock)
 		{
-			if (ReferenceEquals(GlobalFontSettings.FontResolver, _resolver) || ReferenceEquals(GlobalFontSettings.FallbackFontResolver, _resolver))
-			{
-				return;
-			}
-			if (GlobalFontSettings.FontResolver == null)
-			{
-				GlobalFontSettings.FontResolver = _resolver;
-			}
-			else if (GlobalFontSettings.FallbackFontResolver == null)
-			{
-				try
-				{
-					GlobalFontSettings.FallbackFontResolver = _resolver;
-				}
-				catch (InvalidOperationException)
-				{
-					// Fonts were already used with the host's resolver; nothing more we can do.
-				}
-			}
+			GlobalFontSettings.FontResolver ??= _resolver;
 		}
 	}
 

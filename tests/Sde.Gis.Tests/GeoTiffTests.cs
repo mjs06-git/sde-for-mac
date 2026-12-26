@@ -244,7 +244,6 @@ public class GeoTiffTests
 		Assert.Equal(3, grid.Height);
 		Assert.Equal(3735, grid.CoordinateSystem.EpsgCode);
 		Assert.Equal(-9999, grid.NoData);
-		Assert.Equal((Cell, Cell), grid.CellSize);
 		Assert.Equal(X0, grid.Extent.MinX);
 		Assert.Equal(Y0, grid.Extent.MaxY);
 		Assert.Equal(12.0, grid.ValueAt(2, 1));
@@ -311,8 +310,8 @@ public class GeoTiffTests
 		// Pixel-is-point: the tie point is cell (0,0)'s centre, so (17, 20) is a cell centre, not a corner.
 		Assert.Equal(200 + 2 * 17 - 20, grid.Sample(-84.05 + 0.017, 39.65 - 0.020).Value, 1e-6);
 		Assert.Equal(200 + 2 * 33.5 - 25.25, grid.Sample(-84.05 + 0.0335, 39.65 - 0.02525).Value, 1e-6);
-		Assert.Equal(-84.0505, grid.ExtentWgs84.MinX, 1e-9);
-		Assert.Equal(39.6505, grid.ExtentWgs84.MaxY, 1e-9);
+		Assert.Equal(-84.0505, grid.Extent.MinX, 1e-9);
+		Assert.Equal(39.6505, grid.Extent.MaxY, 1e-9);
 	}
 
 	[Theory]
@@ -389,7 +388,7 @@ public class GeoTiffTests
 	}
 
 	private static Sde.Gis.Analysis.WaterSurfaceGrid SampleSurface() => new Sde.Gis.Analysis.WaterSurfaceGrid(3, 2, -84.3, 39.6, -84.0, 39.8,
-		new[] { 740.5f, 741f, float.NaN, 742.25f, float.NaN, 743f }, new Sde.Core.Depth.EstimateConfidence[6], "NAVD88", 4, 0);
+		new[] { 740.5f, 741f, float.NaN, 742.25f, float.NaN, 743f }, "NAVD88", 4, 0);
 
 	[Fact]
 	public void FailedWrite_PreservesExistingFileAndCleansTemporaryFile()
@@ -398,7 +397,7 @@ public class GeoTiffTests
 		string path = temp.Path("surface.tif");
 		File.WriteAllText(path, "existing file");
 		Sde.Gis.Analysis.WaterSurfaceGrid broken = new Sde.Gis.Analysis.WaterSurfaceGrid(3, 2, 0, 0, 1, 1,
-			new float[3], new Sde.Core.Depth.EstimateConfidence[3], null, 0, 0);
+			new float[3], null, 0, 0);
 		Assert.ThrowsAny<Exception>(() => GeoTiffWriter.Write(path, broken));
 		Assert.Equal("existing file", File.ReadAllText(path));
 		Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)));
@@ -437,7 +436,7 @@ public class GeoTiffTests
 		using TempFolder temp = new TempFolder();
 		string path = temp.Path("wrapped.tif");
 		GeoTiffWriter.Write(path, new Sde.Gis.Analysis.WaterSurfaceGrid(2, 1, centre - 1, 9, centre + 1, 10,
-			new[] { 10f, 20f }, new Sde.Core.Depth.EstimateConfidence[2], "NAVD88", 2, 0));
+			new[] { 10f, 20f }, "NAVD88", 2, 0));
 		using GeoTiffRaster grid = GeoTiffRaster.Open(path);
 		Assert.Equal(10, grid.Sample(179.5, 9.5));
 		Assert.Equal(20, grid.Sample(-179.5, 9.5));

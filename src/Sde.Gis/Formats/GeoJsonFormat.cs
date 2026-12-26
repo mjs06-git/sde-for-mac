@@ -39,22 +39,7 @@ public static class GeoJsonFormat
 	}
 
 	/// <summary>Reads GeoJSON text.</summary>
-	public static FeatureLayer ReadString(string json, string name = "layer")
-	{
-		JsonDocument doc;
-		try
-		{
-			doc = JsonDocument.Parse(json ?? "", ParseOptions);
-		}
-		catch (JsonException ex)
-		{
-			throw new GisException("This file isn't valid GeoJSON.", ex.Message, ex);
-		}
-		using (doc)
-		{
-			return ReadDocument(doc, name);
-		}
-	}
+	public static FeatureLayer ReadString(string json, string name = "layer") => Read(new MemoryStream(Encoding.UTF8.GetBytes(json ?? "")), name);
 
 	/// <summary>Reads GeoJSON from a stream: a FeatureCollection, a single Feature or a bare geometry.</summary>
 	public static FeatureLayer Read(Stream stream, string name)
@@ -224,11 +209,7 @@ public static class GeoJsonFormat
 	/// <summary>Writes a layer as an RFC 7946 FeatureCollection (WGS 84, polygons wound counter-clockwise).</summary>
 	public static void Write(string path, FeatureLayer layer)
 	{
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
+		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 		using FileStream stream = File.Create(path);
 		Write(stream, layer);
 	}

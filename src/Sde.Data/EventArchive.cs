@@ -8,13 +8,6 @@ namespace Sde.Data;
 /// <summary>What <see cref="EventArchive.Write"/> put in the archive, taken from the finished file.</summary>
 public sealed class EventArchiveResult
 {
-	/// <summary>The archive database.</summary>
-	public string Path { get; set; }
-
-	public Guid EventID { get; set; }
-
-	public string EventName { get; set; }
-
 	/// <summary>The event's assessments that went in (active ones of active structures).</summary>
 	public List<Guid> AssessmentIds { get; set; } = new();
 
@@ -31,9 +24,6 @@ public sealed class EventArchiveResult
 
 	/// <summary>Rows of every table that has any, by table name.</summary>
 	public SortedDictionary<string, int> Tables { get; } = new(StringComparer.Ordinal);
-
-	/// <summary>Photo and document files copied beside the archive.</summary>
-	public int FilesCopied { get; set; }
 }
 
 /// <summary>What <see cref="EventArchive.MoveToRecentlyDeleted"/> did.</summary>
@@ -147,7 +137,6 @@ public static class EventArchive
 			}
 			cancel.ThrowIfCancellationRequested();
 			File.Move(partial, path);
-			result.Path = path;
 			return result;
 
 			void CopyFiles(List<string> names, string from, string to)
@@ -162,7 +151,6 @@ public static class EventArchive
 					{
 						created.Add(target);
 						File.Copy(source, target);
-						result.FilesCopied++;
 					}
 					progress?.Report((++done, total, "Copying photos and documents…"));
 				}
@@ -252,7 +240,7 @@ public static class EventArchive
 			c.Execute($"DELETE FROM \"{table}\" WHERE NOT ({rules[table]})", transaction: tx);
 		}
 
-		EventArchiveResult result = new EventArchiveResult { EventID = ev.EventID, EventName = ev.Name };
+		EventArchiveResult result = new EventArchiveResult();
 		foreach (KeyValuePair<string, int> e in expected)
 		{
 			int actual = c.ExecuteScalar<int>($"SELECT COUNT(*) FROM \"{e.Key}\"", transaction: tx);

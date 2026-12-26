@@ -38,7 +38,6 @@ public class CaseFileTests
 		Assert.Equal(new[] { s.Trashed.Assessment.AssessmentID, s.Current.Assessment.AssessmentID, s.Earlier.Assessment.AssessmentID },
 			cf.Assessments.Select(a => a.Assessment.AssessmentID));
 		Assert.Equal(new[] { true, false, false }, cf.Assessments.Select(a => a.IsTrashed));
-		Assert.Equal(1, cf.PhotoCounts[s.Current.Assessment.AssessmentID]);
 		Assert.Equal(1, cf.Assessments[1].PhotoCount);
 		Assert.Equal(s.EarlierFlood.EventID, cf.Assessments[2].Event.EventID);
 		Assert.Equal(s.Case.CaseID, Assert.Single(cf.ComplianceCases).Case.CaseID);

@@ -45,12 +45,12 @@ public class ComplianceReportTests : IDisposable
 		Assert.Equal(LetterKinds.Compliance.Select(LetterTemplates.FileName), paths.Select(Path.GetFileName));
 		foreach (string path in paths)
 		{
-			IReadOnlyList<string> placeholders = LetterMerge.Placeholders(path);
+			IReadOnlyList<string> placeholders = LetterTests.Placeholders(path);
 			Assert.Contains("ComplianceDeadline", placeholders);
 			Assert.All(placeholders, name => Assert.Contains(name, LetterFields.Names));
 			Assert.DoesNotContain("—", AllText(path));
 		}
-		Assert.Contains("IccClaimNumber", LetterMerge.Placeholders(paths[1]));
+		Assert.Contains("IccClaimNumber", LetterTests.Placeholders(paths[1]));
 
 		IReadOnlyDictionary<string, string> fields = LetterFields.For(file, _db.Store.Reference, new LetterContext { Compliance = c });
 		Assert.Equal("March 1, 2027", fields["ComplianceDeadline"]);

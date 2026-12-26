@@ -52,11 +52,7 @@ public static class GeoPackageFormat
 		ArgumentException.ThrowIfNullOrEmpty(path);
 		ArgumentNullException.ThrowIfNull(layer);
 		string table = LayersStore.SafeTableName(tableName ?? layer.Name);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
+		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 		string temp = path + ".tmp";
 		File.Delete(temp);
 		try

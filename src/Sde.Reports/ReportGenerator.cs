@@ -29,15 +29,7 @@ public static class ReportGenerator
 	/// <summary>Writes the report to a PDF file (overwriting it). The file is only replaced once rendering succeeded.</summary>
 	public static void RenderToFile(ReportRequest request, ReferenceData reference, string path)
 	{
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		using MemoryStream buffer = new MemoryStream();
-		Render(request, reference, buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Render(request, reference, output));
 	}
 
 	/// <summary>The report title (PDF metadata; also a sensible default file name).</summary>

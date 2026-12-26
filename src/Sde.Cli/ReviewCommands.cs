@@ -109,6 +109,10 @@ public static class ReviewCommands
 		List<QaFinding> shown = includeDismissed ? all : all.Where(f => !f.IsDismissed).ToList();
 		Dictionary<Guid, AssessmentFile> byAssessment = input.Assessments.ToDictionary(f => f.Assessment.AssessmentID);
 		Dictionary<Guid, AssessmentFile> byProperty = input.Assessments.GroupBy(f => f.Property.PropertyID).ToDictionary(g => g.Key, g => g.First());
+		int required = all.Count(f => f.Severity == QaSeverity.Error && !f.IsDismissed);
+		int warnings = all.Count(f => f.Severity == QaSeverity.Warning && !f.IsDismissed);
+		int notes = all.Count(f => f.Severity == QaSeverity.Info && !f.IsDismissed);
+		int setAside = all.Count(f => f.IsDismissed);
 
 		if (json)
 		{
@@ -116,14 +120,11 @@ public static class ReviewCommands
 			{
 				checkedCount = input.Assessments.Count,
 				scope = e?.Label,
-				required = all.Count(f => f.Severity == QaSeverity.Error && !f.IsDismissed),
-				warnings = all.Count(f => f.Severity == QaSeverity.Warning && !f.IsDismissed),
-				notes = all.Count(f => f.Severity == QaSeverity.Info && !f.IsDismissed),
-				setAside = all.Count(f => f.IsDismissed),
+				required, warnings, notes, setAside,
 				findings = shown.OrderByDescending(f => f.Severity).Select(f => new { severity = Level(f.Severity), rule = QaRules.Rule(f.RuleId)?.Title ?? f.RuleId, assessmentId = f.AssessmentId, about = About(f, byAssessment, byProperty, input, s.Reference), message = f.Message, setAside = f.IsDismissed }),
 				notChecked = notChecked.Select(n => n.Title),
 			});
-			return all.Any(f => f.Severity == QaSeverity.Error && !f.IsDismissed) ? FoundProblems : 0;
+			return required > 0 ? FoundProblems : 0;
 		}
 		Console.WriteLine($"Checked {input.Assessments.Count} assessments in {(e == null ? "the whole database" : "the event " + e.Label)}.");
 		foreach (QaFinding f in shown.OrderByDescending(f => f.Severity))
@@ -131,10 +132,6 @@ public static class ReviewCommands
 			string about = About(f, byAssessment, byProperty, input, s.Reference);
 			Console.WriteLine($"{Level(f.Severity),-9} {Trunc(QaRules.Rule(f.RuleId)?.Title ?? f.RuleId, 32),-32} {Trunc(about, 36),-36} {f.Message}{(f.IsDismissed ? " (set aside)" : "")}");
 		}
-		int required = all.Count(f => f.Severity == QaSeverity.Error && !f.IsDismissed);
-		int warnings = all.Count(f => f.Severity == QaSeverity.Warning && !f.IsDismissed);
-		int notes = all.Count(f => f.Severity == QaSeverity.Info && !f.IsDismissed);
-		int setAside = all.Count(f => f.IsDismissed);
 		Console.WriteLine($"{required} required, {warnings} warnings, {notes} notes, {setAside} set aside");
 		if (notChecked.Count > 0)
 		{

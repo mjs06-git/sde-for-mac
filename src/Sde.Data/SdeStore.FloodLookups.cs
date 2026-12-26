@@ -140,10 +140,6 @@ public sealed partial class SdeStore
 		return found;
 	}
 
-	/// <summary>Forgets a structure's stored flood lookup. Returns false when it had none.</summary>
-	public bool RemoveFloodLookup(Guid propertyId) =>
-		Database.InTransaction((c, tx) => TableMap<FloodLookupRecord>.Delete(c, "PropertyID = @propertyId", new { propertyId }, tx) > 0);
-
 	private static FloodLookupRecord AsUtc(FloodLookupRecord r)
 	{
 		if (r != null)

@@ -35,6 +35,8 @@ public class ProjectionTests
 		Assert.Throws<ArgumentException>(() => LambertConformalConic.TwoStandardParallels(Ellipsoid.Wgs84, 0, 0, -91, 20, 0, 0));
 	}
 	private const double UsFoot = 1200.0 / 3937.0;
+	private static readonly Ellipsoid Clarke1866 = new Ellipsoid("Clarke 1866", 6378206.4, 294.978698213898);
+	private static readonly Ellipsoid Airy1830 = new Ellipsoid("Airy 1830", 6377563.396, 299.3249646);
 
 	private static double Dms(int d, int m, double s) => Math.Sign(d == 0 ? 1 : d) * (Math.Abs(d) + m / 60.0 + s / 3600.0);
 
@@ -42,7 +44,7 @@ public class ProjectionTests
 	public void LambertConic2SP_MatchesGuidanceNoteExample_TexasSouthCentral()
 	{
 		// GN 7-2 section 3.1.1.1: NAD27 / Texas South Central on Clarke 1866, false origin in US survey feet.
-		LambertConformalConic p = LambertConformalConic.TwoStandardParallels(Ellipsoid.Clarke1866,
+		LambertConformalConic p = LambertConformalConic.TwoStandardParallels(Clarke1866,
 			Dms(27, 50, 0), -Dms(99, 0, 0), Dms(28, 23, 0), Dms(30, 17, 0), 2000000.0 * UsFoot, 0.0);
 		(double x, double y) = p.Forward(-96.0, 28.5);
 		Assert.Equal(2963503.91, x / UsFoot, 0.01);
@@ -56,7 +58,7 @@ public class ProjectionTests
 	public void LambertConic1SP_MatchesGuidanceNoteExample_Jamaica()
 	{
 		// GN 7-2 section 3.1.1.2: JAD69 / Jamaica National Grid on Clarke 1866.
-		LambertConformalConic p = LambertConformalConic.OneStandardParallel(Ellipsoid.Clarke1866, 18.0, -77.0, 1.0, 250000.0, 150000.0);
+		LambertConformalConic p = LambertConformalConic.OneStandardParallel(Clarke1866, 18.0, -77.0, 1.0, 250000.0, 150000.0);
 		(double x, double y) = p.Forward(-Dms(76, 56, 37.26), Dms(17, 55, 55.80));
 		Assert.Equal(255966.58, x, 0.01);
 		Assert.Equal(142493.51, y, 0.01);
@@ -69,7 +71,7 @@ public class ProjectionTests
 	public void TransverseMercator_MatchesGuidanceNoteExample_BritishNationalGrid()
 	{
 		// GN 7-2 section 3.2.3.1 (JHS formulas): OSGB 1936 / British National Grid on Airy 1830.
-		TransverseMercator p = new TransverseMercator(Ellipsoid.Airy1830, 49.0, -2.0, 0.9996012717, 400000.0, -100000.0);
+		TransverseMercator p = new TransverseMercator(Airy1830, 49.0, -2.0, 0.9996012717, 400000.0, -100000.0);
 		(double x, double y) = p.Forward(0.5, 50.5);
 		Assert.Equal(577274.99, x, 0.01);
 		Assert.Equal(69740.50, y, 0.01);
@@ -94,7 +96,7 @@ public class ProjectionTests
 	public void Albers_MatchesSnyderExample()
 	{
 		// Snyder, Map Projections: A Working Manual, p. 292: Clarke 1866, standard parallels 29.5 and 45.5, origin 23N 96W.
-		AlbersEqualArea p = new AlbersEqualArea(Ellipsoid.Clarke1866, 23.0, -96.0, 29.5, 45.5, 0.0, 0.0);
+		AlbersEqualArea p = new AlbersEqualArea(Clarke1866, 23.0, -96.0, 29.5, 45.5, 0.0, 0.0);
 		(double x, double y) = p.Forward(-75.0, 35.0);
 		// PROJ 9 gives 1885472.7258, 1535925.0050 for the same point.
 		Assert.Equal(1885472.7258, x, 0.001);

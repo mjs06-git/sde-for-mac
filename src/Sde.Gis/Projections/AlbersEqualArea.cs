@@ -81,8 +81,6 @@ public sealed class AlbersEqualArea : MapProjection
 		_b6 = 761.0 * e6 / 45360.0;
 	}
 
-	public override string MethodName => "Albers Equal Area";
-
 	public override (double X, double Y) Forward(double longitude, double latitude)
 	{
 		double theta = _n * WrapRadians(longitude * DegToRad - _lon0);
