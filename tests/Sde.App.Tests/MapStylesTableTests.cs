@@ -67,6 +67,9 @@ public class MapStylesTableTests
 			sheet.CategoryField = sheet.Fields.Single(f => f.Key == "flood_zone");
 			Assert.Equal(new[] { "A", "AE", "X" }, sheet.Categories.Select(c => c.Label));
 			sheet.Categories.Single(c => c.Label == "X").IsShown = false;
+			sheet.PointSize = 12;
+			sheet.Fill = "#C8102E";
+			Assert.Equal(new[] { true, true, false }, sheet.Categories.Select(c => c.IsShown));   // the ticks stay
 			ui.Pump();
 			Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 			await Apply(ui, sheet);

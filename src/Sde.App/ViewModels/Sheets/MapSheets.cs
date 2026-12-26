@@ -383,11 +383,12 @@ public sealed partial class LayerStyleSheetViewModel : SheetViewModel
 					FeatureLayer data = _map.DataWith(_layer, CategoryField.Key);
 					LayerStyle categories = LayerStyle.Categorized(data, CategoryField.Key, baseSymbol);
 					// Keep the ticks of categories that were already there.
+					existing ??= _built;
 					if (existing?.Kind == StyleKind.Categorized && existing.Field == CategoryField.Key)
 					{
 						foreach (StyleCategory c in categories.Categories)
 						{
-							c.Visible = existing.Categories.FirstOrDefault(x => x.Value == c.Value)?.Visible ?? true;
+							c.Visible = existing.Categories.FirstOrDefault(x => (x.Value ?? "").Trim() == c.Value)?.Visible ?? true;
 						}
 					}
 					_built = categories;

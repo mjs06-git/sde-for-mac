@@ -227,6 +227,10 @@ public sealed partial class ImprovementsSheetViewModel : SheetViewModel
 	[RelayCommand]
 	private void NewProject()
 	{
+		if (SelectedProject == null)
+		{
+			OnSelectedProjectChanged(null);   // the setter does nothing when no project is selected already
+		}
 		SelectedProject = null;
 		ProjectDate = DateTime.Today;
 		IsProjectDirty = false;

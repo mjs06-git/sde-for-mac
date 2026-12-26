@@ -7,7 +7,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../../src/Sde.App/Maps/Web/map.js'), 'utf8');
 
 function setup(center = 370, offset = 360) {
-  let postEdit;
+  let postEdit, map;
   const handlers = {}, mapHandlers = {}, messages = [], timers = [];
   const mapElement = { addEventListener: (name, fn) => { handlers['map:' + name] = fn; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
   const elements = { map: mapElement, 'box-select': { style: {} }, 'reset-north': {} };
@@ -15,10 +15,10 @@ function setup(center = 370, offset = 360) {
     location: { href: 'http://localhost/' }, matchMedia: () => ({ matches: false }),
     addEventListener: (name, fn) => { handlers[name] = fn; },
     webkit: { messageHandlers: { sde: { postMessage: msg => messages.push(JSON.parse(msg)) } } },
-    sdeEditor: ({ post }) => { postEdit = post; return { mousedown: () => false, dragging: () => false }; },
+    sdeEditor: ({ post }) => { postEdit = post; return { mousedown: () => false, dragging: () => false, ensureLayers() {}, sync() {} }; },
   };
   class MapMock {
-    constructor() { this.dragPan = { enable() {}, disable() {} }; }
+    constructor() { map = this; this.dragPan = { enable() {}, disable() {} }; }
     on(name, fn) { (mapHandlers[name] ||= []).push(fn); }
     getCenter() { return { lng: center, lat: 10 }; }
     getBounds() { return { getWest: () => center - 20, getEast: () => center + 20, getSouth: () => 0, getNorth: () => 20 }; }
@@ -30,8 +30,8 @@ function setup(center = 370, offset = 360) {
   }
   class LngLat { constructor(lng) { this.lng = lng; } wrap() { return { lng: ((this.lng + 180) % 360 + 360) % 360 - 180 }; } }
   const maplibregl = { Map: MapMock, LngLat, Popup: class {} };
-  vm.runInNewContext(source, { window, document: { getElementById: id => elements[id] }, maplibregl, URL, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, performance: { now: () => 0 } });
-  return { window, handlers, mapHandlers, messages, timers, postEdit };
+  vm.runInNewContext(source, { window, document: { getElementById: id => elements[id], documentElement: { dataset: {}, style: { setProperty() {} } } }, maplibregl, URL, setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, performance: { now: () => 0 } });
+  return { window, handlers, mapHandlers, messages, timers, postEdit, map };
 }
 
 test('reports center and bounds in the same wrapped world', () => {
@@ -42,6 +42,22 @@ test('reports center and bounds in the same wrapped world', () => {
   assert.equal(view.centerLon, 10);
   assert.equal(view.minLon, -10);
   assert.equal(view.maxLon, 30);
+});
+
+test('a tile overlay outside its scale range stays hidden after the tiles are tried again', async () => {
+  const { window, mapHandlers, map } = setup();
+  const layers = new Map(), sources = new Map();
+  Object.assign(map, {
+    getLayer: id => layers.get(id), addLayer: l => layers.set(l.id, { visibility: 'visible' }), removeLayer: id => layers.delete(id), moveLayer() {},
+    getSource: id => sources.get(id), addSource: (id, s) => sources.set(id, { ...s, setData() {} }), removeSource: id => sources.delete(id),
+    setLayoutProperty: (id, _, v) => { if (layers.has(id)) layers.get(id).visibility = v; }, setPaintProperty() {}, setFilter() {},
+    getStyle: () => ({ layers: [] }), addImage() {}, hasImage: () => true, resize() {}, queryRenderedFeatures: () => [], triggerRepaint() {}, jumpTo() {},
+  });
+  for (const fn of mapHandlers.load) await fn();
+  window.sdeMap.applyState({ mode: 'Pan', display: 'Markers', tileOverlays: [{ key: 'topo', sourceId: 'topo', visible: true, minScale: 1000 }] });
+  assert.equal(layers.get('tile-ov-topo').visibility, 'none');
+  window.sdeMap.retryTiles();
+  assert.equal(layers.get('tile-ov-topo').visibility, 'none');
 });
 
 test('box selection hits markers on a repeated world', () => {

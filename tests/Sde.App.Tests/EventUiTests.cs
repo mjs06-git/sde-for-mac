@@ -336,4 +336,18 @@ public class EventUiTests
 		ui.Pump();
 		Assert.Null(d.ColumnA);
 	}
+
+	[AvaloniaFact]
+	public async Task AnExport_IsReported_EvenWhenTheSettingsCannotBeSaved()
+	{
+		using UiSession ui = WithSamples();
+		string settings = Path.Combine(ui.Services.Settings.Folder, "app-settings.json");
+		File.Delete(settings);
+		Directory.CreateDirectory(settings);   // a folder in the file's place, so the save fails
+		string target = Directory.CreateDirectory(Path.Combine(ui.Folder, "exports")).FullName;
+		ui.Dialogs.Answers.Enqueue(target);
+		await ui.Main.ImportExport.ExportAsync(null);
+		Assert.StartsWith("Exported ", ui.Main.ImportExport.LastResult);
+		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Export complete", StringComparison.Ordinal));
+	}
 }

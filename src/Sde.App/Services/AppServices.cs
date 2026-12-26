@@ -364,6 +364,19 @@ public sealed class AppSettings
 	/// <summary>Remembers the settings in the file they were read from (see <see cref="Save(string)"/>).</summary>
 	public void Save() => Save(_path ?? FilePath);
 
+	/// <summary>Saves where losing the settings must not stop the work: a failure is only logged. <paramref name="what"/> says what is lost.</summary>
+	public void TrySave(string what)
+	{
+		try
+		{
+			Save();
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			AppLog.Write("Couldn't remember " + what, ex);
+		}
+	}
+
 	/// <summary>
 	/// Writes the settings to a temporary file in the same folder, then moves it over <paramref name="path"/> in one
 	/// step, so a crash or a full disk never leaves a half-written settings file. The previous file is kept with ".bak"

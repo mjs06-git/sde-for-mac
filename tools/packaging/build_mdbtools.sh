@@ -110,4 +110,4 @@ README
   fi
   echo "   $DEST: mdb-export, mdb-tables ($(du -sh "$DEST" | cut -f1))"
 done
-echo "Now run tools/packaging/sign_app.sh$RIDS to sign the apps again and rewrite the zips."
+echo "Now run tools/packaging/sign_app.sh ${RIDS# } to sign the apps again and rewrite the zips."
