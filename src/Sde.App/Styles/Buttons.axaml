@@ -215,7 +215,6 @@
     <Setter Property="Padding" Value="8,1" />
     <Setter Property="MinWidth" Value="34" />
     <Setter Property="FontSize" Value="{DynamicResource FontSizeFootnote}" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
@@ -225,20 +224,14 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
     <Setter Property="Padding" Value="8,0" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
   </Style>
   <Style Selector="Button.nav /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
-  <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource BgHover}" />
-  </Style>
-  <!-- The page showing: the soft water blue, medium weight, and the accent's leading mark (Border.navMark in the row) -->
+  <!-- The page showing: the soft water blue and medium weight -->
   <Style Selector="Button.nav.active /template/ ContentPresenter#PART_ContentPresenter, Button.nav.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
@@ -248,19 +241,6 @@
   </Style>
   <Style Selector="Button.nav c|Icon">
     <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-  </Style>
-  <Style Selector="Button.nav Border.navMark">
-    <Setter Property="Width" Value="3" />
-    <Setter Property="Height" Value="16" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusPill}" />
-    <Setter Property="Background" Value="{DynamicResource Accent}" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="-8,0,0,0" />
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="Button.nav.active Border.navMark">
-    <Setter Property="IsVisible" Value="True" />
   </Style>
 
   <!-- The info icon beside a field's label: opens the field's help -->

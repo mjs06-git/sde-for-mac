@@ -343,7 +343,6 @@ public sealed partial class MapViewModel
 	private void RetryTiles()
 	{
 		BasemapProblem = null;
-		Tiles.ResetFailures();
 		RetryRequested?.Invoke();
 	}
 }

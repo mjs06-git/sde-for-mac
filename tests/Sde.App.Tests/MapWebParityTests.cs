@@ -52,12 +52,7 @@ public class MapWebParityTests
 		string pdf = Path.Combine(ui.Folder, "selected.pdf");
 		ui.Dialogs.Answers.Enqueue(pdf);
 		Send(view, """{"type":"printSelection","kind":"PercentDamaged"}""");
-		System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-		while (!ui.Dialogs.Opened.Contains(pdf) && clock.ElapsedMilliseconds < 20000)
-		{
-			ui.Pump();
-			await Task.Delay(50);
-		}
+		await Until(ui, () => ui.Dialogs.Opened.Contains(pdf), 20000);
 		Assert.Contains(pdf, ui.Dialogs.Opened);
 	}
 

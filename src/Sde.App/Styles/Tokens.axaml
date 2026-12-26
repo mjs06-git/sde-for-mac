@@ -317,11 +317,8 @@
       <SolidColorBrush x:Key="BgTableHeader" Color="{StaticResource BgTableHeaderColor}" /> <!-- a table's header row -->
       <!-- Older names, kept because code and views look them up by name -->
       <SolidColorBrush x:Key="WindowBg" Color="{StaticResource BgAppColor}" />
-      <SolidColorBrush x:Key="SidebarBg" Color="{StaticResource BgSidebarColor}" />
       <SolidColorBrush x:Key="CardBg" Color="{StaticResource BgSurfaceColor}" />
-      <SolidColorBrush x:Key="CardBorder" Color="{StaticResource BorderDefaultColor}" />
       <SolidColorBrush x:Key="SubtleBg" Color="{StaticResource BgSubtleColor}" />
-      <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextTertiaryColor}" />
       <SolidColorBrush x:Key="SelectedRow" Color="{StaticResource AccentSoftColor}" />
       <SolidColorBrush x:Key="StatusSubstantialFg" Color="{StaticResource DangerFgColor}" />
       <SolidColorBrush x:Key="StatusSubstantialBg" Color="{StaticResource DangerBgColor}" />
@@ -386,8 +383,7 @@
         <GradientStop Offset="0.75" Color="{StaticResource AccentSoftHoverColor}" />
         <GradientStop Offset="1" Color="{StaticResource AccentSoftHoverColor}" />
       </LinearGradientBrush>
-      <!-- Mac surfaces with no WCAG text pair: the selected source-list row and a segmented control's track -->
-      <SolidColorBrush x:Key="SidebarSelection" Color="#D5DEE9" />
+      <!-- Mac surfaces with no WCAG text pair: a segmented control's track -->
       <SolidColorBrush x:Key="SegmentedTrack" Color="#E3E9F0" />
       <SolidColorBrush x:Key="ControlFill" Color="#FFFFFF" />
       <!-- Fluent's resource keys, pointed at the tokens -->
@@ -877,11 +873,8 @@
       <SolidColorBrush x:Key="BgTableHeader" Color="{StaticResource BgTableHeaderColor}" /> <!-- a table's header row -->
       <!-- Older names, kept because code and views look them up by name -->
       <SolidColorBrush x:Key="WindowBg" Color="{StaticResource BgAppColor}" />
-      <SolidColorBrush x:Key="SidebarBg" Color="{StaticResource BgSidebarColor}" />
       <SolidColorBrush x:Key="CardBg" Color="{StaticResource BgSurfaceColor}" />
-      <SolidColorBrush x:Key="CardBorder" Color="{StaticResource BorderDefaultColor}" />
       <SolidColorBrush x:Key="SubtleBg" Color="{StaticResource BgSubtleColor}" />
-      <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextTertiaryColor}" />
       <SolidColorBrush x:Key="SelectedRow" Color="{StaticResource AccentSoftColor}" />
       <SolidColorBrush x:Key="StatusSubstantialFg" Color="{StaticResource DangerFgColor}" />
       <SolidColorBrush x:Key="StatusSubstantialBg" Color="{StaticResource DangerBgColor}" />
@@ -939,7 +932,6 @@
         <GradientStop Offset="0.75" Color="{StaticResource AccentSoftHoverColor}" />
         <GradientStop Offset="1" Color="{StaticResource AccentSoftHoverColor}" />
       </LinearGradientBrush>
-      <SolidColorBrush x:Key="SidebarSelection" Color="#2A3F58" />
       <SolidColorBrush x:Key="SegmentedTrack" Color="#1E2F44" />
       <SolidColorBrush x:Key="ControlFill" Color="#55667D" />
       <!-- Fluent's resource keys, pointed at the tokens -->

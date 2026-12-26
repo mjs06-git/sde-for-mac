@@ -143,7 +143,6 @@ public sealed partial class MapCanvas : Panel, IDisposable
 		set
 		{
 			_basemap = value ?? Basemaps.None;
-			_tiles?.ResetFailures();
 			ShowBasemap();
 		}
 	}

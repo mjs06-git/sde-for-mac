@@ -43,8 +43,6 @@
       <SolidColorBrush x:Key="TextOnFrameTertiary" Color="{StaticResource TextOnFrameTertiaryColor}" />
       <SolidColorBrush x:Key="TextOnHeroSecondary" Color="{StaticResource TextOnHeroSecondaryColor}" />
       <SolidColorBrush x:Key="BorderCard" Color="{StaticResource BorderCardColor}" />
-      <SolidColorBrush x:Key="CardBorder" Color="{StaticResource BorderDefaultColor}" />
-      <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextTertiaryColor}" />
       <SolidColorBrush x:Key="ButtonBorderBrush" Color="{StaticResource BorderStrongColor}" />
       <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="{StaticResource BorderStrongHoverColor}" />
       <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="{StaticResource BorderStrongHoverColor}" />
@@ -143,8 +141,6 @@
       <SolidColorBrush x:Key="TextOnFrameTertiary" Color="{StaticResource TextOnFrameTertiaryColor}" />
       <SolidColorBrush x:Key="TextOnHeroSecondary" Color="{StaticResource TextOnHeroSecondaryColor}" />
       <SolidColorBrush x:Key="BorderCard" Color="{StaticResource BorderCardColor}" />
-      <SolidColorBrush x:Key="CardBorder" Color="{StaticResource BorderDefaultColor}" />
-      <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextTertiaryColor}" />
       <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="{StaticResource BorderDefaultColor}" />
       <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="{StaticResource BorderDefaultColor}" />
       <SolidColorBrush x:Key="RepeatButtonBorderBrushDisabled" Color="{StaticResource BorderDefaultColor}" />

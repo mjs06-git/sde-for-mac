@@ -107,12 +107,6 @@ public sealed partial class WebMapSheetViewModel : SheetViewModel
 	public string SummaryLabel => EventLabel == null ? "Show a summary beside the map" : $"Show the {EventLabel} summary beside the map";
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
-	[ObservableProperty]
 	public partial bool IsBusy { get; set; }
 
 	public override bool CanCancel => !IsBusy;

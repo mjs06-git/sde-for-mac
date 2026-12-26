@@ -61,12 +61,6 @@ public sealed partial class NewLayerSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial int KindIndex { get; set; } = 2;
 
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	public GeometryKind Kind => KindIndex switch
 	{
 		0 => GeometryKind.Point,

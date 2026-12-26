@@ -35,13 +35,6 @@ public sealed partial class TagSheetViewModel : SheetViewModel
 
 	public List<TagColourChoice> Colours { get; } = TagColourChoice.All(TagColours.Default);
 
-	/// <summary>Why the name can't be used, or null.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; private set; }
-
-	public bool HasProblem => Problem != null;
-
 	[RelayCommand]
 	private void ChooseColour(TagColourChoice choice)
 	{

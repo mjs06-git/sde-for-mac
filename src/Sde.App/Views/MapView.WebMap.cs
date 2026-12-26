@@ -57,20 +57,10 @@ public partial class MapView
 		WebMap.MessageReceived += OnWebMessage;
 		WebMap.LoadFailed += why => FallBackToClassic(why);
 		AttachedToVisualTree += OnMapAttachedToVisualTree;
-		if (BookmarksButton.Flyout is FlyoutBase bf)
+		foreach (Button button in new Button[] { BookmarksButton, ZonesButton, MoreButton })
 		{
-			bf.Opened += OnToolbarFlyoutOpened;
-			bf.Closed += OnToolbarFlyoutClosed;
-		}
-		if (ZonesButton.Flyout is FlyoutBase zf)
-		{
-			zf.Opened += OnToolbarFlyoutOpened;
-			zf.Closed += OnToolbarFlyoutClosed;
-		}
-		if (MoreButton.Flyout is FlyoutBase mf)
-		{
-			mf.Opened += OnToolbarFlyoutOpened;
-			mf.Closed += OnToolbarFlyoutClosed;
+			button.Flyout.Opened += OnToolbarFlyoutOpened;
+			button.Flyout.Closed += OnToolbarFlyoutClosed;
 		}
 	}
 
@@ -550,23 +540,12 @@ public partial class MapView
 
 	private bool RastersChanged(List<MapRasterOverlay> rasters)
 	{
-		if (rasters.Count == _lastRasterRefs.Count)
+		List<(string Key, byte[] Png)> refs = rasters.Select(r => (r.Key, r.Png)).ToList();
+		if (refs.SequenceEqual(_lastRasterRefs))
 		{
-			bool same = true;
-			for (int i = 0; i < rasters.Count; i++)
-			{
-				if (rasters[i].Key != _lastRasterRefs[i].Key || !ReferenceEquals(rasters[i].Png, _lastRasterRefs[i].Png))
-				{
-					same = false;
-					break;
-				}
-			}
-			if (same)
-			{
-				return false;
-			}
+			return false;
 		}
-		_lastRasterRefs = rasters.Select(r => (r.Key, r.Png)).ToList();
+		_lastRasterRefs = refs;
 		return true;
 	}
 
