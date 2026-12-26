@@ -171,6 +171,19 @@ public class ShapefileTests
 		Assert.Equal(codePage, ShapefileFormat.EncodingFromCpg(temp.Path("x.cpg")).CodePage);
 	}
 
+	[Theory]
+	[InlineData("ISO-8859-10")]
+	[InlineData("8859-0")]
+	[InlineData("ISO-8859-999999999")]
+	[InlineData("999")]
+	[InlineData("no such encoding")]
+	public void CpgNames_NoEncodingHas_AreNull(string text)
+	{
+		using TempFolder temp = new TempFolder();
+		File.WriteAllText(temp.Path("x.cpg"), text);
+		Assert.Null(ShapefileFormat.EncodingFromCpg(temp.Path("x.cpg")));
+	}
+
 	[Fact]
 	public void MissingPrj_StatePlaneCoordinates_AreRefused()
 	{

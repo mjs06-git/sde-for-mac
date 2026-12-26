@@ -11,6 +11,10 @@ says so.
 - Match imported records by address on a street whose name starts with a unit word, such as Space Center Blvd, Lot St
   or No Name Rd. These structures could not be matched before
   ([#168](https://github.com/mjs06-git/sde-for-mac/pull/168)).
+- Read more files without an error: Shapefiles and .dbf files that name an unknown encoding, GeoPackages with one bad
+  shape, case files with several additional adjustments and high-water marks with a blank ID. Archiving an event never
+  deletes an earlier archive's map layers, and the agenda no longer lists an appeal set back to Pending as decided
+  ([#177](https://github.com/mjs06-git/sde-for-mac/pull/177)).
 - Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
   ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
 - Add a GeoPackage's tables as map layers all together or not at all when one of them is empty, and show every table

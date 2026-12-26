@@ -71,7 +71,8 @@ public static class CaseInput
 			int z = 1;
 			foreach (JArray e in extras.Cast<JArray>())
 			{
-				AdditionalAdjustmentRecord row = file.AdditionalAdjustments.First(x => x.zOrder == z++);
+				AdditionalAdjustmentRecord row = file.AdditionalAdjustments.First(x => x.zOrder == z);
+				z++;
 				row.AdjustmentName = e[0].Value<string>();
 				row.Quantity = e[1].Value<decimal?>();
 				row.UnitCost = e[2].Value<decimal?>();

@@ -169,4 +169,15 @@ public class LegacySde2ImportTests
 		using TempDatabase t = new TempDatabase();
 		Assert.Throws<FileNotFoundException>(() => LegacySde2Import.Read(t.Folder, t.Store.Reference));
 	}
+
+	[Fact]
+	public void Read_ThatFails_LeavesNoStagingFolder()
+	{
+		using TempDatabase t = new TempDatabase();
+		string folder = WriteSde2Export(t.Folder);
+		File.WriteAllText(Path.Combine(folder, "SummaryData.xml"), "<NewDataSet><Properties>");
+		string staging = Path.Combine(t.Folder, LegacySde2Import.StagingPrefix + "test");
+		Assert.Throws<InvalidOperationException>(() => LegacySde2Import.Read(folder, t.Store.Reference, staging));
+		Assert.False(Directory.Exists(staging));
+	}
 }

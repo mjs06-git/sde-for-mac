@@ -119,7 +119,8 @@ public static class ValueCopy
 				{
 					return (text, l.ToString(CultureInfo.InvariantCulture), null);
 				}
-				if (raw is double d)
+				// A double can hold what a decimal can't: NaN, or a raster's -1.8e308 for no data.
+				if (raw is double d && Math.Abs(d) < 7.9e28)
 				{
 					return (text, ((decimal)d).ToString(CultureInfo.InvariantCulture), null);
 				}
