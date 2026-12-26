@@ -231,29 +231,19 @@ public class UpdateDownloaderTests : IDisposable
 	[Fact]
 	public async Task SentToAnotherHost_IsRefused()
 	{
-		UpdateDownloader downloader = Make(Sums(), zipAnswer: (_, _) =>
-			Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-			{
-				Content = new ByteArrayContent(_zip),
-				RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://evil.example/asset"),
-			}));
-		Assert.Equal(UpdateDownloadOutcome.Failed, (await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None)).Outcome);
-
-		UpdateDownloader plain = Make(Sums(), zipAnswer: (_, _) =>
-			Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-			{
-				Content = new ByteArrayContent(_zip),
-				RequestMessage = new HttpRequestMessage(HttpMethod.Get, "http://release-assets.githubusercontent.com/asset"),
-			}));
-		Assert.Equal(UpdateDownloadOutcome.Failed, (await plain.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None)).Outcome);
-
-		UpdateDownloader good = Make(Sums(), zipAnswer: (_, _) =>
-			Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-			{
-				Content = new ByteArrayContent(_zip),
-				RequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://release-assets.githubusercontent.com/asset?sig=x"),
-			}));
-		Assert.Equal(UpdateDownloadOutcome.Verified, (await good.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None)).Outcome);
+		async Task Check(string sentTo, UpdateDownloadOutcome expected)
+		{
+			UpdateDownloader downloader = Make(Sums(), zipAnswer: (_, _) =>
+				Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+				{
+					Content = new ByteArrayContent(_zip),
+					RequestMessage = new HttpRequestMessage(HttpMethod.Get, sentTo),
+				}));
+			Assert.Equal(expected, (await downloader.DownloadAsync(Release(), _folder, Architecture.Arm64, null, CancellationToken.None)).Outcome);
+		}
+		await Check("https://evil.example/asset", UpdateDownloadOutcome.Failed);
+		await Check("http://release-assets.githubusercontent.com/asset", UpdateDownloadOutcome.Failed);
+		await Check("https://release-assets.githubusercontent.com/asset?sig=x", UpdateDownloadOutcome.Verified);
 	}
 
 	[Fact]

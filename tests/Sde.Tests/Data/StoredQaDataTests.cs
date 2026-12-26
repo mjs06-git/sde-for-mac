@@ -55,14 +55,10 @@ public class StoredQaDataTests
 	public void OpeningAV3Database_AddsTheNewTables()
 	{
 		using TempDatabase t = new TempDatabase();
-		SampleCases.RanchFlood(t.Store);
+		MigrationTests.MakeOlder(t, "3");
 		using (SqliteConnection c = t.Database.Connect())
 		{
-			c.Execute(DropNewTables + """
-				DROP INDEX IX_PropertyTag_Tag; DROP TABLE PropertyTag; DROP TABLE Tag;
-				UPDATE SchemaInfo SET Value = '3' WHERE Key = 'MacSchemaVersion';
-				UPDATE SchemaInfo SET Value = 'v3.0 schema' WHERE Key = 'MacSchemaHash';
-				""");
+			c.Execute(DropNewTables);
 		}
 		SqliteConnection.ClearAllPools();
 		Assert.True(SdeDatabase.NeedsUpgrade(t.Database.FilePath));

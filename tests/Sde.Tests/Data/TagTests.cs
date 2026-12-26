@@ -22,15 +22,10 @@ public class TagTests
 		using TempDatabase t = new TempDatabase();
 		AssessmentFile f = SampleCases.RanchFlood(t.Store);
 		t.Store.AddReviewComment(f.Assessment.AssessmentID, "Check the depth");
+		MigrationTests.MakeOlder(t, "3");
 		string data;
 		using (SqliteConnection c = t.Database.Connect())
 		{
-			// What v3.0 left: MacSchemaVersion 3, its own Schema.sql, no tag tables.
-			c.Execute("""
-				DROP INDEX IX_PropertyTag_Tag; DROP TABLE PropertyTag; DROP TABLE Tag;
-				UPDATE SchemaInfo SET Value = '3' WHERE Key = 'MacSchemaVersion';
-				UPDATE SchemaInfo SET Value = 'v3.0 schema' WHERE Key = 'MacSchemaHash';
-				""");
 			data = string.Join("|", c.Query<string>("SELECT PropertyID || OwnerLastName FROM Property")) + string.Join("|", c.Query<string>("SELECT Body FROM ReviewComment"));
 		}
 		SqliteConnection.ClearAllPools();
