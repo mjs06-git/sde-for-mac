@@ -286,38 +286,34 @@ public class MapDashboardUiTests
 	{
 		using UiSession ui = new UiSession();
 		string folder = Path.Combine(ui.Folder, "tiles");
-		byte[] png;
-		using (SkiaSharp.SKBitmap bmp = new SkiaSharp.SKBitmap(8, 8))
-		{
-			bmp.Erase(SkiaSharp.SKColors.SteelBlue);
-			using SkiaSharp.SKData data = SkiaSharp.SKImage.FromBitmap(bmp).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-			png = data.ToArray();
-		}
+		byte[] tile = { 1, 2, 3 };
+		CancellationToken cancel = TestContext.Current.CancellationToken;
 		Basemap basemap = new Basemap("test", "Test", "https://tiles.example/{z}/{x}/{y}.png", "Test", 5);
 		int downloads = 0;
 		TileCache first = new TileCache(folder, (url, ct) =>
 		{
 			downloads++;
 			Assert.Equal("https://tiles.example/3/2/1.png", url);
-			return Task.FromResult(png);
+			return Task.FromResult(tile);
 		});
-		Assert.Null(first.TryGet(basemap, 3, 2, 1));
-		Assert.NotNull(await Wait(ui, () => first.TryGet(basemap, 3, 2, 1)));
+		Assert.Equal(tile, (await first.FetchAsync(basemap, 3, 2, 1, 1, cancel)).Bytes);
+		Assert.Equal(tile, (await first.FetchAsync(basemap, 3, 2, 1, 1, cancel)).Bytes);
 		Assert.Equal(1, downloads);
 
 		// A new cache (as after restarting the app) finds the tile on disk and never calls the downloader.
 		TileCache second = new TileCache(folder, (url, ct) => throw new HttpRequestException("offline"));
-		Assert.Null(second.TryGet(basemap, 3, 2, 1));
-		Assert.NotNull(await Wait(ui, () => second.TryGet(basemap, 3, 2, 1)));
-		Assert.Equal(0, second.FailureCount);
-
-		// A tile that was never saved fails quietly and says so once.
 		List<string> reasons = new();
 		second.DownloadFailed += reasons.Add;
-		second.TryGet(basemap, 3, 0, 0);
+		TileFetch kept = await second.FetchAsync(basemap, 3, 2, 1, 1, cancel);
+		Assert.Equal(tile, kept.Bytes);
+		Assert.Null(kept.Problem);
+
+		// A tile that was never saved fails quietly and says so once.
+		TileFetch missing = await second.FetchAsync(basemap, 3, 0, 0, 1, cancel);
+		Assert.Null(missing.Bytes);
+		second.ReportProblem(missing.Problem);
 		await Wait(ui, () => reasons.Count > 0 ? new object() : null);
 		Assert.Single(reasons);
-		Assert.Equal(1, second.FailureCount);
 	}
 
 	[AvaloniaFact]
@@ -410,11 +406,8 @@ public class MapDashboardUiTests
 		TileServer server = new TileServer(status);
 		using HttpClient client = TileCache.CreateClient(server);
 		TileCache cache = new TileCache(Path.Combine(ui.Folder, "tiles"), (url, ct) => TileCache.DownloadAsync(client, url, ct));
-		List<string> reasons = new();
-		cache.DownloadFailed += reasons.Add;
-		cache.TryGet(basemap, 3, 2, 1);
-		await Wait(ui, () => reasons.Count > 0 ? new object() : null);
-		Assert.Equal(expected, Assert.Single(reasons));
+		CancellationToken cancel = TestContext.Current.CancellationToken;
+		Assert.Equal(new TileFetch(null, expected), await cache.FetchAsync(basemap, 3, 2, 1, 1, cancel));
 
 		// The tile server is told which version of SDE is asking.
 		string version = typeof(TileCache).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
@@ -423,11 +416,7 @@ public class MapDashboardUiTests
 
 		// No answer at all is still a connection problem.
 		TileCache offline = new TileCache(Path.Combine(ui.Folder, "offline"), (url, ct) => throw new HttpRequestException("No route to host"));
-		List<string> offlineReasons = new();
-		offline.DownloadFailed += offlineReasons.Add;
-		offline.TryGet(basemap, 3, 2, 1);
-		await Wait(ui, () => offlineReasons.Count > 0 ? new object() : null);
-		Assert.Equal("The map service didn't answer. Check the internet connection.", Assert.Single(offlineReasons));
+		Assert.Equal("The map service didn't answer. Check the internet connection.", (await offline.FetchAsync(basemap, 3, 2, 1, 1, cancel)).Problem);
 	}
 
 	private static async Task<T> Wait<T>(UiSession ui, Func<T> get) where T : class
