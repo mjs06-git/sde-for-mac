@@ -153,7 +153,7 @@ public class RouteOrderTests
 		{
 			stops.Add(new RouteStop(Guid.NewGuid(), null, null, "N" + i));
 		}
-		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Split(stops, groups);
+		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Cut(RouteOrder.Plan(stops), groups);
 		Assert.Equal(groups, split.Count);
 		Assert.Equal(stops.Select(s => s.Id).Order(), split.SelectMany(g => g).Select(s => s.Id).Order());
 		Assert.True(split.Max(g => g.Count) - split.Min(g => g.Count) <= 1);
@@ -170,11 +170,11 @@ public class RouteOrderTests
 			stops.Add(Grid("L" + i, i % 3, i / 3));
 			stops.Add(Grid("R" + i, 1000 + i % 3, i / 3));
 		}
-		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Split(stops, 2);
+		IReadOnlyList<IReadOnlyList<RouteStop>> split = RouteOrder.Cut(RouteOrder.Plan(stops), 2);
 		Assert.All(split, g => Assert.Single(g.Select(s => s.Address[0]).Distinct()));
 		Assert.Equal(string.Join("|", split.Select(g => string.Join(",", g.Select(s => s.Address)))),
-			string.Join("|", RouteOrder.Split(stops, 2).Select(g => string.Join(",", g.Select(s => s.Address)))));
-		Assert.Throws<ArgumentOutOfRangeException>(() => RouteOrder.Split(stops, 0));
+			string.Join("|", RouteOrder.Cut(RouteOrder.Plan(stops), 2).Select(g => string.Join(",", g.Select(s => s.Address)))));
+		Assert.Throws<ArgumentOutOfRangeException>(() => RouteOrder.Cut(RouteOrder.Plan(stops), 0));
 	}
 
 	[Fact]

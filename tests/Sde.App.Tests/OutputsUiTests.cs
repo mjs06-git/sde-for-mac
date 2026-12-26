@@ -253,9 +253,9 @@ public class OutputsUiTests
 		copy.Assessment.CostOfRepairsID = LookupIds.RepairContractorEstimate;
 		copy.Assessment.ContractorEstimate = 41000m;
 		ui.Store.Calculator.Recalculate(copy);
-		Assert.Equal(copy.Assessment.PercentDamage, bid.WhatIf.Percent);
+		Assert.Equal(copy.Assessment.PercentDamage, bid.WhatIf.PercentDamage);
 		Assert.Equal(copy.Assessment.DamageMessage, bid.WhatIf.DamageMessage);
-		Assert.NotEqual(ranch.Assessment.PercentDamage, bid.WhatIf.Percent);
+		Assert.NotEqual(ranch.Assessment.PercentDamage, bid.WhatIf.PercentDamage);
 		Assert.Equal(ranch.Assessment.PercentDamage, ui.Store.LoadAssessment(id).Assessment.PercentDamage);
 		ui.Pump();
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
@@ -272,7 +272,7 @@ public class OutputsUiTests
 		AssessmentFile used = ui.Store.LoadAssessment(id);
 		Assert.Equal(LookupIds.RepairContractorEstimate, used.Assessment.CostOfRepairsID);
 		Assert.Equal(41000m, used.Assessment.ContractorEstimate);
-		Assert.Equal(bid.WhatIf.Percent, used.Assessment.PercentDamage);
+		Assert.Equal(bid.WhatIf.PercentDamage, used.Assessment.PercentDamage);
 		Assert.Equal(AssessmentStatus.Appeal, ui.Store.GetStatus(id).Value);
 		Assert.Contains(ui.Store.GetHistory(id), h => h.Label == "Repair cost from contractor bid: Sample Builders, $41,000.00");
 		Assert.Contains(ui.Store.GetHistory(id), h => h.Label == "Reopened: Owner's contractor bid accepted on appeal");

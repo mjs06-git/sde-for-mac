@@ -135,7 +135,6 @@ public static class SdeExchangeFolder
 			{
 				string name = Path.GetFileName(dir);
 				if (name.Length > 4 && name.StartsWith("sde_", StringComparison.OrdinalIgnoreCase)
-					&& AllAsciiDigits(name.AsSpan(4))
 					&& int.TryParse(name.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n > max)
 				{
 					max = n;
@@ -143,18 +142,6 @@ public static class SdeExchangeFolder
 			}
 		}
 		return "SDE_" + (max + 1);
-	}
-
-	private static bool AllAsciiDigits(ReadOnlySpan<char> span)
-	{
-		for (int i = 0; i < span.Length; i++)
-		{
-			if (!char.IsAsciiDigit(span[i]))
-			{
-				return false;
-			}
-		}
-		return span.Length > 0;
 	}
 
 	private static void ApplyScales(SdeDataset d)

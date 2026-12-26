@@ -100,20 +100,11 @@ public sealed class DepthProposal
 	/// <summary>The depth above the lowest floor for Assessment.DepthOfFloodAboveFFE: flood elevation minus the structure's FirstFloorElevation. Negative when the water stayed below the floor.</summary>
 	public decimal? DepthAboveLowestFloorFt { get; init; }
 
-	/// <summary>The depth above the ground (flood elevation minus the ground elevation given), for information; SDE has no field for it.</summary>
-	public decimal? DepthAboveGroundFt { get; init; }
-
-	/// <summary>The marks and the structure use different datums and there was no offset to convert with, so nothing is proposed.</summary>
-	public bool DatumMismatch { get; init; }
-
-	/// <summary>The event's datum offset that was added to the estimate, when one was needed and given.</summary>
-	public decimal? OffsetAppliedFt { get; init; }
-
 	/// <summary>Plain-English notes for the confirm sheet (conversions, warnings).</summary>
 	public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 
 	/// <summary>True when there is something to fill in.</summary>
-	public bool CanApply => FloodElevationFt != null && !DatumMismatch;
+	public bool CanApply => FloodElevationFt != null;
 
 	/// <summary>The proposed values as field changes (FieldCatalog keys), ready for <see cref="FieldInput.Apply"/>.</summary>
 	public IReadOnlyList<FieldInputChange> Changes
@@ -362,10 +353,9 @@ public static class HighWaterMarks
 	/// and the depth above the lowest floor when the structure's FirstFloorElevation is known (0 counts as not entered,
 	/// as in FEMA's lists). When the marks and the structure name different datums, the event's
 	/// <paramref name="datumOffsetFt"/> (added to the marks' elevations) converts the estimate; without one nothing is
-	/// proposed. <paramref name="groundElevationFt"/>, when known (an elevation certificate's lowest adjacent grade),
-	/// gives the depth above the ground for information. Values are rounded to 0.1 ft.
+	/// proposed. Values are rounded to 0.1 ft.
 	/// </summary>
-	public static DepthProposal Propose(WaterSurfaceEstimate estimate, PropertyRecord structure, decimal? datumOffsetFt = null, decimal? groundElevationFt = null)
+	public static DepthProposal Propose(WaterSurfaceEstimate estimate, PropertyRecord structure, decimal? datumOffsetFt = null)
 	{
 		List<string> notes = new List<string>();
 		if (estimate?.ElevationFt is not decimal wse)
@@ -374,7 +364,6 @@ public static class HighWaterMarks
 			return new DepthProposal { Notes = notes };
 		}
 		string structureDatum = structure?.Datum;
-		decimal? offsetApplied = null;
 		if (VerticalDatums.Differ(estimate.DatumName, structureDatum))
 		{
 			string from = VerticalDatums.Describe(estimate.DatumName);
@@ -382,10 +371,9 @@ public static class HighWaterMarks
 			if (datumOffsetFt is not decimal offset)
 			{
 				notes.Add($"The marks are in {from} but this structure's elevations are in {to}. Enter the event's datum offset, then try again.");
-				return new DepthProposal { DatumMismatch = true, Notes = notes };
+				return new DepthProposal { Notes = notes };
 			}
 			wse += offset;
-			offsetApplied = offset;
 			notes.Add($"Converted from {from} to {to} with the event's offset of {Signed(offset)} ft.");
 		}
 		else if (estimate.Datum == VerticalDatum.Unknown)
@@ -413,7 +401,6 @@ public static class HighWaterMarks
 		{
 			notes.Add("The elevation of the lowest floor isn't entered, so there's no depth above it.");
 		}
-		decimal? aboveGround = groundElevationFt is decimal g ? Round(wse - g) : null;
 		if (estimate.Confidence == EstimateConfidence.Low)
 		{
 			notes.Add("Low confidence: check the marks before using this.");
@@ -422,8 +409,6 @@ public static class HighWaterMarks
 		{
 			FloodElevationFt = flood,
 			DepthAboveLowestFloorFt = aboveFloor,
-			DepthAboveGroundFt = aboveGround,
-			OffsetAppliedFt = offsetApplied,
 			Notes = notes,
 		};
 	}
@@ -441,10 +426,7 @@ public static class HighWaterMarks
 }
 
 /// <summary>One mark's leave-one-out result. <see cref="Estimate"/> and <see cref="Miss"/> are null when the other marks gave no estimate.</summary>
-public sealed record HighWaterMarkCheckRow(HighWaterMark Mark, decimal? Estimate, decimal? Miss, IReadOnlyList<UsedMark> Used, bool Disagrees)
-{
-	public bool CouldEstimate => Estimate != null;
-}
+public sealed record HighWaterMarkCheckRow(HighWaterMark Mark, decimal? Estimate, decimal? Miss, IReadOnlyList<UsedMark> Used, bool Disagrees);
 
 /// <summary>The result of <see cref="HighWaterMarks.Check"/>: every mark's row, how many could be checked and the mean absolute miss in feet (null when none could).</summary>
 public sealed record HighWaterMarkCheck(IReadOnlyList<HighWaterMarkCheckRow> Rows, int Checked, decimal? MeanAbsoluteMissFt);
