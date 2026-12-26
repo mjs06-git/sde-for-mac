@@ -155,9 +155,10 @@ public sealed partial class SdeStore
 				{
 					items.Add(Appeal(AgendaEntryKind.AppealReceived, received, "Appeal received: " + address, string.IsNullOrWhiteSpace(ap.Basis) ? null : ap.Basis.Trim()));
 				}
-				if (ap.DecidedOn is DateTime decided && InWindow(decided))
+				// An appeal set back to Pending keeps the date it was decided on.
+				if (ap.DecidedOn is DateTime decided && InWindow(decided) && (ap.Outcome ?? AppealOutcomes.Pending) != AppealOutcomes.Pending)
 				{
-					items.Add(Appeal(AgendaEntryKind.AppealDecision, decided, $"Appeal decided ({ap.Outcome ?? AppealOutcomes.Pending}): {address}", null));
+					items.Add(Appeal(AgendaEntryKind.AppealDecision, decided, $"Appeal decided ({ap.Outcome}): {address}", null));
 				}
 			}
 
