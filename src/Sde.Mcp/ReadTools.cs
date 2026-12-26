@@ -3,6 +3,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Geo;
 using Sde.Data;
 
 namespace Sde.Mcp;
@@ -71,7 +72,7 @@ public sealed partial class ReadTools(SdeMcpContext sde)
 
 		HashSet<Guid> located = wantCoordinates != null
 			? store.GetPropertyPositions()
-				.Where(p => p.Latitude is decimal lat && p.Longitude is decimal lon && (lat != 0m || lon != 0m))
+				.Where(p => GeoMath.IsPosition(p.Latitude, p.Longitude))
 				.Select(p => p.PropertyID).ToHashSet()
 			: null;
 		string q = (query ?? "").Trim();
