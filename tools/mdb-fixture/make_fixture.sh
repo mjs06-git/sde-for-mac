@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${JACKCESS_JARS:?set JACKCESS_JARS to the folder holding the three jars}"
-JJS="${JJS:-$(/usr/libexec/java_home -v 1.8 2>/dev/null)/bin/jjs}"
+JJS="${JJS:-$(/usr/libexec/java_home -v 1.8 2>/dev/null || true)/bin/jjs}"
 [ -x "$JJS" ] || JJS="/Library/Internet Plug-Ins/JavaAppletPlugin.plugin/Contents/Home/bin/jjs"
 OUT=tests/fixtures/sde-install
 rm -rf "$OUT"

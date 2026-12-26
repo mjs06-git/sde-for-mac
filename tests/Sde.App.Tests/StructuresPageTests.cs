@@ -306,9 +306,12 @@ public class StructuresPageTests
 
 		// Rename: a good name is saved as it is typed; a blank or taken one says why and isn't.
 		ManageTagRowViewModel row = sheet.Rows[0];
+		HashSet<string> spoken = new HashSet<string>();
+		row.PropertyChanged += (_, e) => spoken.Add(e.PropertyName);
 		row.Name = "Revisit soon";
 		Assert.Null(row.Problem);
 		Assert.Equal("Revisit soon", ui.Store.GetTags().Single(t => t.TagID == revisit.Id).Name);
+		Assert.Superset(new HashSet<string> { "NameLabel", "ColourLabel", "UpLabel", "DownLabel", "DeleteLabel" }, spoken);
 		row.Name = " ";
 		Assert.Equal("Give the tag a name.", row.Problem);
 		row.Name = "owner called";

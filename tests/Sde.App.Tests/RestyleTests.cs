@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Sde.App.Controls;
@@ -152,5 +153,36 @@ public class RestyleTests
 		panel.Arrange(new Rect(0, 0, 220, 10));
 		// Centres at 10, 60, 110, 160 and 210 (the track runs from 10 to 210).
 		Assert.Equal(new[] { 0.0, 50, 100, 150, 200 }, ticks.Select(t => t.Bounds.X));
+	}
+
+	[AvaloniaTheory]
+	[InlineData("")]
+	[InlineData("subtle")]
+	public void AButtonInAFrameFlyout_IsFilledUnderThePointer(string look)
+	{
+		using UiSession ui = new UiSession();
+		Button button = new Button { Content = "Add" };
+		if (look.Length > 0)
+		{
+			button.Classes.Add(look);
+		}
+		Border frame = new Border { Child = new FlyoutPresenter { Content = button } };
+		frame.Classes.Add("onFrame");
+		Window window = new Window { Content = frame, Width = 200, Height = 100 };
+		window.Show();
+		try
+		{
+			UiSession.PumpLayout();
+			ContentPresenter part = button.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+			Assert.True(Application.Current!.TryGetResource("BgHover", window.ActualThemeVariant, out object hover));
+			Assert.NotEqual(hover, part.Background);
+			((IPseudoClasses)button.Classes).Set(":pointerover", true);
+			UiSession.PumpLayout();
+			Assert.Equal(hover, part.Background);
+		}
+		finally
+		{
+			window.Close();
+		}
 	}
 }

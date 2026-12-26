@@ -89,6 +89,19 @@ public class AgendaTests
 	}
 
 	[Fact]
+	public void AnAppealSetBackToPending_IsNotListedAsDecided()
+	{
+		Sample s = new Sample();
+		using TempDatabase _ = s.Db;
+		AppealRecord appeal = s.Store.GetAppeal(s.Elsewhere.Assessment.AssessmentID);
+		appeal.Outcome = AppealOutcomes.Pending;
+		s.Store.SaveAppeal(appeal);
+		Assert.NotNull(s.Store.GetAppeal(s.Elsewhere.Assessment.AssessmentID).DecidedOn);
+		Assert.DoesNotContain(s.Store.GetAgenda(null, null), e => e.Kind == AgendaEntryKind.AppealDecision);
+		Assert.Single(s.Store.GetAgenda(null, null), e => e.Kind == AgendaEntryKind.AppealReceived);
+	}
+
+	[Fact]
 	public void FromAndTo_LimitTheDays_BothIncluded()
 	{
 		Sample s = new Sample();

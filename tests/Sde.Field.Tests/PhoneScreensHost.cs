@@ -42,8 +42,9 @@ public class PhoneScreensHost
 		server.Start(new FieldServerOptions { BindAddress = IPAddress.Loopback, TempFolder = Path.Combine(db.Folder, "phone-temp") });
 		try
 		{
-			File.WriteAllText(Path.Combine(folder, "server.json"), JsonSerializer.Serialize(new { baseAddress = server.BaseAddress.ToString(), token = server.Pairing.Current.Token }));
 			string done = Path.Combine(folder, "done");
+			File.Delete(done);   // left by an earlier run
+			File.WriteAllText(Path.Combine(folder, "server.json"), JsonSerializer.Serialize(new { baseAddress = server.BaseAddress.ToString(), token = server.Pairing.Current.Token }));
 			for (int i = 0; i < 1800 && !File.Exists(done); i++)
 			{
 				await Task.Delay(100);

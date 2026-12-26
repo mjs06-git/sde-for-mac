@@ -318,7 +318,7 @@ internal static class DbfReader
 			{
 				return Encoding.GetEncoding(codePage);
 			}
-			catch (ArgumentException)
+			catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
 			{
 			}
 		}

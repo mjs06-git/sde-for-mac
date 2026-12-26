@@ -1162,6 +1162,7 @@
       for (const id of activeTileOverlayKeys) {
         if (map.getLayer(id)) map.removeLayer(id);
         if (map.getSource(id)) map.removeSource(id);
+        scaleVisibility.delete(id);   // the layer comes back visible
       }
       activeTileOverlayKeys = [];
       syncTileOverlays();

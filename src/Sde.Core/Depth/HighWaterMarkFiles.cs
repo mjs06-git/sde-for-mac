@@ -86,7 +86,7 @@ public static class HighWaterMarkFiles
 			string Cell(int i) => i >= 0 && i < row.Count ? row[i]?.Trim() : null;
 			string where = "Row " + (r + 1).ToString(CultureInfo.InvariantCulture);
 			HighWaterMark mark = Make(where, Cell(lat), Cell(lon), Cell(elev), Cell(datum), Cell(quality),
-				Cell(id) ?? (r + 1).ToString(CultureInfo.InvariantCulture), Cell(label), Cell(kind), defaultDatum, result);
+				Cell(id) is { Length: > 0 } given ? given : (r + 1).ToString(CultureInfo.InvariantCulture), Cell(label), Cell(kind), defaultDatum, result);
 			if (mark != null)
 			{
 				result.Marks.Add(mark);

@@ -546,7 +546,7 @@ public sealed partial class ComplianceViewModel : ViewModelBase
 		{
 			try
 			{
-				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(r.Case.CaseID);
+				ComplianceCaseRecord fresh = _app.Store.GetComplianceCase(r.Case.CaseID) ?? throw new InvalidOperationException("That compliance case no longer exists.");
 				string was = fresh.Status;
 				fresh.Status = status;
 				_app.Store.SaveComplianceCase(fresh, batch);

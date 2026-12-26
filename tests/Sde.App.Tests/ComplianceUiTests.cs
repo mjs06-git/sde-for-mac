@@ -1,6 +1,8 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Dapper;
 using DocumentFormat.OpenXml.Packaging;
+using Microsoft.Data.Sqlite;
 using Sde.App.Controls;
 using Sde.App.ViewModels;
 using Sde.App.ViewModels.Shell;
@@ -80,6 +82,23 @@ public class ComplianceUiTests
 		page.ReopenSelectedCommand.Execute(null);
 		Assert.Equal(ComplianceStatuses.Open, ui.Store.GetComplianceCase(mill.CaseID).Status);
 		Assert.Equal(ComplianceStatuses.Closed, ui.Store.GetComplianceCase(ranch.CaseID).Status);
+	}
+
+	[AvaloniaFact]
+	public void ClosingACaseThatIsGone_SaysSo()
+	{
+		using UiSession ui = WithSamples();
+		(ComplianceCaseRecord ranch, ComplianceCaseRecord mill) = TwoCases(ui);
+		ComplianceViewModel page = ShowCompliance(ui);
+		page.SetSelection(page.Rows);
+		using (SqliteConnection c = ui.Store.Database.Connect())
+		{
+			c.Execute("DELETE FROM ComplianceCase WHERE CaseID = @id", new { id = ranch.CaseID.ToString("D") });
+		}
+		Assert.Null(ui.Store.GetComplianceCase(ranch.CaseID));
+		page.CloseSelectedCommand.Execute(null);
+		Assert.Contains("That compliance case no longer exists.", page.LastResult);
+		Assert.Equal(ComplianceStatuses.Closed, ui.Store.GetComplianceCase(mill.CaseID).Status);
 	}
 
 	[AvaloniaFact]

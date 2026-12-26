@@ -92,6 +92,19 @@ public class ValueCopyTests
 		Assert.Contains(ValueCopy.TargetFields, f => f.Key == "Property.NFIPCommunityName");
 	}
 
+	[Theory]
+	[InlineData(double.NaN)]
+	[InlineData(double.PositiveInfinity)]
+	[InlineData(-1.7976931348623157e308)]
+	[InlineData(1e30)]
+	public void ANumberNoFieldCanHold_IsAProblem(double value)
+	{
+		using TempDatabase db = new TempDatabase();
+		(string _, string input, string problem) = ValueCopy.Convert(value, FieldCatalog.Get("Property.BFE"), db.Store.Reference);
+		Assert.Null(input);
+		Assert.Contains("needs a number, not", problem);
+	}
+
 	[Fact]
 	public void TheValuesWork_ThroughFieldInput()
 	{

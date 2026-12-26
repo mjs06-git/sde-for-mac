@@ -536,9 +536,14 @@ public static class SourceImport
 			{
 				continue;
 			}
-			int hash = linkId.IndexOf('#');
-			string candidate = hash >= 0 ? linkId.Substring(0, hash) : linkId;
-			if (!bases.TryGetValue(candidate, out string baseId))
+			// The record's own ID can hold a '#' too, so the longest ID in the file that fits is the base.
+			string candidate = linkId;
+			string baseId;
+			while (!bases.TryGetValue(candidate, out baseId) && candidate.LastIndexOf('#') is >= 0 and int hash)
+			{
+				candidate = candidate.Substring(0, hash);
+			}
+			if (baseId == null)
 			{
 				continue;
 			}
