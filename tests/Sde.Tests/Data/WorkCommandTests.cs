@@ -263,4 +263,18 @@ public class WorkCommandTests : IDisposable
 
 	/// <summary>A second, smaller structure, so a run has one assessment to leave alone.</summary>
 	private static AssessmentFile TestCase(SdeStore store) => CaseInput.Add(store, Path.Combine(TestPaths.Root, "tests", "cases", "twostory-close.json"));
+
+	[Fact]
+	public void ACaseFile_CanHoldSeveralAdditionalAdjustments()
+	{
+		using TempDatabase t = new TempDatabase();
+		JObject json = JObject.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "tests", "cases", "ranch-flood.json")));
+		json["AdditionalAdjustments"] = JArray.Parse("""[["Shed", 1, 2500], ["Deck", 2, 300], ["Fence", 3, 40]]""");
+		string path = Path.Combine(t.Folder, "extras.json");
+		File.WriteAllText(path, json.ToString());
+
+		AssessmentFile file = t.Store.LoadAssessment(CaseInput.Add(t.Store, path).Assessment.AssessmentID);
+		Assert.Equal(new[] { ("Shed", 1m, 2500m), ("Deck", 2m, 300m), ("Fence", 3m, 40m) },
+			file.AdditionalAdjustments.Where(x => x.AdjustmentName != null).OrderBy(x => x.zOrder).Select(x => (x.AdjustmentName, x.Quantity.Value, x.UnitCost.Value)));
+	}
 }

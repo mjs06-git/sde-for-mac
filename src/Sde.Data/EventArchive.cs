@@ -79,6 +79,12 @@ public static class EventArchive
 		{
 			throw new IOException("There's already a file at " + path + ". Choose another name.");
 		}
+		string layers = path + ".layers.gpkg";
+		bool hasLayers = File.Exists(store.Database.LayersPath);
+		if (hasLayers && File.Exists(layers))
+		{
+			throw new IOException("There's already a file at " + layers + ". Choose another name.");
+		}
 		if (Directory.Exists(folder) && SharedFileReferences.DatabasePaths(folder).Any())
 		{
 			throw new IOException("Save the archive in its own folder. There's already a database in this folder.");
@@ -127,9 +133,8 @@ public static class EventArchive
 			int done = 0;
 			CopyFiles(photos, store.Database.AttachmentsFolder, attachmentsFolder);
 			CopyFiles(documents, store.Database.DocumentsFolder, documentsFolder);
-			if (File.Exists(store.Database.LayersPath))
+			if (hasLayers)
 			{
-				string layers = path + ".layers.gpkg";
 				created.Add(layers);
 				using SqliteConnection c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = store.Database.LayersPath, Pooling = false }.ToString());
 				c.Open();

@@ -219,30 +219,19 @@ public static class ShapefileFormat
 		{
 			key = key.Substring(2);
 		}
-		if (key.StartsWith("ISO8859", StringComparison.Ordinal) && int.TryParse(key.AsSpan(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part))
-		{
-			return Encoding.GetEncoding(28590 + part);
-		}
-		if (key.StartsWith("8859", StringComparison.Ordinal) && int.TryParse(key.AsSpan(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part2))
-		{
-			return Encoding.GetEncoding(28590 + part2);
-		}
-		if (int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out int codePage))
-		{
-			try
-			{
-				return Encoding.GetEncoding(codePage);
-			}
-			catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
-			{
-				return null;
-			}
-		}
 		try
 		{
-			return Encoding.GetEncoding(text);
+			if (key.StartsWith("ISO8859", StringComparison.Ordinal) && int.TryParse(key.AsSpan(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part))
+			{
+				return Encoding.GetEncoding(28590 + part);
+			}
+			if (key.StartsWith("8859", StringComparison.Ordinal) && int.TryParse(key.AsSpan(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out int part2))
+			{
+				return Encoding.GetEncoding(28590 + part2);
+			}
+			return int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out int codePage) ? Encoding.GetEncoding(codePage) : Encoding.GetEncoding(text);
 		}
-		catch (ArgumentException)
+		catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
 		{
 			return null;
 		}

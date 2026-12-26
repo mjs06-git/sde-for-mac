@@ -235,7 +235,7 @@ public sealed class LayerTools(SdeMcpContext sde)
 	/// </summary>
 	private static string Source(string source) =>
 		Uri.TryCreate(source, UriKind.Absolute, out Uri uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-			? uri.GetLeftPart(UriPartial.Path).Replace(uri.UserInfo + "@", "", StringComparison.Ordinal)
+			? uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)
 			: source;
 
 	private static LayerItem Item(string name, string kind, GeoPackageTableInfo table, string geometryType, bool visible, string source, string note) => new LayerItem(

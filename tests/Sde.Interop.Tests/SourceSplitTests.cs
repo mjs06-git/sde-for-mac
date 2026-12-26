@@ -135,6 +135,18 @@ public class SourceSplitTests
 		Assert.Equal(3, one.MissingSplitStructures.Count);
 	}
 
+	[Theory]
+	[InlineData("BLD#7")]
+	[InlineData("#7")]
+	public void ReImport_FewerBuildings_AreReported_WhenTheRecordIdHoldsANumberSign(string id)
+	{
+		using TempDatabase t = new TempDatabase();
+		SourceProfile p = CountProfile();
+		SourceImport.Import(t.Store, Preview(t.Store, Table(Row(id, "3")), p), "a.csv");
+		MissingSplitStructure missing = Assert.Single(Preview(t.Store, Table(Row(id, "2")), p).MissingSplitStructures);
+		Assert.Equal((id + "#3", id), (missing.RecordId, missing.BaseRecordId));
+	}
+
 	[Fact]
 	public void Cap_RefusesTooManyBuildings_WithAClearMessage_AndBadNumbersAreProblems()
 	{

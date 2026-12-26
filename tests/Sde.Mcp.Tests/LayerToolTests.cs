@@ -190,4 +190,15 @@ public sealed class LayerToolTests
 		Assert.Contains("west, south, east, north", await s.CallErrorAsync("query_layer", new { layer = "Parcels", bbox = new[] { -84.0, 39.0, -85.0, 40.0 } }));
 		Assert.Contains("tiles", await s.CallErrorAsync("query_layer", new { layer = "USGS Topo" }));
 	}
+
+	[Fact]
+	public async Task A_web_address_loses_its_user_name_but_keeps_an_at_sign_in_its_path()
+	{
+		await using McpSession s = await McpSession.StartAsync();
+		s.Store.SaveMapLayer(new MapLayerRecord { Name = "Lots", SourceKind = MapLayerKinds.ArcGisRest, Source = "https://gis.example.org:8443/rest/services/a@b/FeatureServer/0?token=SECRET123", SortOrder = 2 });
+		s.Store.SaveMapLayer(new MapLayerRecord { Name = "Zones", SourceKind = MapLayerKinds.ArcGisRest, Source = "https://pat:SECRET123@gis.example.org/rest/services/a%20b/FeatureServer/0", SortOrder = 1 });
+		JsonElement list = await s.CallOkAsync("list_layers");
+		Assert.Equal(new[] { "https://gis.example.org:8443/rest/services/a@b/FeatureServer/0", "https://gis.example.org/rest/services/a%20b/FeatureServer/0" },
+			list.List("layers").Select(l => l.Str("source")));
+	}
 }

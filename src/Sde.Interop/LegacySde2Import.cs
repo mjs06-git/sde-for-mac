@@ -94,7 +94,24 @@ public static class LegacySde2Import
 	private static readonly XmlSerializer PropertySerializer = new XmlSerializer(typeof(XmlPropertyData.NewDataSet));
 	private static readonly XmlSerializer AssessmentSerializer = new XmlSerializer(typeof(XmlAssessmentData.NewDataSet));
 
-	public static LegacyReadResult Read(string folder, ReferenceData reference)
+	public static LegacyReadResult Read(string folder, ReferenceData reference) =>
+		Read(folder, reference, Path.Combine(Path.GetTempPath(), StagingPrefix + Guid.NewGuid().ToString("N")));
+
+	/// <summary>Reads the export, putting the photos in <paramref name="stagingRoot"/>, which is removed again when reading fails.</summary>
+	internal static LegacyReadResult Read(string folder, ReferenceData reference, string stagingRoot)
+	{
+		try
+		{
+			return ReadInto(stagingRoot, folder, reference);
+		}
+		catch
+		{
+			new LegacyReadResult { PhotosFolder = Path.Combine(stagingRoot, "photos") }.Dispose();
+			throw;
+		}
+	}
+
+	private static LegacyReadResult ReadInto(string stagingRoot, string folder, ReferenceData reference)
 	{
 		string summaryPath = Path.Combine(folder, SdeExchangeFolder.LegacySummaryFileName);
 		if (!File.Exists(summaryPath))
@@ -102,7 +119,7 @@ public static class LegacySde2Import
 			throw new FileNotFoundException("This folder is not an SDE 2.x export (it has no SummaryData.xml).", summaryPath);
 		}
 
-		string staging = Path.Combine(Path.GetTempPath(), StagingPrefix + Guid.NewGuid().ToString("N"), "photos");
+		string staging = Path.Combine(stagingRoot, "photos");
 		Directory.CreateDirectory(staging);
 		LegacyReadResult result = new LegacyReadResult
 		{

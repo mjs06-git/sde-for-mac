@@ -119,7 +119,7 @@ public static class GeoPackageFormat
 		{
 			throw new GisException("The GeoPackage file couldn't be found.", path);
 		}
-		SqliteConnection c;
+		SqliteConnection c = null;
 		try
 		{
 			c = GeoPackageDb.Open(path, create: false, readOnly: true);
@@ -131,6 +131,7 @@ public static class GeoPackageFormat
 		}
 		catch (SqliteException ex)
 		{
+			c?.Dispose();
 			throw new GisException("This file isn't a GeoPackage SDE can read.", $"{path}: {ex.Message}", ex);
 		}
 		return c;
