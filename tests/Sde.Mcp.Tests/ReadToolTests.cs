@@ -1,8 +1,11 @@
+using System.ComponentModel;
+using System.Reflection;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Sde.Core;
 using Sde.Core.Assessments;
+using Sde.Core.Quality;
 using Sde.Core.Records;
 using Sde.Data;
 using Sde.Mcp;
@@ -142,6 +145,10 @@ public sealed class ReadToolTests
 		JsonElement missing = await s.CallOkAsync("find_structures", new { coordinates = "missing" });
 		Assert.Equal(4, missing.Int("total"));
 		Assert.All(missing.List("items"), i => Assert.False(i.GetProperty("hasCoordinates").GetBoolean()));
+		// A stored position outside the map counts as none, with the filter and without it.
+		s.Store.SaveProperty(new PropertyRecord { StructureTypeID = 1, StreetNumber = "300", StreetName = "Outside Road", Latitude = 120m, Longitude = -84m });
+		Assert.Equal(3, (await s.CallOkAsync("find_structures", new { coordinates = "has" })).Int("total"));
+		Assert.False(Assert.Single((await s.CallOkAsync("find_structures", new { query = "Outside" })).List("items")).GetProperty("hasCoordinates").GetBoolean());
 		// The structure with no assessment yet is listed without an assessment ID.
 		Assert.Contains(missing.List("items"), i => i.Str("assessmentId") == null && i.Str("result") == "No assessment");
 
@@ -323,5 +330,12 @@ public sealed class ReadToolTests
 			using DatabaseLease after = DatabaseLease.TryExclusive(s.Db.Database.LockPath);
 			Assert.NotNull(after);
 		}
+	}
+
+	[Fact]
+	public void Qa_check_describes_every_reason_a_check_did_not_run()
+	{
+		string description = typeof(QaNotCheckedItem).GetProperty(nameof(QaNotCheckedItem.Reason)).GetCustomAttribute<DescriptionAttribute>().Description;
+		Assert.All(Enum.GetNames<QaNotCheckedReason>(), name => Assert.Contains(name, description));
 	}
 }

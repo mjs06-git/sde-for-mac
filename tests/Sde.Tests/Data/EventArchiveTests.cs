@@ -313,6 +313,21 @@ public class EventArchiveTests
 	}
 
 	[Fact]
+	public void ALayersFileFromAnEarlierArchive_IsRefusedAndLeftAlone()
+	{
+		using Setup t = new Setup();
+		LayersStore.Open(t.Office.Database.LayersPath, t.Office.Database.DatabaseId).SetMetadata("label", "Test map");
+		string earlier = t.Target + ".layers.gpkg";
+		Directory.CreateDirectory(Path.GetDirectoryName(t.Target)!);
+		File.WriteAllText(earlier, "an earlier archive's layers");
+
+		IOException ex = Assert.Throws<IOException>(() => EventArchive.Write(t.Office.Store, t.Flood.EventID, t.Target));
+		Assert.Contains(earlier, ex.Message);
+		Assert.Equal("an earlier archive's layers", File.ReadAllText(earlier));
+		Assert.False(File.Exists(t.Target));
+	}
+
+	[Fact]
 	public void ArchiveOfAnEmptyEvent_Refuses_AndAnExistingFileIsNeverReplaced()
 	{
 		using Setup t = new Setup();

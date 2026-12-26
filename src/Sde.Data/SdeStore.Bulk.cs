@@ -515,7 +515,7 @@ public sealed partial class SdeStore
 			}
 			return FieldCatalog.Convert(text.Trim().Replace("$", "").Replace(",", ""), f.RecordProperty.PropertyType);
 		}
-		catch (FormatException)
+		catch (Exception ex) when (ex is FormatException or OverflowException)
 		{
 			return null;
 		}

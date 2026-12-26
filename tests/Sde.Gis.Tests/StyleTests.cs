@@ -52,6 +52,13 @@ public class StyleTests
 		Assert.Equal("#CCCCCC", style.SymbolFor("VE").Fill);
 		Assert.Equal(new[] { "A", "AE", "Other" }, style.Legend().Select(l => l.Label));
 
+		// Spaces around a value don't make another category, and a style saved with them still draws.
+		LayerStyle padded = LayerStyle.Categorized("ZONE", new object[] { "AE ", "AE", " X" });
+		Assert.Equal(new[] { "AE", "X" }, padded.Categories.Select(c => c.Value));
+		Assert.Equal(padded.Categories[0].Symbol, padded.SymbolFor("AE "));
+		padded.Categories[0].Value = "AE ";
+		Assert.Equal(padded.Categories[0].Symbol, padded.SymbolFor("AE "));
+
 		LayerStyle years = LayerStyle.Categorized(parcels, "year_built");
 		Assert.Equal("1951", years.Categories[0].Value);
 		Assert.Equal("(no value)", years.Categories[^1].Label);

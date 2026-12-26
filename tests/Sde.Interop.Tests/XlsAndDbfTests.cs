@@ -229,6 +229,18 @@ public class XlsAndDbfTests
 		Assert.Equal(viaDbf.Rows.Select(r => r.Values), viaShp.Rows.Select(r => r.Values));
 	}
 
+	[Theory]
+	[InlineData("CP895", null)]
+	[InlineData("999", null)]
+	[InlineData("GB2312", 936)]
+	[InlineData("TIS-620", 874)]
+	[InlineData("ANSI 1252", 1252)]
+	public void Cpg_ACodePageNumberNobodyHas_FallsBack(string cpg, int? codePage)
+	{
+		EnterpriseImport.ReadTable(Sheets("cyrillic.dbf"));   // registers the code pages
+		Assert.Equal(codePage, DbfReader.ParseCpg(cpg)?.CodePage);
+	}
+
 	[Fact]
 	public void Dbf_CodePageFromLanguageDriverByte()
 	{

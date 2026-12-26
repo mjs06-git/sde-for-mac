@@ -741,7 +741,7 @@ internal static class GeoPackageDb
 			{
 				try
 				{
-					g = GeoPackageGeometry.Read((byte[])r.GetValue(1));
+					g = GeoPackageGeometry.Read(r.GetValue(1) as byte[] ?? throw new FormatException("The geometry isn't stored as a blob."));
 					g = Reproject.ToWgs84InPlace(g, source);
 				}
 				catch (FormatException)
