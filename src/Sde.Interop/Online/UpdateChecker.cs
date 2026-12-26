@@ -76,9 +76,6 @@ public sealed class UpdateChecker
 	/// <summary>How long to wait for GitHub's answer.</summary>
 	public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
-	/// <summary>The User-Agent sent: the app's name and version and nothing else.</summary>
-	public string UserAgent => _userAgent;
-
 	/// <summary>
 	/// Asks GitHub for the latest release and compares it with <paramref name="runningVersion"/> (such as "3.5.0").
 	/// Never throws for a network or answer problem: those come back as <see cref="UpdateCheckOutcome.CouldNotCheck"/>.

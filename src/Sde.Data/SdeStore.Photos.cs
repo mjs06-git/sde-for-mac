@@ -120,10 +120,6 @@ public sealed partial class SdeStore
 	public PhotoInfoRecord GetPhotoInfo(string fileName) =>
 		Database.Read(c => TableMap<PhotoInfoRecord>.Get(c, new { FileName = Path.GetFileName(fileName ?? "") }));
 
-	/// <summary>The recorded details of an assessment's photos.</summary>
-	public List<PhotoInfoRecord> GetPhotoInfos(Guid assessmentId) =>
-		Database.Read(c => TableMap<PhotoInfoRecord>.Select(c, "AssessmentID = @assessmentId", new { assessmentId }).ToList());
-
 	/// <summary>
 	/// Attaches photos (already copied into the attachments folder) to their assessments in one transaction and one
 	/// batch of edit history, with their details. The first photo of an assessment that has none becomes its report

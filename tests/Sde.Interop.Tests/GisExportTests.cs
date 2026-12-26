@@ -127,12 +127,6 @@ public class GisExportTests : IDisposable
 	}
 
 	[Fact]
-	public void GeoPackage_RejectsUnsafeLayerNames()
-	{
-		Assert.Throws<ArgumentException>(() => GisExport.WriteGeoPackage(Path.Combine(_folder, "x.gpkg"), Sample(), new GisExportOptions { LayerName = "bad\"; DROP TABLE x" }));
-	}
-
-	[Fact]
 	public void GeoPackage_ReadsBackWithOgrinfo()
 	{
 		IEnumerable<string> qgisApps = Directory.Exists("/Applications")

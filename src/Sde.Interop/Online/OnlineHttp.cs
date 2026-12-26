@@ -35,7 +35,6 @@ internal static class OnlineHttp
 					$"The {serviceName} had a problem and couldn't answer (error {(int)response.StatusCode}). Try again in a few minutes.",
 					$"GET {url} returned {(int)response.StatusCode} {response.ReasonPhrase}: {Truncate(body)}")
 				{
-					StatusCode = (int)response.StatusCode,
 					Transient = OnlineRetry.IsTransientStatus((int)response.StatusCode),
 					RetryAfter = OnlineRetry.RetryAfter(response.Headers),
 				};

@@ -30,8 +30,8 @@ public sealed record FloodInfo(
 
 /// <summary>
 /// Looks up flood zone, BFE, FIRM panel and community for a point in FEMA's NFHL ArcGIS REST service
-/// (MapServer layers: flood hazard zones, FIRM panels, political jurisdictions). The layer numbers are properties
-/// because FEMA has renumbered them before; see docs/ONLINE-SERVICES.md for what to check.
+/// (MapServer layers: flood hazard zones, FIRM panels, political jurisdictions). FEMA has renumbered
+/// the layers before; see docs/ONLINE-SERVICES.md for what to check.
 /// </summary>
 public sealed class NfhlClient
 {
@@ -40,22 +40,14 @@ public sealed class NfhlClient
 
 	private readonly HttpClient _http;
 
-	public NfhlClient(HttpClient http) : this(http, "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer")
-	{
-	}
-
-	public NfhlClient(HttpClient http, string mapServerUrl)
-	{
-		_http = http;
-		BaseUrl = mapServerUrl;
-	}
+	public NfhlClient(HttpClient http) => _http = http;
 
 	/// <summary>The MapServer address, without a layer number or "/query".</summary>
-	public string BaseUrl { get; set; }
+	public const string BaseUrl = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer";
 
-	public int FloodZoneLayer { get; set; } = 28;
-	public int PanelLayer { get; set; } = 3;
-	public int CommunityLayer { get; set; } = 22;
+	public const int FloodZoneLayer = 28;
+	public const int PanelLayer = 3;
+	public const int CommunityLayer = 22;
 
 	/// <summary>How long to wait for each answer before giving up.</summary>
 	public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(20);
@@ -191,7 +183,7 @@ public sealed class NfhlClient
 	private async Task<List<JsonElement>> QueryAsync(int layer, double latitude, double longitude, CancellationToken ct)
 	{
 		string point = longitude.ToString("R", CultureInfo.InvariantCulture) + "," + latitude.ToString("R", CultureInfo.InvariantCulture);
-		string url = BaseUrl.TrimEnd('/') + "/" + layer.ToString(CultureInfo.InvariantCulture) + "/query"
+		string url = BaseUrl + "/" + layer.ToString(CultureInfo.InvariantCulture) + "/query"
 			+ "?geometry=" + Uri.EscapeDataString(point)
 			+ "&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json";
 		using JsonDocument doc = await OnlineHttp.GetJsonAsync(_http, url, "FEMA flood map service", Timeout, ct, MaxResponseBytes).ConfigureAwait(false);

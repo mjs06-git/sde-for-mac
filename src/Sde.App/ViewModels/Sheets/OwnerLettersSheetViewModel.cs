@@ -223,7 +223,6 @@ public sealed partial class OwnerLettersSheetViewModel : SheetViewModel
 			Address = AssessmentEditorViewModel.Address(l.File.Property, _app.Store.Reference, "No address"),
 			Kind = l.Kind,
 			AssessmentID = l.File.Assessment.AssessmentID,
-			PropertyID = l.File.Property.PropertyID,
 			Fields = LetterFields.For(l.File, _app.Store.Reference, new LetterContext
 			{
 				CommunityName = sender.CommunityName, OfficeName = sender.OfficeName, OfficeAddress = sender.OfficeAddress, OfficePhone = sender.OfficePhone,

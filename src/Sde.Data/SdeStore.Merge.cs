@@ -25,10 +25,6 @@ public sealed record MergeField(string Key, string Label, string KeptValue, stri
 /// </summary>
 public sealed class MergePreview
 {
-	public Guid KeepPropertyID { get; init; }
-
-	public Guid MergePropertyID { get; init; }
-
 	/// <summary>The kept structure's address, as Recently deleted and history show it.</summary>
 	public string KeepLabel { get; set; }
 
@@ -66,20 +62,13 @@ public sealed class MergePropertiesResult
 {
 	public string BatchId { get; init; }
 
-	public Guid KeepPropertyID { get; init; }
-
-	public Guid MergePropertyID { get; init; }
-
-	/// <summary>The removed structure's key in Recently deleted.</summary>
-	public string DeletedItemKey { get; init; }
-
 	public IReadOnlyList<MergeCount> Moved { get; init; }
 
 	public IReadOnlyList<MergeField> Filled { get; init; }
 }
 
 /// <summary>What undoing a merge did.</summary>
-public sealed record MergeUndoResult(string BatchId, Guid KeepPropertyID, Guid RestoredPropertyID, int AssessmentsMovedBack);
+public sealed record MergeUndoResult(string BatchId, int AssessmentsMovedBack);
 
 /// <summary>Thrown when a merge, or undoing one, is refused. Nothing has been changed.</summary>
 public sealed class MergeRefusedException : InvalidOperationException
@@ -287,9 +276,6 @@ public sealed partial class SdeStore
 			return new MergePropertiesResult
 			{
 				BatchId = ctx.BatchId,
-				KeepPropertyID = keepPropertyId,
-				MergePropertyID = mergePropertyId,
-				DeletedItemKey = StructureKey(mergePropertyId),
 				Moved = pv.Moving,
 				Filled = pv.Filled,
 			};
@@ -356,7 +342,7 @@ public sealed partial class SdeStore
 			}
 			MarkReverted(c, tx, batchId, ctx.BatchId);
 			TableMap<MacSettingRecord>.Delete(c, "Key = @Key", new { stored.Key }, tx);
-			return new MergeUndoResult(ctx.BatchId, keep, merge, undo.MovedAssessments.Count);
+			return new MergeUndoResult(ctx.BatchId, undo.MovedAssessments.Count);
 		});
 	}
 
@@ -391,7 +377,7 @@ public sealed partial class SdeStore
 
 	private MergePlan PlanMerge(IDbConnection c, IDbTransaction tx, Guid keepId, Guid mergeId)
 	{
-		MergePreview pv = new MergePreview { KeepPropertyID = keepId, MergePropertyID = mergeId };
+		MergePreview pv = new MergePreview();
 		MergePlan plan = new MergePlan { Preview = pv };
 		if (keepId == Guid.Empty || mergeId == Guid.Empty)
 		{

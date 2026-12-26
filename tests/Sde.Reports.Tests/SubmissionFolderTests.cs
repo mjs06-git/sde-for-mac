@@ -48,14 +48,14 @@ public class SubmissionFolderTests : IDisposable
 	[InlineData("-cmd", "'-cmd")]
 	[InlineData("@cmd", "'@cmd")]
 	[InlineData("\t123", "'\t123")]
-	[InlineData("\rcmd,\"x\"", "'\rcmd,\"x\"")]
+	[InlineData("\rcmd,\"x\"", "'\rcmd,\"x\"", "\"'\rcmd,\"\"x\"\"\"")]
 	[InlineData("-123.45", "-123.45")]
-	public void ResultsCsv_FormulaLeadsAreProtectedAndCsvRoundTrips(string value, string expected)
+	public void ResultsCsv_FormulaLeadsAreProtectedAndCsvRoundTrips(string value, string expected, string written = null)
 	{
 		StringBuilder line = new StringBuilder();
 		ResultsCsv.Line(line, new[] { value });
 		Assert.Equal(expected, Assert.Single(ParseCsv(line.ToString()))[0]);
-		Assert.Equal(ResultsCsv.Quote(value) + "\r\n", line.ToString());
+		Assert.Equal((written ?? expected) + "\r\n", line.ToString());
 	}
 
 	[Fact]

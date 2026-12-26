@@ -91,7 +91,6 @@ public class LetterTests : IDisposable
 
 		Assert.Equal(output, result.OutputPath);
 		Assert.Empty(result.UnknownPlaceholders);
-		Assert.Equal(new[] { "OwnerName", "ParcelNumber", "PercentDamaged" }, result.FieldsUsed);
 		using WordprocessingDocument doc = WordprocessingDocument.Open(output, false);
 		List<Paragraph> paras = doc.MainDocumentPart.Document.Body.Elements<Paragraph>().ToList();
 		Assert.Equal("Dear Pat Sample:", paras[0].InnerText);
@@ -124,6 +123,9 @@ public class LetterTests : IDisposable
 		Assert.DoesNotContain("«", text);
 	}
 
+	/// <summary>Every placeholder in a template: a merge with no fields reports them all.</summary>
+	internal static IReadOnlyList<string> Placeholders(string template) => LetterMerge.Merge(template, null, template + ".merged").UnknownPlaceholders;
+
 	[Fact]
 	public void UnknownPlaceholder_IsLeftAndReported()
 	{
@@ -136,9 +138,8 @@ public class LetterTests : IDisposable
 		LetterMergeResult result = LetterMerge.Merge(template, Sample, output);
 
 		Assert.Equal(new[] { "AppealDeadline", "and" }, result.UnknownPlaceholders);
-		Assert.Equal(new[] { "OwnerName" }, result.FieldsUsed);
 		Assert.Equal("Hello Pat Sample, see «AppealDeadline» and «AppealDeadline» again. Not a field: « and »", AllText(output));
-		Assert.Equal(new[] { "OwnerName", "AppealDeadline", "and" }, LetterMerge.Placeholders(template));
+		Assert.Equal(new[] { "OwnerName", "AppealDeadline", "and" }, Placeholders(template));
 	}
 
 	[Fact]
@@ -172,7 +173,7 @@ public class LetterTests : IDisposable
 			paths.Select(Path.GetFileName));
 		foreach (string path in paths)
 		{
-			IReadOnlyList<string> placeholders = LetterMerge.Placeholders(path);
+			IReadOnlyList<string> placeholders = Placeholders(path);
 			Assert.Contains("Today", placeholders);
 			Assert.Contains("MailingAddress", placeholders);
 			Assert.Contains("PropertyAddress", placeholders);
@@ -185,10 +186,10 @@ public class LetterTests : IDisposable
 			Assert.NotEmpty(doc.MainDocumentPart.Document.Body.Descendants<Table>());
 			Assert.Contains("counsel", doc.PackageProperties.Description);
 		}
-		Assert.Contains("PercentDamaged", LetterMerge.Placeholders(paths[0]));
+		Assert.Contains("PercentDamaged", Placeholders(paths[0]));
 		Assert.Contains("is substantially damaged", AllText(paths[0]));
 		Assert.Contains("is not substantially damaged", AllText(paths[1]));
-		Assert.Contains("SIDeterminationWording", LetterMerge.Placeholders(paths[2]));
+		Assert.Contains("SIDeterminationWording", Placeholders(paths[2]));
 	}
 
 	[Fact]

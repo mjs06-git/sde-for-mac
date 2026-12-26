@@ -47,7 +47,7 @@ public class TagTests
 		SdeStore store = new SdeStore(reopened);
 		TagRecord tag = store.CreateTag("Revisit", TagColours.Amber);
 		store.SetTags(f.Property.PropertyID, new[] { tag.TagID });
-		Assert.Equal("Revisit", Assert.Single(store.GetTagsFor(f.Property.PropertyID)).Name);
+		Assert.Equal("Revisit", Assert.Single(store.GetTagsForMany(new[] { f.Property.PropertyID })[f.Property.PropertyID]).Name);
 	}
 
 	[Fact]
@@ -113,7 +113,7 @@ public class TagTests
 		t.Store.SetTags(p.PropertyID, new[] { revisit.TagID, called.TagID });
 		Assert.Equal(1, t.Store.DeleteTag(revisit.TagID));
 		Assert.Equal("Owner called", Assert.Single(t.Store.GetTags()).Name);
-		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsFor(p.PropertyID)).Name);
+		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsForMany(new[] { p.PropertyID })[p.PropertyID]).Name);
 		Assert.Equal(1, t.Database.Read(c => c.ExecuteScalar<int>("SELECT COUNT(*) FROM PropertyTag")));
 	}
 
@@ -144,16 +144,16 @@ public class TagTests
 		TagRecord called = t.Store.CreateTag("Owner called");
 
 		t.Store.SetTags(a.PropertyID, new[] { called.TagID, revisit.TagID, revisit.TagID });
-		Assert.Equal(new[] { "Revisit", "Owner called" }, t.Store.GetTagsFor(a.PropertyID).Select(x => x.Name));
+		Assert.Equal(new[] { "Revisit", "Owner called" }, t.Store.GetTagsForMany(new[] { a.PropertyID })[a.PropertyID].Select(x => x.Name));
 		t.Store.SetTags(a.PropertyID, new[] { called.TagID });
-		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsFor(a.PropertyID)).Name);
+		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsForMany(new[] { a.PropertyID })[a.PropertyID]).Name);
 		Assert.Throws<ArgumentException>(() => t.Store.SetTags(a.PropertyID, new[] { 999L }));
 		Assert.Throws<ArgumentException>(() => t.Store.SetTags(Guid.NewGuid(), new[] { called.TagID }));
-		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsFor(a.PropertyID)).Name);
+		Assert.Equal("Owner called", Assert.Single(t.Store.GetTagsForMany(new[] { a.PropertyID })[a.PropertyID]).Name);
 
 		Assert.Equal(2, t.Store.AddTag(revisit.TagID, new[] { a.PropertyID, b.PropertyID, b.PropertyID, Guid.NewGuid() }));
 		Assert.Equal(1, t.Store.AddTag(revisit.TagID, new[] { a.PropertyID, c.PropertyID }));
-		Assert.Equal(new[] { a.PropertyID, b.PropertyID, c.PropertyID }.OrderBy(g => g.ToString("D")), t.Store.GetPropertiesWithTag(revisit.TagID));
+		Assert.Equal(3, t.Store.GetTagCounts()[revisit.TagID]);
 		Assert.Equal(2, t.Store.RemoveTag(revisit.TagID, new[] { b.PropertyID, c.PropertyID, Guid.NewGuid() }));
 
 		ILookup<Guid, TagRecord> many = t.Store.GetTagsForMany(new[] { a.PropertyID, b.PropertyID, c.PropertyID });
@@ -180,7 +180,7 @@ public class TagTests
 		long version = t.Store.GetVersion(f.Property.PropertyID);
 		TagRecord tag = t.Store.CreateTag("Revisit");
 		t.Store.AddTag(tag.TagID, new[] { f.Property.PropertyID });
-		Assert.Single(t.Store.GetTagsFor(f.Property.PropertyID));
+		Assert.Single(t.Store.GetTagsForMany(new[] { f.Property.PropertyID })[f.Property.PropertyID]);
 		Assert.Equal(history, t.Store.GetPropertyHistory(f.Property.PropertyID).Count);
 		Assert.Equal(version, t.Store.GetVersion(f.Property.PropertyID));
 	}
@@ -200,11 +200,10 @@ public class TagTests
 		t.Store.TrashProperty(pid);
 		Assert.Equal(1, t.Store.GetTagCounts()[revisit.TagID]);
 		Assert.Equal(0, t.Store.GetTagCounts()[called.TagID]);
-		Assert.Equal(new[] { other.PropertyID }, t.Store.GetPropertiesWithTag(revisit.TagID));
-		Assert.Equal(2, t.Store.GetPropertiesWithTag(revisit.TagID, activeOnly: false).Count);
+		Assert.Equal(2, t.Store.GetTagsForMany(new[] { pid, other.PropertyID }).Count);
 
 		t.Store.Restore("S:" + pid.ToString("D"));
-		Assert.Equal(new[] { "Revisit", "Owner called" }, t.Store.GetTagsFor(pid).Select(x => x.Name));
+		Assert.Equal(new[] { "Revisit", "Owner called" }, t.Store.GetTagsForMany(new[] { pid })[pid].Select(x => x.Name));
 		Assert.Equal(2, t.Store.GetTagCounts()[revisit.TagID]);
 
 		t.Store.TrashProperty(pid);
@@ -212,7 +211,7 @@ public class TagTests
 		Assert.Null(t.Store.GetProperty(pid));
 		Assert.Equal(0, t.Database.Read(c => c.ExecuteScalar<int>("SELECT COUNT(*) FROM PropertyTag WHERE PropertyID = @pid", new { pid })));
 		Assert.Equal(2, t.Store.GetTags().Count);
-		Assert.Single(t.Store.GetTagsFor(other.PropertyID));
+		Assert.Single(t.Store.GetTagsForMany(new[] { other.PropertyID })[other.PropertyID]);
 	}
 
 	[Fact]
@@ -244,7 +243,7 @@ public class TagTests
 		WorkPackages.CheckOut(office.Store, new[] { aid }, outPath, "Team 1");
 
 		SdeStore field = new SdeStore(SdeDatabase.Open(WorkPackages.Open(outPath, Path.Combine(office.Folder, "field"))));
-		TagRecord there = Assert.Single(field.GetTagsFor(pid));
+		TagRecord there = Assert.Single(field.GetTagsForMany(new[] { pid })[pid]);
 		Assert.Equal("Revisit", there.Name);
 		Assert.Equal(TagColours.Amber, there.Colour);
 		Assert.DoesNotContain(field.GetTags(), x => x.Name == "Unused");
@@ -258,9 +257,9 @@ public class TagTests
 		office.Store.CreateTag("Office only");
 		CheckInResult result = WorkPackages.CheckIn(office.Store, backPath);
 		Assert.Equal(1, result.CheckedIn);
-		Assert.Equal(new[] { "Revisit", "Dog on site" }.OrderBy(n => n), office.Store.GetTagsFor(pid).Select(x => x.Name).OrderBy(n => n));
+		Assert.Equal(new[] { "Revisit", "Dog on site" }.OrderBy(n => n), office.Store.GetTagsForMany(new[] { pid })[pid].Select(x => x.Name).OrderBy(n => n));
 		Assert.Equal(TagColours.Red, office.Store.GetTags().Single(x => x.Name == "Dog on site").Colour);
 		Assert.Equal(4, office.Store.GetTags().Count);
-		Assert.Empty(office.Store.GetPropertiesWithTag(unused.TagID));
+		Assert.Equal(0, office.Store.GetTagCounts()[unused.TagID]);
 	}
 }

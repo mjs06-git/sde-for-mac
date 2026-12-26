@@ -11,10 +11,6 @@ public sealed class EventArchiveResult
 	/// <summary>The archive database.</summary>
 	public string Path { get; set; }
 
-	public Guid EventID { get; set; }
-
-	public string EventName { get; set; }
-
 	/// <summary>The event's assessments that went in (active ones of active structures).</summary>
 	public List<Guid> AssessmentIds { get; set; } = new();
 
@@ -247,7 +243,7 @@ public static class EventArchive
 			c.Execute($"DELETE FROM \"{table}\" WHERE NOT ({rules[table]})", transaction: tx);
 		}
 
-		EventArchiveResult result = new EventArchiveResult { EventID = ev.EventID, EventName = ev.Name };
+		EventArchiveResult result = new EventArchiveResult();
 		foreach (KeyValuePair<string, int> e in expected)
 		{
 			int actual = c.ExecuteScalar<int>($"SELECT COUNT(*) FROM \"{e.Key}\"", transaction: tx);

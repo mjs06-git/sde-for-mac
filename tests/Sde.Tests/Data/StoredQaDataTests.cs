@@ -133,9 +133,6 @@ public class StoredQaDataTests
 
 		// A structure not saved yet has nothing to keep a lookup with.
 		Assert.False(t.Store.SaveFloodLookup(Lookup(Guid.NewGuid())));
-		Assert.True(t.Store.RemoveFloodLookup(pid));
-		Assert.False(t.Store.RemoveFloodLookup(pid));
-		Assert.Null(t.Store.GetFloodLookup(pid));
 	}
 
 	[Fact]

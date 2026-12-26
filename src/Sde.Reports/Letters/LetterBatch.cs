@@ -16,9 +16,6 @@ public sealed class LetterItem
 
 	/// <summary>The assessment the letter is about, if any (for the letter log).</summary>
 	public Guid? AssessmentID { get; init; }
-
-	/// <summary>The structure the letter is about.</summary>
-	public Guid? PropertyID { get; init; }
 }
 
 /// <summary>How far <see cref="LetterBatch.Write"/> has got: <paramref name="Done"/> of <paramref name="Total"/> letters.</summary>

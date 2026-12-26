@@ -21,14 +21,8 @@ public sealed class EventSummaryOptions
 	/// <summary>Shown under the title and in the footer.</summary>
 	public string CommunityName { get; init; }
 
-	/// <summary>A picture of the area (for example a screenshot of the map) to print instead of the dot plot.</summary>
-	public string MapImagePath { get; init; }
-
 	/// <summary>Date printed in the footer; default DateTime.Now.</summary>
 	public DateTime? GeneratedOn { get; init; }
-
-	/// <summary>How many streets the table lists.</summary>
-	public int TopStreets { get; init; } = 8;
 
 	/// <summary>When set, the report ends with a Methods section listing these limits and the fixed values behind them.</summary>
 	public MethodsSettings Methods { get; init; }
@@ -115,7 +109,7 @@ public static class EventSummaryReport
 		}, classRows, new[] { new[] { "Total", "", s.AssessmentCount.ToString("N0", Us), s.AssessmentCount == 0 ? "" : "100%" } });
 		Kit.Gap(sec, 10);
 
-		List<string[]> streetRows = s.ByStreet.Take(Math.Max(1, o.TopStreets)).Select(g => new[]
+		List<string[]> streetRows = s.ByStreet.Take(8).Select(g => new[]
 		{
 			g.Label, g.Count.ToString("N0", Us), g.Substantial.ToString("N0", Us), g.Close.ToString("N0", Us), Money(g.RepairCost),
 		}).ToList();
@@ -130,7 +124,7 @@ public static class EventSummaryReport
 		}
 		Kit.Gap(sec, 10);
 
-		Picture(sec, s, o);
+		Picture(sec, s);
 		Kit.Note(sec, "Building value and repair cost add up only the assessments that have an amount. Results use the percentages in the table above.", 6);
 		if (o.Methods != null)
 		{
@@ -258,66 +252,26 @@ public static class EventSummaryReport
 		t.Rows.LeftIndent = 0;
 	}
 
-	private static void Picture(Section sec, EventSummary s, EventSummaryOptions o)
+	private static void Picture(Section sec, EventSummary s)
 	{
 		const double maxWidth = Kit.PortraitWidth;
 		const double maxHeight = 3.3;
-		byte[] png = null;
-		int imgWidth = 0;
-		int imgHeight = 0;
-		string mapPath = null;
-		if (!string.IsNullOrWhiteSpace(o.MapImagePath) && File.Exists(o.MapImagePath))
-		{
-			mapPath = o.MapImagePath;
-			(byte[] Png, int Width, int Height)? loaded = PngBytes(mapPath);
-			if (loaded is (byte[] loadedPng, int w, int h))
-			{
-				png = loadedPng;
-				imgWidth = w;
-				imgHeight = h;
-			}
-		}
-		else
-		{
-			imgWidth = 1500;
-			imgHeight = 750;
-			png = DotPlot(s.Points, imgWidth, imgHeight);
-		}
+		const int imgWidth = 1500;
+		const int imgHeight = 750;
+		byte[] png = DotPlot(s.Points, imgWidth, imgHeight);
 		if (png == null)
 		{
 			return;
 		}
 		double scale = Math.Min(maxWidth / imgWidth, maxHeight / imgHeight);
-		Paragraph title = sec.AddParagraph(mapPath == null ? "Where the structures are" : "Map");
+		Paragraph title = sec.AddParagraph("Where the structures are");
 		title.Style = Theme.TitleStyle;
 		Paragraph p = sec.AddParagraph();
 		p.Format.SpaceBefore = 3;
 		MigraDoc.DocumentObjectModel.Shapes.Image img = p.AddImage("base64:" + Convert.ToBase64String(png));
 		img.LockAspectRatio = true;
 		img.Width = Unit.FromInch(imgWidth * scale);
-		if (mapPath == null)
-		{
-			Kit.Note(sec, "Each dot is one assessed structure, placed by latitude and longitude. There is no basemap.", 3);
-		}
-	}
-
-	/// <summary>Re-encodes a complete image as a 32-bit PNG for PDFsharp, or returns null when it cannot be read.</summary>
-	private static (byte[] Png, int Width, int Height)? PngBytes(string path)
-	{
-		using SKCodec codec = SKCodec.Create(path);
-		if (codec == null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
-		{
-			return null;
-		}
-		SKImageInfo info = codec.Info.WithColorType(SKColorType.Rgba8888);
-		using SKBitmap bmp = new SKBitmap();
-		// Decode into RGBA for PDFsharp. Check the codec's result because SKBitmap.Decode can return partial pixels.
-		if (!bmp.TryAllocPixels(info) || codec.GetPixels(info, bmp.GetPixels()) != SKCodecResult.Success)
-		{
-			return null;
-		}
-		using SKData data = bmp.Encode(SKEncodedImageFormat.Png, 100);
-		return data == null ? null : (data.ToArray(), bmp.Width, bmp.Height);
+		Kit.Note(sec, "Each dot is one assessed structure, placed by latitude and longitude. There is no basemap.", 3);
 	}
 
 	/// <summary>The fill used for a result class in the dot plot: the app's result dots (light theme).</summary>
