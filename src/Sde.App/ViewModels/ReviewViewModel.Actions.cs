@@ -278,52 +278,17 @@ public sealed partial class ReviewViewModel
 		{
 			return;
 		}
-		LastMergeBatchId = result.BatchId;
 		string kept = sheet.Keep.Address;
 		string merged = sheet.Other.Address;
 		_app.RaiseDataChanged();
 		ListUndoEntry entry = new("Merge", () =>
 		{
 			_app.Store.UndoMerge(result.BatchId);
-			if (LastMergeBatchId == result.BatchId)
-			{
-				LastMergeBatchId = null;
-			}
 			_app.RaiseDataChanged();
 			return "Both structures are back as they were.";
 		}, null);
 		_app.ListUndo.Push(entry);
 		_app.Dialogs.Notify("Structures merged", $"{merged} was merged into {kept}.", "Undo", () => _app.ListUndo.Undo(entry));
-	}
-
-	/// <summary>Undoes a merge made here (the toast's Undo); refused, it says why and changes nothing.</summary>
-	[RelayCommand]
-	private void UndoMerge(string batchId)
-	{
-		if (string.IsNullOrEmpty(batchId))
-		{
-			return;
-		}
-		try
-		{
-			_app.Store.UndoMerge(batchId);
-		}
-		catch (MergeRefusedException ex)
-		{
-			_app.Dialogs.Notify("Couldn't undo the merge", string.Join(" ", ex.Reasons), isError: true);
-			return;
-		}
-		catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-		{
-			_app.Dialogs.Notify("Couldn't undo the merge", ex.Message, isError: true);
-			return;
-		}
-		if (LastMergeBatchId == batchId)
-		{
-			LastMergeBatchId = null;
-		}
-		_app.RaiseDataChanged();
-		_app.Dialogs.Notify("Merge undone", "Both structures are back as they were.");
 	}
 
 	// ───────────── Checks that could not run ─────────────

@@ -165,13 +165,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
 	[ObservableProperty]
 	public partial string RepairCost { get; set; }
 
-	/// <summary>"Damage occurred Jun 1 to Jun 3, 2026. Inspected ..." or null when no dates were entered.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasDates))]
-	public partial string Dates { get; set; }
-
-	public bool HasDates => Dates != null;
-
 	/// <summary>"Sep 14, 2026" or "Sep 14 to Sep 16, 2026" when the damage dates were entered, else null (the Summary page's list).</summary>
 	[ObservableProperty]
 	public partial string DamageDates { get; private set; }
@@ -290,7 +283,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
 			: $"{substantial.ToString("N0", Us)} of {s.AssessmentCount.ToString("N0", Us)} {(s.AssessmentCount == 1 ? "structure" : "structures")} substantially damaged";
 		BuildingValue = s.TotalBuildingValue.ToString("C0", Us);
 		RepairCost = s.TotalRepairCost.ToString("C0", Us);
-		Dates = DateText(s);
 		DamageDates = Range(s.DamageStart, s.DamageEnd);
 		InspectionDates = Range(s.InspectionStart, s.InspectionEnd);
 
@@ -367,25 +359,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
 	{
 		show(_main.Structures);
 		_main.ShowCommand.Execute(Page.Structures);
-	}
-
-	private static string DateText(EventSummary s)
-	{
-		List<string> parts = new();
-		if (Range(s.DamageStart, s.DamageEnd) is string damage)
-		{
-			parts.Add("Damage occurred " + damage);
-		}
-		if (Range(s.InspectionStart, s.InspectionEnd) is string inspected)
-		{
-			parts.Add("inspected " + inspected);
-		}
-		if (parts.Count == 0)
-		{
-			return null;
-		}
-		string text = string.Join(", ", parts);
-		return char.ToUpperInvariant(text[0]) + text[1..];
 	}
 
 	private static string Range(DateTime? from, DateTime? to)

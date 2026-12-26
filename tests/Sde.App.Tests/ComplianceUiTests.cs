@@ -110,7 +110,6 @@ public class ComplianceUiTests
 		Guid office = Row(ui, "700");
 		ComplianceViewModel page = ShowCompliance(ui);
 		Assert.True(page.IsEmpty);
-		Assert.Equal(2, page.MissingCount);
 		Assert.Equal("2 substantially damaged structures have no compliance case yet.", page.MissingText);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 
@@ -137,8 +136,8 @@ public class ComplianceUiTests
 
 		// In bulk: every substantially damaged structure without one.
 		page = ShowCompliance(ui);
-		Assert.Equal(1, page.MissingCount);
-		Assert.True(page.ShowMissingBanner);
+		Assert.Equal("1 substantially damaged structure has no compliance case yet.", page.MissingText);
+		Assert.True(page.HasMissing);
 		await page.OpenMissingCasesCommand.ExecuteAsync(null);
 		ui.Pump();
 		Assert.Equal("Opened 1 compliance case.", page.LastResult);
@@ -262,7 +261,7 @@ public class ComplianceUiTests
 		using UiSession ui = WithSamples();
 		TwoCases(ui);
 		ComplianceViewModel page = ShowCompliance(ui);
-		Assert.Equal(2, page.OpenCount);
+		Assert.Equal(2, page.Rows.Count);
 		Assert.Equal(1, page.OverdueCount);
 		Assert.Equal(1, page.IccInProgressCount);
 		Assert.Equal("$12,000", page.IccPaidText);
@@ -277,19 +276,21 @@ public class ComplianceUiTests
 		Assert.Equal("2 cases · 1 overdue · 1 ICC claim in progress · $12,000 ICC paid", page.StatusText);
 		Assert.False(page.HasFilters);
 
-		page.ToggleOverdueCommand.Execute(null);
+		page.OverdueOnly = true;
 		Assert.Equal("123 River Street", Assert.Single(page.Rows).Address);
 		Assert.Equal("Overdue", page.FilterSummary);
 		Assert.StartsWith("1 case · ", page.StatusText);
-		page.ToggleOverdueCommand.Execute(null);
+		page.OverdueOnly = false;
 		Assert.Equal(2, page.Rows.Count);
 		page.PathFilter = ComplianceViewModel.PathChoices.ToList().IndexOf(CompliancePaths.Label(CompliancePaths.Relocate));
 		Assert.Equal("48 Mill Creek Street", Assert.Single(page.Rows).Address);
 		Assert.Equal("Relocate", page.FilterSummary);
-		page.ShowIccInProgressCommand.Execute(null);
+		page.ClearFiltersCommand.Execute(null);
+		page.ShowFilter = 2;
+		page.IccFilter = 1;
 		Assert.Equal("123 River Street", Assert.Single(page.Rows).Address);
 		Assert.Equal("ICC in progress", page.FilterSummary);
-		page.ShowIccPaidCommand.Execute(null);
+		page.IccFilter = 2 + IccStatuses.All.ToList().IndexOf(IccStatuses.Paid);
 		Assert.Equal("48 Mill Creek Street", Assert.Single(page.Rows).Address);
 		Assert.Equal("ICC paid", page.FilterSummary);
 		page.ClearFiltersCommand.Execute(null);
@@ -303,7 +304,6 @@ public class ComplianceUiTests
 		Assert.True(d.HasCompliance);
 		Assert.Equal("2", d.ComplianceOpen);
 		Assert.Equal("1", d.ComplianceOverdue);
-		Assert.True(d.HasOverdue);
 		Assert.Equal("1", d.IccInProgress);
 		Assert.Equal("$12,000", d.IccPaid);
 
@@ -318,7 +318,7 @@ public class ComplianceUiTests
 		Assert.Equal(0, Sidebar(ui, Page.Compliance).Count);
 		page = ShowCompliance(ui);
 		Assert.Equal("48 Mill Creek Street", Assert.Single(page.Rows).Address);
-		Assert.Contains("September flood", page.Subtitle);
+		Assert.Contains("September flood", ui.Main.WindowSubtitle);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}

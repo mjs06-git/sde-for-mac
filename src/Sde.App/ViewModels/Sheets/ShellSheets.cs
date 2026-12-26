@@ -43,15 +43,12 @@ public sealed partial class MoveOrCopySheetViewModel(string databaseName) : Shee
 	public override SheetSize Size => SheetSize.Medium;
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsCopy), nameof(IsBackup))]
 	public partial bool IsMove { get; set; } = true;
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsMove), nameof(IsBackup))]
 	public partial bool IsCopy { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsMove), nameof(IsCopy))]
 	public partial bool IsBackup { get; set; }
 
 	public MoveOrCopyChoice Choice => IsMove ? MoveOrCopyChoice.Move : IsCopy ? MoveOrCopyChoice.CopyAndOpen : IsBackup ? MoveOrCopyChoice.Backup : MoveOrCopyChoice.None;

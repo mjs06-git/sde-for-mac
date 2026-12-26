@@ -21,9 +21,7 @@
     if (state.mode === "Select") {
       modeBar.hidden = false;
       if (state.selectableLayers && state.selectableLayers.length > 0) {
-        const lbl = document.createElement("span");
-        lbl.className = "hud-text";
-        lbl.textContent = "Select in";
+        const lbl = Object.assign(document.createElement("span"), { className: "hud-text", textContent: "Select in" });
         const sel = document.createElement("select");
         sel.className = "hud-select";
         sel.setAttribute("aria-label", "Layer to select in");
@@ -37,42 +35,22 @@
         sel.onchange = () => post({ type: "setSelectTarget", key: sel.value || null });
         modeBar.append(lbl, sel);
       }
-      const polyBtn = document.createElement("button");
-      polyBtn.type = "button";
-      polyBtn.className = "hud-btn" + (state.sketch === "Polygon" && !lasso ? " active" : "");
-      polyBtn.setAttribute("aria-pressed", String(state.sketch === "Polygon" && !lasso));
-      polyBtn.textContent = "Draw an Area";
-      polyBtn.onclick = () => {
+      const polyBtn = hudButton("Draw an Area", () => {
         // From Lasso, switch to corner clicks; the C# side stays in polygon select.
         if (lasso) { setLasso(false); render(state, { ...opts, lasso: false }); } else post({ type: "togglePolygonSelect" });
-      };
-      const lassoBtn = document.createElement("button");
-      lassoBtn.type = "button";
-      lassoBtn.className = "hud-btn" + (lasso ? " active" : "");
-      lassoBtn.setAttribute("aria-pressed", String(!!lasso));
-      lassoBtn.textContent = "Lasso";
-      lassoBtn.onclick = () => {
+      }, { active: state.sketch === "Polygon" && !lasso });
+      const lassoBtn = hudButton("Lasso", () => {
         const on = !lasso;
         setLasso(on);
         if (!on || state.sketch !== "Polygon") post({ type: "togglePolygonSelect" });
         render(state, { ...opts, lasso: on });
-      };
-      const attrBtn = document.createElement("button");
-      attrBtn.type = "button";
-      attrBtn.className = "hud-btn";
-      attrBtn.textContent = "By Attribute…";
-      attrBtn.onclick = () => post({ type: "selectByAttribute" });
-      const locBtn = document.createElement("button");
-      locBtn.type = "button";
-      locBtn.className = "hud-btn";
-      locBtn.textContent = "By Location…";
-      locBtn.onclick = () => post({ type: "selectByLocation" });
+      }, { active: !!lasso });
+      const attrBtn = hudButton("By Attribute…", () => post({ type: "selectByAttribute" }));
+      const locBtn = hudButton("By Location…", () => post({ type: "selectByLocation" }));
       modeBar.append(polyBtn, lassoBtn, attrBtn, locBtn);
     } else if (state.mode === "SetLocation") {
       modeBar.hidden = false;
-      const lbl = document.createElement("span");
-      lbl.className = "hud-text";
-      lbl.textContent = "Structure to place";
+      const lbl = Object.assign(document.createElement("span"), { className: "hud-text", textContent: "Structure to place" });
       modeBar.appendChild(lbl);
       if (state.placeChoices && state.placeChoices.length > 0) {
         const sel = document.createElement("select");
@@ -88,42 +66,24 @@
         sel.onchange = () => post({ type: "setPlaceTarget", id: sel.value });
         modeBar.appendChild(sel);
       } else {
-        const hint = document.createElement("span");
-        hint.className = "hud-text";
-        hint.textContent = state.hint || "Click the map or drag a dot";
+        const hint = Object.assign(document.createElement("span"), { className: "hud-text", textContent: state.hint || "Click the map or drag a dot" });
         modeBar.appendChild(hint);
       }
     } else if (state.mode === "Measure") {
       modeBar.hidden = false;
       const seg = document.createElement("div");
       seg.className = "segmented";
-      const dBtn = document.createElement("button");
-      dBtn.type = "button";
-      dBtn.className = "hud-btn" + (!state.measureArea ? " active" : "");
-      dBtn.setAttribute("aria-pressed", String(!state.measureArea));
-      dBtn.textContent = "Distance";
-      dBtn.onclick = () => post({ type: "setMeasureArea", area: false });
-      const aBtn = document.createElement("button");
-      aBtn.type = "button";
-      aBtn.className = "hud-btn" + (state.measureArea ? " active" : "");
-      aBtn.setAttribute("aria-pressed", String(!!state.measureArea));
-      aBtn.textContent = "Area";
-      aBtn.onclick = () => post({ type: "setMeasureArea", area: true });
+      const dBtn = hudButton("Distance", () => post({ type: "setMeasureArea", area: false }), { active: !state.measureArea });
+      const aBtn = hudButton("Area", () => post({ type: "setMeasureArea", area: true }), { active: !!state.measureArea });
       seg.append(dBtn, aBtn);
       modeBar.appendChild(seg);
       if (state.measurementLine) {
-        const read = document.createElement("span");
-        read.className = "hud-strong";
-        read.textContent = state.measurementLine;
+        const read = Object.assign(document.createElement("span"), { className: "hud-strong", textContent: state.measurementLine });
         modeBar.appendChild(read);
-        const clr = document.createElement("button");
-        clr.type = "button";
-        clr.className = "hud-btn";
-        clr.textContent = "Clear";
-        clr.onclick = () => {
+        const clr = hudButton("Clear", () => {
           onClearSketch();
           post({ type: "clearMeasurement" });
-        };
+        });
         modeBar.appendChild(clr);
       }
     } else if (state.mode === "Edit" && state.edit) {
@@ -242,29 +202,11 @@
     if (state.hasChecked || state.hasLayerSelection || state.statusMessage) {
       selBar.hidden = false;
       if (state.hasChecked) {
-        const cnt = document.createElement("span");
-        cnt.className = "hud-strong";
-        cnt.textContent = state.selectionText;
-        const showBtn = document.createElement("button");
-        showBtn.type = "button";
-        showBtn.className = "hud-btn";
-        showBtn.textContent = "Show in Structures";
-        showBtn.onclick = () => post({ type: "showChecked" });
-        const fieldBtn = document.createElement("button");
-        fieldBtn.type = "button";
-        fieldBtn.className = "hud-btn";
-        fieldBtn.textContent = "Set a Field…";
-        fieldBtn.onclick = () => post({ type: "setFieldOnSelection" });
-        const teamBtn = document.createElement("button");
-        teamBtn.type = "button";
-        teamBtn.className = "hud-btn";
-        teamBtn.textContent = "Assign to Team…";
-        teamBtn.onclick = () => post({ type: "assignSelection" });
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "hud-btn";
-        copyBtn.textContent = "Copy Values…";
-        copyBtn.onclick = () => post({ type: "copyValues" });
+        const cnt = Object.assign(document.createElement("span"), { className: "hud-strong", textContent: state.selectionText });
+        const showBtn = hudButton("Show in Structures", () => post({ type: "showChecked" }));
+        const fieldBtn = hudButton("Set a Field…", () => post({ type: "setFieldOnSelection" }));
+        const teamBtn = hudButton("Assign to Team…", () => post({ type: "assignSelection" }));
+        const copyBtn = hudButton("Copy Values…", () => post({ type: "copyValues" }));
         const zoneBtn = state.hasLastArea ? hudButton("Save as Zone…", () => post({ type: "saveZone" })) : null;
         const moreBtn = hudButton("More ▾", () => {
           const r = moreBtn.getBoundingClientRect();
@@ -284,33 +226,17 @@
         moreBtn.title = "Reports and more for the selected structures";
         const rule = document.createElement("div");
         rule.className = "map-rule vertical";
-        const clr = document.createElement("button");
-        clr.type = "button";
-        clr.className = "hud-btn ghost";
-        clr.textContent = "Clear";
-        clr.onclick = () => post({ type: "clearChecked" });
+        const clr = hudButton("Clear", () => post({ type: "clearChecked" }), { className: "ghost" });
         selBar.append(cnt, showBtn, fieldBtn, teamBtn, ...(zoneBtn ? [zoneBtn] : []), copyBtn, moreBtn, rule, clr);
       } else if (state.hasLayerSelection) {
-        const cnt = document.createElement("span");
-        cnt.className = "hud-strong";
-        cnt.textContent = state.layerSelectionText;
-        const tblBtn = document.createElement("button");
-        tblBtn.type = "button";
-        tblBtn.className = "hud-btn";
-        tblBtn.textContent = "Show in Table";
-        tblBtn.onclick = () => post({ type: "showSelectionInTable" });
+        const cnt = Object.assign(document.createElement("span"), { className: "hud-strong", textContent: state.layerSelectionText });
+        const tblBtn = hudButton("Show in Table", () => post({ type: "showSelectionInTable" }));
         const rule = document.createElement("div");
         rule.className = "map-rule vertical";
-        const clr = document.createElement("button");
-        clr.type = "button";
-        clr.className = "hud-btn ghost";
-        clr.textContent = "Clear";
-        clr.onclick = () => post({ type: "clearLayerSelection" });
+        const clr = hudButton("Clear", () => post({ type: "clearLayerSelection" }), { className: "ghost" });
         selBar.append(cnt, tblBtn, rule, clr);
       } else if (state.statusMessage) {
-        const msg = document.createElement("span");
-        msg.className = "hud-text";
-        msg.textContent = state.statusMessage;
+        const msg = Object.assign(document.createElement("span"), { className: "hud-text", textContent: state.statusMessage });
         selBar.appendChild(msg);
       }
     } else {
@@ -347,9 +273,7 @@
     modeBar.hidden = false;
     modeBar.title = state.hint || "";
     if (ed.layers.length === 0) {
-      const none = document.createElement("span");
-      none.className = "hud-text";
-      none.textContent = state.hint || "Add a layer from a file, or make a new layer, to draw and change its shapes.";
+      const none = Object.assign(document.createElement("span"), { className: "hud-text", textContent: state.hint || "Add a layer from a file, or make a new layer, to draw and change its shapes." });
       modeBar.appendChild(none);
       return;
     }

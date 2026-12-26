@@ -103,9 +103,7 @@ public class SummaryChartsTests
 	[AvaloniaFact]
 	public void SummaryPage_DrawsBothCharts_FromItsOwnAssessments()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
+		using UiSession ui = WithSamples();
 		ui.Main.ShowCommand.Execute(Page.Dashboard);
 		ui.Pump();
 		DashboardViewModel dashboard = ui.Main.Dashboard;
@@ -128,9 +126,7 @@ public class SummaryChartsTests
 	[AvaloniaFact]
 	public void Inspector_OpensWithTheResultHero()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
+		using UiSession ui = WithSamples();
 		ui.Main.Structures.Selected = ui.Main.Structures.Rows.First(r => r.Address.StartsWith("123"));
 		ui.Pump();
 
@@ -162,10 +158,7 @@ public class SummaryChartsTests
 	[AvaloniaFact]
 	public void Editor_UsesTheSameHero()
 	{
-		using UiSession ui = new UiSession();
-		ScreenTourTests.AddSamples(ui.Store);
-		ui.Services.RaiseDataChanged();
-		ui.Pump();
+		using UiSession ui = WithSamples();
 		ui.Main.OpenAssessment(ui.Main.Structures.Rows.First(r => r.Address.StartsWith("48")).AssessmentID!.Value);
 		ui.Pump();
 

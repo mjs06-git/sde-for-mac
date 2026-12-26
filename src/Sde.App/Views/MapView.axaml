@@ -125,13 +125,7 @@
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space10}">
                   <TextBlock Classes="cardTitle" Text="Attribute table" VerticalAlignment="Center" Margin="0" />
                   <ComboBox Grid.Column="1" Classes="sm" ItemsSource="{Binding SelectableLayers}" SelectedItem="{Binding TableLayer}" MinWidth="160" VerticalAlignment="Center"
-                            AutomationProperties.Name="Layer shown in the table">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="vm:MapLayerViewModel">
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
+                            AutomationProperties.Name="Layer shown in the table" />
                   <TextBox Grid.Column="2" Text="{Binding TableFilter}" PlaceholderText="Filter rows" Width="220" HorizontalAlignment="Left" VerticalAlignment="Center"
                            AutomationProperties.Name="Show only rows containing" />
                   <CheckBox Grid.Column="3" Classes="compact" Content="Selected only" IsChecked="{Binding TableSelectedOnly}" VerticalAlignment="Center" AutomationProperties.Name="Show only the selected features" />
@@ -192,13 +186,7 @@
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}" VerticalAlignment="Center">
                 <TextBlock Classes="secondary" Text="Select in" VerticalAlignment="Center" />
                 <ComboBox Classes="sm" ItemsSource="{Binding SelectableLayers}" SelectedItem="{Binding SelectTarget}" PlaceholderText="Structures" MinWidth="150"
-                          AutomationProperties.Name="Layer that clicks, boxes and areas select in">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:MapLayerViewModel">
-                      <TextBlock Text="{Binding Name}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
+                          AutomationProperties.Name="Layer that clicks, boxes and areas select in" />
                 <ToggleButton Classes="sm" Content="Draw an Area" IsChecked="{Binding IsPolygonSelect}" AutomationProperties.Name="Select by drawing an area: click its corners" />
                 <Button Classes="sm" Content="By Attribute…" Command="{Binding SelectByAttributeCommand}" AutomationProperties.Name="Select by the values of a field" />
                 <Button Classes="sm" Content="By Location…" Command="{Binding SelectByLocationCommand}" AutomationProperties.Name="Select by where features are compared with other features" />
@@ -234,13 +222,7 @@
               <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space12}">
                 <WrapPanel ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center">
                   <ComboBox Classes="sm" ItemsSource="{Binding EditableLayers}" SelectedItem="{Binding EditLayer}" PlaceholderText="Layer to Edit" MinWidth="140"
-                            VerticalAlignment="Center" IsVisible="{Binding HasEditableLayers}" AutomationProperties.Name="Layer to edit">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="vm:MapLayerViewModel">
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
+                            VerticalAlignment="Center" IsVisible="{Binding HasEditableLayers}" AutomationProperties.Name="Layer to edit" />
                   <ListBox Classes="segmented" ItemsSource="{Binding EditTools}" SelectedItem="{Binding SelectedEditTool}" VerticalAlignment="Center"
                            IsVisible="{Binding EditLayer, Converter={x:Static ObjectConverters.IsNotNull}}"
                            AutomationProperties.Name="Edit tool: change shapes or add new ones" />

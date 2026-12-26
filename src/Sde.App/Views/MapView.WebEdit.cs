@@ -84,10 +84,6 @@ public partial class MapView
 	/// <summary>Handles one of the page's edit messages.</summary>
 	private void HandleWebEditMessage(string type, JsonElement root)
 	{
-		if (_vm == null || !type.StartsWith("edit", StringComparison.Ordinal) || !_vm.IsEdit)
-		{
-			return;
-		}
 		switch (type)
 		{
 			case "editLayer":

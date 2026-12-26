@@ -83,16 +83,12 @@ public sealed partial class MainViewModel
 
 	/// <summary>A table's remembered column widths (column key to DataGridLength text), or an empty list.</summary>
 	public IReadOnlyDictionary<string, string> ColumnWidths(string table) =>
-		table != null && _columnWidths.TryGetValue(table, out Dictionary<string, string> widths) ? widths : new Dictionary<string, string>();
+		_columnWidths.TryGetValue(table, out Dictionary<string, string> widths) ? widths : new Dictionary<string, string>();
 
 	/// <summary>Remembers a table's column widths (only the columns the user changed; none forgets them).</summary>
 	public void SetColumnWidths(string table, IReadOnlyDictionary<string, string> widths)
 	{
-		if (string.IsNullOrEmpty(table))
-		{
-			return;
-		}
-		Dictionary<string, string> copy = widths == null ? new Dictionary<string, string>() : new Dictionary<string, string>(widths);
+		Dictionary<string, string> copy = new Dictionary<string, string>(widths);
 		if (copy.Count == 0 && !_columnWidths.ContainsKey(table))
 		{
 			return;
@@ -114,7 +110,7 @@ public sealed partial class MainViewModel
 
 	/// <summary>A table's remembered sort (column key, descending), or null.</summary>
 	public (string Key, bool Descending)? TableSort(string table) =>
-		table != null && _tableSorts.TryGetValue(table, out string text) && text.Length > 1 && (text[0] == '+' || text[0] == '-')
+		_tableSorts.TryGetValue(table, out string text) && text.Length > 1 && (text[0] == '+' || text[0] == '-')
 			? (text[1..], text[0] == '-')
 			: null;
 
@@ -122,7 +118,7 @@ public sealed partial class MainViewModel
 	public void SetTableSort(string table, string key, bool descending)
 	{
 		string text = key == null ? null : (descending ? "-" : "+") + key;
-		if (string.IsNullOrEmpty(table) || _tableSorts.GetValueOrDefault(table) == text)
+		if (_tableSorts.GetValueOrDefault(table) == text)
 		{
 			return;
 		}
