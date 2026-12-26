@@ -302,7 +302,6 @@
                               </ContextMenu>
                             </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                              <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
                               <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="2" Classes="sourceCount" Text="{Binding CountText}" IsVisible="{Binding HasCount}" />
@@ -318,7 +317,6 @@
                           <Button Classes="nav" Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}"
                                   AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Title}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
-                              <Border Classes="navMark" />
                               <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
                               <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="2" Classes="sourceCount" Text="{Binding CountText}" IsVisible="{Binding HasCount}" />
@@ -339,7 +337,6 @@
                               </ContextMenu>
                             </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*">
-                              <Border Classes="navMark" />
                               <Panel Classes="navDot">
                                 <Ellipse Classes="dot" app:ThemeBrush.Fill="{Binding State, Converter={x:Static app:Converters.StatusDotKey}}" />
                               </Panel>
@@ -361,7 +358,6 @@
                               </ContextMenu>
                             </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*">
-                              <Border Classes="navMark" />
                               <c:Icon Kind="Bookmark" Size="16" Classes="navIcon" />
                               <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </Grid>
@@ -378,7 +374,6 @@
                               </ContextMenu>
                             </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,*,Auto">
-                              <Border Classes="navMark" />
                               <Panel Classes="navDot">
                                 <Ellipse Classes="dot" app:ThemeBrush.Fill="{Binding DotKey}" />
                               </Panel>
@@ -400,7 +395,6 @@
             <Button Classes="nav" DataContext="{Binding SettingsItem}" x:DataType="shell:NavItemViewModel" Name="SettingsRow"
                     Classes.active="{Binding IsActive}" Command="{Binding ShowCommand}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="Settings (⌘,)">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Classes="navMark" />
                 <c:Icon Kind="{Binding Icon}" Size="16" Classes="navIcon" />
                 <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </Grid>

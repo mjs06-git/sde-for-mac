@@ -136,18 +136,9 @@
     <Setter Property="Height" Value="8" />
     <Setter Property="Margin" Value="4,0,8,0" />
   </Style>
-  <Style Selector="DropDownButton.toolbar /template/ Border#RootBorder">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondary}" />
-  </Style>
-  <Style Selector="DropDownButton.toolbar:pointerover /template/ Border#RootBorder">
-    <Setter Property="Background" Value="{DynamicResource BgHover}" />
-  </Style>
   <!-- Paired toolbar buttons (Previous / Next step): one segmented control -->
   <Style Selector="Border.toolbarGroup">
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
-    <Setter Property="Background" Value="{DynamicResource SegmentedTrack}" />
     <Setter Property="Padding" Value="2" />
   </Style>
   <Style Selector="Border.toolbarGroup Button.icon.toolbar">
@@ -173,7 +164,6 @@
     <Setter Property="MinHeight" Value="{DynamicResource ControlHeightLarge}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusControl}" />
     <Setter Property="Padding" Value="6,0,8,0" />
-    <Setter Property="Background" Value="{DynamicResource BgSurface}" />
   </Style>
   <!-- New: the one solid accent button on the frame, its icon and its name -->
   <Style Selector="DropDownButton.newButton">
@@ -273,10 +263,6 @@
   </Style>
   <Style Selector="Border.sidebar Button.nav.active TextBlock.sourceCount">
     <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
-  </Style>
-  <!-- The solid row says which page is showing; the leading mark of the light sidebar is not needed on the frame -->
-  <Style Selector="Border.sidebar Button.nav.active Border.navMark">
-    <Setter Property="IsVisible" Value="False" />
   </Style>
 
   <!-- The edge that drags a sidebar or an inspector: invisible, ResizeHandleWidth wide, with the resize cursor -->

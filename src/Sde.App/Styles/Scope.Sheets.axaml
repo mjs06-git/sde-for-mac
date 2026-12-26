@@ -117,24 +117,6 @@
   </Style>
 
   <!-- ───────────── Tables in the sheets ───────────── -->
-  <Style Selector="Border.sheetTable">
-    <Setter Property="Background" Value="{DynamicResource BgSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderCard}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-
-  <Style Selector="Border.sheetTableHead">
-    <Setter Property="Background" Value="{DynamicResource BgTableHeader}" />
-    <Setter Property="MinHeight" Value="{DynamicResource TableHeaderHeight}" />
-    <Setter Property="Padding" Value="14,0" />
-  </Style>
-
-  <Style Selector="Border.sheetTableHead TextBlock.colHead">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
   <Style Selector="Border.sheetTableRow">
     <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
