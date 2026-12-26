@@ -494,10 +494,7 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	[RelayCommand(CanExecute = nameof(CanOpenLatest))]
 	private void OpenLatest()
 	{
-		if (CanOpenLatest)
-		{
-			_main.OpenAssessmentFromCaseFile(Latest.Assessment.AssessmentID);
-		}
+		_main.OpenAssessmentFromCaseFile(Latest.Assessment.AssessmentID);
 	}
 
 	/// <summary>Print Case File…: asks what to include, where to save the PDF, writes it and opens it.</summary>
@@ -550,9 +547,6 @@ public sealed partial class CaseFileViewModel : ViewModelBase
 	private async Task Compare()
 	{
 		List<Guid> ids = Assessments.Where(a => !a.IsTrashed).Select(a => a.Id).ToList();
-		if (ids.Count >= 2)
-		{
-			await _app.Sheets.ShowAsync(new CompareAssessmentsSheetViewModel(_app, PropertyId, ids[0], ids[1]));
-		}
+		await _app.Sheets.ShowAsync(new CompareAssessmentsSheetViewModel(_app, PropertyId, ids[0], ids[1]));
 	}
 }

@@ -287,12 +287,12 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 
 	/// <summary>Under the window's title: the database, and the event when one is chosen.</summary>
 	public string WindowSubtitle => ActivePage == Page.Editor && Editor != null ? Editor.Subtitle
-		: Events?.Selected?.Id == null ? DatabaseName : $"{DatabaseName} · {Events.Label}";
+		: Events.Selected?.Id == null ? DatabaseName : $"{DatabaseName} · {Events.Label}";
 
 	/// <summary>The events to choose from, and the chosen one.</summary>
 	public EventSwitcherViewModel Events { get; }
 
-	/// <summary>The open database's name, the recent ones and the database actions.</summary>
+	/// <summary>The open database's name, and moving or copying it.</summary>
 	public DatabaseSwitcherViewModel DatabaseSwitcher { get; }
 
 	/// <summary>The ⌘K command palette.</summary>
@@ -408,46 +408,43 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 	private void UpdateSidebar()
 	{
 		Page active = ActivePage == Page.Editor ? EditorSidebarPage : ActivePage == Page.CaseFile ? _caseFileRoot : SidebarPage(ActivePage);
-		foreach (NavItemViewModel item in SidebarItems ?? Array.Empty<NavItemViewModel>())
+		foreach (NavItemViewModel item in SidebarItems)
 		{
 			item.IsActive = item.Page == active;
 		}
-		if (_allStructures != null)
+		// The source list: the row for the structure list's filter and event, while the list (or one of its
+		// assessments, or its map or summary) is showing.
+		bool library = active is Page.Structures or Page.Map or Page.Dashboard;
+		Guid? scope = Events.Selected?.Id;
+		// A saved view is a row of its own: while one is showing, Library's rows aren't chosen.
+		string view = Structures.AppliedView;
+		foreach (SavedViewRowViewModel row in _savedViewRows.OfType<SavedViewRowViewModel>())
 		{
-			// The source list: the row for the structure list's filter and event, while the list (or one of its
-			// assessments, or its map or summary) is showing.
-			bool library = active is Page.Structures or Page.Map or Page.Dashboard;
-			Guid? scope = Events?.Selected?.Id;
-			// A saved view is a row of its own: while one is showing, Library's rows aren't chosen.
-			string view = Structures.AppliedView;
-			foreach (SavedViewRowViewModel row in _savedViewRows.OfType<SavedViewRowViewModel>())
+			row.IsActive = library && string.Equals(view, row.Title, StringComparison.OrdinalIgnoreCase);
+		}
+		library &= view == null;
+		// So is a tag: while the list shows one tag's structures, its row is the one chosen.
+		foreach (TagRowViewModel row in _tagRows.OfType<TagRowViewModel>())
+		{
+			row.IsActive = library && Structures.IsShowingOnlyTag(row.Id);
+		}
+		library &= !_tagRows.OfType<TagRowViewModel>().Any(r => r.IsActive);
+		_allStructures.IsActive = library && Structures.Filter == StructureFilter.All && scope == null;
+		_allStructures.Count = Structures.TotalCount;
+		foreach (SourceRowViewModel group in _smartGroups)
+		{
+			group.IsActive = library && Structures.Filter == group.Filter;
+			group.Count = group.Filter switch
 			{
-				row.IsActive = library && string.Equals(view, row.Title, StringComparison.OrdinalIgnoreCase);
-			}
-			library &= view == null;
-			// So is a tag: while the list shows one tag's structures, its row is the one chosen.
-			foreach (TagRowViewModel row in _tagRows.OfType<TagRowViewModel>())
-			{
-				row.IsActive = library && Structures.IsShowingOnlyTag(row.Id);
-			}
-			library &= !_tagRows.OfType<TagRowViewModel>().Any(r => r.IsActive);
-			_allStructures.IsActive = library && Structures.Filter == StructureFilter.All && scope == null;
-			_allStructures.Count = Structures.TotalCount;
-			foreach (SourceRowViewModel group in _smartGroups)
-			{
-				group.IsActive = library && Structures.Filter == group.Filter;
-				group.Count = group.Filter switch
-				{
-					StructureFilter.Substantial => Structures.SubstantialCount,
-					StructureFilter.Close => Structures.CloseCount,
-					StructureFilter.Below => Structures.BelowCount,
-					_ => Structures.IncompleteCount,
-				};
-			}
-			foreach (SourceRowViewModel row in _eventRows.OfType<SourceRowViewModel>())
-			{
-				row.IsActive = library && Structures.Filter == StructureFilter.All && scope == row.Event.Id;
-			}
+				StructureFilter.Substantial => Structures.SubstantialCount,
+				StructureFilter.Close => Structures.CloseCount,
+				StructureFilter.Below => Structures.BelowCount,
+				_ => Structures.IncompleteCount,
+			};
+		}
+		foreach (SourceRowViewModel row in _eventRows.OfType<SourceRowViewModel>())
+		{
+			row.IsActive = library && Structures.Filter == StructureFilter.All && scope == row.Event.Id;
 		}
 		OnPropertyChanged(nameof(WindowSubtitle));
 		OnPropertyChanged(nameof(IsLibraryPage));
@@ -529,7 +526,7 @@ public sealed partial class MainViewModel : ViewModelBase, IEditorHost
 		Page.CaseFile when CaseFilePage != null => CaseFilePage.Address,
 		Page.Structures when Structures.AppliedView != null => Structures.AppliedView,
 		Page.Structures when _smartGroups.FirstOrDefault(g => g.Filter == Structures.Filter && Structures.Filter != StructureFilter.All) is SourceRowViewModel g => g.Title,
-		Page.Structures when Events?.Selected?.Id != null => Events.Label,
+		Page.Structures when Events.Selected?.Id != null => Events.Label,
 		_ => SidebarItems.FirstOrDefault(i => i.Page == SidebarPage(ActivePage))?.Title ?? "Structures",
 	};
 
