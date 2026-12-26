@@ -6,8 +6,11 @@ using Sde.App.ViewModels;
 using Sde.App.ViewModels.Editor;
 using Sde.App.ViewModels.Sheets;
 using Sde.Core.Assessments;
+using Sde.Core.Depth;
 using Sde.Core.Records;
 using Sde.Data;
+using Sde.Gis.Analysis;
+using Sde.Gis.Raster;
 using Sde.Interop.ElevationCertificates;
 using Sde.Interop.Tests;
 using ComboBox = Avalonia.Controls.ComboBox;
@@ -389,5 +392,65 @@ public class FieldDataInUiTests
 
 		await sheet.ImportCommand.ExecuteAsync(null);
 		Assert.Contains(ui.Dialogs.Notifications, n => n.StartsWith("Elevation certificates imported: Imported 1 certificate;", StringComparison.Ordinal));
+	}
+
+	[AvaloniaFact]
+	public async Task FloodDepth_IsEstimatedAgain_WhenAnOptionTheUnitsOrADatumChanges()
+	{
+		using UiSession ui = WithSamples();
+		Guid id = Row(ui, "123");
+		Guid other = Row(ui, "48");
+		foreach ((Guid a, decimal lat) in new[] { (id, 39.7m), (other, 39.7002m) })
+		{
+			ui.Store.Apply(a, f =>
+			{
+				f.Property.Latitude = lat;
+				f.Property.Longitude = -84.2m;
+				f.Property.Datum = "NAVD88";
+				f.Property.FirstFloorElevation = 740m;
+				f.Assessment.CauseofDamageID = 20;   // flood
+			});
+		}
+		string csv = Path.Combine(ui.Folder, "marks.csv");
+		File.WriteAllText(csv, "latitude,longitude,elev_ft,hwm_quality_id\n39.7003,-84.2,742.5,2\n39.6990,-84.2,748.5,2\n");
+		DepthSheetViewModel sheet = new DepthSheetViewModel(ui.Services, new[] { id, other });
+		sheet.LoadMarksFile(csv);
+		string Proposed(Guid a) => sheet.Rows.Single(r => r.Row.AssessmentID == a).Proposed;
+
+		// The marks don't name a datum, so the one chosen for them is used, also when it is chosen after the file.
+		Assert.All(ui.Services.HighWaterMarks.Marks, m => Assert.Null(m.DatumName));
+		sheet.MarksDatum = "NAVD88";
+		Assert.All(ui.Services.HighWaterMarks.Marks, m => Assert.Equal("NAVD88", m.DatumName));
+
+		// The options change what is proposed. A structure the person unticked stays unticked.
+		Assert.All(sheet.Rows, r => Assert.True(r.IsChecked, r.Address + ": " + r.Note));
+		sheet.Rows.Single(r => r.Row.AssessmentID == other).IsChecked = false;
+		string both = Proposed(id);
+		sheet.NearestCount = 1;
+		Assert.NotEqual(both, Proposed(id));
+		Assert.Contains("742.5 ft", Proposed(id));
+		Assert.Equal(new[] { true, false }, new[] { id, other }.Select(a => sheet.Rows.Single(r => r.Row.AssessmentID == a).IsChecked));
+		sheet.RadiusMeters = 5;
+		Assert.DoesNotContain(sheet.Rows, r => r.CanApply);
+		sheet.RadiusMeters = 1000;
+		sheet.WorstQuality = 1;
+		Assert.DoesNotContain(sheet.Rows, r => r.CanApply);
+		sheet.WorstQuality = 6;
+		// Also after a value on the way, such as a half-typed radius, that gave it no estimate.
+		Assert.Equal(new[] { true, false }, new[] { id, other }.Select(a => sheet.Rows.Single(r => r.Row.AssessmentID == a).IsChecked));
+
+		// A grid in meters: its values are feet until Metres is chosen.
+		string tif = Path.Combine(ui.Folder, "surface.tif");
+		GeoTiffWriter.Write(tif, DepthSurface.Compute(new[] { new HighWaterMark { Id = "1", Latitude = 39.7, Longitude = -84.2, ElevationFt = 226m, DatumName = "NAVD88" } }, -84.21, 39.69, -84.19, 39.71, 20, 20));
+		sheet.IsGrid = true;
+		ui.Dialogs.Answers.Enqueue(new[] { tif });
+		await sheet.ChooseGridCommand.ExecuteAsync(null);
+		Assert.Contains("226.0 ft", Proposed(id));
+		sheet.GridInMeters = true;
+		Assert.Contains("741.5 ft", Proposed(id));
+		sheet.GridDatum = "Not given";
+		Assert.Null(sheet.Rows.Single(r => r.Row.AssessmentID == id).Row.Estimate.DatumName);
+		sheet.IsMarksFile = true;
+		Assert.Contains("742.5 ft", Proposed(id));
 	}
 }

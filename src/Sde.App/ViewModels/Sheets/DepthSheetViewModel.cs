@@ -84,6 +84,9 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 
 	private string _loadedDatum;
 
+	/// <summary>The file the marks were read from, or null when they came from USGS or the database.</summary>
+	private string _marksFile;
+
 	/// <summary>True when this sheet kept the marks it loaded (so unticking "Keep" removes them again).</summary>
 	private bool _keptHere;
 
@@ -251,11 +254,59 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial decimal? WorstQuality { get; set; }
 
-	partial void OnRadiusMetersChanged(decimal? value) => CheckMarks();
+	partial void OnRadiusMetersChanged(decimal? value) => EstimateAgain();
 
-	partial void OnNearestCountChanged(decimal? value) => CheckMarks();
+	partial void OnNearestCountChanged(decimal? value) => EstimateAgain();
 
-	partial void OnWorstQualityChanged(decimal? value) => CheckMarks();
+	partial void OnWorstQualityChanged(decimal? value) => EstimateAgain();
+
+	partial void OnGridDatumChanged(string value) => EstimateAgain();
+
+	partial void OnGridInFeetChanged(bool value) => EstimateAgain();
+
+	partial void OnSourceChanged(DepthSource oldValue, DepthSource newValue)
+	{
+		// A file's marks and USGS marks are the same list, so only the grid gives other rows.
+		if (oldValue == DepthSource.Grid || newValue == DepthSource.Grid)
+		{
+			EstimateAgain();
+		}
+	}
+
+	/// <summary>The file is read again, for the marks that don't name a datum.</summary>
+	partial void OnMarksDatumChanged(string value)
+	{
+		if (_marksFile != null && value != null)
+		{
+			KeepingUnticked(() => LoadMarksFile(_marksFile));
+		}
+	}
+
+	private void EstimateAgain() => KeepingUnticked(Estimate);
+
+	/// <summary>The structures the person unticked, also while an option leaves them with nothing to tick.</summary>
+	private readonly HashSet<Guid> _unticked = new HashSet<Guid>();
+
+	/// <summary>Runs an estimate that makes the rows again, and leaves out the structures the person had unticked.</summary>
+	private void KeepingUnticked(Action estimate)
+	{
+		foreach (FloodDepthRowViewModel row in Rows.Where(r => r.CanApply))
+		{
+			if (row.IsChecked)
+			{
+				_unticked.Remove(row.Row.AssessmentID);
+			}
+			else
+			{
+				_unticked.Add(row.Row.AssessmentID);
+			}
+		}
+		estimate();
+		foreach (FloodDepthRowViewModel row in Rows.Where(r => _unticked.Contains(r.Row.AssessmentID)))
+		{
+			row.IsChecked = false;
+		}
+	}
 
 	// ───────────── Check the marks ─────────────
 
@@ -342,6 +393,7 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 			string datum = MarksDatum == "Not given" ? null : MarksDatum;
 			HighWaterMarkFile file = HighWaterMarkFiles.Read(path, datum);
 			_marks = file.Marks;
+			_marksFile = path;
 			_app.HighWaterMarks.Set(_marks, Path.GetFileName(path));
 			MarksSummary = $"{Path.GetFileName(path)}: {file.Marks.Count:N0} mark{(file.Marks.Count == 1 ? "" : "s")}"
 				+ (file.Skipped > 0 ? $", {file.Skipped:N0} row{(file.Skipped == 1 ? "" : "s")} skipped ({string.Join("; ", file.Problems.Take(3))})" : "") + ".";
@@ -406,6 +458,7 @@ public sealed partial class DepthSheetViewModel : SheetViewModel
 		{
 			StnHighWaterMarks got = await Stn().GetHighWaterMarksAsync(SelectedUsgsEvent.Id, states, CancellationToken.None);
 			_marks = got.Marks.ToList();
+			_marksFile = null;
 			_app.HighWaterMarks.Set(_marks, SelectedUsgsEvent.Name);
 			MarksSummary = $"{SelectedUsgsEvent.Name}: {got.Marks.Count:N0} mark{(got.Marks.Count == 1 ? "" : "s")} from USGS" + (got.Skipped > 0 ? $", {got.Skipped:N0} without a usable position or elevation" : "") + ".";
 			UsgsNotice = got.Notice;
