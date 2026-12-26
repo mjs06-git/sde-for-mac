@@ -14,7 +14,7 @@ public sealed class WaterSurfaceGrid
 	public static readonly float NoData = float.NaN;
 
 	public WaterSurfaceGrid(int width, int height, double west, double south, double east, double north, float[] elevationFt,
-		EstimateConfidence[] confidence, string datumName, int marksUsed, int marksLeftOut)
+		string datumName, int marksUsed, int marksLeftOut)
 	{
 		Width = width;
 		Height = height;
@@ -23,25 +23,17 @@ public sealed class WaterSurfaceGrid
 		East = east;
 		North = north;
 		ElevationFt = elevationFt;
-		Confidence = confidence;
 		DatumName = datumName;
 		MarksUsed = marksUsed;
 		MarksLeftOut = marksLeftOut;
-		float min = float.NaN;
-		float max = float.NaN;
 		int count = 0;
 		foreach (float v in elevationFt)
 		{
-			if (float.IsNaN(v))
+			if (!float.IsNaN(v))
 			{
-				continue;
+				count++;
 			}
-			count++;
-			min = float.IsNaN(min) ? v : Math.Min(min, v);
-			max = float.IsNaN(max) ? v : Math.Max(max, v);
 		}
-		MinFt = min;
-		MaxFt = max;
 		CellsWithData = count;
 	}
 
@@ -64,20 +56,8 @@ public sealed class WaterSurfaceGrid
 	/// </summary>
 	public float[] ElevationFt { get; }
 
-	/// <summary>
-	/// How far to trust each cell, with the same meaning as for a single structure's estimate
-	/// (<see cref="HighWaterMarks.Estimate"/>); <see cref="EstimateConfidence.None"/> for cells with no data.
-	/// </summary>
-	public EstimateConfidence[] Confidence { get; }
-
 	/// <summary>The vertical datum of the marks the surface is built from, as the first of them wrote it; null when they don't say.</summary>
 	public string DatumName { get; }
-
-	/// <summary>The lowest elevation on the grid, in feet; NaN when there is no data.</summary>
-	public float MinFt { get; }
-
-	/// <summary>The highest elevation on the grid, in feet; NaN when there is no data.</summary>
-	public float MaxFt { get; }
 
 	/// <summary>How many cells have an estimate.</summary>
 	public int CellsWithData { get; }
@@ -161,7 +141,6 @@ public static class DepthSurface
 		}).ToList();
 
 		float[] elevation = new float[width * height];
-		EstimateConfidence[] confidence = new EstimateConfidence[width * height];
 		Array.Fill(elevation, WaterSurfaceGrid.NoData);
 		if (near.Count > 0)
 		{
@@ -170,12 +149,11 @@ public static class DepthSurface
 			int nearestLimit = Math.Max(1, o.NearestCount);
 			double radius = o.RadiusMeters;
 			double power = o.Power;
-			bool noDatumAtAll = datumName == null;
 			MarkEntry[] entries = new MarkEntry[near.Count];
 			for (int i = 0; i < near.Count; i++)
 			{
 				HighWaterMark m = near[i];
-				entries[i] = new MarkEntry(m.Latitude, m.Longitude, m.ElevationFt, (double)m.ElevationFt, HighWaterMarks.QualityWeight(m.Quality), i);
+				entries[i] = new MarkEntry(m.Latitude, m.Longitude, (double)m.ElevationFt, HighWaterMarks.QualityWeight(m.Quality), i);
 			}
 			double radiusLatDeg = (radius + 1.0) / GeoMath.MetersPerDegreeLatitude;
 			Parallel.For(0, height, row =>
@@ -272,8 +250,6 @@ public static class DepthSurface
 						continue;
 					}
 					double total = 0;
-					decimal minElev = best[0].Mark.ElevationFt;
-					decimal maxElev = minElev;
 					for (int i = 0; i < found; i++)
 					{
 						double dist = best[i].Meters < HighWaterMarks.MinimumDistanceMeters ? HighWaterMarks.MinimumDistanceMeters : best[i].Meters;
@@ -282,39 +258,23 @@ public static class DepthSurface
 							: best[i].Mark.QualityWeight / Math.Pow(dist, power);
 						rawWeights[i] = w;
 						total += w;
-						decimal elev = best[i].Mark.ElevationFt;
-						if (elev < minElev)
-						{
-							minElev = elev;
-						}
-						if (elev > maxElev)
-						{
-							maxElev = elev;
-						}
 					}
 					double est = 0;
 					for (int i = 0; i < found; i++)
 					{
-						est += best[i].Mark.ElevationDouble * rawWeights[i] / total;
+						est += best[i].Mark.ElevationFt * rawWeights[i] / total;
 					}
-					decimal spread = maxElev - minElev;
-					double nearest = best[0].Meters;
-					EstimateConfidence conf =
-						found == 1 || nearest > 500 || spread > 2.0m || noDatumAtAll ? EstimateConfidence.Low
-						: found >= 3 && nearest <= 200 && spread <= 1.0m ? EstimateConfidence.High
-						: EstimateConfidence.Medium;
 					elevation[rowOffset + col] = (float)Math.Round((decimal)est, 2, MidpointRounding.AwayFromZero);
-					confidence[rowOffset + col] = conf;
 				}
 			});
 		}
-		return new WaterSurfaceGrid(width, height, west, south, east, north, elevation, confidence, datumName, near.Count, leftOut);
+		return new WaterSurfaceGrid(width, height, west, south, east, north, elevation, datumName, near.Count, leftOut);
 	}
 
 	private static bool IsCloser(double meters, int order, MarkHit existing) =>
 		meters < existing.Meters || (meters == existing.Meters && order < existing.Mark.Order);
 
-	private readonly record struct MarkEntry(double Latitude, double Longitude, decimal ElevationFt, double ElevationDouble, double QualityWeight, int Order);
+	private readonly record struct MarkEntry(double Latitude, double Longitude, double ElevationFt, double QualityWeight, int Order);
 
 	private readonly record struct MarkHit(MarkEntry Mark, double Meters);
 
@@ -323,80 +283,44 @@ public static class DepthSurface
 		double.IsFinite(latitude) && double.IsFinite(longitude) && Math.Abs(latitude) <= 90 && Math.Abs(longitude) <= 180 && !(latitude == 0 && longitude == 0);
 }
 
-/// <summary>How to cut a range of values into legend classes.</summary>
-public enum ClassMethod
-{
-	/// <summary>Classes of equal width between the lowest and highest value.</summary>
-	EqualInterval,
-
-	/// <summary>Classes holding about the same number of cells each.</summary>
-	Quantile,
-}
-
 /// <summary>Class breaks for a legend of a grid of numbers, without contour lines.</summary>
 public static class ClassBreaks
 {
 	/// <summary>
-	/// The edges of up to <paramref name="classes"/> classes: the lowest value, each break, the highest value, so n
-	/// classes give n + 1 edges, in increasing order. NaN values (no data) are ignored. Duplicate edges (all values
-	/// the same, or a quantile break repeated) are merged, so fewer classes come back; with no values the array is
-	/// empty, and with all values the same it is that value twice (one class).
+	/// The edges of up to <paramref name="classes"/> classes of equal width: the lowest value, each break, the highest
+	/// value, so n classes give n + 1 edges, in increasing order. NaN values (no data) are ignored. Duplicate edges are
+	/// merged, so fewer classes come back; with no values the array is empty, and with all values the same it is that
+	/// value twice (one class).
 	/// </summary>
-	public static double[] Compute(IEnumerable<float> values, int classes, ClassMethod method)
+	public static double[] Compute(IEnumerable<float> values, int classes)
 	{
 		if (classes < 1)
 		{
 			throw new ArgumentOutOfRangeException(nameof(classes), "There must be at least one class.");
 		}
-		if (method == ClassMethod.EqualInterval)
+		double lo = double.PositiveInfinity;
+		double hi = double.NegativeInfinity;
+		bool any = false;
+		foreach (float v in values ?? Enumerable.Empty<float>())
 		{
-			double loVal = double.PositiveInfinity;
-			double hiVal = double.NegativeInfinity;
-			bool any = false;
-			foreach (float v in values ?? Enumerable.Empty<float>())
+			if (float.IsNaN(v) || float.IsInfinity(v))
 			{
-				if (float.IsNaN(v) || float.IsInfinity(v))
-				{
-					continue;
-				}
-				any = true;
-				if (v < loVal)
-				{
-					loVal = v;
-				}
-				if (v > hiVal)
-				{
-					hiVal = v;
-				}
+				continue;
 			}
-			if (!any)
+			any = true;
+			if (v < lo)
 			{
-				return Array.Empty<double>();
+				lo = v;
 			}
-			if (loVal == hiVal)
+			if (v > hi)
 			{
-				return new[] { loVal, hiVal };
+				hi = v;
 			}
-			List<double> equalEdges = new List<double>(classes + 1) { loVal };
-			for (int i = 1; i < classes; i++)
-			{
-				double edge = loVal + (hiVal - loVal) * i / classes;
-				if (edge > equalEdges[^1] && edge < hiVal)
-				{
-					equalEdges.Add(edge);
-				}
-			}
-			equalEdges.Add(hiVal);
-			return equalEdges.ToArray();
 		}
-		float[] sorted = (values ?? Enumerable.Empty<float>()).Where(v => !float.IsNaN(v) && !float.IsInfinity(v)).ToArray();
-		if (sorted.Length == 0)
+		if (!any)
 		{
 			return Array.Empty<double>();
 		}
-		Array.Sort(sorted);
-		double lo = sorted[0];
-		double hi = sorted[^1];
 		if (lo == hi)
 		{
 			return new[] { lo, hi };
@@ -404,7 +328,7 @@ public static class ClassBreaks
 		List<double> edges = new List<double>(classes + 1) { lo };
 		for (int i = 1; i < classes; i++)
 		{
-			double edge = Quantile(sorted, (double)i / classes);
+			double edge = lo + (hi - lo) * i / classes;
 			if (edge > edges[^1] && edge < hi)
 			{
 				edges.Add(edge);
@@ -429,14 +353,5 @@ public static class ClassBreaks
 			}
 		}
 		return 0;
-	}
-
-	/// <summary>The value at fraction p (0 to 1) of a sorted array, interpolating between neighbours (the usual "type 7" quantile).</summary>
-	private static double Quantile(float[] sorted, double p)
-	{
-		double pos = p * (sorted.Length - 1);
-		int i = (int)Math.Floor(pos);
-		double f = pos - i;
-		return i + 1 < sorted.Length ? sorted[i] + (sorted[i + 1] - sorted[i]) * f : sorted[i];
 	}
 }

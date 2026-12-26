@@ -9,16 +9,6 @@ namespace Sde.Gis.Analysis;
 /// <param name="Weight">How much the point counts (1 for a plain count). Zero, negative and NaN weights are ignored.</param>
 public readonly record struct HeatPoint(double X, double Y, double Weight);
 
-/// <summary>The shape a point's influence takes as it fades with distance.</summary>
-public enum HeatKernel
-{
-	/// <summary>Smooth with a finite reach: (1 - (d/r)^2)^2 inside the radius, 0 beyond it.</summary>
-	Quartic,
-
-	/// <summary>A bell curve with a standard deviation of a third of the radius, cut off at the radius.</summary>
-	Gaussian,
-}
-
 /// <summary>One stop of a colour ramp: a position from 0 (lowest density) to 1 (highest) and the colour there.</summary>
 public readonly record struct ColorStop(double Position, byte R, byte G, byte B);
 
@@ -71,8 +61,7 @@ public static class HeatmapRaster
 	/// <param name="width">Grid columns in pixels (1 or more).</param>
 	/// <param name="height">Grid rows in pixels (1 or more).</param>
 	/// <param name="radiusPixels">How far a point's glow reaches, in pixels (1 or more).</param>
-	/// <param name="kernel">The glow's shape.</param>
-	public static HeatmapGrid Compute(IEnumerable<HeatPoint> points, double minX, double minY, double maxX, double maxY, int width, int height, int radiusPixels, HeatKernel kernel = HeatKernel.Quartic)
+	public static HeatmapGrid Compute(IEnumerable<HeatPoint> points, double minX, double minY, double maxX, double maxY, int width, int height, int radiusPixels)
 	{
 		if (width < 1 || height < 1)
 		{
@@ -121,7 +110,8 @@ public static class HeatmapRaster
 			}
 			activeBins.Sort();
 
-			// The kernel as a table of (2r+1) square, plus circular row half-widths to skip zero corners.
+			// The kernel, (1 - (d/r)^2)^2 inside the radius and 0 beyond it, as a table of (2r+1) square, plus circular row
+			// half-widths to skip zero corners.
 			int k = 2 * r + 1;
 			float[] table = new float[k * k];
 			int[] halfWidth = new int[k];
@@ -136,7 +126,7 @@ public static class HeatmapRaster
 					double d2 = (dx * dx + dy2) * invR2;
 					if (d2 < 1.0)
 					{
-						double v = kernel == HeatKernel.Gaussian ? Math.Exp(-0.5 * d2 * 9.0) : (1.0 - d2) * (1.0 - d2);
+						double v = (1.0 - d2) * (1.0 - d2);
 						table[rowBase + dx] = (float)v;
 						int adx = Math.Abs(dx);
 						if (adx > maxDx)
@@ -222,14 +212,12 @@ public static class HeatmapRaster
 	/// Colours a density grid. Returns 4 bytes per pixel (red, green, blue, alpha), row by row from the top, 8 bits each.
 	/// The colour comes from the ramp at the pixel's density (blended between neighbouring stops; the ramp need not
 	/// start at 0 or end at 1, the nearest stop is held), and the alpha is the density times <paramref name="maxAlpha"/>,
-	/// so empty areas are fully clear. With <paramref name="premultiplied"/> the colour is multiplied by the alpha, which
-	/// is what most bitmap types expect.
+	/// so empty areas are fully clear. The colour is multiplied by the alpha, which is what most bitmap types expect.
 	/// </summary>
 	/// <param name="grid">The density grid.</param>
 	/// <param name="ramp">The colour stops, in any order; at least one.</param>
 	/// <param name="maxAlpha">The alpha of the hottest pixel (0 to 255).</param>
-	/// <param name="premultiplied">True for premultiplied alpha, false for straight alpha.</param>
-	public static byte[] ToRgba(HeatmapGrid grid, ColorStop[] ramp, byte maxAlpha = 255, bool premultiplied = false)
+	public static byte[] ToRgba(HeatmapGrid grid, ColorStop[] ramp, byte maxAlpha = 255)
 	{
 		ArgumentNullException.ThrowIfNull(grid);
 		if (ramp == null || ramp.Length == 0)
@@ -247,43 +235,21 @@ public static class HeatmapRaster
 
 		ReadOnlySpan<float> values = grid.Values;
 		byte[] rgba = new byte[values.Length * 4];
-		if (premultiplied)
+		for (int i = 0; i < values.Length; i++)
 		{
-			for (int i = 0; i < values.Length; i++)
+			float d = values[i];
+			if (!(d > 0))
 			{
-				float d = values[i];
-				if (!(d > 0))
-				{
-					continue;   // all four bytes stay 0: clear
-				}
-				d = Math.Min(1f, d);
-				uint alpha = (uint)Math.Round(d * maxAlpha);
-				(byte R, byte G, byte B) c = lut[(int)Math.Round(d * 255)];
-				int o = i * 4;
-				rgba[o] = (byte)((c.R * alpha + 127u) / 255u);
-				rgba[o + 1] = (byte)((c.G * alpha + 127u) / 255u);
-				rgba[o + 2] = (byte)((c.B * alpha + 127u) / 255u);
-				rgba[o + 3] = (byte)alpha;
+				continue;   // all four bytes stay 0: clear
 			}
-		}
-		else
-		{
-			for (int i = 0; i < values.Length; i++)
-			{
-				float d = values[i];
-				if (!(d > 0))
-				{
-					continue;   // all four bytes stay 0: clear
-				}
-				d = Math.Min(1f, d);
-				byte alpha = (byte)Math.Round(d * maxAlpha);
-				(byte R, byte G, byte B) c = lut[(int)Math.Round(d * 255)];
-				int o = i * 4;
-				rgba[o] = c.R;
-				rgba[o + 1] = c.G;
-				rgba[o + 2] = c.B;
-				rgba[o + 3] = alpha;
-			}
+			d = Math.Min(1f, d);
+			uint alpha = (uint)Math.Round(d * maxAlpha);
+			(byte R, byte G, byte B) c = lut[(int)Math.Round(d * 255)];
+			int o = i * 4;
+			rgba[o] = (byte)((c.R * alpha + 127u) / 255u);
+			rgba[o + 1] = (byte)((c.G * alpha + 127u) / 255u);
+			rgba[o + 2] = (byte)((c.B * alpha + 127u) / 255u);
+			rgba[o + 3] = (byte)alpha;
 		}
 		return rgba;
 	}
