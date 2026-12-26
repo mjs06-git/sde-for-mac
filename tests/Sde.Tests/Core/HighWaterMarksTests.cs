@@ -200,6 +200,10 @@ public class HighWaterMarksTests
 		HighWaterMark m = Assert.Single(semi.Marks);
 		Assert.Equal((742m, "NGVD29", 3, "2"), (m.ElevationFt, m.DatumName, m.Quality.Value, m.Id));
 
+		// A blank ID cell gets the row number too, the same as a file with no ID column.
+		HighWaterMarkFile blank = HighWaterMarkFiles.ReadCsv(new StringReader("hwm_id,latitude,longitude,elev_ft\n,39.9,-82.0,742.1\n7,39.9,-82.1,742.2\n"));
+		Assert.Equal(new[] { "2", "7" }, blank.Marks.Select(x => x.Id));
+
 		HighWaterMarkFile missing = HighWaterMarkFiles.ReadCsv(new StringReader("x,y,height\n1,2,3\n"));
 		Assert.Empty(missing.Marks);
 		Assert.Equal("Couldn't find a column for elevation in feet (elev_ft or elevation).", Assert.Single(missing.Problems));
