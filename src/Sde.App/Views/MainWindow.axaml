@@ -32,8 +32,8 @@
           </NativeMenuItem>
           <NativeMenuItem Header="New Database…" Command="{Binding Settings.NewDatabaseCommand}" />
           <NativeMenuItem Header="Open Work Package…" Command="{Binding OpenWorkPackageCommand}" />
-          <NativeMenuItem Header="Show Database in Finder" Command="{Binding DatabaseSwitcher.ShowInFinderCommand}" />
-          <NativeMenuItem Header="Backups…" Command="{Binding DatabaseSwitcher.BackupsCommand}" />
+          <NativeMenuItem Header="Show Database in Finder" Command="{Binding Settings.RevealDatabaseCommand}" />
+          <NativeMenuItem Header="Backups…" Command="{Binding RestoreBackupCommand}" />
           <NativeMenuItem Header="Save a Copy of the Database…" Command="{Binding Settings.BackUpCommand}" />
           <NativeMenuItem Header="Move or Copy the Database…" Command="{Binding DatabaseSwitcher.MoveOrCopyCommand}" />
           <NativeMenuItem Header="Check Database" Command="{Binding CheckDatabaseCommand}" />
