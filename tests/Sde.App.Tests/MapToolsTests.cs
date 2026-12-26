@@ -6,6 +6,8 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Dapper;
+using Microsoft.Data.Sqlite;
 using NetTopologySuite.Geometries;
 using Sde.App.Maps;
 using Sde.App.ViewModels;
@@ -391,8 +393,24 @@ public class MapToolsTests
 		Assert.True(map.HasLastArea);
 
 		// Rename in the list, then delete.
+		HashSet<string> spoken = new HashSet<string>();
+		zone.PropertyChanged += (_, e) => spoken.Add(e.PropertyName);
 		zone.Name = "River bank east";
 		Assert.Equal("River bank east", Assert.Single(ui.Store.GetMapZones()).Name);
+		Assert.Superset(new HashSet<string> { "ShowName", "SelectName", "AssignName", "DeleteName" }, spoken);
+
+		// A name that couldn't be saved isn't kept, on screen or for the next save.
+		using (SqliteConnection c = ui.Store.Database.Connect())
+		{
+			c.Execute("CREATE TRIGGER fail_zone BEFORE UPDATE ON MapZone BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+		}
+		zone.Name = "Not saved";
+		Assert.Equal("Couldn't rename the zone", Assert.Single(ui.Services.Errors.Shown).Title);
+		Assert.Equal("River bank east", zone.Name);
+		using (SqliteConnection c = ui.Store.Database.Connect())
+		{
+			c.Execute("DROP TRIGGER fail_zone");
+		}
 		zone.DeleteCommand.Execute(null);
 		Assert.Empty(ui.Store.GetMapZones());
 		Assert.False(map.HasZones);

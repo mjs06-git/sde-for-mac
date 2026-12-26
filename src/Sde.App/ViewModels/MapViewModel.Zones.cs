@@ -28,6 +28,10 @@ public sealed partial class MapZoneViewModel(MapZoneRecord record, string team, 
 			{
 				map.RenameZone(this, value.Trim());
 				OnPropertyChanged();
+				OnPropertyChanged(nameof(ShowName));
+				OnPropertyChanged(nameof(SelectName));
+				OnPropertyChanged(nameof(AssignName));
+				OnPropertyChanged(nameof(DeleteName));
 			}
 		}
 	}
@@ -151,6 +155,7 @@ public sealed partial class MapViewModel
 		AssignTeamSheetViewModel sheet = new AssignTeamSheetViewModel(_app, structures, zone.Record.TeamID);
 		if (await _app.Sheets.ShowAsync(sheet) is string done)
 		{
+			Guid? was = zone.Record.TeamID;
 			try
 			{
 				zone.Record.TeamID = sheet.AssignedTeam.TeamID;
@@ -159,6 +164,7 @@ public sealed partial class MapViewModel
 			}
 			catch (Exception ex) when (ex is not OutOfMemoryException)
 			{
+				zone.Record.TeamID = was;
 				_app.Errors.Show("Couldn't remember the zone's team", ex);
 			}
 			Message = done;
@@ -169,6 +175,7 @@ public sealed partial class MapViewModel
 
 	internal void RenameZone(MapZoneViewModel zone, string name)
 	{
+		string was = zone.Record.Name;
 		try
 		{
 			zone.Record.Name = name;
@@ -176,6 +183,7 @@ public sealed partial class MapViewModel
 		}
 		catch (Exception ex) when (ex is not OutOfMemoryException)
 		{
+			zone.Record.Name = was;
 			_app.Errors.Show("Couldn't rename the zone", ex);
 		}
 		ZoneShownChanged();
