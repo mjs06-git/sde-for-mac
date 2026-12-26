@@ -292,30 +292,18 @@
           <Border Grid.Row="4" Grid.Column="1" Classes="sheetBlock" IsVisible="{Binding HasCompliance}">
             <StackPanel>
               <TextBlock Classes="sheetTitle" Text="Compliance" />
-              <StackPanel Spacing="{StaticResource Space8}" Grid.IsSharedSizeScope="True">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <TextBlock Classes="summaryLabel" Text="Open cases" />
-                  <TextBlock Grid.Column="1" Classes="num" Text="{Binding ComplianceOpen}" ToolTip.Tip="{Binding ComplianceOpenNote}"
-                             AutomationProperties.Name="{Binding ComplianceOpen, StringFormat='Open compliance cases: {0}'}" />
-                </Grid>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <TextBlock Classes="summaryLabel" Text="Overdue" />
-                  <TextBlock Grid.Column="1" Classes="num" Text="{Binding ComplianceOverdue}" ToolTip.Tip="Deadline passed, still open"
-                             AutomationProperties.Name="{Binding ComplianceOverdue, StringFormat='Overdue compliance cases: {0}'}" />
-                </Grid>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <TextBlock Classes="summaryLabel" Text="ICC claims in progress" />
-                  <TextBlock Grid.Column="1" Classes="num" Text="{Binding IccInProgress}" ToolTip.Tip="Filed or approved, not paid" />
-                </Grid>
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ComplianceLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                  <TextBlock Classes="summaryLabel" Text="ICC paid" />
-                  <TextBlock Grid.Column="1" Classes="num" Text="{Binding IccPaid}" ToolTip.Tip="{Binding IccPaidNote}" />
-                </Grid>
-              </StackPanel>
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space8}">
+                <TextBlock Classes="summaryLabel" Text="Open cases" />
+                <TextBlock Grid.Column="1" Classes="num" Text="{Binding ComplianceOpen}" ToolTip.Tip="{Binding ComplianceOpenNote}"
+                           AutomationProperties.Name="{Binding ComplianceOpen, StringFormat='Open compliance cases: {0}'}" />
+                <TextBlock Grid.Row="1" Classes="summaryLabel" Text="Overdue" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="num" Text="{Binding ComplianceOverdue}" ToolTip.Tip="Deadline passed, still open"
+                           AutomationProperties.Name="{Binding ComplianceOverdue, StringFormat='Overdue compliance cases: {0}'}" />
+                <TextBlock Grid.Row="2" Classes="summaryLabel" Text="ICC claims in progress" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding IccInProgress}" ToolTip.Tip="Filed or approved, not paid" />
+                <TextBlock Grid.Row="3" Classes="summaryLabel" Text="ICC paid" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Classes="num" Text="{Binding IccPaid}" ToolTip.Tip="{Binding IccPaidNote}" />
+              </Grid>
             </StackPanel>
           </Border>
         </Grid>

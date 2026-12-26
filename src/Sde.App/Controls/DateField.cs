@@ -18,8 +18,8 @@ namespace Sde.App.Controls;
 /// any common US form (11/11/2026, 11/11/26, 2026-11-11, Nov 11 2026, November 11, 2026, or "today"); it is read when
 /// Return is pressed or the field is left. Up and Down step the day (an empty field starts at today); Option-Down or F4
 /// opens the calendar. Text that isn't a date shows the field's error state, with a line under it saying what to type,
-/// and leaves the date as it was (closing a sheet with Esc keeps it too). Binds two-way to a <see cref="DateTime"/>? (<see cref="SelectedDate"/>) or a <see cref="DateTimeOffset"/>?
-/// (<see cref="SelectedDateOffset"/>). Styled in Styles/Accessibility.axaml (TextBox.dateField).
+/// and leaves the date as it was (closing a sheet with Esc keeps it too). Binds two-way to a <see cref="DateTime"/>?
+/// (<see cref="SelectedDate"/>). Styled in Styles/Accessibility.axaml (TextBox.dateField).
 /// <c>&lt;c:DateField SelectedDate="{Binding Deadline}" AutomationProperties.Name="Compliance deadline" /&gt;</c>
 /// </summary>
 public class DateField : TextBox
@@ -44,13 +44,6 @@ public class DateField : TextBox
 	/// <summary>The date shown; null for none. Two-way by default.</summary>
 	public static readonly StyledProperty<DateTime?> SelectedDateProperty =
 		AvaloniaProperty.Register<DateField, DateTime?>(nameof(SelectedDate), defaultBindingMode: BindingMode.TwoWay);
-
-	/// <summary>The same date as a <see cref="DateTimeOffset"/>, for a view model that keeps one. Two-way by default.</summary>
-	public static readonly StyledProperty<DateTimeOffset?> SelectedDateOffsetProperty =
-		AvaloniaProperty.Register<DateField, DateTimeOffset?>(nameof(SelectedDateOffset), defaultBindingMode: BindingMode.TwoWay);
-
-	/// <summary>Whether the clear button shows while there is a date (the date is optional). On by default.</summary>
-	public static readonly StyledProperty<bool> IsClearableProperty = AvaloniaProperty.Register<DateField, bool>(nameof(IsClearable), true);
 
 	/// <summary>The typed text isn't a date: the field shows its error state and the date is unchanged.</summary>
 	public static readonly DirectProperty<DateField, bool> HasErrorProperty =
@@ -104,20 +97,6 @@ public class DateField : TextBox
 	{
 		get => GetValue(SelectedDateProperty);
 		set => SetValue(SelectedDateProperty, value);
-	}
-
-	/// <inheritdoc cref="SelectedDateOffsetProperty"/>
-	public DateTimeOffset? SelectedDateOffset
-	{
-		get => GetValue(SelectedDateOffsetProperty);
-		set => SetValue(SelectedDateOffsetProperty, value);
-	}
-
-	/// <inheritdoc cref="IsClearableProperty"/>
-	public bool IsClearable
-	{
-		get => GetValue(IsClearableProperty);
-		set => SetValue(IsClearableProperty, value);
 	}
 
 	/// <inheritdoc cref="HasErrorProperty"/>
@@ -201,13 +180,13 @@ public class DateField : TextBox
 		if (text.Length == 0)
 		{
 			HasError = false;
-			SetDate(null);
+			SelectedDate = null;
 			return;
 		}
 		if (TryParse(text, out DateTime date))
 		{
 			HasError = false;
-			SetDate(date);
+			SelectedDate = date;
 			ShowDate();                                 // the typed form becomes the app's ("11/11/26" shows "Nov 11, 2026")
 			return;
 		}
@@ -222,7 +201,7 @@ public class DateField : TextBox
 		{
 			return;
 		}
-		SetDate(SelectedDate is DateTime d ? d.AddDays(days) : DateTime.Today);
+		SelectedDate = SelectedDate is DateTime d ? d.AddDays(days) : DateTime.Today;
 		ShowDate();
 		CaretIndex = Text?.Length ?? 0;
 	}
@@ -231,7 +210,7 @@ public class DateField : TextBox
 	public new void Clear()
 	{
 		HasError = false;
-		SetDate(null);
+		SelectedDate = null;
 		ShowDate();
 		Focus(NavigationMethod.Unspecified);
 	}
@@ -253,26 +232,11 @@ public class DateField : TextBox
 		base.OnPropertyChanged(change);
 		if (change.Property == SelectedDateProperty)
 		{
-			if (!_syncing)
-			{
-				_syncing = true;
-				SelectedDateOffset = SelectedDate is DateTime d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(d.Date)) : null;
-				_syncing = false;
-				HasError = false;
-				ShowDate();
-			}
-			UpdateClear();
-		}
-		else if (change.Property == SelectedDateOffsetProperty && !_syncing)
-		{
-			_syncing = true;
-			SelectedDate = SelectedDateOffset?.Date;
-			_syncing = false;
 			HasError = false;
 			ShowDate();
 			UpdateClear();
 		}
-		else if (change.Property == IsClearableProperty || change.Property == IsEnabledProperty || change.Property == IsReadOnlyProperty)
+		else if (change.Property == IsEnabledProperty || change.Property == IsReadOnlyProperty)
 		{
 			UpdateClear();
 		}
@@ -312,18 +276,9 @@ public class DateField : TextBox
 		Commit();
 	}
 
-	private void SetDate(DateTime? date)
-	{
-		if (SelectedDate != date)
-		{
-			SelectedDate = date;
-		}
-		UpdateClear();
-	}
-
 	private void ShowDate() => Text = Show(SelectedDate);
 
-	private void UpdateClear() => _clear.IsVisible = IsClearable && SelectedDate != null && IsEnabled && !IsReadOnly;
+	private void UpdateClear() => _clear.IsVisible = SelectedDate != null && IsEnabled && !IsReadOnly;
 
 	private void OnCalendarOpened(object sender, EventArgs e)
 	{
@@ -342,7 +297,7 @@ public class DateField : TextBox
 			return;
 		}
 		HasError = false;
-		SetDate(picked.Date);
+		SelectedDate = picked.Date;
 		ShowDate();
 		_flyout.Hide();
 	}

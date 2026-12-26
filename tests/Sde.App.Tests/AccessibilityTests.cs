@@ -209,7 +209,7 @@ public class AccessibilityTests
 		review.Selected = review.Rows.Single(r => r.AssessmentID == ranch);
 		review.SelectedComments.Threads[0].StartReplyCommand.Execute(null);
 		Check("Review queue");
-		review.ShowAllFindingsCommand.Execute(null);
+		review.TabIndex = 1;
 		QaFindingViewModel finding = review.Groups.First(g => g.Rule.Id == Sde.Core.Quality.QaRuleIds.MissingPhotos).Findings[0];
 		Task dismissing = review.DismissFindingCommand.ExecuteAsync(finding);
 		Check("Set aside sheet");

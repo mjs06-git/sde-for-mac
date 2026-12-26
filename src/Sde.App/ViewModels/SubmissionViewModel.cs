@@ -165,7 +165,7 @@ public sealed partial class SubmissionViewModel(AppServices app, MainViewModel m
 			_cancel = null;
 		}
 		app.Settings.LastExportFolder = parent;
-		app.Settings.Save();
+		app.Settings.TrySave("the export folder");
 		foreach (string warning in result.Warnings)
 		{
 			Warnings.Add(warning);

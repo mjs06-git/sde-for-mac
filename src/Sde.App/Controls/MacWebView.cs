@@ -312,13 +312,6 @@ public sealed class MacWebView : NativeControlHost
 				return;
 			}
 			NativeLibrary.Load(WebKitPath);
-			IntPtr existing = Cls("SdeWebViewDelegate");
-			if (existing != IntPtr.Zero)
-			{
-				_handlerClass = existing;
-				_runtimeReady = true;
-				return;
-			}
 			IntPtr nsObject = Cls("NSObject");
 			IntPtr cls = ObjCAllocateClassPair(nsObject, "SdeWebViewDelegate", UIntPtr.Zero);
 			if (cls != IntPtr.Zero)

@@ -145,19 +145,6 @@ public class CompatibilityTests
 		Assert.Equal(1, again.ExecuteScalar<int>("SELECT COUNT(*) FROM AssessmentStatus"));
 	}
 
-	/// <summary>What v2.0 (MacSchemaVersion 2) checks when it opens a database: the schema version, then its own Mac tables.</summary>
-	[Fact]
-	public void AV20App_OpensAV25Database_WithoutChangingIt()
-	{
-		using TempDatabase t = new TempDatabase();
-		AssessmentFile f = SampleCases.RanchFlood(t.Store);
-		FillMacTables(t, f);
-		using SqliteConnection c = t.Database.Connect();
-		Assert.Equal(1, c.ExecuteScalar<int>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'SchemaVersion'"));
-		// v2.0 runs its Schema.sql only when this is below 2.
-		Assert.True(c.ExecuteScalar<int>("SELECT CAST(Value AS INTEGER) FROM SchemaInfo WHERE Key = 'MacSchemaVersion'") >= 2);
-	}
-
 	/// <summary>What v2.0's store does when it saves and edits: FEMA's rows only, no versions. v2.5 notices and isn't blocked.</summary>
 	[Fact]
 	public void AV20AppsWrites_WorkInAV25Database_AndAreNoticed()

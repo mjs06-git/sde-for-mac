@@ -14,7 +14,7 @@
       <!-- The structure was deleted while the window was open -->
       <c:EmptyState Name="StructureGone" IsVisible="{Binding IsGone}" Icon="Building" Title="Structure not found" Text="{Binding GoneText}" />
 
-      <StackPanel Spacing="{StaticResource Space12}" IsVisible="{Binding ShowsContent}">
+      <StackPanel Spacing="{StaticResource Space12}" IsVisible="{Binding !IsGone}">
         <c:ResultHero Name="StructureHero" Title="{Binding Address}" Subtitle="{Binding CityStateZip}"
                       PercentText="{Binding PercentText}" HasPercent="{Binding HasPercent}" Verdict="{Binding Verdict}"
                       IsSubstantial="{Binding IsSubstantial}" LineText="{Binding LineText}" Value="{Binding PercentValue}"

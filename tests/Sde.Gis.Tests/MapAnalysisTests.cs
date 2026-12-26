@@ -112,15 +112,6 @@ public class MapAnalysisTests
 	}
 
 	[Fact]
-	public void Heatmap_Gaussian_FallsMoreSteeplyThanQuarticAtTheSameDistanceAndIsZeroAtTheRadius()
-	{
-		HeatmapGrid g = HeatmapRaster.Compute(new[] { new HeatPoint(5.5, 5.5, 1) }, 0, 0, 11, 11, 11, 11, 5, HeatKernel.Gaussian);
-		Assert.Equal(1f, g[5, 5]);
-		Assert.Equal(Math.Exp(-0.5 * 9 / 25.0), g[6, 5], 4);   // sigma is a third of the radius
-		Assert.Equal(0f, g[10, 5]);
-	}
-
-	[Fact]
 	public void Heatmap_PointsJustOutsideTheExtentGlowIn_AndFarOnesAreIgnored()
 	{
 		HeatmapGrid near = HeatmapRaster.Compute(new[] { new HeatPoint(-1.5, 5.5, 1) }, 0, 0, 11, 11, 11, 11, 5);
@@ -171,14 +162,11 @@ public class MapAnalysisTests
 		Assert.Equal(new byte[] { 0, 0, 0, 0 }, rgba[0..4]);   // no density: clear
 		Assert.Equal(new byte[] { 255, 0, 0, 255 }, rgba[8..12]);
 		Assert.Equal(128, rgba[7]);   // half density, half alpha
-		Assert.InRange(rgba[4], 120, 135);
-		Assert.InRange(rgba[6], 120, 135);
+		Assert.InRange(rgba[4], 60, 68);   // half the red, multiplied by half the alpha
+		Assert.InRange(rgba[6], 60, 68);
 
 		byte[] soft = HeatmapRaster.ToRgba(grid, ramp, 100);
-		Assert.Equal(100, soft[11]);
-
-		byte[] pre = HeatmapRaster.ToRgba(grid, ramp, 100, premultiplied: true);
-		Assert.Equal(new byte[] { 100, 0, 0, 100 }, pre[8..12]);
+		Assert.Equal(new byte[] { 100, 0, 0, 100 }, soft[8..12]);
 
 		Assert.Throws<ArgumentException>(() => HeatmapRaster.ToRgba(grid, new ColorStop[0]));
 	}
@@ -221,8 +209,6 @@ public class MapAnalysisTests
 		WaterSurfaceGrid grid = OneCell(new[] { Mark(100, 740m), Mark(-200, 750m) });
 		Assert.Equal(1, grid.CellsWithData);
 		Assert.Equal(742.0, grid.ElevationFt[0], 1);
-		Assert.Equal(grid.ElevationFt[0], grid.MinFt);
-		Assert.Equal(grid.ElevationFt[0], grid.MaxFt);
 		Assert.Equal("NAVD88", grid.DatumName);
 		Assert.Equal(2, grid.MarksUsed);
 	}
@@ -248,12 +234,10 @@ public class MapAnalysisTests
 				{
 					withData++;
 					Assert.Equal((float)ft, grid[col, row]);
-					Assert.Equal(expected.Confidence, grid.Confidence[row * W + col]);
 				}
 				else
 				{
 					Assert.True(float.IsNaN(grid[col, row]));
-					Assert.Equal(EstimateConfidence.None, grid.Confidence[row * W + col]);
 				}
 			}
 		}
@@ -271,8 +255,6 @@ public class MapAnalysisTests
 		Assert.True(float.IsNaN(grid[0, 0]));
 		Assert.Equal(740f, grid[1, 1]);
 		Assert.Equal(740f, grid[2, 2]);
-		Assert.Equal(EstimateConfidence.Low, grid.Confidence[1 * 4 + 1]);   // one mark only
-		Assert.Equal(EstimateConfidence.None, grid.Confidence[0]);
 	}
 
 	[Fact]
@@ -280,8 +262,6 @@ public class MapAnalysisTests
 	{
 		WaterSurfaceGrid empty = OneCell(null);
 		Assert.Equal(0, empty.CellsWithData);
-		Assert.True(float.IsNaN(empty.MinFt));
-		Assert.True(float.IsNaN(empty.MaxFt));
 
 		// Marks far outside the extent are not used at all.
 		WaterSurfaceGrid outside = OneCell(new[] { Mark(50000, 740m) });
@@ -290,7 +270,7 @@ public class MapAnalysisTests
 
 		// All marks identical: a flat surface.
 		WaterSurfaceGrid flat = OneCell(Enumerable.Repeat(Mark(50, 741.5m), 5));
-		Assert.Equal((741.5f, 741.5f), (flat.MinFt, flat.MaxFt));
+		Assert.All(flat.ElevationFt, v => Assert.Equal(741.5f, v));
 
 		// Unusable marks (no position) are skipped.
 		WaterSurfaceGrid skipped = OneCell(new[] { new HighWaterMark { Latitude = 0, Longitude = 0, ElevationFt = 1m, Quality = 1 } });
@@ -326,7 +306,6 @@ public class MapAnalysisTests
 		marks.Reverse();
 		WaterSurfaceGrid b = DepthSurface.Compute(marks, Lon - 0.01, Lat - 0.01, Lon + 0.01, Lat + 0.01, 10, 10);
 		Assert.Equal(a.ElevationFt, b.ElevationFt);
-		Assert.Equal(a.Confidence, b.Confidence);
 	}
 
 	[Fact]
@@ -343,29 +322,20 @@ public class MapAnalysisTests
 	}
 
 	[Fact]
-	public void ClassBreaks_EqualInterval_AndQuantile_OnKnownValues()
+	public void ClassBreaks_AreEquallySpaced_OnKnownValues()
 	{
 		float[] values = Enumerable.Range(0, 11).Select(i => (float)i).Append(float.NaN).ToArray();   // 0 to 10 and a no-data cell
-		Assert.Equal(new[] { 0.0, 2, 4, 6, 8, 10 }, ClassBreaks.Compute(values, 5, ClassMethod.EqualInterval));
-
-		float[] ten = Enumerable.Range(1, 10).Select(i => (float)i).ToArray();
-		Assert.Equal(new[] { 1.0, 5.5, 10 }, ClassBreaks.Compute(ten, 2, ClassMethod.Quantile));
-		Assert.Equal(new[] { 1.0, 3.25, 5.5, 7.75, 10 }, ClassBreaks.Compute(ten, 4, ClassMethod.Quantile));
+		Assert.Equal(new[] { 0.0, 2, 4, 6, 8, 10 }, ClassBreaks.Compute(values, 5));
 	}
 
 	[Fact]
 	public void ClassBreaks_EdgeCases()
 	{
-		Assert.Empty(ClassBreaks.Compute(new[] { float.NaN }, 5, ClassMethod.Quantile));
-		Assert.Empty(ClassBreaks.Compute(null, 5, ClassMethod.EqualInterval));
-		Assert.Equal(new[] { 3.0, 3.0 }, ClassBreaks.Compute(new[] { 3f, 3f, 3f }, 5, ClassMethod.EqualInterval));
+		Assert.Empty(ClassBreaks.Compute(new[] { float.NaN }, 5));
+		Assert.Empty(ClassBreaks.Compute(null, 5));
+		Assert.Equal(new[] { 3.0, 3.0 }, ClassBreaks.Compute(new[] { 3f, 3f, 3f }, 5));
 
-		// A heavy repeat makes quantile edges coincide; they merge instead of making empty classes.
-		double[] merged = ClassBreaks.Compute(new float[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 9 }, 5, ClassMethod.Quantile);
-		Assert.Equal(merged.Distinct().Count(), merged.Length);
-		Assert.Equal((1.0, 9.0), (merged[0], merged[^1]));
-
-		Assert.Throws<ArgumentOutOfRangeException>(() => ClassBreaks.Compute(new[] { 1f }, 0, ClassMethod.Quantile));
+		Assert.Throws<ArgumentOutOfRangeException>(() => ClassBreaks.Compute(new[] { 1f }, 0));
 	}
 
 	[Fact]

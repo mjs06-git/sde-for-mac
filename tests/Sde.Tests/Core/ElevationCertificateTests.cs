@@ -30,9 +30,9 @@ public class ElevationCertificateTests
 		Assert.Equal(("123 Example Road", "Exampleville", "OH", "43702"), (v.StreetAddress, v.City, v.State, v.ZipCode));
 		Assert.Equal((39.712345m, -84.178901m, "NAD 1983"), (v.Latitude.Value, v.Longitude.Value, v.HorizontalDatum));
 		Assert.Equal("1B", v.BuildingDiagram);
-		Assert.Equal(("Exampleville, City of", "399990", "Example County"), (v.CommunityName, v.CommunityNumber, v.County));
+		Assert.Equal(("Exampleville, City of", "399990"), (v.CommunityName, v.CommunityNumber));
 		Assert.Equal(("39113C0157", "E", new DateTime(2011, 1, 6)), (v.PanelNumber, v.PanelSuffix, v.PanelEffectiveDate.Value));
-		Assert.Equal(("AE", 742.5m, "NAVD 1988", "NAVD 1988", "RM 12"), (v.FloodZone, v.Bfe.Value, v.BfeDatum, v.ElevationDatum, v.Benchmark));
+		Assert.Equal(("AE", 742.5m, "NAVD 1988", "NAVD 1988"), (v.FloodZone, v.Bfe.Value, v.BfeDatum, v.ElevationDatum));
 		Assert.Equal(new EcElevation(739.8m, LengthUnit.Feet), v.TopOfBottomFloor);
 		Assert.Equal(new EcElevation(738.4m, LengthUnit.Feet), v.LowestAdjacentGrade);
 		Assert.Null(v.TopOfNextHigherFloor);

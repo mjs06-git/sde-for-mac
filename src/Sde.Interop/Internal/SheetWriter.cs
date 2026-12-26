@@ -24,7 +24,7 @@ internal static class SheetWriter
 					// Text, as the original exported (DevExpress TextExportMode.Text).
 					IXLCell cell = ws.Cell(r, c + 1);
 					cell.SetValue(val);
-					if (val[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+					if (ListExport.NeedsFormulaGuard(val))
 					{
 						cell.Style.IncludeQuotePrefix = true;
 					}

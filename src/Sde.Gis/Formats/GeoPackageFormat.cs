@@ -52,11 +52,7 @@ public static class GeoPackageFormat
 		ArgumentException.ThrowIfNullOrEmpty(path);
 		ArgumentNullException.ThrowIfNull(layer);
 		string table = LayersStore.SafeTableName(tableName ?? layer.Name);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
+		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 		string temp = path + ".tmp";
 		File.Delete(temp);
 		try
@@ -123,7 +119,7 @@ public static class GeoPackageFormat
 		{
 			throw new GisException("The GeoPackage file couldn't be found.", path);
 		}
-		SqliteConnection c;
+		SqliteConnection c = null;
 		try
 		{
 			c = GeoPackageDb.Open(path, create: false, readOnly: true);
@@ -135,6 +131,7 @@ public static class GeoPackageFormat
 		}
 		catch (SqliteException ex)
 		{
+			c?.Dispose();
 			throw new GisException("This file isn't a GeoPackage SDE can read.", $"{path}: {ex.Message}", ex);
 		}
 		return c;

@@ -2,6 +2,7 @@ using System.Text;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using Sde.Data;
 
 namespace Sde.Reports.Letters;
 
@@ -10,9 +11,6 @@ public sealed class LetterMergeResult
 {
 	/// <summary>The letter written.</summary>
 	public string OutputPath { get; init; }
-
-	/// <summary>Field names that were filled in, in the order first found.</summary>
-	public IReadOnlyList<string> FieldsUsed { get; init; } = Array.Empty<string>();
 
 	/// <summary>
 	/// Placeholders with no matching field, as written in the template (without the « »), in the order first found.
@@ -88,49 +86,13 @@ public static class LetterMerge
 			}
 			File.WriteAllBytes(temp, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
 			File.Move(temp, outputPath, overwrite: true);
-			return new LetterMergeResult { OutputPath = outputPath, FieldsUsed = state.Used, UnknownPlaceholders = state.Unknown };
+			return new LetterMergeResult { OutputPath = outputPath, UnknownPlaceholders = state.Unknown };
 		}
 		catch
 		{
-			TryDelete(temp);
+			DatabaseFiles.TryDelete(temp);
 			throw;
 		}
-	}
-
-	/// <summary>Every placeholder in a template (body, headers, footers, footnotes, endnotes), without the « », in the order found.</summary>
-	public static IReadOnlyList<string> Placeholders(string templatePath)
-	{
-		ArgumentException.ThrowIfNullOrEmpty(templatePath);
-		List<string> found = new();
-		using WordprocessingDocument doc = WordprocessingDocument.Open(templatePath, false);
-		MainDocumentPart main = doc.MainDocumentPart;
-		if (main == null)
-		{
-			return found;
-		}
-		List<OpenXmlElement> roots = new() { main.Document };
-		roots.AddRange(main.HeaderParts.Select(h => (OpenXmlElement)h.Header));
-		roots.AddRange(main.FooterParts.Select(f => (OpenXmlElement)f.Footer));
-		roots.Add(main.FootnotesPart?.Footnotes);
-		roots.Add(main.EndnotesPart?.Endnotes);
-		foreach (OpenXmlElement root in roots.Where(r => r != null))
-		{
-			foreach (Paragraph p in root.Descendants<Paragraph>())
-			{
-				string text = string.Concat(TextsOf(p).Select(t => t.Text));
-				int from = 0;
-				while (NextPlaceholder(text, from, out int open, out int close))
-				{
-					string name = text.Substring(open + 1, close - open - 1).Trim();
-					if (!found.Contains(name, StringComparer.OrdinalIgnoreCase))
-					{
-						found.Add(name);
-					}
-					from = close + 1;
-				}
-			}
-		}
-		return found;
 	}
 
 	private static WordprocessingDocument OpenForEditing(Stream stream, string originalName)
@@ -291,25 +253,9 @@ public static class LetterMerge
 		}
 	}
 
-	private static void TryDelete(string path)
-	{
-		try
-		{
-			File.Delete(path);
-		}
-		catch (IOException)
-		{
-		}
-		catch (UnauthorizedAccessException)
-		{
-		}
-	}
-
 	private sealed class MergeState
 	{
 		private readonly Dictionary<string, string> _fields = new(StringComparer.OrdinalIgnoreCase);
-		private readonly List<string> _used = new();
-		private readonly HashSet<string> _usedSet = new(StringComparer.OrdinalIgnoreCase);
 		private readonly List<string> _unknown = new();
 		private readonly HashSet<string> _unknownSet = new(StringComparer.Ordinal);
 
@@ -327,8 +273,6 @@ public static class LetterMerge
 			}
 		}
 
-		public IReadOnlyList<string> Used => _used;
-
 		public IReadOnlyList<string> Unknown => _unknown;
 
 		public bool TryGet(string raw, out string value)
@@ -336,10 +280,6 @@ public static class LetterMerge
 			string name = raw.Trim();
 			if (_fields.TryGetValue(name, out value))
 			{
-				if (_usedSet.Add(name))
-				{
-					_used.Add(name);
-				}
 				return true;
 			}
 			if (_unknownSet.Add(name))

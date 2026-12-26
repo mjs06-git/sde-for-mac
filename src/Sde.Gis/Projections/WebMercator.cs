@@ -32,8 +32,6 @@ public sealed class WebMercator : MapProjection
 	/// <summary>EPSG 3857 itself: WGS 84, origin at 0,0.</summary>
 	public static WebMercator Epsg3857 { get; } = new WebMercator(Ellipsoid.Wgs84);
 
-	public override string MethodName => "Popular Visualisation Pseudo-Mercator";
-
 	public override (double X, double Y) Forward(double longitude, double latitude)
 	{
 		double phi = Math.Clamp(latitude, -MaxLatitude, MaxLatitude) * DegToRad;

@@ -111,7 +111,7 @@ public class FieldDataTests : IDisposable
 		Assert.Equal(new DateTime(2026, 9, 15, 10, 30, 0), info.TakenOn);
 		Assert.Equal(39.103118, info.Latitude!.Value, 6);
 		Assert.True(info.HasPosition);
-		Assert.Equal("IMG_0001.HEIC", Assert.Single(_db.Store.GetPhotoInfos(f.Assessment.AssessmentID)).OriginalName);
+		Assert.Equal((f.Assessment.AssessmentID, "IMG_0001.HEIC"), (info.AssessmentID, info.OriginalName));
 
 		// Reordering (new attachment IDs) doesn't lose it; deleting the assessment does.
 		AssessmentFile edit = _db.Store.LoadAssessment(f.Assessment.AssessmentID);

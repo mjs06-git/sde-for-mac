@@ -6,21 +6,15 @@ namespace Sde.Gis.Analysis;
 
 /// <summary>
 /// A Transverse Mercator projection (WGS 84, scale 1) centred on an area, for working in metres: within 50 km of its
-/// centre, distances are true to better than 1 part in 30,000. Used for "within a distance" and nearest-polygon tests.
+/// centre, distances are true to better than 1 part in 30,000. Used for "within a distance" tests.
 /// </summary>
 public sealed class LocalProjection
 {
-	private readonly TransverseMercator _tm;
 	private readonly Func<double, double, (double, double)> _forward;
-	private readonly Func<double, double, (double, double)> _inverse;
 
 	public LocalProjection(double centreLongitude, double centreLatitude)
 	{
-		CentreLongitude = centreLongitude;
-		CentreLatitude = centreLatitude;
-		_tm = new TransverseMercator(Ellipsoid.Wgs84, centreLatitude, centreLongitude, 1.0, 0.0, 0.0);
-		_forward = _tm.Forward;
-		_inverse = _tm.Inverse;
+		_forward = new TransverseMercator(Ellipsoid.Wgs84, centreLatitude, centreLongitude, 1.0, 0.0, 0.0).Forward;
 	}
 
 	/// <summary>A projection centred on a WGS 84 envelope.</summary>
@@ -33,21 +27,8 @@ public sealed class LocalProjection
 		return new LocalProjection(wgs84.Centre.X, wgs84.Centre.Y);
 	}
 
-	public double CentreLongitude { get; }
-
-	public double CentreLatitude { get; }
-
 	/// <summary>A WGS 84 geometry in metres east and north of the centre.</summary>
 	public Geometry Project(Geometry wgs84) => Reproject.Transform(wgs84, _forward);
-
-	/// <summary>A geometry in metres back to WGS 84.</summary>
-	public Geometry Unproject(Geometry metres) => Reproject.Transform(metres, _inverse);
-
-	public Coordinate Project(Coordinate wgs84)
-	{
-		(double x, double y) = _tm.Forward(wgs84.X, wgs84.Y);
-		return new Coordinate(x, y);
-	}
 }
 
 /// <summary>

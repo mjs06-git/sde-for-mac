@@ -69,9 +69,6 @@ public sealed class SiResult
 	/// <summary>Every project considered: the current one first, then earlier ones newest first.</summary>
 	public IReadOnlyList<SiProjectLine> Projects { get; init; } = Array.Empty<SiProjectLine>();
 
-	/// <summary>The projects whose cost was counted.</summary>
-	public IReadOnlyList<ImprovementProjectRecord> CountedProjects => Projects.Where(p => p.Counted).Select(p => p.Project).ToList();
-
 	/// <summary>Plain-English lines explaining the result, for the screen and the determination report.</summary>
 	public IReadOnlyList<string> Explanation { get; init; } = Array.Empty<string>();
 

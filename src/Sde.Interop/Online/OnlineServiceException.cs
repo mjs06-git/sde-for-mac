@@ -14,9 +14,6 @@ public sealed class OnlineServiceException : Exception
 	/// <summary>Technical detail for logs and support: what was asked and what came back.</summary>
 	public string Detail { get; }
 
-	/// <summary>The HTTP status code when the service answered with an error, otherwise null.</summary>
-	public int? StatusCode { get; init; }
-
 	/// <summary>The failure is the kind that usually passes (a timeout, a dropped connection, a busy server), so asking again may work.</summary>
 	public bool Transient { get; init; }
 

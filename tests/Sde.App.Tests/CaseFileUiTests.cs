@@ -121,7 +121,7 @@ public class CaseFileUiTests
 		Assert.True(page.Assessments[0].IsTrashed);
 		Assert.False(page.Assessments[0].CanOpen);
 		Assert.Equal("In Recently deleted", page.Assessments[0].StatusText);
-		Assert.True(page.Assessments[1].IsLatest);
+		Assert.Equal(page.File.Latest.Assessment.AssessmentID, page.Assessments[1].Id);
 		Assert.Equal("75.0%", page.Assessments[1].PercentText);
 		Assert.StartsWith("September flood", page.Assessments[1].EventText);
 		Assert.Equal("Substantial damage", Assert.Single(page.Letters).Title);

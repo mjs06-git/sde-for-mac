@@ -65,31 +65,22 @@ public static class GeometryEdit
 	{
 		switch (g)
 		{
-			case Point p:
-				ScanSequenceVertices(0, 0, p.CoordinateSequence, closedRing: false, visit);
-				break;
-			case MultiPoint mp:
-				for (int part = 0; part < mp.NumGeometries; part++)
+			case Point or MultiPoint:
+				for (int part = 0; part < g.NumGeometries; part++)
 				{
-					ScanSequenceVertices(part, 0, ((Point)mp.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
+					ScanSequenceVertices(part, 0, ((Point)g.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
 				}
 				break;
-			case LineString line:
-				ScanSequenceVertices(0, 0, line.CoordinateSequence, closedRing: false, visit);
-				break;
-			case MultiLineString ml:
-				for (int part = 0; part < ml.NumGeometries; part++)
+			case LineString or MultiLineString:
+				for (int part = 0; part < g.NumGeometries; part++)
 				{
-					ScanSequenceVertices(part, 0, ((LineString)ml.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
+					ScanSequenceVertices(part, 0, ((LineString)g.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
 				}
 				break;
-			case Polygon poly:
-				ScanPolygonVertices(0, poly, visit);
-				break;
-			case MultiPolygon mpoly:
-				for (int part = 0; part < mpoly.NumGeometries; part++)
+			case Polygon or MultiPolygon:
+				for (int part = 0; part < g.NumGeometries; part++)
 				{
-					ScanPolygonVertices(part, (Polygon)mpoly.GetGeometryN(part), visit);
+					ScanPolygonVertices(part, (Polygon)g.GetGeometryN(part), visit);
 				}
 				break;
 			default:
@@ -104,22 +95,16 @@ public static class GeometryEdit
 			case Point:
 			case MultiPoint:
 				break;
-			case LineString line:
-				ScanSequenceEdges(0, 0, line.CoordinateSequence, closedRing: false, visit);
-				break;
-			case MultiLineString ml:
-				for (int part = 0; part < ml.NumGeometries; part++)
+			case LineString or MultiLineString:
+				for (int part = 0; part < g.NumGeometries; part++)
 				{
-					ScanSequenceEdges(part, 0, ((LineString)ml.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
+					ScanSequenceEdges(part, 0, ((LineString)g.GetGeometryN(part)).CoordinateSequence, closedRing: false, visit);
 				}
 				break;
-			case Polygon poly:
-				ScanPolygonEdges(0, poly, visit);
-				break;
-			case MultiPolygon mpoly:
-				for (int part = 0; part < mpoly.NumGeometries; part++)
+			case Polygon or MultiPolygon:
+				for (int part = 0; part < g.NumGeometries; part++)
 				{
-					ScanPolygonEdges(part, (Polygon)mpoly.GetGeometryN(part), visit);
+					ScanPolygonEdges(part, (Polygon)g.GetGeometryN(part), visit);
 				}
 				break;
 			default:
@@ -206,48 +191,26 @@ public static class GeometryEdit
 		count = 0;
 		switch (g)
 		{
-			case Point p:
-				if (part == 0 && ring == 0)
+			case Point or MultiPoint:
+				if (part < g.NumGeometries && ring == 0)
 				{
-					seq = p.CoordinateSequence;
+					seq = ((Point)g.GetGeometryN(part)).CoordinateSequence;
 					count = seq.Count;
 					return true;
 				}
 				return false;
-			case MultiPoint mp:
-				if (part < mp.NumGeometries && ring == 0)
+			case LineString or MultiLineString:
+				if (part < g.NumGeometries && ring == 0)
 				{
-					seq = ((Point)mp.GetGeometryN(part)).CoordinateSequence;
+					seq = ((LineString)g.GetGeometryN(part)).CoordinateSequence;
 					count = seq.Count;
 					return true;
 				}
 				return false;
-			case LineString line:
-				if (part == 0 && ring == 0)
+			case Polygon or MultiPolygon:
+				if (part < g.NumGeometries)
 				{
-					seq = line.CoordinateSequence;
-					count = seq.Count;
-					return true;
-				}
-				return false;
-			case MultiLineString ml:
-				if (part < ml.NumGeometries && ring == 0)
-				{
-					seq = ((LineString)ml.GetGeometryN(part)).CoordinateSequence;
-					count = seq.Count;
-					return true;
-				}
-				return false;
-			case Polygon poly:
-				if (part == 0)
-				{
-					return TryGetPolygonRing(poly, ring, out seq, out count);
-				}
-				return false;
-			case MultiPolygon mpoly:
-				if (part < mpoly.NumGeometries)
-				{
-					return TryGetPolygonRing((Polygon)mpoly.GetGeometryN(part), ring, out seq, out count);
+					return TryGetPolygonRing((Polygon)g.GetGeometryN(part), ring, out seq, out count);
 				}
 				return false;
 			default:
@@ -347,41 +310,6 @@ public static class GeometryEdit
 	{
 		ArgumentNullException.ThrowIfNull(geometry);
 		return AffineTransformation.TranslationInstance(dx, dy).Transform(geometry);
-	}
-
-	/// <summary>
-	/// The point on a geometry's edges nearest to <paramref name="p"/> and the edge it is on, or null for a point or an
-	/// empty geometry. Used to put a new corner where the person pressed on an edge.
-	/// </summary>
-	public static (VertexRef From, Coordinate At, double Distance)? NearestEdge(Geometry geometry, Coordinate p)
-	{
-		if (geometry == null || geometry.IsEmpty)
-		{
-			return null;
-		}
-		double px = p.X;
-		double py = p.Y;
-		bool found = false;
-		VertexRef bestFrom = default;
-		double bestX = 0;
-		double bestY = 0;
-		double bestDist2 = double.MaxValue;
-		ScanEdges(geometry, (VertexRef from, double ax, double ay, double bx, double by) =>
-		{
-			ClosestPointOnSegment(ax, ay, bx, by, px, py, out double ox, out double oy);
-			double dx = ox - px;
-			double dy = oy - py;
-			double d2 = dx * dx + dy * dy;
-			if (!found || d2 < bestDist2)
-			{
-				found = true;
-				bestFrom = from;
-				bestX = ox;
-				bestY = oy;
-				bestDist2 = d2;
-			}
-		});
-		return found ? (bestFrom, new Coordinate(bestX, bestY), Math.Sqrt(bestDist2)) : null;
 	}
 
 	private enum ShapeKind

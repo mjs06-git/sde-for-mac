@@ -169,10 +169,20 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 
 	private void ReloadNames()
 	{
-		Names.Clear();
-		foreach (string n in _app.DepthTables.Names())
+		// Emptying the list clears the picker's choice, which must not load a table.
+		bool loading = _loading;
+		_loading = true;
+		try
 		{
-			Names.Add(n);
+			Names.Clear();
+			foreach (string n in _app.DepthTables.Names())
+			{
+				Names.Add(n);
+			}
+		}
+		finally
+		{
+			_loading = loading;
 		}
 		OnPropertyChanged(nameof(HasTables));
 	}
@@ -356,15 +366,7 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 	{
 		string name = _app.DepthTables.UnusedName("New depth table");
 		_app.DepthTables.Save(new DepthDamageTable { Name = name, Rows = new List<DepthDamageRow> { new DepthDamageRow { DepthFt = 0 } } });
-		_loading = true;
-		try
-		{
-			ReloadNames();
-		}
-		finally
-		{
-			_loading = false;
-		}
+		ReloadNames();
 		SelectedName = name;
 	}
 
@@ -377,15 +379,7 @@ public sealed partial class DepthTablesViewModel : ObservableObject
 			return;
 		}
 		_app.DepthTables.Delete(name);
-		_loading = true;
-		try
-		{
-			ReloadNames();
-		}
-		finally
-		{
-			_loading = false;
-		}
+		ReloadNames();
 		SelectedName = Names.FirstOrDefault();
 		if (SelectedName == null)
 		{

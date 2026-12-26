@@ -11,11 +11,19 @@ says so.
 - Match imported records by address on a street whose name starts with a unit word, such as Space Center Blvd, Lot St
   or No Name Rd. These structures could not be matched before
   ([#168](https://github.com/mjs06-git/sde-for-mac/pull/168)).
+- Read more files without an error: Shapefiles and .dbf files that name an unknown encoding, GeoPackages with one bad
+  shape, case files with several additional adjustments and high-water marks with a blank ID. Archiving an event never
+  deletes an earlier archive's map layers, and the agenda no longer lists an appeal set back to Pending as decided
+  ([#177](https://github.com/mjs06-git/sde-for-mac/pull/177)).
 - Limit memory use when reading single-band GeoTIFFs and keep the previous grid if an export fails
   ([#142](https://github.com/mjs06-git/sde-for-mac/pull/142)).
 - Add a GeoPackage's tables as map layers all together or not at all when one of them is empty, and show every table
   that was saved when the add is stopped partway. Before, a saved table could stay hidden until the database was reopened
   ([#171](https://github.com/mjs06-git/sde-for-mac/pull/171)).
+- Keep check marks on structures without an assessment, a layer's hidden categories and a zone's name when the list is
+  read again, the style changes or a save fails. Search and Replace can put back values that were locked the first time,
+  and a dropped CSV is offered as high-water marks only for the assessment on screen
+  ([#178](https://github.com/mjs06-git/sde-for-mac/pull/178)).
 - Open the Review page's Checks tab without freezing. A check with many findings shows the first 50, and **Show 100
   More** adds the next ones
   ([#160](https://github.com/mjs06-git/sde-for-mac/pull/160)).

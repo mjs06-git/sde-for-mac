@@ -151,50 +151,35 @@ public sealed class CoordinateSystem
 		StringBuilder s = new StringBuilder();
 		s.Append("PROJCS[\"").Append(EsriName(Name)).Append("\",").Append(geog).Append(',');
 		void P(string n, double v) => s.Append("PARAMETER[\"").Append(n).Append("\",").Append(Num(v)).Append("],");
+		s.Append("PROJECTION[\"").Append(d.Method switch
+		{
+			ProjectionMethod.TransverseMercator => "Transverse_Mercator",
+			ProjectionMethod.AlbersEqualArea => "Albers",
+			ProjectionMethod.WebMercator => "Mercator_Auxiliary_Sphere",
+			_ => "Lambert_Conformal_Conic",
+		}).Append("\"],");
+		P("False_Easting", d.FalseEasting / m);
+		P("False_Northing", d.FalseNorthing / m);
+		P("Central_Meridian", d.CentralMeridian);
 		switch (d.Method)
 		{
 			case ProjectionMethod.TransverseMercator:
-				s.Append("PROJECTION[\"Transverse_Mercator\"],");
-				P("False_Easting", d.FalseEasting / m);
-				P("False_Northing", d.FalseNorthing / m);
-				P("Central_Meridian", d.CentralMeridian);
 				P("Scale_Factor", d.ScaleFactor);
 				P("Latitude_Of_Origin", d.LatitudeOfOrigin);
 				break;
-			case ProjectionMethod.LambertConformalConic2SP:
-				s.Append("PROJECTION[\"Lambert_Conformal_Conic\"],");
-				P("False_Easting", d.FalseEasting / m);
-				P("False_Northing", d.FalseNorthing / m);
-				P("Central_Meridian", d.CentralMeridian);
-				P("Standard_Parallel_1", d.StandardParallel1);
-				P("Standard_Parallel_2", d.StandardParallel2);
-				P("Latitude_Of_Origin", d.LatitudeOfOrigin);
-				break;
 			case ProjectionMethod.LambertConformalConic1SP:
-				s.Append("PROJECTION[\"Lambert_Conformal_Conic\"],");
-				P("False_Easting", d.FalseEasting / m);
-				P("False_Northing", d.FalseNorthing / m);
-				P("Central_Meridian", d.CentralMeridian);
 				P("Standard_Parallel_1", d.LatitudeOfOrigin);
 				P("Scale_Factor", d.ScaleFactor);
 				P("Latitude_Of_Origin", d.LatitudeOfOrigin);
 				break;
-			case ProjectionMethod.AlbersEqualArea:
-				s.Append("PROJECTION[\"Albers\"],");
-				P("False_Easting", d.FalseEasting / m);
-				P("False_Northing", d.FalseNorthing / m);
-				P("Central_Meridian", d.CentralMeridian);
+			case ProjectionMethod.WebMercator:
+				P("Standard_Parallel_1", 0.0);
+				P("Auxiliary_Sphere_Type", 0.0);
+				break;
+			default:
 				P("Standard_Parallel_1", d.StandardParallel1);
 				P("Standard_Parallel_2", d.StandardParallel2);
 				P("Latitude_Of_Origin", d.LatitudeOfOrigin);
-				break;
-			case ProjectionMethod.WebMercator:
-				s.Append("PROJECTION[\"Mercator_Auxiliary_Sphere\"],");
-				P("False_Easting", d.FalseEasting / m);
-				P("False_Northing", d.FalseNorthing / m);
-				P("Central_Meridian", d.CentralMeridian);
-				P("Standard_Parallel_1", 0.0);
-				P("Auxiliary_Sphere_Type", 0.0);
 				break;
 		}
 		string unitName = ReferenceEquals(Unit, LinearUnit.UsSurveyFoot) ? "Foot_US" : ReferenceEquals(Unit, LinearUnit.InternationalFoot) ? "Foot" : m == 1.0 ? "Meter" : EsriName(Unit.Name);

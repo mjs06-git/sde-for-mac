@@ -339,4 +339,14 @@ public class BulkTests
 		t.Store.Replace(year, "1962", "1963");
 		Assert.All(t.Store.GetProperties(), p => Assert.Equal(1963, p.YearOfConstruction));
 	}
+
+	[Fact]
+	public void Replace_ANumberTooLongForTheField_MatchesNothing()
+	{
+		using TempDatabase t = new TempDatabase();
+		Three(t);
+		SearchField year = t.Store.SearchFields().Single(f => f.Field.Member == nameof(PropertyRecord.YearOfConstruction));
+		Assert.Empty(t.Store.PreviewReplace(year, "5135551234", "1963"));
+		Assert.Empty(t.Store.PreviewReplace(year, "1962", "99999999999"));
+	}
 }

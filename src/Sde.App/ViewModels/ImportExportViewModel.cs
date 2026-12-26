@@ -140,7 +140,7 @@ public sealed partial class ImportExportViewModel : ViewModelBase
 		}
 		(SdeDataset exported, string folderWritten, IReadOnlyList<string> missingPhotos, PackageCheckResult check) = outcome.Value;
 		_app.Settings.LastExportFolder = folder;
-		_app.Settings.Save();
+		_app.Settings.TrySave("the export folder");
 		LastResult = $"Exported {exported.Properties.Count} structures and {exported.Assessments.Count} assessments to {folderWritten}" +
 			(missingPhotos.Count > 0 ? $" ({missingPhotos.Count} photo files were missing)" : "")
 			+ "\n" + check.Summary + (check.IsClean ? "" : "\n" + string.Join("\n", check.Lines()));

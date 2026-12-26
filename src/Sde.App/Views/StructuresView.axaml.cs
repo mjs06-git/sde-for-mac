@@ -158,17 +158,8 @@ public partial class StructuresView : UserControl
 		}
 		_cellRow = Vm.Selected;
 		_cellKey = ColumnKeyOf(gridRow, source.FindAncestorOfType<DataGridCell>(includeSelf: true));
-		foreach (MenuItem item in Grid.ContextMenu!.Items.OfType<MenuItem>())
-		{
-			if (item.Name == "FilterByValueItem")
-			{
-				item.IsEnabled = StructuresViewModel.CanFilterByValue(_cellRow, _cellKey);
-			}
-			else if (item.Name == "CopyCellItem")
-			{
-				item.IsEnabled = CellText.Length > 0;
-			}
-		}
+		FilterByValueItem.IsEnabled = StructuresViewModel.CanFilterByValue(_cellRow, _cellKey);
+		CopyCellItem.IsEnabled = CellText.Length > 0;
 	}
 
 	/// <summary>The sort key of the column a cell is in: a row has a cell for every column (hidden ones too), in column order.</summary>

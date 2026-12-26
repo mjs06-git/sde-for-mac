@@ -138,7 +138,7 @@ public static class MapPrinter
 		int wanted = 0;
 		int missing = 0;
 		int zoom = 0;
-		if (tiles != null && scene.Basemap?.HasTiles == true)
+		if (scene.Basemap?.HasTiles == true)
 		{
 			(int w, int m, int z) = await DrawTilesAsync(canvas, scene.Basemap, tiles, minX, maxX, minY, maxY, metresPerPixel, 1f, limit.Token);
 			wanted += w;
@@ -148,12 +148,9 @@ public static class MapPrinter
 		double scale = WebMercator.Scale(resolution, latitude);
 		foreach (MapTileLayer overlay in scene.Overlays.Where(o => o.Visible && (o.Display?.IsVisibleAt(scale) ?? true)))
 		{
-			if (tiles != null)
-			{
-				(int w, int m, int _) = await DrawTilesAsync(canvas, overlay.Source, tiles, minX, maxX, minY, maxY, metresPerPixel, (float)(overlay.Display?.ClampedOpacity ?? 1), limit.Token);
-				wanted += w;
-				missing += m;
-			}
+			(int w, int m, int _) = await DrawTilesAsync(canvas, overlay.Source, tiles, minX, maxX, minY, maxY, metresPerPixel, (float)(overlay.Display?.ClampedOpacity ?? 1), limit.Token);
+			wanted += w;
+			missing += m;
 		}
 		cancel.ThrowIfCancellationRequested();
 
@@ -257,7 +254,7 @@ public static class MapPrinter
 				}
 			}
 			// The analysis pictures, as on screen: over the layers, under the labels and the structures.
-			foreach (MapRasterOverlay raster in scene.Rasters ?? Array.Empty<MapRasterOverlay>())
+			foreach (MapRasterOverlay raster in scene.Rasters)
 			{
 				MemoryLayer rasterLayer = AnalysisLayers.Raster(raster);
 				ownedLayers.Add(rasterLayer);
@@ -314,27 +311,11 @@ public static class MapPrinter
 		double feet = target / 0.3048;
 		if (feet < 2640)
 		{
-			double f = FeetSteps[0];
-			for (int i = FeetSteps.Length - 1; i >= 0; i--)
-			{
-				if (FeetSteps[i] <= feet)
-				{
-					f = FeetSteps[i];
-					break;
-				}
-			}
+			double f = FeetSteps.LastOrDefault(s => s <= feet, FeetSteps[0]);
 			return (f * 0.3048, f.ToString("N0", Us) + " ft");
 		}
 		double miles = feet / 5280;
-		double mi = MileSteps[0];
-		for (int i = MileSteps.Length - 1; i >= 0; i--)
-		{
-			if (MileSteps[i] <= miles)
-			{
-				mi = MileSteps[i];
-				break;
-			}
-		}
+		double mi = MileSteps.LastOrDefault(s => s <= miles, MileSteps[0]);
 		return (mi * 1609.344, mi.ToString("0.#", CultureInfo.InvariantCulture) + (mi == 1 ? " mile" : " miles"));
 	}
 

@@ -23,15 +23,6 @@ public sealed class Ellipsoid
 	/// <summary>WGS 84.</summary>
 	public static Ellipsoid Wgs84 { get; } = new Ellipsoid("WGS 84", 6378137.0, 298.257223563);
 
-	/// <summary>Clarke 1866, the ellipsoid of NAD27. Only used to check the projection formulas against EPSG's worked examples.</summary>
-	public static Ellipsoid Clarke1866 { get; } = new Ellipsoid("Clarke 1866", 6378206.4, 294.978698213898);
-
-	/// <summary>Airy 1830 (Great Britain). Only used to check the Transverse Mercator formulas against EPSG's worked example.</summary>
-	public static Ellipsoid Airy1830 { get; } = new Ellipsoid("Airy 1830", 6377563.396, 299.3249646);
-
-	/// <summary>A sphere of the given radius (flattening zero).</summary>
-	public static Ellipsoid Sphere(double radius) => new Ellipsoid("Sphere", radius, 0.0);
-
 	public string Name { get; }
 
 	/// <summary>a, in metres.</summary>
@@ -48,9 +39,6 @@ public sealed class Ellipsoid
 
 	/// <summary>e.</summary>
 	public double Eccentricity { get; }
-
-	/// <summary>b, in metres.</summary>
-	public double SemiMinorAxis => SemiMajorAxis * (1.0 - Flattening);
 
 	/// <summary>True when this is GRS 1980 or WGS 84 (they differ by 0.1 mm in the semi-minor axis).</summary>
 	public bool IsGrs80OrWgs84 => Math.Abs(SemiMajorAxis - 6378137.0) < 0.01 && Math.Abs(InverseFlattening - 298.2572) < 0.001;

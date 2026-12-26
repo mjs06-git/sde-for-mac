@@ -46,26 +46,10 @@ public static class CaseFileReport
 	public const string DocumentsTitle = "Documents";
 	public const string TimelineTitle = "Timeline";
 
-	/// <summary>Writes the report as PDF to <paramref name="pdfOutput"/> (left open).</summary>
-	public static void Render(CaseFile caseFile, ReferenceData reference, Stream pdfOutput, CaseFileReportOptions options = null)
-	{
-		ArgumentNullException.ThrowIfNull(pdfOutput);
-		Document doc = Build(caseFile, reference, options ?? new CaseFileReportOptions());
-		Kit.WritePdf(doc, pdfOutput);
-	}
-
 	/// <summary>Writes the report to a PDF file (overwriting it). The file is only replaced once rendering succeeded.</summary>
 	public static void RenderToFile(CaseFile caseFile, ReferenceData reference, string path, CaseFileReportOptions options = null)
 	{
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		using MemoryStream buffer = new MemoryStream();
-		Render(caseFile, reference, buffer, options);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
+		Kit.WriteFile(path, output => Kit.WritePdf(Build(caseFile, reference, options ?? new CaseFileReportOptions()), output));
 	}
 
 	internal static Document Build(CaseFile cf, ReferenceData reference, CaseFileReportOptions options)
@@ -127,16 +111,7 @@ public static class CaseFileReport
 		row.TopPadding = Unit.FromPoint(8);
 		row.BottomPadding = Unit.FromPoint(8);
 
-		Cell a = row.Cells[0];
-		Paragraph street = a.AddParagraph(string.IsNullOrEmpty(v.StreetAddress) ? "(No street address)" : v.StreetAddress);
-		street.Format.Font.Size = 15;
-		street.Format.Font.Bold = true;
-		Paragraph city = a.AddParagraph(v.CityStateZip);
-		city.Format.Font.Size = 9.5;
-		city.Format.SpaceBefore = 1;
-		Paragraph meta = a.AddParagraph();
-		meta.Style = Theme.LabelStyle;
-		meta.Format.SpaceBefore = 6;
+		Paragraph meta = Kit.HeroAddress(row.Cells[0], v);
 		if (!leaveOutOwner)
 		{
 			Kit.AddMeta(meta, "Owner", v.OwnerName);
@@ -151,22 +126,9 @@ public static class CaseFileReport
 		Determination tone = latest == null ? Determination.Other : v.Determination;
 		Color ink = Theme.ToneInk(tone);
 		Cell d = row.Cells[2];
-		d.Shading.Color = Theme.ToneFill(tone);
-		d.Borders.Left.Width = 3;
-		d.Borders.Left.Color = ink;
-		Paragraph cap = d.AddParagraph("Current Result");
-		cap.Format.Font.Size = 7;
-		cap.Format.Font.Bold = true;
-		cap.Format.Font.Color = ink;
 		decimal? percent = latest?.Assessment.PercentDamage;
-		Paragraph pct = d.AddParagraph(percent is decimal ? Fmt.Percent1(percent) : latest == null ? "No assessment" : "Not available");
-		pct.Format.Font.Size = percent is null ? 14 : 24;
-		pct.Format.Font.Bold = true;
-		pct.Format.Font.Color = ink;
-		Paragraph msg = d.AddParagraph(latest == null ? "Nothing has been assessed yet" : string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
-		msg.Format.Font.Size = 9;
-		msg.Format.Font.Bold = true;
-		msg.Format.Font.Color = ink;
+		Kit.HeroResult(d, tone, "Current Result", percent is decimal ? Fmt.Percent1(percent) : latest == null ? "No assessment" : "Not available", percent is null ? 14 : 24,
+			latest == null ? "Nothing has been assessed yet" : string.IsNullOrEmpty(v.DeterminationText) ? "Not calculated" : v.DeterminationText);
 		if (latest != null && v.ThresholdNote.Length > 0)
 		{
 			Paragraph note = d.AddParagraph(v.ThresholdNote);
@@ -391,8 +353,8 @@ public static class CaseFileReport
 		Kit.Gap(sec, 4);
 		Kit.Data(sec, DocumentsTitle, columns, cf.Documents.Select(d => new[]
 		{
-			DocumentName(d),
-			DocumentKind(d.Kind),
+			d.DisplayName(),
+			DocumentKinds.Label(d.Kind),
 			Fmt.Date(d.AddedOn),
 		}));
 	}
@@ -434,21 +396,6 @@ public static class CaseFileReport
 		a.Assessment.DateofInspection is DateTime d ? Fmt.Date(d) : "No inspection date",
 		a.Event?.Label,
 		a.IsTrashed ? "in Recently deleted" : null);
-
-	/// <summary>The document's title, or the name of the file it was added from (never where it is stored).</summary>
-	private static string DocumentName(DocumentRecord d)
-	{
-		string name = !string.IsNullOrWhiteSpace(d.Title) ? d.Title : Path.GetFileName(d.OriginalName ?? "");
-		return string.IsNullOrWhiteSpace(name) ? "Document" : name.Trim();
-	}
-
-	private static string DocumentKind(string kind) => kind switch
-	{
-		DocumentKinds.ElevationCertificate => "Elevation certificate",
-		DocumentKinds.Permit => "Permit",
-		null or "" or DocumentKinds.Other => "Other",
-		_ => kind,
-	};
 
 	private static string Count(int n, string noun) => n == 1 ? "1 " + noun : $"{n:N0} {noun}s";
 

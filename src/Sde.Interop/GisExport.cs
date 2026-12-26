@@ -71,9 +71,6 @@ public sealed class GisExportOptions
 	/// <summary>Owner names are personal information; they are left out unless this is turned on.</summary>
 	public bool IncludeOwnerNames { get; init; }
 
-	/// <summary>The feature table's name inside the GeoPackage (letters, digits and underscores).</summary>
-	public string LayerName { get; init; } = "structures";
-
 	/// <summary>Human-readable layer title stored in the GeoPackage.</summary>
 	public string LayerTitle { get; init; } = "SDE structures";
 }
@@ -118,12 +115,7 @@ public static class GisExport
 		ArgumentException.ThrowIfNullOrEmpty(path);
 		ArgumentNullException.ThrowIfNull(rows);
 		options ??= new GisExportOptions();
-		string layer = options.LayerName;
-		if (string.IsNullOrEmpty(layer) || !layer.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_') || char.IsAsciiDigit(layer[0]))
-		{
-			throw new ArgumentException("The layer name may only contain letters, digits and underscores, and cannot start with a digit.", nameof(options));
-		}
-
+		const string layer = "structures";
 		GisExportResult result = new GisExportResult { Path = path };
 		string dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path));
 		if (!string.IsNullOrEmpty(dir))

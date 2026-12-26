@@ -117,36 +117,6 @@
   </Style>
 
   <!-- ───────────── Tables in the sheets ───────────── -->
-  <Style Selector="Border.sheetTable">
-    <Setter Property="Background" Value="{DynamicResource BgSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderCard}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-    <Setter Property="ClipToBounds" Value="True" />
-  </Style>
-
-  <Style Selector="Border.sheetTableHead">
-    <Setter Property="Background" Value="{DynamicResource BgTableHeader}" />
-    <Setter Property="MinHeight" Value="{DynamicResource TableHeaderHeight}" />
-    <Setter Property="Padding" Value="14,0" />
-  </Style>
-
-  <Style Selector="Border.sheetTableHead TextBlock.colHead">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="Border.sheetTableRow">
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="MinHeight" Value="{DynamicResource TableRowHeight}" />
-    <Setter Property="Padding" Value="14,4" />
-  </Style>
-
-  <!-- A document's row holds its title over the name of the file it came from -->
-  <Style Selector="Border.sheetTableRow.documentRow">
-    <Setter Property="Padding" Value="14,7" />
-  </Style>
-
   <!-- A group heading inside a sheet table (the editor's step in the comparison) -->
   <Style Selector="Border.sheetTableGroup">
     <Setter Property="BorderBrush" Value="{DynamicResource BorderDefault}" />
@@ -356,6 +326,11 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="MinHeight" Value="{DynamicResource TableRowHeight}" />
     <Setter Property="Padding" Value="14,6" />
+  </Style>
+
+  <!-- A document's row holds its title over the name of the file it came from -->
+  <Style Selector="Border.sheetTableRow.documentRow">
+    <Setter Property="Padding" Value="14,7" />
   </Style>
 
   <!-- A list to pick one item from (backups, structures, help topics): a white card, the choice in the soft accent -->

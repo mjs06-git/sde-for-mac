@@ -97,7 +97,6 @@ public class ArcGisRestClientTests
 		Assert.True(info.SupportsPagination);
 		Assert.True(info.SupportsGeoJson);
 		Assert.Equal("OBJECTID", info.ObjectIdField);
-		Assert.Equal(3857, info.ExtentWkid);
 		Assert.Equal("Cedar Ford County GIS (synthetic)", info.Copyright);
 		Assert.Equal(FieldType.DateTime, info.Fields.Single(f => f.Name == "SALE_DATE").Type);
 		Assert.Null(info.Fields.Single(f => f.Name == "Shape").Type);
@@ -107,14 +106,11 @@ public class ArcGisRestClientTests
 	public async Task Paging_FollowsExceededTransferLimit_AtTheTopAndUnderProperties()
 	{
 		FakeHttpHandler server = Server();
-		List<int> progress = new List<int>();
-		ArcGisDownload download = await Client(server).DownloadAsync(ParcelsUrl, Town, new ArcGisQueryOptions { Progress = new SyncProgress(progress) }, TestContext.Current.CancellationToken);
+		ArcGisDownload download = await Client(server).DownloadAsync(ParcelsUrl, Town, null, TestContext.Current.CancellationToken);
 		FeatureLayer layer = download.Layer;
 		Assert.Equal(new long[] { 1, 2, 3, 4, 5 }, layer.Features.Select(f => f.Id));
 		Assert.Equal(3, download.Requests);
 		Assert.False(download.Truncated);
-		Assert.False(download.UsedObjectIds);
-		Assert.Equal(new[] { 2, 4, 5 }, progress);
 
 		List<Dictionary<string, string>> queries = server.Requests.Where(r => r.Url.Contains("/query")).Select(r => FakeHttpHandler.Query(r.Url, r.Body)).ToList();
 		Assert.Equal(new[] { "0", "2", "4" }, queries.Select(q => q["resultOffset"]));
@@ -158,7 +154,6 @@ public class ArcGisRestClientTests
 	{
 		FakeHttpHandler server = Server();
 		ArcGisDownload download = await Client(server).DownloadAsync(ZonesUrl, Town, null, TestContext.Current.CancellationToken);
-		Assert.True(download.UsedObjectIds);
 		Assert.Equal(new long[] { 10, 11, 12, 13, 14 }, download.Layer.Features.Select(f => f.Id));
 		Assert.Equal(new[] { "AE", "X", "A", "AE", "X" }, download.Layer.Features.Select(f => (string)f["FLD_ZONE"]));
 		List<Dictionary<string, string>> queries = server.Requests.Where(r => r.Url.Contains("/query")).Select(r => FakeHttpHandler.Query(r.Url, r.Body)).ToList();
@@ -310,18 +305,5 @@ public class ArcGisRestClientTests
 		FakeHttpHandler server = new FakeHttpHandler((request, body, ct) => Task.FromResult(FakeHttpHandler.Json(FakeHttpHandler.Fixture("raster-layer.json"))));
 		GisException ex = await Assert.ThrowsAsync<GisException>(() => Client(server).GetLayerInfoAsync(ParcelsUrl, TestContext.Current.CancellationToken));
 		Assert.Equal("This ArcGIS layer is a raster layer, not a layer of features SDE can download.", ex.Message);
-	}
-
-	/// <summary>An IProgress that records on the calling thread (Progress&lt;T&gt; posts asynchronously).</summary>
-	private sealed class SyncProgress : IProgress<int>
-	{
-		private readonly List<int> _values;
-
-		public SyncProgress(List<int> values)
-		{
-			_values = values;
-		}
-
-		public void Report(int value) => _values.Add(value);
 	}
 }

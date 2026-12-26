@@ -499,7 +499,7 @@ public class MapAnalysisLayersTests
 			(double west, double south) = WebMercator.FromMetres(minX, minY);
 			(double east, double north) = WebMercator.FromMetres(maxX, maxY);
 			WaterSurfaceGrid grid = DepthSurface.Compute(Marks(), west, south, east, north, surface.Overlay.PixelWidth, surface.Overlay.PixelHeight);
-			Assert.Equal(ClassBreaks.Compute(grid.ElevationFt, 5, ClassMethod.EqualInterval), surface.Edges);
+			Assert.Equal(ClassBreaks.Compute(grid.ElevationFt, 5), surface.Edges);
 			Assert.True(Named<StackPanel>(ui, "SurfaceLegendPanel").IsEffectivelyVisible);
 			ui.Snapshot("56q-map-water-surface");
 
@@ -547,8 +547,11 @@ public class MapAnalysisLayersTests
 			MapRasterOverlay printed = Assert.Single(map.PrintScene().Rasters);
 			Assert.Equal(MapAnalysis.HeatKey, printed.Key);
 			Assert.Equal((onScreen.MinX, onScreen.MaxX, onScreen.PixelWidth), (printed.MinX, printed.MaxX, printed.PixelWidth));
-			// Same view, different colours: the dark ramp on screen, the light ramp on paper.
+			// Same view, different colours: the dark ramp on screen, the light ramp on paper, in the legend too.
 			Assert.NotEqual(onScreen.Png, printed.Png);
+			Assert.True(Application.Current!.TryGetResource(MapAnalysis.HeatStopKeys[0], ThemeVariant.Light, out object fewest));
+			Avalonia.Media.Color paper = (Avalonia.Media.Color)fewest;
+			Assert.Equal($"#{paper.R:X2}{paper.G:X2}{paper.B:X2}FF", map.PrintScene().Legend[0].Items[0].Stroke);
 		}
 	}
 

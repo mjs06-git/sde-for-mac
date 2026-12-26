@@ -57,10 +57,7 @@ public sealed partial class StructureWindowViewModel : ViewModelBase, IDisposabl
 
 	/// <summary>The structure was deleted (or moved to Recently deleted) while the window was open.</summary>
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(ShowsContent))]
 	public partial bool IsGone { get; private set; }
-
-	public bool ShowsContent => !IsGone;
 
 	public string GoneText { get; } = "This structure was deleted or moved to Recently Deleted. Close this window.";
 

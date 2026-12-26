@@ -88,10 +88,6 @@ public sealed class Icon : Control
 		{
 			SetCurrentValue(DataProperty, geometry);
 		}
-		else if (Application.Current?.TryFindResource(key, out object fromApp) == true && fromApp is Geometry appGeometry)
-		{
-			SetCurrentValue(DataProperty, appGeometry);
-		}
 	}
 
 	protected override Size MeasureOverride(Size availableSize) => new Size(Size, Size);

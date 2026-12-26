@@ -113,13 +113,6 @@ public sealed partial class SelectByAttributeSheetViewModel : SheetViewModel
 	[ObservableProperty]
 	public partial bool AddToSelection { get; set; }
 
-	/// <summary>Why the conditions can't be used.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
-
 	[ObservableProperty]
 	public partial string CountText { get; set; }
 
@@ -249,12 +242,6 @@ public sealed partial class AssignTeamSheetViewModel : SheetViewModel
 	/// <summary>Also sets FEMA's own Team name field on the structures (it is exported).</summary>
 	[ObservableProperty]
 	public partial bool AlsoSetTeamName { get; set; }
-
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(HasProblem))]
-	public partial string Problem { get; set; }
-
-	public bool HasProblem => Problem != null;
 
 	/// <summary>The team the structures were given to, once they were.</summary>
 	public TeamRecord AssignedTeam { get; private set; }

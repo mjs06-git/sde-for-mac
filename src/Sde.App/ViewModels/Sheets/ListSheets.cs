@@ -142,8 +142,7 @@ public sealed partial class BulkEditSheetViewModel : SheetViewModel
 		try
 		{
 			BulkResult r = _app.Writes.Write(_ids, () => _app.Store.RevertBatch(LastBatch));
-			ResultText = $"Put back {Count(r.Changed)}." + (r.ChangedSince > 0 ? $" {r.ChangedSince} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "")
-				+ (r.Locked.Count > 0 ? " Some changes involve locked assessments. Try again after reopening or checking them in." : "");
+			ResultText = $"Put back {Count(r.Changed)}." + LeftAlone(r);
 			if (r.Locked.Count == 0)
 			{
 				LastBatch = null;
@@ -156,6 +155,11 @@ public sealed partial class BulkEditSheetViewModel : SheetViewModel
 	}
 
 	private bool CanRevert() => LastBatch != null;
+
+	/// <summary>What a revert didn't put back, and why; "" when it put everything back.</summary>
+	internal static string LeftAlone(BulkResult r) =>
+		(r.ChangedSince > 0 ? $" {r.ChangedSince} value{(r.ChangedSince == 1 ? " was" : "s were")} changed again since and left alone." : "")
+		+ (r.Locked.Count > 0 ? " Some changes involve locked assessments. Try again after reopening or checking them in." : "");
 }
 
 /// <summary>
@@ -245,9 +249,19 @@ public sealed partial class SearchReplaceSheetViewModel : SheetViewModel
 	[RelayCommand(CanExecute = nameof(CanRevert))]
 	private void Revert()
 	{
-		BulkResult r = _app.Writes.Write(null, () => _app.Store.RevertBatch(LastBatch));
-		ResultText = $"Put back {r.Changed} assessment{(r.Changed == 1 ? "" : "s")}.";
-		LastBatch = null;
+		try
+		{
+			BulkResult r = _app.Writes.Write(null, () => _app.Store.RevertBatch(LastBatch));
+			ResultText = $"Put back {r.Changed} assessment{(r.Changed == 1 ? "" : "s")}." + BulkEditSheetViewModel.LeftAlone(r);
+			if (r.Locked.Count == 0)
+			{
+				LastBatch = null;
+			}
+		}
+		catch (Exception ex) when (ex is not OutOfMemoryException)
+		{
+			_app.Errors.Show("Couldn't put it back", ex);
+		}
 		Preview();
 	}
 

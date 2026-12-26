@@ -17,7 +17,7 @@ public class MigrationTests
 	/// <summary>A v3.0 database with data in it: no tag tables, MacSchemaVersion 3, a hash that is not this version's.</summary>
 	private static void MakeV3(TempDatabase t) => MakeOlder(t, "3");
 
-	private static void MakeOlder(TempDatabase t, string version)
+	internal static void MakeOlder(TempDatabase t, string version)
 	{
 		SampleCases.RanchFlood(t.Store);
 		using (SqliteConnection c = t.Database.Connect())

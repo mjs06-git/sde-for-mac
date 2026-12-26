@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sh="using:Sde.App.ViewModels.Sheets"
-             xmlns:maps="using:Sde.App.Maps"
              xmlns:c="using:Sde.App.Controls"
              x:Class="Sde.App.Views.OfflineAreaSheetView"
              x:DataType="sh:OfflineAreaSheetViewModel">
@@ -12,13 +11,7 @@
     <StackPanel Spacing="{StaticResource Space4}">
       <TextBlock Classes="fieldLabel" Text="Background map" ToolTip.Tip="Only USGS maps can be kept (OpenStreetMap doesn't allow it)." />
       <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Basemap}" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Stretch"
-                AutomationProperties.Name="Background map to keep" ToolTip.Tip="Only USGS maps can be kept (OpenStreetMap doesn't allow it).">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="maps:Basemap">
-            <TextBlock Text="{Binding Name}" />
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
+                AutomationProperties.Name="Background map to keep" ToolTip.Tip="Only USGS maps can be kept (OpenStreetMap doesn't allow it)." />
     </StackPanel>
     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
     <Panel IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

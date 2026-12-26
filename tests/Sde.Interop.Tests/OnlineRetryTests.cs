@@ -60,7 +60,7 @@ public class OnlineRetryTests
 	{
 		var r = await Run(n => FakeHandler.Json("busy", HttpStatusCode.BadGateway));
 		Assert.Equal(3, r.Calls);
-		Assert.Equal(502, Assert.IsType<OnlineServiceException>(r.Error).StatusCode);
+		Assert.Contains("returned 502", Assert.IsType<OnlineServiceException>(r.Error).Detail);
 	}
 
 	[Theory]
@@ -84,7 +84,7 @@ public class OnlineRetryTests
 	{
 		var r = await Run(n => FakeHandler.Json("x", (HttpStatusCode)status));
 		Assert.Equal(1, r.Calls);
-		Assert.Equal(status, Assert.IsType<OnlineServiceException>(r.Error).StatusCode);
+		Assert.Contains($"returned {status}", Assert.IsType<OnlineServiceException>(r.Error).Detail);
 	}
 
 	[Fact]

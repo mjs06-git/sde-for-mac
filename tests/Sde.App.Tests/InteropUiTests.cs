@@ -185,8 +185,7 @@ public class InteropUiTests
 		Assert.Equal(new[] { true, false }, tries);
 
 		Assert.Same(source, ui.Store);
-		Assert.Single(source.LoadAssessment(id).Attachments, a => a.Active);
-		Assert.Single(source.GetPhotoInfos(id));
+		Assert.NotNull(source.GetPhotoInfo(Assert.Single(source.LoadAssessment(id).Attachments, a => a.Active).FileName));
 		Assert.Empty(Directory.Exists(target.Database.AttachmentsFolder) ? Directory.EnumerateFiles(target.Database.AttachmentsFolder) : Array.Empty<string>());
 	}
 

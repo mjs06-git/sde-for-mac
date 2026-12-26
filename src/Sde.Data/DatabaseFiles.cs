@@ -171,7 +171,8 @@ public static class DatabaseFiles
 		}
 	}
 
-	internal static void TryDelete(string path)
+	/// <summary>Deletes a file if it can; one that is in use or protected stays.</summary>
+	public static void TryDelete(string path)
 	{
 		try
 		{

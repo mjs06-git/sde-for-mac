@@ -96,10 +96,6 @@ public static class FieldKit
 	/// </summary>
 	public static string MapsLink(PropertyRecord p, ReferenceData reference)
 	{
-		if (p == null)
-		{
-			return null;
-		}
 		AssessmentView v = View(p, reference);
 		string address = Fmt.Join(", ", v.StreetAddress, v.City?.Trim(), Fmt.Join(" ", reference.StateAbbreviation(p.StateID), v.Zip));
 		return RouteOrder.MapsLink(new RouteStop(p.PropertyID, (double?)p.Latitude, (double?)p.Longitude, address));
@@ -150,7 +146,7 @@ public static class FieldKit
 			}
 		}
 		Kit.Note(sec, "Code: type it into the phone form's search, or scan the QR code on the structure's worksheet. Directions open Apple Maps.");
-		Render(doc, path);
+		Kit.WriteFile(path, output => Kit.WritePdf(doc, output));
 	}
 
 	/// <summary>One pre-filled worksheet page per stop. Writes the PDF only once it rendered.</summary>
@@ -169,7 +165,7 @@ public static class FieldKit
 		{
 			Worksheet(doc, team, s, reference, options, printed);
 		}
-		Render(doc, path);
+		Kit.WriteFile(path, output => Kit.WritePdf(doc, output));
 	}
 
 	private static void Worksheet(Document doc, TeamRecord team, FieldKitStop s, ReferenceData reference, FieldKitOptions o, DateTime printed)
@@ -299,17 +295,4 @@ public static class FieldKit
 	}
 
 	private static string Clean(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
-
-	private static void Render(Document doc, string path)
-	{
-		ArgumentException.ThrowIfNullOrEmpty(path);
-		string dir = Path.GetDirectoryName(Path.GetFullPath(path));
-		if (!string.IsNullOrEmpty(dir))
-		{
-			Directory.CreateDirectory(dir);
-		}
-		using MemoryStream buffer = new MemoryStream();
-		Kit.WritePdf(doc, buffer);
-		File.WriteAllBytes(path, buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
-	}
 }

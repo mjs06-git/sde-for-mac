@@ -21,6 +21,13 @@ public abstract partial class SheetViewModel : ObservableObject
 
 	public bool IsClosed => _closed.Task.IsCompleted;
 
+	/// <summary>Why what was entered can't be used, on the sheets that show it, or null.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasProblem))]
+	public partial string Problem { get; protected set; }
+
+	public bool HasProblem => Problem != null;
+
 	/// <summary>Raised when the sheet closes, so the host can take it off the screen.</summary>
 	public event Action<SheetViewModel> Closing;
 

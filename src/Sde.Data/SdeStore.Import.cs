@@ -111,12 +111,6 @@ public sealed partial class SdeStore
 			ORDER BY x.ImportedOn DESC
 			""", new { source }).ToList());
 
-	/// <summary>Active structures with this parcel number (exact, ignoring case and surrounding spaces).</summary>
-	public List<PropertyRecord> FindPropertiesByParcel(string parcelNumber) =>
-		string.IsNullOrWhiteSpace(parcelNumber)
-			? new List<PropertyRecord>()
-			: Database.Read(c => TableMap<PropertyRecord>.Select(c, "Active = 1 AND TRIM(ParcelNumber) = TRIM(@parcelNumber) COLLATE NOCASE", new { parcelNumber }).ToList());
-
 	/// <summary>Structures that have a linked assessment (from any source).</summary>
 	public HashSet<Guid> LinkedPropertyIds() =>
 		Database.Read(c => c.Query<Guid>("SELECT DISTINCT a.PropertyID FROM ExternalLink x JOIN Assessment a ON a.AssessmentID = x.AssessmentID").ToHashSet());

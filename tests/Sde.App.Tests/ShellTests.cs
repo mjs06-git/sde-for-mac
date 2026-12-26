@@ -242,7 +242,7 @@ public class ShellTests
 		ui.Pump();
 		DatabaseSwitcherViewModel db = ui.Main.DatabaseSwitcher;
 		Assert.Equal(Path.GetFileName(original), db.Name);
-		Assert.Equal(other, Assert.Single(db.Recent).Path);                // the open one isn't listed
+		Assert.Equal(new[] { original, other }, ui.Main.RecentDatabases);
 
 		// Move or copy database…, then "Copy it and open the copy".
 		Task moving = db.MoveOrCopyCommand.ExecuteAsync(null);
@@ -263,10 +263,10 @@ public class ShellTests
 		Assert.Equal(ui.Store.Counts().Properties, ui.Main.SidebarItems.Single(i => i.Page == Page.Structures).Count);
 		Assert.Equal("copied.sqlite", db.Name);
 
-		// Show in Finder and Backups use the Settings page's and the File menu's commands.
-		db.ShowInFinderCommand.Execute(null);
+		// The File menu's Show Database in Finder and Backups….
+		ui.Main.Settings.RevealDatabaseCommand.Execute(null);
 		Assert.Contains("reveal:" + copy, ui.Dialogs.Opened);
-		db.BackupsCommand.Execute(null);
+		ui.Main.RestoreBackupCommand.Execute(null);
 		ui.Pump();
 		Assert.IsType<RestoreBackupSheetViewModel>(ui.Main.Sheets.Current);
 	}

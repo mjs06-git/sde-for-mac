@@ -71,22 +71,14 @@ public class ReviewUiTests
 		{
 			release.Set();
 		}
-		for (int i = 0; i < 100 && ui.Main.Review.IsLoading; i++)
-		{
-			await Task.Delay(20);
-			ui.Pump();
-		}
+		ui.Pump();
 		Assert.True(ui.Main.Review.LoadFailed);
 		Assert.False(skeleton.IsEffectivelyVisible);
 		Assert.True(error.IsEffectivelyVisible);
 
 		fail = false; // Try Again reads for real this time
 		ui.Main.Review.RetryCommand.Execute(null);
-		for (int i = 0; i < 100 && ui.Main.Review.IsLoading; i++)
-		{
-			await Task.Delay(20);
-			ui.Pump();
-		}
+		ui.Pump();
 		Assert.False(ui.Main.Review.LoadFailed);
 		Assert.False(error.IsEffectivelyVisible);
 	}
@@ -152,11 +144,11 @@ public class ReviewUiTests
 		Assert.Equal(3, riverRow.FindingCount);
 		Assert.Equal(1, riverRow.CommentCount);
 		Assert.Equal("Substantially Damaged", riverRow.Result);
-		Assert.Equal(Tone.Warning, riverRow.FindingTone);
-		Assert.Equal(2, r.WaitingCount);
+		Assert.False(riverRow.HasErrors);
+		Assert.Contains(r.Groups, g => g.Rule.Severity == QaSeverity.Warning && g.Findings.Any(f => f.Finding.AssessmentId == river));
 		Assert.Equal(1, r.OpenCommentCount);
 		Assert.Equal(12, r.OpenFindingCount);
-		Assert.Equal(0, r.ErrorCount);
+		Assert.DoesNotContain(r.Groups.SelectMany(g => g.Findings), f => f.Finding.Severity == QaSeverity.Error);
 		Assert.Equal(2, Sidebar(ui, Page.Review).Count);
 		Assert.Equal(Tone.Accent, Sidebar(ui, Page.Review).CountTone);
 
@@ -178,11 +170,13 @@ public class ReviewUiTests
 		Assert.True(grid.CanUserSortColumns);
 		Assert.All(grid.Columns.Skip(1), c => Assert.False(string.IsNullOrEmpty(c.SortMemberPath)));
 
-		// The comments tile shows the assessments with open threads, whatever their status.
-		r.ShowCommentedCommand.Execute(null);
+		// Limited to some assessments, it shows them whatever their status.
+		r.ShowErrorsFor(new[] { river });
 		Assert.Equal(river, Assert.Single(r.Rows).AssessmentID);
 		Assert.True(r.HasOnly);
 		r.ClearOnlyCommand.Execute(null);
+		r.SeverityFilter = 0;
+		r.TabIndex = 0;
 
 		// In an event, only its assessments, checks and counts.
 		EventRecord e = ui.Store.SaveEvent(new EventRecord { Name = "September flood", StartDate = new DateTime(2026, 9, 1), EndDate = new DateTime(2026, 9, 30) });
@@ -192,9 +186,9 @@ public class ReviewUiTests
 		ui.Pump();
 		r.StatusFilter = 0;
 		Assert.Equal(river, Assert.Single(r.Rows).AssessmentID);
-		Assert.All(r.Findings, f => Assert.Equal(river, f.AssessmentId));
+		Assert.All(r.Groups.SelectMany(g => g.Findings), f => Assert.Equal(river, f.Finding.AssessmentId));
 		Assert.Equal(1, Sidebar(ui, Page.Review).Count);
-		Assert.Contains("September flood", r.Subtitle);
+		Assert.Contains("September flood", ui.Main.WindowSubtitle);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 		Assert.True(BindingErrors.Instance.Messages.IsEmpty, string.Join("\n", BindingErrors.Instance.Messages.Distinct().Take(20)));
 	}
@@ -205,7 +199,7 @@ public class ReviewUiTests
 		using UiSession ui = WithSamples();
 		Guid mill = Row(ui, "48");
 		ReviewViewModel r = ShowReview(ui);
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		ui.Pump();
 		Assert.True(r.IsChecksTab);
 
@@ -213,8 +207,8 @@ public class ReviewUiTests
 		Assert.Equal(new[] { "No location", "No photos", "No damage date", "No mailing address", "No owner name" }, r.Groups.Select(g => g.Title));
 		QaGroupViewModel photos = r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingPhotos);
 		Assert.Equal(QaRules.Rule(QaRuleIds.MissingPhotos).Description, photos.Description);
-		Assert.Equal("Warning", photos.SeverityText);
-		Assert.Equal("Note", r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingMailingAddress).SeverityText);
+		Assert.Equal(QaSeverity.Warning, photos.Rule.Severity);
+		Assert.Equal(QaSeverity.Info, r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingMailingAddress).Rule.Severity);
 		Assert.Equal("3 open", photos.CountText);
 		Assert.Empty(AccessibilityTests.Unnamed(ui.Window));
 
@@ -258,7 +252,7 @@ public class ReviewUiTests
 		// The severity filter.
 		r.SeverityFilter = 1;
 		Assert.DoesNotContain(r.Groups, g => g.Rule.Severity == QaSeverity.Info);
-		r.ShowErrorsCommand.Execute(null);
+		r.SeverityFilter = 2;
 		Assert.True(r.ChecksEmpty);
 		Assert.Equal("No Matches", r.ChecksEmptyTitle);
 	}
@@ -328,7 +322,7 @@ public class ReviewUiTests
 		Assert.Equal(AssessmentStatus.Final, ui.Store.GetStatus(office).Value);
 		Assert.Contains(ui.Dialogs.Notifications, n => n == "Marked reviewed: Marked 2 assessments reviewed. 1 Final or Letter sent assessment was left alone.");
 		Assert.False(r.HasChecked);
-		Assert.Equal(2, r.WaitingCount);
+		Assert.Equal(2, Sidebar(ui, Page.Review).Count);
 
 		// With nothing checked, the selected one.
 		r.StatusFilter = 0;
@@ -667,8 +661,8 @@ public class ReviewUiTests
 		Assert.True(r.HasOnly);
 		QaGroupViewModel errors = Assert.Single(r.Groups);
 		Assert.Equal(QaRuleIds.InspectedBeforeDamage, errors.Rule.Id);
-		Assert.Equal("Error", errors.SeverityText);
-		Assert.Equal(1, r.ErrorCount);
+		Assert.Equal(QaSeverity.Error, errors.Rule.Severity);
+		Assert.Single(errors.Findings);
 
 		// Export anyway.
 		ui.Dialogs.Answers.Enqueue(exports);
@@ -722,7 +716,7 @@ public class ReviewUiTests
 		ui.Pump();
 		ui.Snapshot("110-review" + suffix);
 
-		r.ShowAllFindingsCommand.Execute(null);
+		r.TabIndex = 1;
 		ui.Pump();
 		QaFindingViewModel photos = r.Groups.Single(g => g.Rule.Id == QaRuleIds.MissingPhotos).Findings.Single(f => f.Finding.AssessmentId == mill);
 		Task dismissing = r.DismissFindingCommand.ExecuteAsync(photos);

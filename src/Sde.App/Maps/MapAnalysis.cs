@@ -189,7 +189,7 @@ public static class MapAnalysis
 		{
 			return null;
 		}
-		byte[] rgba = HeatmapRaster.ToRgba(grid, ramp, maxAlpha, premultiplied: true);
+		byte[] rgba = HeatmapRaster.ToRgba(grid, ramp, maxAlpha);
 		return new MapRasterOverlay { Key = HeatKey, Png = Png(rgba, w, h), PixelWidth = w, PixelHeight = h, MinX = minX, MinY = minY, MaxX = maxX, MaxY = maxY };
 	}
 
@@ -211,7 +211,7 @@ public static class MapAnalysis
 			return new MapSurfaceResult();
 		}
 		WaterSurfaceGrid grid = DepthSurface.Compute(marks, west, south, east, north, w, h, options);
-		double[] edges = ClassBreaks.Compute(grid.ElevationFt, SurfaceClasses, ClassMethod.EqualInterval);
+		double[] edges = ClassBreaks.Compute(grid.ElevationFt, SurfaceClasses);
 		if (grid.CellsWithData == 0 || edges.Length < 2)
 		{
 			return new MapSurfaceResult { DatumName = grid.DatumName, MarksUsed = grid.MarksUsed, MarksLeftOut = grid.MarksLeftOut };

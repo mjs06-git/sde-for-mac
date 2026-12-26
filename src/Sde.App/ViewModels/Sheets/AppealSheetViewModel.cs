@@ -11,7 +11,7 @@ using Sde.Data;
 namespace Sde.App.ViewModels.Sheets;
 
 /// <summary>One contractor bid in the appeal sheet, with its what-if result.</summary>
-public sealed class BidRowViewModel(ContractorBidRecord bid, BidWhatIf whatIf, bool isInUse, IAsyncRelayCommand<BidRowViewModel> use, IAsyncRelayCommand<BidRowViewModel> remove)
+public sealed class BidRowViewModel(ContractorBidRecord bid, CalculationResult whatIf, bool isInUse, IAsyncRelayCommand<BidRowViewModel> use, IAsyncRelayCommand<BidRowViewModel> remove)
 {
 	/// <summary>The sheet's Use this bid (the row is its parameter).</summary>
 	public IAsyncRelayCommand<BidRowViewModel> Use { get; } = use;
@@ -22,7 +22,7 @@ public sealed class BidRowViewModel(ContractorBidRecord bid, BidWhatIf whatIf, b
 
 	public ContractorBidRecord Bid { get; } = bid;
 
-	public BidWhatIf WhatIf { get; } = whatIf;
+	public CalculationResult WhatIf { get; } = whatIf;
 
 	public string Contractor => string.IsNullOrWhiteSpace(Bid.Contractor) ? "(no contractor named)" : Bid.Contractor.Trim();
 
@@ -35,7 +35,7 @@ public sealed class BidRowViewModel(ContractorBidRecord bid, BidWhatIf whatIf, b
 	}.Where(s => s != null));
 
 	/// <summary>"52.4%: Substantially Damaged" with this bid as the repair cost.</summary>
-	public string WhatIfText => WhatIf?.Percent is decimal p ? $"{p.ToString("0.0", Us)}%: {WhatIf.DamageMessage}" : WhatIf == null ? "Enter an amount" : WhatIf.DamageMessage ?? "Can't be worked out";
+	public string WhatIfText => WhatIf == null ? "Enter an amount" : $"{WhatIf.PercentDamage.ToString("0.0", Us)}%: {WhatIf.DamageMessage}";
 
 	/// <summary>True when the assessment already uses this bid as its repair cost.</summary>
 	public bool IsInUse { get; } = isInUse;
@@ -195,7 +195,7 @@ public sealed partial class AppealSheetViewModel : SheetViewModel
 		Bids.Clear();
 		foreach (ContractorBidRecord bid in bidRecords)
 		{
-			BidWhatIf whatIf = bid.Amount is decimal amount ? AppealMath.WhatIf(file, amount, calc) : null;
+			CalculationResult whatIf = bid.Amount is decimal amount ? AppealMath.WithRepairCost(file, amount, calc) : null;
 			bool inUse = a.CostOfRepairsID == LookupIds.RepairContractorEstimate && a.ContractorEstimate == bid.Amount;
 			Bids.Add(new BidRowViewModel(bid, whatIf, inUse, UseBidCommand, RemoveBidCommand));
 		}
@@ -264,7 +264,7 @@ public sealed partial class AppealSheetViewModel : SheetViewModel
 			return;
 		}
 		AssessmentStatusRecord status = _app.Store.GetStatus(_assessmentId);
-		string after = row.WhatIf?.Percent is decimal p ? $"{p.ToString("0.0", Us)}% ({row.WhatIf.DamageMessage})" : row.WhatIf?.DamageMessage ?? "not worked out";
+		string after = row.WhatIf == null ? "not worked out" : $"{row.WhatIf.PercentDamage.ToString("0.0", Us)}% ({row.WhatIf.DamageMessage})";
 		string locked = status.IsLocked
 			? $" This assessment is {AssessmentStatuses.Label(status.Value)}, so it has to be reopened first: you'll be asked why."
 			: "";
