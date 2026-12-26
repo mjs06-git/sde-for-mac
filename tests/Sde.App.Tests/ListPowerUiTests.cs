@@ -134,6 +134,29 @@ public class ListPowerUiTests
 	}
 
 	[AvaloniaFact]
+	public void SearchAndReplace_Revert_KeepsWhatItCouldNotPutBack()
+	{
+		using UiSession ui = WithSamples();
+		_ = ui.Main.Structures.SearchReplaceCommand.ExecuteAsync(null);
+		SearchReplaceSheetViewModel sheet = Assert.IsType<SearchReplaceSheetViewModel>(ui.Main.Sheets.Current);
+		sheet.SelectedField = sheet.Fields.Single(f => f.Field.Member == nameof(AssessmentRecord.InspectorName));
+		string inspector = ui.Store.LoadAllAssessments().Select(a => a.Assessment.InspectorName).First(n => !string.IsNullOrEmpty(n));
+		sheet.Find = inspector;
+		sheet.ReplaceWith = "Team B";
+		sheet.ReplaceAllCommand.Execute(null);
+		Guid locked = ui.Store.LoadAllAssessments().First(a => a.Assessment.InspectorName == "Team B").Assessment.AssessmentID;
+		ui.Store.SetStatus(locked, AssessmentStatus.Final);
+
+		sheet.RevertCommand.Execute(null);
+		Assert.Contains("Some changes involve locked assessments.", sheet.ResultText);
+		Assert.True(sheet.RevertCommand.CanExecute(null));
+		ui.Store.SetStatus(locked, AssessmentStatus.Draft, "Checked again");
+		sheet.RevertCommand.Execute(null);
+		Assert.Equal(inspector, ui.Store.LoadAssessment(locked).Assessment.InspectorName);
+		Assert.False(sheet.RevertCommand.CanExecute(null));
+	}
+
+	[AvaloniaFact]
 	public async Task CopyFrom_FillsTheBuildingAndCost_ButNotTheDamage()
 	{
 		using UiSession ui = WithSamples();

@@ -42,7 +42,12 @@ public class OutputsUiTests
 		Assert.Equal(Math.Round(CumulativeDamage.BuildingValue(ranch.Assessment)!.Value, 2), sheet.MarketValue);
 		Assert.False(string.IsNullOrEmpty(sheet.MarketValueBasis));
 
+		// With no project selected already, New Project still empties the form.
 		sheet.NewProjectCommand.Execute(null);
+		sheet.PermitNumber = "BP-9999";
+		sheet.Cost = 5m;
+		sheet.NewProjectCommand.Execute(null);
+		Assert.Equal((null, null, false), (sheet.PermitNumber, sheet.Cost, sheet.IsProjectDirty));
 		sheet.PermitNumber = "BP-0001";
 		sheet.Description = "Kitchen remodel";
 		sheet.ProjectDate = new DateTime(2023, 3, 15);

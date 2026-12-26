@@ -70,7 +70,7 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 	private static bool Has(IReadOnlyList<string> extensions, string path) =>
 		extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-	/// <summary>The editor, when an assessment is open on the editor page (dropped photos go to it).</summary>
+	/// <summary>The editor, when an assessment is open on the editor page (dropped photos and high-water marks go to it).</summary>
 	private AssessmentEditorViewModel OpenEditor => main.IsEditorPage ? main.Editor : null;
 
 	/// <summary>Works out what dropping <paramref name="paths"/> would do, for the overlay and for <see cref="DropAsync"/>.</summary>
@@ -254,7 +254,7 @@ public sealed class DropRouter(AppServices app, MainViewModel main)
 	/// <summary>A spreadsheet: asks what it holds, then opens that import with the file.</summary>
 	private async Task ImportSpreadsheetAsync(string path)
 	{
-		AssessmentEditorViewModel editor = main.Editor;
+		AssessmentEditorViewModel editor = OpenEditor;
 		SpreadsheetDropSheetViewModel chooser = new SpreadsheetDropSheetViewModel(path, includeCoordinates: string.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase),
 			includeHighWaterMarks: editor != null && string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase));
 		SpreadsheetUse use = await app.Sheets.ShowAsync<SpreadsheetUse>(chooser);

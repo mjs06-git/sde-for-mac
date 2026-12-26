@@ -524,7 +524,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		{
 			r.PropertyChanged -= RowChanged;
 		}
-		HashSet<Guid> checkedIds = _all.Where(r => r.IsChecked && r.AssessmentID != null).Select(r => r.AssessmentID!.Value).ToHashSet();
+		HashSet<Guid> checkedIds = _all.Where(r => r.IsChecked).Select(r => TickId(r.Summary)).ToHashSet();
 		ReferenceData reference = _app.Store.Reference;
 		MethodsSettings methods = _app.Store.GetMethods();
 		// The mark comes first: a save that lands while the list is read shows up in the next delta.
@@ -539,7 +539,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			{
 				SubstantialPercent = methods.SubstantialPercent,
 				ClosePercent = methods.ClosePercent,
-				IsChecked = s.AssessmentID is Guid id && checkedIds.Contains(id),
+				IsChecked = checkedIds.Contains(TickId(s)),
 				Tags = tags[s.PropertyID].ToList(),
 			}).ToList();
 		foreach (StructureRowViewModel r in _all)
@@ -549,6 +549,9 @@ public sealed partial class StructuresViewModel : ViewModelBase
 		ReadTeams();
 		FinishReload(previous);
 	}
+
+	/// <summary>What a row's tick is kept by when the list is read again: its assessment, or the structure when it has none.</summary>
+	private static Guid TickId(StructureSummary s) => s.AssessmentID ?? s.PropertyID;
 
 	private ListMark _listMark;
 	private SdeStore _listStore;
@@ -611,9 +614,9 @@ public sealed partial class StructuresViewModel : ViewModelBase
 				continue;
 			}
 			r.PropertyChanged -= RowChanged;
-			if (r.IsChecked && r.AssessmentID is Guid id)
+			if (r.IsChecked)
 			{
-				checkedIds.Add(id);
+				checkedIds.Add(TickId(r.Summary));
 			}
 		}
 		// Tags didn't change since the last read (that would have changed the list's inputs), so AllTags is current.
@@ -625,7 +628,7 @@ public sealed partial class StructuresViewModel : ViewModelBase
 			{
 				SubstantialPercent = _listMethods.Substantial,
 				ClosePercent = _listMethods.Close,
-				IsChecked = s.AssessmentID is Guid id && checkedIds.Contains(id),
+				IsChecked = checkedIds.Contains(TickId(s)),
 				Tags = stored[s.PropertyID].Select(t => byId.GetValueOrDefault(t.TagID)).Where(t => t != null).ToList(),
 			};
 			row.PropertyChanged += RowChanged;

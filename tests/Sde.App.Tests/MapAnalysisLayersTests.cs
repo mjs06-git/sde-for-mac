@@ -547,8 +547,11 @@ public class MapAnalysisLayersTests
 			MapRasterOverlay printed = Assert.Single(map.PrintScene().Rasters);
 			Assert.Equal(MapAnalysis.HeatKey, printed.Key);
 			Assert.Equal((onScreen.MinX, onScreen.MaxX, onScreen.PixelWidth), (printed.MinX, printed.MaxX, printed.PixelWidth));
-			// Same view, different colours: the dark ramp on screen, the light ramp on paper.
+			// Same view, different colours: the dark ramp on screen, the light ramp on paper, in the legend too.
 			Assert.NotEqual(onScreen.Png, printed.Png);
+			Assert.True(Application.Current!.TryGetResource(MapAnalysis.HeatStopKeys[0], ThemeVariant.Light, out object fewest));
+			Avalonia.Media.Color paper = (Avalonia.Media.Color)fewest;
+			Assert.Equal($"#{paper.R:X2}{paper.G:X2}{paper.B:X2}FF", map.PrintScene().Legend[0].Items[0].Stroke);
 		}
 	}
 

@@ -98,4 +98,22 @@ public class StructureListRefreshTests
 		RefreshAndCompare(ui, false);
 		Assert.Single(s.Rows, r => r.HasTags);
 	}
+
+	[AvaloniaFact]
+	public void ATick_OnAStructureWithNoAssessment_StaysAfterASaveAndAFullRead()
+	{
+		using UiSession ui = new UiSession();
+		Community.Populate(ui.Store, 3);
+		PropertyRecord bare = ui.Store.SaveProperty(new PropertyRecord { StreetNumber = "5", StreetName = "Elm", StructureTypeID = 1 });
+		ui.Services.RaiseDataChanged();
+		ui.Pump();
+		StructuresViewModel s = ui.Main.Structures;
+		s.Rows.Single(r => r.Summary.PropertyID == bare.PropertyID).IsChecked = true;
+
+		bare.OwnerLastName = "Edited";
+		ui.Store.SaveProperty(bare);
+		RefreshAndCompare(ui, true);
+		Assert.Equal(bare.PropertyID, Assert.Single(s.Rows, r => r.IsChecked).Summary.PropertyID);
+		Assert.Equal(1, s.CheckedCount);
+	}
 }

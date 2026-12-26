@@ -681,6 +681,16 @@ public class AppLevelUiTests
 		Assert.StartsWith("marks.csv: 1 mark", depth.MarksSummary);
 		depth.CancelCommand.Execute(null);
 		await drop;
+
+		// On another page the assessment left behind isn't on screen, so it isn't offered.
+		ui.Main.ShowCommand.Execute(Page.Map);
+		ui.Pump();
+		drop = ui.Main.Drops.DropAsync(new[] { marks });
+		ui.Pump();
+		chooser = Assert.IsType<SpreadsheetDropSheetViewModel>(ui.Main.Sheets.Current);
+		Assert.DoesNotContain(chooser.Choices, c => c.Use == SpreadsheetUse.HighWaterMarks);
+		ui.Main.Sheets.CancelCurrentCommand.Execute(null);
+		await drop;
 	}
 
 	[AvaloniaFact]

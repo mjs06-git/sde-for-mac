@@ -525,7 +525,7 @@
   <Style Selector="Border.onFrame FlyoutPresenter Button.icon /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
   </Style>
-  <Style Selector="Border.onFrame FlyoutPresenter Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Border.onFrame FlyoutPresenter Button:not(.icon):not(.primary):not(.link):not(.nav):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Border.onFrame FlyoutPresenter Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource BgHover}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
@@ -537,6 +537,11 @@
   <Style Selector="Border.onFrame FlyoutPresenter Button.subtle /template/ ContentPresenter#PART_ContentPresenter, Border.onFrame FlyoutPresenter Button.ghost /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- After the two rules above, which would win over it -->
+  <Style Selector="Border.onFrame FlyoutPresenter Button:not(.icon):not(.primary):not(.link):not(.nav):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BgHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
   </Style>
   <Style Selector="Border.onFrame FlyoutPresenter Button.link /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource Accent}" />
