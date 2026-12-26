@@ -200,17 +200,7 @@ public sealed partial class MainViewModel
 		SaveSettings("which sidebar sections are folded");
 	}
 
-	private void SaveSettings(string what)
-	{
-		try
-		{
-			_app.Settings.Save();
-		}
-		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-		{
-			AppLog.Write("Couldn't remember " + what, ex);
-		}
-	}
+	private void SaveSettings(string what) => _app.Settings.TrySave(what);
 
 	/// <summary>True when at least one sidebar page is hidden (the sidebar's menu then offers Show Hidden Pages).</summary>
 	public bool HasHiddenPages => _app.Settings.HiddenPages.Count > 0;
